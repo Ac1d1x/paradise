@@ -13,7 +13,7 @@
 </div>
 
 > [!NOTE]
-> 由于没有动力且我也没有闲暇时间继续更新本项目，因此我将把所有精力全部投入 [Focus](https://github.com/Ac1d1x/Focus)，请期待其 v1.0.3 的 彼岸双生 Next 模式。你可以将本项目作为一个 AGPL 3.0 的 Telegram Flutter UI Kit。
+> 本项目复活成功。
 
 ---
 
