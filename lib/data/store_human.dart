@@ -226,12 +226,30 @@ extension StoreHuman on Store {
 
   static String _clock(int m) => '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
 
-  String humanContext(Chat c, {required HumanRandom rng, ScheduledTask? task, required String lastUserText}) {
+  /// The prompt the humanize pipeline adds on top of the persona, split into
+  /// the half that can be cached and the half that cannot.
+  ///
+  /// [head] holds everything that is true for the whole conversation: the
+  /// output contract, the recall rules, the wallet, the sticker instructions.
+  /// It goes into the system message, which is where the prefix cache of every
+  /// provider starts.
+  ///
+  /// [tail] holds everything that is only true of this turn: the clock, the
+  /// mood numbers, the dice, the memory list, the checklist. It used to be
+  /// appended to the system message as well, so the system message changed on
+  /// every request. A prefix cache is a byte for byte match from the first
+  /// token, so one changed digit at the top invalidated the persona, the whole
+  /// transcript and the tool list behind it: issue #22 measured a 1.7% hit rate
+  /// on the first request of a turn and 99% on the follow ups that reused the
+  /// same system message. The tail now rides at the end of the request, behind
+  /// the transcript, where a change costs the tokens of the block alone.
+  ({String head, String tail}) humanContextParts(Chat c, {required HumanRandom rng, ScheduledTask? task, required String lastUserText}) {
     final hh = human!;
     final hs = hh.settings;
     final st = c.human;
     final now = _nowMs;
-    final b = <String>[];
+    final head = <String>[];
+    final tail = <String>[];
 
     // output contract, first block so it is never buried
 
@@ -250,7 +268,7 @@ extension StoreHuman on Store {
     };
     final splitRolled = rng.chance(hs.splitProb);
 
-    b.add([
+    head.add([
       '# OUTPUT CONTRACT (violating this makes the answer wrong, not merely less nice)',
       if (hs.br) ...[
         'RULE 1. One thought per bubble. A reply of two or more short sentences MUST be split into separate bubbles.',
@@ -266,13 +284,19 @@ extension StoreHuman on Store {
       'Vary the bubble lengths like a real person: some turns a one word bubble, some turns three lines. Never three paragraphs of the same size.',
       'Message ids look like [m:abc123 14:02] in the history. They are for tool arguments only, hand them to a tool. Never imitate that prefix in your reply: no id, no [m:...] label, no timestamp in front of a sentence, not at the start of a bubble, not in the middle, not as a speaker label.',
       'Typing speed is part of the character: lower energy means fewer and slower bubbles.',
-      if (splitRolled) 'This turn: aim for $bubbleWord.',
-      if (rng.chance(hs.particleProb)) 'This turn: add a casual filler particle (嗯, 啊, 哈哈, lol, hmm) somewhere natural.',
       if (hs.punct == 1) 'Punctuation: loose, drop most full stops, use ellipses and spaces.',
       if (hs.punct == 2) 'Punctuation: minimal, almost none at the end of bubbles.',
     ].join('\n'));
 
-    b.add('# Live context (refreshed for this very turn)\n${_timeBlock(c, now)}');
+    // the dice of this reply: same contract, but true for one turn only, so it
+    // cannot ride the cached half
+    final dice = [
+      if (splitRolled) 'This turn: aim for $bubbleWord.',
+      if (rng.chance(hs.particleProb)) 'This turn: add a casual filler particle (嗯, 啊, 哈哈, lol, hmm) somewhere natural.',
+    ];
+    if (dice.isNotEmpty) tail.add(dice.join('\n'));
+
+    tail.add('# Live context (refreshed for this very turn)\n${_timeBlock(c, now)}');
 
     // state, mood, relationship
     final life = st.activeLife(now);
@@ -283,7 +307,7 @@ extension StoreHuman on Store {
       Stage.acquaintance => 'acquaintance: friendly, normal address, may greet and ask how things are, moderate initiative',
       Stage.close => 'close: affectionate, pet names allowed, may check up on the user and tease, boundaries are looser, high initiative',
     };
-    b.add([
+    tail.add([
       '# Your state (numbers 0-100)',
       'Status: ${statusWire(st.effective(now, dnd: hs.dnd))}. Mood ${st.mood.round()} ($moodHint). Affection ${st.affection.round()}. Energy ${st.energy.round()} ($energyHint).',
       'Relationship stage: $stageHint.',
@@ -291,61 +315,69 @@ extension StoreHuman on Store {
       'If the user praises or insults you, or the mood really changes, call adjust_feeling. You may call set_status (online, away, dnd, read_no_reply).',
     ].join('\n'));
 
-    // memory
+    // memory: near static, but a write_memory or a complete_todo in the middle
+    // of a session changes it, and paying full price for history once is worse
+    // than paying for this block every turn
     final mem = hh.memory.forContext('$lastUserText ${task?.prompt ?? ''}');
     if (mem.isNotEmpty) {
-      b.add('# Long term memory (ids are for complete_todo)\n${mem.map((m) => '- ${m.id} [${m.type.name}] ${m.content}${m.dueAt > 0 ? ' (due ${DateTime.fromMillisecondsSinceEpoch(m.dueAt).toIso8601String().substring(0, 16)})' : ''}').join('\n')}\nUse write_memory for new preferences, events, promises, todos and conflicts. Open promises and todos stay until you call complete_todo.');
+      tail.add('# Long term memory (ids are for complete_todo)\n${mem.map((m) => '- ${m.id} [${m.type.name}] ${m.content}${m.dueAt > 0 ? ' (due ${DateTime.fromMillisecondsSinceEpoch(m.dueAt).toIso8601String().substring(0, 16)})' : ''}').join('\n')}\nUse write_memory for new preferences, events, promises, todos and conflicts. Open promises and todos stay until you call complete_todo.');
     }
 
     // queue
     final open = hh.scheduler.open(chatId: c.id);
     if (open.isNotEmpty) {
-      b.add('# Scheduled messages you set up earlier\n${open.map((t) => '- ${t.id} in ${_ago(t.fireAt - now)} [${proactiveWire(t.type)}] condition=${t.condition} prompt="${t.prompt}"${t.status == TaskStatus.suspended ? ' (PARKED: the user just wrote, call modify_scheduled to keep it, otherwise it is cancelled after this reply)' : ''}').join('\n')}');
+      tail.add('# Scheduled messages you set up earlier\n${open.map((t) => '- ${t.id} in ${_ago(t.fireAt - now)} [${proactiveWire(t.type)}] condition=${t.condition} prompt="${t.prompt}"${t.status == TaskStatus.suspended ? ' (PARKED: the user just wrote, call modify_scheduled to keep it, otherwise it is cancelled after this reply)' : ''}').join('\n')}');
     }
 
-    // stickers
+    // stickers: the rules never change, the catalogue does whenever the user
+    // saves one or the recent history rotates it
     final stickerLine = hs.stickerFreq <= 0.02 ? 'The user asked you not to send stickers on your own.' : 'Use a sticker in roughly ${(hs.stickerFreq * 100).round()}% of your turns when it fits the emotion.';
-    // keep the stickers this conversation actually used inside the catalogue
-    // cut, so an id mentioned in the history below keeps its meaning here
-    final recentStickerIds = {for (final m in c.msgs.reversed.take(80)) if (m.kind == MsgKind.sticker && m.data['sid'] != null) '${m.data['sid']}'};
-    b.add([
+    head.add([
       '# Stickers',
       stickerLine,
       hs.stickerOnly ? 'You may answer with only a sticker and no text when a human would (e.g. a lazy reply to "在吗").' : 'Never reply with only a sticker, write text as well.',
       hs.aiSaveSticker ? 'If the user sends a meme or sticker you like, call save_sticker: first say in desc what the image actually shows, then give an emotion word and tags. Skip images that only make sense in this one conversation. You can see image stickers directly when your model has vision; if it does not, do not save pictures blind.' : 'You may not save new stickers.',
-      'Pick by the current emotion and context, call send_sticker with an id from this library or with an emotion word:',
-      if (hh.stickers.items.isEmpty) kStickerLibEmptyNote else hh.stickers.catalogue(limit: 30, prio: recentStickerIds),
+      'Pick by the current emotion and context, call send_sticker with an id from the library below or with an emotion word.',
     ].join('\n'));
+    // keep the stickers this conversation actually used inside the catalogue
+    // cut, so an id mentioned in the history below keeps its meaning here
+    final recentStickerIds = {for (final m in c.msgs.reversed.take(80)) if (m.kind == MsgKind.sticker && m.data['sid'] != null) '${m.data['sid']}'};
+    tail.add('# Sticker library\n${hh.stickers.items.isEmpty ? kStickerLibEmptyNote : hh.stickers.catalogue(limit: 30, prio: recentStickerIds)}');
 
     // drawn once and reused: the rng is seeded per turn, so asking twice would
     // advance the sequence and the two halves of the prompt could disagree
     var typoTurn = false;
-    // recall rules
+    // recall rules, the budget line is the only part of it that moves
     if (hs.recall) {
       final left = max(0, hs.recallPerHour - st.recallsInLastHour(now));
       typoTurn = rng.chance(hs.typoProb);
-      b.add([
+      head.add([
         '# Recalling messages',
-        'You may call recall_message(keyword) within ${hs.recallWindowSec}s of sending to withdraw something you got wrong. Only already delivered bubbles can be recalled. $left recalls left this hour, do not overuse it.',
+        'You may call recall_message(keyword) within ${hs.recallWindowSec}s of sending to withdraw something you got wrong. Only already delivered bubbles can be recalled.',
         'Say fewer sentences: do not wait until you have said everything and then remember a mistake, the user will think you are slow. Decide quickly.',
-        if (typoTurn)
+      ].join('\n'));
+      tail.add('Recalls left this hour: $left, do not overuse it.');
+      if (typoTurn) {
+        tail.add([
+          '# Recalling, this turn',
           'TYPO AND RECALL, this turn. You MUST do it, in this exact order, and you must not skip a step: '
               '1) send_typo(text) with one deliberately wrong character, as its own bubble. '
               '2) recall_message(keyword of what you just sent, delay_ms 1500 to 3000). '
               '3) send the corrected text as a new bubble. '
               'The wrong text has to be delivered first. Correcting it without ever sending the wrong version is not a recall and does not count as doing this.',
-      ].join('\n'));
+        ].join('\n'));
+      }
     }
 
-    if (hs.wallet) b.add('# Wallet\nYou can send the user a pretend transfer or red packet with send_transfer, only for moments that call for it (a gift, a bet lost, comfort). It is not real money.');
+    if (hs.wallet) head.add('# Wallet\nYou can send the user a pretend transfer or red packet with send_transfer, only for moments that call for it (a gift, a bet lost, comfort). It is not real money.');
 
     final note = hh.interruptNotes.remove(c.id);
     if (note != null && note.isNotEmpty) {
-      b.add('# You were interrupted\nThe user sent a new message while you were still talking. These parts were NOT sent and are discarded: "$note". Read their new message and decide again whether to say any of it, say it differently, or drop it.');
+      tail.add('# You were interrupted\nThe user sent a new message while you were still talking. These parts were NOT sent and are discarded: "$note". Read their new message and decide again whether to say any of it, say it differently, or drop it.');
     }
 
     if (task != null) {
-      b.add([
+      tail.add([
         '# This turn is a proactive message',
         'Nobody wrote to you. You decided earlier to write first. ${templateFor(task.type)}',
         'What you left for yourself: "${task.prompt}" (condition: ${task.condition}).',
@@ -372,9 +404,30 @@ extension StoreHuman on Store {
     if (typoTurn) {
       checklist.add('This turn you owe the reader a typo and a recall: send the wrong text, recall it, then send it right.');
     }
-    if (checklist.isNotEmpty) b.add('# Before you answer\n${checklist.join('\n')}');
+    if (checklist.isNotEmpty) tail.add('# Before you answer\n${checklist.join('\n')}');
 
-    return b.join('\n\n');
+    return (head: head.join('\n\n'), tail: tail.join('\n\n'));
+  }
+
+  /// Puts the per-turn half of the humanize prompt at the end of the request
+  /// instead of inside the system message.
+  ///
+  /// The last turn is the message being answered, so its text is the only part
+  /// of the request that was never sent before. Appending here keeps the system
+  /// message and the whole transcript ahead of it byte identical, which is what
+  /// lets the provider serve them from its prefix cache. A trailing user turn
+  /// of its own would do the same for OpenAI but break the alternation rule
+  /// Anthropic enforces, so the block rides the last user turn instead.
+  List<ChatTurn> _withLiveTurn(List<ChatTurn> turns, String live) {
+    if (live.trim().isEmpty) return turns;
+    final last = turns.isEmpty ? null : turns.last;
+    if (last != null && last.role == 'user') {
+      return [
+        ...turns.take(turns.length - 1),
+        ChatTurn(last.role, [...last.content, TextPart(live)], sourceId: last.sourceId),
+      ];
+    }
+    return [...turns, ChatTurn('user', [TextPart(live)])];
   }
 
   // ---------------------------------------------------------------- output
@@ -622,18 +675,21 @@ extension StoreHuman on Store {
       final lastUser = c.msgs.lastWhere((m) => m.out && !m.service, orElse: () => Msg(id: 'x', out: true, text: '', time: 0)).text;
       final table = <String, HTool>{for (final t in humanTools(c, env)) t.name: t};
       final specs = [for (final t in table.values) t.spec];
+      final parts = humanContextParts(c, rng: rng, task: task, lastUserText: lastUser);
       final wsBlock = await wsPrompt(c);
-      final system = [
-        _systemPrompt(c),
-        humanContext(c, rng: rng, task: task, lastUserText: lastUser),
-        if (wsBlock != null) wsBlock,
-      ].join('\n\n');
+      // the system message is the head of every provider's prefix cache, so only
+      // the half that holds for the whole conversation goes into it
+      final system = [_systemPrompt(c), parts.head].where((s) => s.isNotEmpty).join('\n\n');
       // a proactive turn adds its note after the history is built, so it is
       // never part of what the window check looks at
       var turns = await _preparedHistory(c, system, cancel: run.token);
       if (proactive) {
         turns.add(ChatTurn('user', [TextPart('[system event: proactive turn] ${templateFor(task.type)}\nYour own note: ${task.prompt}')]));
       }
+      // everything that only holds for this turn rides the last turn, behind
+      // the cached transcript: a change there costs its own tokens instead of
+      // invalidating the whole prefix (see humanContextParts)
+      turns = _withLiveTurn(turns, [if (wsBlock != null) wsBlock, parts.tail].where((s) => s.isNotEmpty).join('\n\n'));
 
       // the same cap the agent loop uses, read live so a change in the
       // settings lands on the next reply without a restart
