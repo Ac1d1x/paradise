@@ -115,7 +115,13 @@ extension StoreWorkspace on Store {
         cwd: cwd,
         timeout: request.timeout,
         env: WorkspaceTools.guestEnv,
-        mounts: runtime.zoneMounts(),
+        // the agent shell binds the chat's workspace root onto /workspace, the
+        // same mount the terminal and the file tools already see. Without it
+        // the guest fell back to the rootfs directory: `ls /workspace` in the
+        // shell showed an empty rootfs zone while the file page showed the
+        // real files, and a `touch` under /workspace never reached the host
+        // (issue #21)
+        mounts: runtime.zoneMounts(workspaceHost: ctx.paths.workspaceHostRoot),
       ),
     );
 
