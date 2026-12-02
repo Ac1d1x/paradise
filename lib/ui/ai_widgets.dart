@@ -4,6 +4,7 @@ import '../core/anim.dart';
 import '../core/overlays.dart';
 import '../core/theme.dart';
 import '../core/ui_kit.dart';
+import '../data/ai_config.dart';
 import '../l10n/x.dart';
 import 'ai_model_picker.dart';
 
@@ -215,6 +216,38 @@ Future<T?> showAiSelect<T>(
       context,
       (_) => _SelectSheet<T>(title: title, value: value, options: options),
     );
+
+/// Says where a model just put on the chain landed and offers to move it up.
+///
+/// The chain is tried in order, so adding a model while another node is
+/// already first only makes it a fallback — which is not what "switch to this
+/// model" means to most people. Saying it once, with the option to make the
+/// new node first, is cheaper than a silently wasted week of 402s (issue #23).
+Future<void> explainChainAdd(
+  BuildContext context,
+  AiConfig cfg, {
+  required String providerId,
+  required String modelId,
+  required bool added,
+}) async {
+  final l = context.l;
+  final chain = cfg.settings.chain;
+  final index = chain.indexWhere((n) => n.providerId == providerId && n.modelId == modelId);
+  if (index < 0) return;
+  // A node no enabled node can get in front of is already the one tried
+  // first: there is nothing to warn about.
+  if (chain.take(index).every((n) => !n.enabled)) return;
+  final makeFirst = await showTgDialog<bool>(
+    context,
+    title: added ? l.aiChainAddedTitle : l.aiChainAlreadyOnChain(index + 1),
+    message: added ? l.aiChainAddedBody(index + 1, chain.length) : null,
+    actions: [
+      DialogAction(l.aiChainMakeFirst, true),
+      DialogAction(l.actionCancel, false),
+    ],
+  );
+  if (makeFirst == true) cfg.moveChainNode(chain[index].id, -index);
+}
 
 class _SelectSheet<T> extends StatelessWidget {
   const _SelectSheet({required this.title, required this.value, required this.options});

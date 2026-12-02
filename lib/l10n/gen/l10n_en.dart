@@ -236,6 +236,36 @@ class AppLocalizationsEn extends AppLocalizations {
       'Requests walk the chain top to bottom. Tap a model to reorder it, change its retries or remove it. Auth and billing failures never retry, they move straight to the next model.';
 
   @override
+  String aiChainFirstLine(String model) {
+    return 'The next message tries $model first; the rest only when it fails.';
+  }
+
+  @override
+  String get aiChainTryFirst => 'tried first each turn';
+
+  @override
+  String get aiChainTryOnFail => 'only if earlier nodes fail';
+
+  @override
+  String get aiChainOff => 'off';
+
+  @override
+  String get aiChainAddedTitle => 'Added to the chain';
+
+  @override
+  String aiChainAddedBody(int position, int total) {
+    return 'It sits at position $position of $total. The nodes before it are still tried first; it only runs after they fail.';
+  }
+
+  @override
+  String aiChainAlreadyOnChain(int position) {
+    return 'It is already on the chain, at position $position.';
+  }
+
+  @override
+  String get aiChainMakeFirst => 'Try it first';
+
+  @override
   String get aiAddModel => 'Add Model';
 
   @override

@@ -315,8 +315,18 @@ class _ChainTab extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(21, 8, 21, 14),
                 child: Text(l.aiChainEmptyHint, style: TextStyle(color: p.subtitle, fontSize: 15, height: 1.35, decoration: TextDecoration.none, fontWeight: FontWeight.w400)),
               )
-            else
-              for (var i = 0; i < s.chain.length; i++) _NodeCell(cfg: cfg, node: s.chain[i], index: i, total: s.chain.length),
+            else ...[
+              for (var i = 0; i < s.chain.length; i++)
+                _NodeCell(cfg: cfg, node: s.chain[i], index: i, total: s.chain.length, firstEnabled: i == _firstEnabledIndex(s.chain)),
+              if (_firstEnabled(s.chain) case final first?)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(21, 4, 21, 12),
+                  child: Text(
+                    l.aiChainFirstLine(modelDisplayLabel(s, first.providerId, first.modelId, () => l.relayAutoModel)),
+                    style: TextStyle(color: p.subtitle, fontSize: 13.5, height: 1.35, decoration: TextDecoration.none, fontWeight: FontWeight.w400),
+                  ),
+                ),
+            ],
             TgTextCell(icon: Ic.plus, title: l.aiAddModel, color: p.accent, divider: false, onTap: () => _addNode(context)),
           ]),
         ),
@@ -368,8 +378,15 @@ class _ChainTab extends StatelessWidget {
   Future<void> _addNode(BuildContext context) async {
     final picked = await showAiModelPicker(context, cfg: cfg, title: context.l.aiAddToChainTitle);
     if (picked == null || picked.providerId.isEmpty || picked.modelId.isEmpty) return;
-    cfg.addChainNode(picked.providerId, picked.modelId);
+    final added = cfg.addChainNode(picked.providerId, picked.modelId);
+    if (!context.mounted) return;
+    await explainChainAdd(context, cfg, providerId: picked.providerId, modelId: picked.modelId, added: added);
   }
+
+  /// The node a request starts with: the first one still enabled.
+  static ChainNode? _firstEnabled(List<ChainNode> chain) => chain.where((n) => n.enabled).firstOrNull;
+
+  static int _firstEnabledIndex(List<ChainNode> chain) => chain.indexWhere((n) => n.enabled);
 
   Future<void> _pickCompactionModel(BuildContext context) async {
     final picked = await showAiModelPicker(context, cfg: cfg, title: context.l.aiSummaryModelPickerTitle, allowFollowChain: true);
@@ -415,12 +432,13 @@ class _ChainTab extends StatelessWidget {
 /// One step on the chain: numbered badge, model id, provider and window under
 /// it, a switch on the right. Tapping opens the Telegram popup menu.
 class _NodeCell extends StatelessWidget {
-  const _NodeCell({required this.cfg, required this.node, required this.index, required this.total});
+  const _NodeCell({required this.cfg, required this.node, required this.index, required this.total, required this.firstEnabled});
 
   final AiConfig cfg;
   final ChainNode node;
   final int index;
   final int total;
+  final bool firstEnabled;
 
   @override
   Widget build(BuildContext context) {
@@ -429,6 +447,9 @@ class _NodeCell extends StatelessWidget {
     final s = cfg.settings;
     final provider = findProvider(s, node.providerId);
     final model = findModel(s, node.providerId, node.modelId);
+    // Where this node sits in the walk: the first enabled one answers every
+    // request, the rest only see the ones it drops (issue #23).
+    final role = !node.enabled ? l.aiChainOff : (firstEnabled ? l.aiChainTryFirst : l.aiChainTryOnFail);
     final caps = <String>[
       if ((model?.contextWindow ?? 0) > 0) formatTokens(model!.contextWindow),
       if (model?.reasoning ?? false) l.aiCapsReasoning,
@@ -448,7 +469,7 @@ class _NodeCell extends StatelessWidget {
             child: Text('${index + 1}', style: TextStyle(color: p.dark ? const Color(0xFF0F1A24) : const Color(0xFFFFFFFF), fontSize: 17, fontWeight: FontWeight.w600, decoration: TextDecoration.none)),
           ),
           title: modelDisplayLabel(s, node.providerId, node.modelId, () => l.relayAutoModel),
-          subtitle: [provider?.name ?? node.providerId, ...caps].join(' · '),
+          subtitle: [provider?.name ?? node.providerId, role, ...caps].join(' · '),
           trailing: TgSwitch(value: node.enabled, onChanged: (_) => cfg.toggleChainNode(node.id)),
           onTap: () => _menu(cellContext),
         ),

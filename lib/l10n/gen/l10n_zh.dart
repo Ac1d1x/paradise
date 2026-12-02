@@ -228,6 +228,36 @@ class AppLocalizationsZh extends AppLocalizations {
       '请求会按顺序逐个尝试。点模型可调整顺序、修改重试次数或移除。鉴权与计费失败不会重试，直接转到下一个模型。';
 
   @override
+  String aiChainFirstLine(String model) {
+    return '下一条消息会先用 $model，其余节点只在它失败后才会被调用。';
+  }
+
+  @override
+  String get aiChainTryFirst => '每轮先试';
+
+  @override
+  String get aiChainTryOnFail => '仅前面失败后使用';
+
+  @override
+  String get aiChainOff => '已停用';
+
+  @override
+  String get aiChainAddedTitle => '已加到兜底链';
+
+  @override
+  String aiChainAddedBody(int position, int total) {
+    return '它排在第 $position 个（共 $total 个）。前面的节点仍会先被调用，只有它们失败后才会用到它。';
+  }
+
+  @override
+  String aiChainAlreadyOnChain(int position) {
+    return '它已经在链上，排第 $position 个。';
+  }
+
+  @override
+  String get aiChainMakeFirst => '设为首选';
+
+  @override
   String get aiAddModel => '添加模型';
 
   @override
@@ -5085,6 +5115,36 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get aiChainFooter =>
       '請求會依序逐一嘗試。點模型可調整順序、修改重試次數或移除。驗證與計費失敗不會重試，直接跳到下一個模型。';
+
+  @override
+  String aiChainFirstLine(String model) {
+    return '下一則訊息會先用 $model，其餘節點只在它失敗後才會被呼叫。';
+  }
+
+  @override
+  String get aiChainTryFirst => '每輪先試';
+
+  @override
+  String get aiChainTryOnFail => '僅前面失敗後使用';
+
+  @override
+  String get aiChainOff => '已停用';
+
+  @override
+  String get aiChainAddedTitle => '已加到兜底鏈';
+
+  @override
+  String aiChainAddedBody(int position, int total) {
+    return '它排在第 $position 個（共 $total 個）。前面的節點仍會先被呼叫，只有它們失敗後才會用到它。';
+  }
+
+  @override
+  String aiChainAlreadyOnChain(int position) {
+    return '它已經在鏈上，排第 $position 個。';
+  }
+
+  @override
+  String get aiChainMakeFirst => '設為首選';
 
   @override
   String get aiAddModel => '新增模型';

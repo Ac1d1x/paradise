@@ -356,11 +356,21 @@ class AiConfig extends ChangeNotifier {
     update((s) => s.copyWith(chain: s.chain.where((n) => n.providerId != relayProviderId).toList()));
   }
 
-  void addChainNode(String providerId, String modelId) {
-    if (_settings.chain.any((n) => n.providerId == providerId && n.modelId == modelId)) return;
+  /// Puts [modelId] at the end of the chain and reports whether it was new.
+  ///
+  /// The chain is walked in order, so a model picked while another node is
+  /// already first only becomes a fallback: the caller decides whether to say
+  /// so or offer to move it up (issue #23).
+  bool addChainNode(String providerId, String modelId) {
+    if (_settings.chain.any((n) => n.providerId == providerId && n.modelId == modelId)) return false;
     final node = ChainNode(id: _newId('node'), providerId: providerId, modelId: modelId, retries: 1, enabled: true);
     update((s) => s.copyWith(chain: [...s.chain, node]));
+    return true;
   }
+
+  /// The node currently on [providerId]/[modelId], if it is on the chain.
+  ChainNode? chainNodeOf(String providerId, String modelId) =>
+      _settings.chain.where((n) => n.providerId == providerId && n.modelId == modelId).firstOrNull;
 
   void removeChainNode(String nodeId) => update((s) => s.copyWith(chain: s.chain.where((n) => n.id != nodeId).toList()));
 

@@ -510,11 +510,13 @@ class _ModelRow extends StatelessWidget {
 
     return Tap(
       highlight: true,
-      onTap: () {
+      onTap: () async {
         if (node != null) {
           cfg.toggleChainNode(node.id);
         } else {
-          cfg.addChainNode(provider.id, model.id);
+          final added = cfg.addChainNode(provider.id, model.id);
+          if (!context.mounted) return;
+          await explainChainAdd(context, cfg, providerId: provider.id, modelId: model.id, added: added);
         }
       },
       child: Container(

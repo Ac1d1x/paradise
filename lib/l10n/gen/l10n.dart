@@ -483,6 +483,54 @@ abstract class AppLocalizations {
   /// **'Requests walk the chain top to bottom. Tap a model to reorder it, change its retries or remove it. Auth and billing failures never retry, they move straight to the next model.'**
   String get aiChainFooter;
 
+  /// Line under the chain header naming the node that will be tried first
+  ///
+  /// In en, this message translates to:
+  /// **'The next message tries {model} first; the rest only when it fails.'**
+  String aiChainFirstLine(String model);
+
+  /// Node subtitle: this node is called first on every request
+  ///
+  /// In en, this message translates to:
+  /// **'tried first each turn'**
+  String get aiChainTryFirst;
+
+  /// Node subtitle: this node is a fallback for the nodes above it
+  ///
+  /// In en, this message translates to:
+  /// **'only if earlier nodes fail'**
+  String get aiChainTryOnFail;
+
+  /// Node subtitle: this node is disabled
+  ///
+  /// In en, this message translates to:
+  /// **'off'**
+  String get aiChainOff;
+
+  /// Dialog title shown after a model is put on the chain
+  ///
+  /// In en, this message translates to:
+  /// **'Added to the chain'**
+  String get aiChainAddedTitle;
+
+  /// Explains that putting a model on a non-empty chain appends it as a fallback
+  ///
+  /// In en, this message translates to:
+  /// **'It sits at position {position} of {total}. The nodes before it are still tried first; it only runs after they fail.'**
+  String aiChainAddedBody(int position, int total);
+
+  /// Shown when the picked model is already on the chain
+  ///
+  /// In en, this message translates to:
+  /// **'It is already on the chain, at position {position}.'**
+  String aiChainAlreadyOnChain(int position);
+
+  /// Dialog action that moves the node to the top of the chain
+  ///
+  /// In en, this message translates to:
+  /// **'Try it first'**
+  String get aiChainMakeFirst;
+
   /// Row that appends a model to the chain
   ///
   /// In en, this message translates to:
