@@ -2,9 +2,10 @@
 # Download Termux PRoot (and its shared-library deps) for Android jniLibs.
 #
 # OpenMinis pinned Termux proot 5.1.107-70. That build has rolled off
-# https://packages.termux.dev/apt/termux-main/pool/main/p/proot/ — the
-# current package is 5.1.107.92, which is dynamically linked against
-# libtalloc and libandroid-shmem.
+# https://packages.termux.dev/apt/termux-main/pool/main/p/proot/ — the pool
+# keeps only the newest build it published, so the version has to move with it.
+# 5.1.107.96 was the pin until 2026-12-02, when the pool had already replaced it
+# with 5.1.107.104 and every build died on the missing URL.
 #
 # Layout written:
 #   android/app/src/main/jniLibs/<abi>/libproot_exec.so
@@ -31,7 +32,7 @@ JNI_LIBS="$REPO_ROOT/android/app/src/main/jniLibs"
 TERMUX_POOL="${TERMUX_POOL:-https://packages.termux.dev/apt/termux-main/pool/main}"
 
 # Rolling Termux versions. Override with env vars if the pool moves again.
-PROOT_VERSION="${PROOT_VERSION:-5.1.107.96}"
+PROOT_VERSION="${PROOT_VERSION:-5.1.107.104}"
 TALLOC_VERSION="${TALLOC_VERSION:-2.5.0}"
 SHMEM_VERSION="${SHMEM_VERSION:-0.7}"
 
@@ -110,7 +111,13 @@ extract_deb() {
       ls -la
       exit 1
     fi
-    tar xf "$data"
+    # The .deb carries symlinks inside usr/lib too (libtalloc.so →
+    # libtalloc.so.2.5.0) and, on a platform that cannot create symlinks, tar
+    # reports every one of them and exits non-zero after extracting the rest.
+    # Both are warnings we do not care about: only the regular files named
+    # below are used, and the caller checks each of them exists and is
+    # non-empty, so a genuinely broken extraction still fails there.
+    tar xf "$data" --exclude='./data/data/com.termux/files/usr/share/*' || true
   )
 }
 
