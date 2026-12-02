@@ -279,6 +279,56 @@
   "@aiChainFooter": {
     "description": "Note explaining how the chain is walked"
   },
+  "aiChainFirstLine": "The next message tries {model} first; the rest only when it fails.",
+  "@aiChainFirstLine": {
+    "description": "Line under the chain header naming the node that will be tried first",
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChainTryFirst": "tried first each turn",
+  "@aiChainTryFirst": {
+    "description": "Node subtitle: this node is called first on every request"
+  },
+  "aiChainTryOnFail": "only if earlier nodes fail",
+  "@aiChainTryOnFail": {
+    "description": "Node subtitle: this node is a fallback for the nodes above it"
+  },
+  "aiChainOff": "off",
+  "@aiChainOff": {
+    "description": "Node subtitle: this node is disabled"
+  },
+  "aiChainAddedTitle": "Added to the chain",
+  "@aiChainAddedTitle": {
+    "description": "Dialog title shown after a model is put on the chain"
+  },
+  "aiChainAddedBody": "It sits at position {position} of {total}. The nodes before it are still tried first; it only runs after they fail.",
+  "@aiChainAddedBody": {
+    "description": "Explains that putting a model on a non-empty chain appends it as a fallback",
+    "placeholders": {
+      "position": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "aiChainAlreadyOnChain": "It is already on the chain, at position {position}.",
+  "@aiChainAlreadyOnChain": {
+    "description": "Shown when the picked model is already on the chain",
+    "placeholders": {
+      "position": {
+        "type": "int"
+      }
+    }
+  },
+  "aiChainMakeFirst": "Try it first",
+  "@aiChainMakeFirst": {
+    "description": "Dialog action that moves the node to the top of the chain"
+  },
   "aiAddModel": "Add Model",
   "@aiAddModel": {
     "description": "Row that appends a model to the chain"

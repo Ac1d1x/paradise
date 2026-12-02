@@ -256,6 +256,38 @@
   "@aiChainFooter": {
     "description": "Note explaining how the chain is walked"
   },
+  "aiChainFirstLine": "下一条消息会先用 {model}，其余节点只在它失败后才会被调用。",
+  "@aiChainFirstLine": {
+    "description": "Line under the chain header naming the node that will be tried first"
+  },
+  "aiChainTryFirst": "每轮先试",
+  "@aiChainTryFirst": {
+    "description": "Node subtitle: this node is called first on every request"
+  },
+  "aiChainTryOnFail": "仅前面失败后使用",
+  "@aiChainTryOnFail": {
+    "description": "Node subtitle: this node is a fallback for the nodes above it"
+  },
+  "aiChainOff": "已停用",
+  "@aiChainOff": {
+    "description": "Node subtitle: this node is disabled"
+  },
+  "aiChainAddedTitle": "已加到兜底链",
+  "@aiChainAddedTitle": {
+    "description": "Dialog title shown after a model is put on the chain"
+  },
+  "aiChainAddedBody": "它排在第 {position} 个（共 {total} 个）。前面的节点仍会先被调用，只有它们失败后才会用到它。",
+  "@aiChainAddedBody": {
+    "description": "Explains that putting a model on a non-empty chain appends it as a fallback"
+  },
+  "aiChainAlreadyOnChain": "它已经在链上，排第 {position} 个。",
+  "@aiChainAlreadyOnChain": {
+    "description": "Shown when the picked model is already on the chain"
+  },
+  "aiChainMakeFirst": "设为首选",
+  "@aiChainMakeFirst": {
+    "description": "Dialog action that moves the node to the top of the chain"
+  },
   "aiAddModel": "添加模型",
   "@aiAddModel": {
     "description": "Row that appends a model to the chain"
