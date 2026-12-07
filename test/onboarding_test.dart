@@ -61,6 +61,8 @@ void main() {
     await t.tap(find.text('Next').first);
     await _settle(t);
     expect(find.byType(OnboardingPage), findsOneWidget);
+    expect(find.text('Notifications'), findsOneWidget);
+    expect(find.text('Media access'), findsNothing);
   });
 
   testWidgets('agreeing to privacy advances, and the last step finishes', (t) async {

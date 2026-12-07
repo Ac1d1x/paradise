@@ -928,7 +928,7 @@
   "@aboutLicensesSub": {
     "description": "Note under the open source licenses row"
   },
-  "aboutDepArchive": "壓縮工作區匯出包",
+  "aboutDepArchive": "壓縮工作區和備份檔案",
   "@aboutDepArchive": {
     "description": "What this app uses archive for"
   },
@@ -937,17 +937,13 @@
   "@aboutDepCharacters": {
     "description": "What this app uses characters for"
   },
-  "aboutDepCrypto": "工作區已宣告，裝置上尚未用於雜湊",
+  "aboutDepCrypto": "驗證下載和備份附件，並為 S3 請求簽章",
   "@aboutDepCrypto": {
     "description": "What this app uses crypto for"
   },
   "aboutDepFilePicker": "檔案與音訊選擇",
   "@aboutDepFilePicker": {
     "description": "What this app uses file_picker for"
-  },
-  "aboutDepFlutterHighlight": "程式碼預覽配色",
-  "@aboutDepFlutterHighlight": {
-    "description": "What this app uses flutter_highlight for"
   },
   "aboutDepFlutterLocalNotifications": "本機通知",
   "@aboutDepFlutterLocalNotifications": {
@@ -961,6 +957,10 @@
   "@aboutDepFlutterSvg": {
     "description": "What this app uses flutter_svg for"
   },
+  "aboutDepFlutterTts": "使用系統語音朗讀聊天訊息",
+  "@aboutDepFlutterTts": {
+    "description": "What this app uses flutter_tts for"
+  },
   "aboutDepGlob": "工作區尋找工具",
   "@aboutDepGlob": {
     "description": "What this app uses glob for"
@@ -973,13 +973,21 @@
   "@aboutDepHttp": {
     "description": "What this app uses http for"
   },
-  "aboutDepImagePicker": "相機與相簿圖片",
+  "aboutDepImagePicker": "拍照和選取媒體附件",
   "@aboutDepImagePicker": {
     "description": "What this app uses image_picker for"
+  },
+  "aboutDepImagePickerAndroid": "使用 Android 系統相片選擇器加入附件",
+  "@aboutDepImagePickerAndroid": {
+    "description": "What this app uses image_picker_android for"
   },
   "aboutDepIntl": "日期與數字格式化",
   "@aboutDepIntl": {
     "description": "What this app uses intl for"
+  },
+  "aboutDepJustAudio": "播放遠端語音服務產生的音訊",
+  "@aboutDepJustAudio": {
+    "description": "What this app uses just_audio for"
   },
   "aboutDepPath": "工作區沙箱中的路徑運算",
   "@aboutDepPath": {
@@ -988,18 +996,6 @@
   "aboutDepPathProvider": "應用程式目錄，用於表情與匯出檔案",
   "@aboutDepPathProvider": {
     "description": "What this app uses path_provider for"
-  },
-  "aboutDepPermissionHandler": "照片、聯絡人、位置與通知權限的統一申請入口",
-  "@aboutDepPermissionHandler": {
-    "description": "What this app uses permission_handler for"
-  },
-  "aboutDepPhotoManager": "相簿存取，用於附件",
-  "@aboutDepPhotoManager": {
-    "description": "What this app uses photo_manager for"
-  },
-  "aboutDepRatex": "原生算繪 LaTeX 數學卡片",
-  "@aboutDepRatex": {
-    "description": "What this app uses ratex_flutter for"
   },
   "aboutDepSharedPreferences": "設定與對話紀錄儲存",
   "@aboutDepSharedPreferences": {
@@ -1017,10 +1013,6 @@
   "@aboutDepTimezone": {
     "description": "What this app uses timezone for"
   },
-  "aboutDepTypstFlutter": "CeTZ 繪圖卡片背後的內嵌 Typst 編譯器",
-  "@aboutDepTypstFlutter": {
-    "description": "What this app uses typst_flutter for"
-  },
   "aboutDepUrlLauncher": "開啟本頁的連結",
   "@aboutDepUrlLauncher": {
     "description": "What this app uses url_launcher for"
@@ -1029,9 +1021,13 @@
   "@aboutDepVideoPlayer": {
     "description": "What this app uses video_player for"
   },
-  "aboutDepWebview": "檔案預覽中的 html 算繪",
+  "aboutDepWebview": "離線呈現聊天 HTML 卡片和檔案預覽",
   "@aboutDepWebview": {
     "description": "What this app uses webview_flutter for"
+  },
+  "aboutDepWebviewAndroid": "防止 Android WebView 預覽連線至網路",
+  "@aboutDepWebviewAndroid": {
+    "description": "What this app uses webview_flutter_android for"
   },
   "aboutDepWorkmanager": "應用程式被關閉後的後台送達",
   "@aboutDepWorkmanager": {
@@ -3187,14 +3183,6 @@
   "@attachUploadFiles": {
     "description": "Row title of the file attachment"
   },
-  "attachUploadFilesSub": "文件、壓縮檔以及其他內容",
-  "@attachUploadFilesSub": {
-    "description": "Row subtitle"
-  },
-  "attachPhotoPermission": "允許存取你的照片",
-  "@attachPhotoPermission": {
-    "description": "Title of the permission sheet"
-  },
   "attachOpenSettings": "開啟設定",
   "@attachOpenSettings": {
     "description": "Button that jumps to the system settings"
@@ -3246,26 +3234,6 @@
   "attachTabGallery": "相簿",
   "@attachTabGallery": {
     "description": ""
-  },
-  "attachFilterAll": "全部",
-  "@attachFilterAll": {
-    "description": "相簿篩選：圖片和影片一起顯示"
-  },
-  "attachFilterImages": "圖片",
-  "@attachFilterImages": {
-    "description": "相簿篩選：只看圖片"
-  },
-  "attachFilterVideos": "影片",
-  "@attachFilterVideos": {
-    "description": "相簿篩選：只看影片"
-  },
-  "attachFilterAllAlbums": "全部相簿",
-  "@attachFilterAllAlbums": {
-    "description": "相簿篩選：合併顯示所有相簿"
-  },
-  "attachAlbumFallback": "相簿",
-  "@attachAlbumFallback": {
-    "description": "未命名相簿的預設名稱"
   },
   "attachNoVision": "目前模型不支援圖片輸入，只能傳送普通文字檔案",
   "@attachNoVision": {
@@ -3520,7 +3488,6 @@
   "wsRename": "重新命名",
   "wsDelete": "刪除",
   "wsDeleteConfirm": "刪除「{name}」？",
-  "wsDeleteFilesFooter": "關閉則保留裝置上的檔案。你自己挑選的資料夾無論如何都不會被刪除。",
   "wsNeverUsed": "尚未使用",
   "wsFiles": "檔案",
   "wsToolsTab": "工具",
@@ -3602,7 +3569,6 @@
   "toolDescSendSvg": "畫一張向量圖並傳給你",
   "toolDescSendHtml": "在聊天裡直接渲染一個網頁",
   "toolDescSendLatex": "在聊天裡直接渲染 LaTeX 數學公式",
-  "toolDescSendCetz": "在聊天裡直接用 CeTZ 畫圖",
   "toolDescSendTransfer": "發一個假的紅包，點一下就收",
   "toolDescAsk": "向你提問並給出可點的選項，等你作答",
   "wsToolDescRead": "按行號讀取工作區裡的檔案",
@@ -3676,14 +3642,11 @@
   "onboardBrandTitle": "彼岸雙生",
   "onboardBrandTagline": "一款 Telegram 風格的沉浸式 AI 聊天應用。",
   "onboardPermTitle": "權限",
-  "onboardPermBody": "以下權限全部可選。拒絕任何一項都不影響聊天，之後也可以隨時在系統設定裡更改。",
+  "onboardPermBody": "通知權限可選，之後可以隨時在系統設定中更改。",
   "onboardPermAllow": "允許",
   "onboardPermGranted": "已允許",
-  "onboardPermDenied": "已被拒絕。可以到系統設定裡開啟。",
   "onboardPermNotifName": "通知",
   "onboardPermNotifWhy": "主動傳訊和排定回覆要靠通知才能即時提醒你。",
-  "onboardPermPhotosName": "訪問媒體",
-  "onboardPermPhotosWhy": "傳送圖片、儲存貼圖。",
   "onboardPrivacyIntro": "開始前請讀一遍。我們故意寫得很短。",
   "onboardPrivacy1Title": "本地優先",
   "onboardPrivacy1Body": "聊天紀錄、人設、記憶和工作區檔案都保存在這台裝置上。",

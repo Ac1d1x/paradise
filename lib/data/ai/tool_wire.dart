@@ -53,7 +53,7 @@ List<Map<String, dynamic>> geminiTools(List<ToolSpec> tools) => [
 List<Map<String, dynamic>> _openAiParts(List<ContentPart> parts, String imageType) => [
       for (final part in parts)
         if (part is TextPart)
-          {'type': imageType == 'input_image' ? 'input_text' : 'text', 'text': part.text}
+          {'type': 'text', 'text': part.text}
         else if (part is ImagePart)
           {
             'type': imageType,
@@ -97,16 +97,33 @@ List<Map<String, dynamic>> openAiMessages(String system, List<ChatTurnLike> turn
 /// Responses API input items.
 List<Map<String, dynamic>> responsesInput(List<ChatTurnLike> turns) {
   final out = <Map<String, dynamic>>[];
-  for (final t in turns) {
-    for (final p in t.content) {
-      if (p is ToolResultPart) {
-        out.add({'type': 'function_call_output', 'call_id': p.callId, 'output': p.result});
-      } else if (p is ToolCallPart) {
-        out.add({'type': 'function_call', 'call_id': p.id, 'name': p.name, 'arguments': jsonEncode(p.args)});
+  for (final turn in turns) {
+    final assistant = turn.role == 'assistant';
+    final parts = <Map<String, dynamic>>[];
+
+    void flushMessage() {
+      if (parts.isEmpty) return;
+      out.add({'role': turn.role, 'content': [...parts]});
+      parts.clear();
+    }
+
+    for (final part in turn.content) {
+      switch (part) {
+        case TextPart():
+          parts.add({'type': assistant ? 'output_text' : 'input_text', 'text': part.text});
+        case ImagePart():
+          parts.add({'type': 'input_image', 'image_url': 'data:${part.mime};base64,${part.data}'});
+        case ToolCallPart():
+          flushMessage();
+          out.add({'type': 'function_call', 'call_id': part.id, 'name': part.name, 'arguments': jsonEncode(part.args)});
+        case ToolResultPart():
+          flushMessage();
+          out.add({'type': 'function_call_output', 'call_id': part.callId, 'output': part.result});
+        case VideoPart():
+          break;
       }
     }
-    final rest = t.content.where((p) => p is TextPart || p is ImagePart).toList();
-    if (rest.isNotEmpty) out.add({'role': t.role, 'content': _openAiParts(rest, 'input_image')});
+    flushMessage();
   }
   return out;
 }
@@ -207,12 +224,15 @@ class ToolAccumulator {
     for (final raw in calls) {
       if (raw is! Map) continue;
       final idx = (raw['index'] as num?)?.toInt() ?? 0;
-      final p = _open.putIfAbsent(idx, _Partial.new);
-      if (raw['id'] is String && (raw['id'] as String).isNotEmpty) p.id = raw['id'] as String;
+      final partial = _open.putIfAbsent(idx, _Partial.new);
+      final id = raw['id'];
+      if (id is String && id.isNotEmpty) partial.id = id;
       final fn = raw['function'];
       if (fn is Map) {
-        if (fn['name'] is String) p.name += fn['name'] as String;
-        if (fn['arguments'] is String) p.args.write(fn['arguments'] as String);
+        final name = fn['name'];
+        if (name is String && name != partial.name) partial.name += name;
+        final arguments = fn['arguments'];
+        if (arguments is String) partial.args.write(arguments);
       }
     }
   }

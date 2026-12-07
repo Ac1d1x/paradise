@@ -18,9 +18,10 @@ class _FakeAdapter implements ProviderAdapter {
     final step = script[attempt < script.length ? attempt : script.length - 1];
     attempt++;
     if (step is AiError) throw step;
-    for (final chunk in step as List<StreamChunk>) {
+    for (final event in step as List<Object>) {
       if (req.cancel?.cancelled ?? false) throw AiError(AiErrorKind.aborted, 'Stopped', 0);
-      yield chunk;
+      if (event is AiError) throw event;
+      yield event as StreamChunk;
     }
   }
 }
@@ -223,21 +224,25 @@ void main() {
 
     test('a failure after text is visible keeps the partial', () async {
       currentFake = _FakeAdapter([
-        [const StreamChunk.text('partial')],
+        [
+          const StreamChunk.text('partial'),
+          const StreamChunk.reasoning('late thoughts'),
+          AiError(AiErrorKind.network, 'disconnected'),
+        ],
+        [const StreamChunk.text('never used')],
       ]);
 
-      // fail mid stream, after some text already landed
-      final outcome = await runChain(
-        settings: _settings(const [ChainNode(id: 'a', providerId: 'p1', modelId: 'm')]),
-        apiKeys: {'p1': 'k1'},
-        system: 'sys',
-        messages: const [ChatTurn('user', [])],
-        nodes: const [ChainNode(id: 'a', providerId: 'p1', modelId: 'm')],
-        options: ChainOptions(onChunk: (_) {}),
-      );
+      const nodes = [
+        ChainNode(id: 'primary', providerId: 'p1', modelId: 'm'),
+        ChainNode(id: 'fallback', providerId: 'p2', modelId: 'm'),
+      ];
+      final outcome = await _run(_settings(nodes), nodes, onChunk: (_) {});
 
       expect(outcome.text, 'partial');
-      expect(outcome.error, isNull);
+      expect(outcome.reasoningBlocks.single.text, 'late thoughts');
+      expect(outcome.error?.kind, AiErrorKind.network);
+      expect(outcome.servedBy, nodes.first);
+      expect(currentFake.attempt, 1);
     });
   });
 
@@ -276,6 +281,7 @@ void main() {
       final outcome = await _run(_settings(nodes), nodes, onChunk: (_) {});
 
       expect(outcome.text, 'real answer');
+      expect(outcome.reasoningBlocks, isEmpty);
     });
 
     test('an answer that landed in the reasoning block is retried, not given up on', () async {
@@ -319,7 +325,7 @@ void main() {
       expect(outcome.reports.where((r) => r.node.id == 'b').length, 1);
     });
 
-    test('reasoning with no text after it is dropped', () async {
+    test('reasoning at the end of a visible reply is kept', () async {
       currentFake = _FakeAdapter([
         [
           const StreamChunk.text('visible'),
@@ -333,9 +339,8 @@ void main() {
         onChunk: (_) {},
       );
 
-      // the trailing reasoning never became a block, so it stays out
       expect(outcome.text, 'visible');
-      expect(outcome.reasoningBlocks, isEmpty);
+      expect(outcome.reasoningBlocks.single.text, 'late thoughts');
     });
 
     test('reasoning between two text blocks becomes its own step', () async {
@@ -343,7 +348,8 @@ void main() {
         [
           const StreamChunk.reasoning('first thoughts'),
           const StreamChunk.text('one'),
-          const StreamChunk.reasoning('second thoughts'),
+          const StreamChunk.reasoning('second '),
+          const StreamChunk.reasoning('thoughts'),
           const StreamChunk.text('two'),
         ],
       ]);
@@ -354,10 +360,9 @@ void main() {
         onChunk: (_) {},
       );
 
-      // only the reasoning that arrived before visible text becomes a block,
-// trailing reasoning stays in pending and is discarded, same as upstream
       expect(outcome.text, 'onetwo');
-      expect(outcome.reasoningBlocks.map((b) => b.text), ['first thoughts']);
+      expect(outcome.reasoningBlocks.map((block) => block.text), ['first thoughts', 'second thoughts']);
+      expect(outcome.reasoningBlocks.map((block) => block.ms), everyElement(isNonNegative));
     });
   });
 

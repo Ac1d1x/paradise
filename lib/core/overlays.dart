@@ -493,7 +493,7 @@ class _DialogBody extends StatelessWidget {
   }
 }
 
-Future<String?> showTgInput(BuildContext context, {required String title, required String initial, required String hint, bool obscure = false, int maxLines = 1}) {
+Future<String?> showTgInput(BuildContext context, {required String title, required String initial, required String hint, bool obscure = false, int maxLines = 1, String? confirmLabel}) {
   final ctl = TextEditingController(text: initial);
   return showTgDialog<String>(
     context,
@@ -501,7 +501,7 @@ Future<String?> showTgInput(BuildContext context, {required String title, requir
     content: TgField(controller: ctl, hint: hint, obscure: obscure, autofocus: true, maxLines: maxLines),
     actions: [
       DialogAction(context.l.actionCancel, null),
-      DialogAction(context.l.actionOk, '__ok__')
+      DialogAction(confirmLabel ?? context.l.actionOk, '__ok__')
     ],
   ).then((v) {
     final r = v == '__ok__' ? ctl.text : null;

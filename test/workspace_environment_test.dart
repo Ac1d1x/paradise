@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/workspace/android_proot_runtime.dart';
 import 'package:paradise/data/workspace/environment_installer.dart';
 import 'package:paradise/data/workspace/workspace_channel.dart';
+import 'package:paradise/data/workspace/workspace_runtime.dart';
 import 'package:path/path.dart' as p;
 
 import 'fake_paths.dart';
@@ -65,4 +66,81 @@ void main() {
     expect(await File(EnvironmentDirs.versionMarker(environment.dirs.rootfs)).readAsString(), 'canonical');
     expect(await File(EnvironmentDirs.versionMarker(legacy.rootfs)).readAsString(), 'legacy');
   });
+
+  test('the rootfs file name uses the archive format', () {
+    final image = rootfsCatalog.single;
+    expect(image.fileName, 'rootfs.tar.gz');
+    expect(image.cacheName, '${image.id}.tar.gz');
+  });
+
+  test('a PTY can close before its output is listened to', () async {
+    final channel = _PtyCloseChannel();
+    final session = ChannelPtySession(channel: channel, sessionId: 'test-pty');
+    await session.close().timeout(const Duration(seconds: 2));
+    expect(await session.exitCode, -1);
+    expect(channel.closes, 1);
+  });
+
+  for (final fails in [false, true]) {
+    test('repair holds native busy until ${fails ? 'patch failure' : 'completion'}', () async {
+      await putMarker(canonical.rootfs, 'ubuntu 24.04 arm64 noble');
+      final channel = _RepairChannel(fails: fails);
+      final installer = EnvironmentInstaller(channel: channel, dirs: canonical);
+      addTearDown(installer.dispose);
+
+      final repair = installer.repair('arm64');
+      if (fails) {
+        await expectLater(repair, throwsA(isA<WorkspaceChannelException>()));
+      } else {
+        await repair;
+        expect(installer.state.phase, EnvPhase.ready);
+      }
+      expect(channel.calls, ['busy:true', 'screen:true', 'patch:noble', 'busy:false', 'screen:false']);
+    });
+  }
+}
+
+class _PtyCloseChannel extends WorkspaceChannel {
+  int closes = 0;
+
+  @override
+  Stream<Map<dynamic, dynamic>> ptyEvents(String sessionId) => const Stream.empty();
+
+  @override
+  Future<void> ptyClose(String sessionId) async {
+    closes++;
+  }
+}
+
+class _RepairChannel extends WorkspaceChannel {
+  _RepairChannel({required this.fails});
+
+  final bool fails;
+  final calls = <String>[];
+
+  @override
+  Future<RuntimeStatus> probe() async => const RuntimeStatus(ready: true, abi: 'arm64-v8a');
+
+  @override
+  Future<void> setEnvironmentBusy(bool busy) async {
+    calls.add('busy:$busy');
+  }
+
+  @override
+  Future<void> keepScreenOn(bool enabled) async {
+    calls.add('screen:$enabled');
+  }
+
+  @override
+  Future<void> patchRootfs({
+    required String rootfsDir,
+    required String arch,
+    List<String> dnsServers = const [],
+    String hostname = '',
+    String? aptMirrorBaseUrl,
+    String ubuntuCodename = '',
+  }) async {
+    calls.add('patch:$ubuntuCodename');
+    if (fails) throw WorkspaceChannelException(EnvError.patchFailed, 'test patch failure');
+  }
 }

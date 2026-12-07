@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import '../data/human/sticker_lib.dart';
-import 'human_data_pages.dart' show stickerView, addStickerFlow;
+import 'sticker_widgets.dart' show stickerView, addStickerFlow;
 
 import '../core/anim.dart';
 import '../core/theme.dart';

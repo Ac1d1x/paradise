@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
@@ -28,9 +27,7 @@ class RootfsImage {
 
   String get label => '${distroName(distro)} $version';
 
-  /// The file the publisher serves. Debian uses the same name for every release,
-  /// which is why the cache name carries the id and this does not.
-  String get fileName => 'rootfs.tar.xz';
+  String get fileName => 'rootfs.$format';
 
   String get cacheName => '$id.$format';
 }
@@ -228,7 +225,7 @@ class EnvironmentInstaller {
       rethrow;
     } finally {
       _client?.close();
-      if (identical(_client, client())) _client = null;
+      _client = null;
       try {
         // never retain a half extracted image
         final staging = Directory(dirs.stagingRootfs);
@@ -242,8 +239,6 @@ class EnvironmentInstaller {
       _abort = null;
     }
   }
-
-  http.Client? client() => _client;
 
   EnvState? _previous;
 
@@ -590,12 +585,7 @@ class EnvironmentInstaller {
         final distro = fields.isNotEmpty ? fields.first : '';
         final codename = ubuntuCodename.isNotEmpty ? ubuntuCodename : (fields.length > 3 ? fields[3] : '');
         _set(_current.copyWith(phase: EnvPhase.patching, distro: distro, arch: arch, clearError: true));
-        await channel.setEnvironmentBusy(true);
-        try {
-          await channel.patchRootfs(rootfsDir: dirs.rootfs, arch: arch, ubuntuCodename: codename);
-        } finally {
-          await channel.setEnvironmentBusy(false);
-        }
+        await channel.patchRootfs(rootfsDir: dirs.rootfs, arch: arch, ubuntuCodename: codename);
         await refresh();
       });
 
@@ -626,22 +616,4 @@ class EnvironmentInstaller {
 
 class _Cancelled implements Exception {
   const _Cancelled();
-}
-
-/// Reads and writes the install phase, kept out of the installer because the
-/// installer itself has no business knowing about preferences.
-abstract final class EnvStore {
-  static const key = 'w_env';
-
-  static Map<String, dynamic>? read(Map<String, dynamic> all) {
-    final raw = all[key];
-    if (raw is! String || raw.isEmpty) return null;
-    try {
-      return jsonDecode(raw) as Map<String, dynamic>;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  static String encode(EnvState s) => jsonEncode(s.toJson());
 }

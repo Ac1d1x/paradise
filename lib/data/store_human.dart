@@ -65,12 +65,7 @@ String _str(Map<String, dynamic> a, String k, [String d = '']) => (a[k] ?? d).to
 int _int(Map<String, dynamic> a, String k, int d) => a[k] is num ? (a[k] as num).toInt() : (int.tryParse('${a[k] ?? ''}') ?? d);
 double _num(Map<String, dynamic> a, String k, double d) => a[k] is num ? (a[k] as num).toDouble() : (double.tryParse('${a[k] ?? ''}') ?? d);
 
-/// TikZ is a drawing language, not math, and the math engine (RaTeX) parses
-/// neither its environments nor its \\draw/\\node/\\foreach commands. A model
-/// trained on TikZ reaches for it whenever it wants a picture, so send_latex
-/// refuses it here with a pointer to send_cetz instead of queueing a card the
-/// renderer is guaranteed to reject. Only forms that never occur in real math
-/// are matched, so an ordinary formula is never misread.
+/// Rejects TikZ drawing commands before they reach the math renderer.
 final _tikzRe = RegExp(
   r'\\begin\s*\{tikz(?:picture)?\}|\\end\s*\{tikz(?:picture)?\}|\\begin\s*\{axis\}|'
   r'\\draw\b|\\filldraw\b|\\fill\b|\\node\b|\\path\b|\\coordinate\b|\\foreach\b|\\addplot\b',
@@ -1377,7 +1372,7 @@ _runs[c.id]?.row = row;
         final m = await sendNow('', kind: MsgKind.html, data: {'source': html, 'align': _str(a, 'align')});
         return m == null ? 'Interrupted.' : 'Rendered.';
       }, required: ['html']),
-      HTool('send_latex', 'Render LaTeX MATH directly in the chat as a flat full width card, no bubble around it: formulas, fractions, matrices, aligned blocks, \\colorbox, \\rule. This is math only — it is NOT TikZ. Never put \\begin{tikzpicture}, \\draw, \\node, \\fill, \\foreach or any drawing code here; those cannot be parsed and will be rejected. To draw, use send_cetz. A formula that fails to parse shows the user nothing and the failure is reported back to you. Plain text belongs in a normal message, not here.', {
+      HTool('send_latex', 'Render LaTeX MATH directly in the chat as a flat full width card, no bubble around it: formulas, fractions, matrices, aligned blocks, \\colorbox, \\rule. This is math only — it is NOT TikZ. Never put \\begin{tikzpicture}, \\draw, \\node, \\fill, \\foreach or any drawing code here; those cannot be parsed and will be rejected. Use send_svg for vector graphics and charts or send_html for complex layouts and Canvas drawings. A formula that fails to parse shows a small notice and the failure is reported back to you. Plain text belongs in a normal message, not here.', {
         'latex': _p('string', 'LaTeX math source, e.g. E = mc^2 or \\begin{aligned}...'),
         'align': _p('string', 'horizontal placement on the card: left, center (default) or right', values: ['left', 'center', 'right']),
       }, (a) async {
@@ -1385,27 +1380,11 @@ _runs[c.id]?.row = row;
         if (tex.isEmpty) return 'Error: the latex source is empty.';
         if (looksLikeTikz(tex)) {
           return 'Error: send_latex renders math only and cannot parse TikZ drawing code (tikzpicture/\\draw/\\node/\\foreach). '
-              'The user sees nothing for this. Redraw the SAME figure with the send_cetz tool, which is this app\'s drawing language. '
-              'Quick mapping: \\draw[red,thick] (0,0) -- (1,1) -> line((0,0),(1,1),stroke:(paint:red,thickness:1.5pt)); '
-              '\\draw[fill=blue] (0,0) circle (1) -> circle((0,0),radius:1,fill:blue); '
-              '\\draw (0,0) rectangle (2,1) -> rect((0,0),(2,1)); '
-              '\\node at (1,1) {hi} -> content((1,1)[anchor:center], [hi]); '
-              '\\node[above] at (1,1) {hi} -> content((1,1), [hi], anchor:south); '
-              '\\draw[->] (0,0) -- (1,0) -> line((0,0),(1,0),mark:(end:stealth)); '
-              'coordinates use cm, 1 TikZ unit is about 1cm.';
+              'No card was sent. Redraw the same figure with send_svg or send_html.';
         }
         final m = await sendNow('', kind: MsgKind.latex, data: {'source': tex, 'align': _str(a, 'align')});
         return m == null ? 'Interrupted.' : 'Rendered.';
       }, required: ['latex']),
-      HTool('send_cetz', 'Draw a diagram directly in the chat as a flat full width card, no bubble around it. This is the app\'s drawing tool and it replaces TikZ: the model knows TikZ, but this renderer speaks CeTZ, a Typst drawing language with the same ideas (canvas, line, circle, rect, content at coordinates, arrows, fill, stroke). Translate any TikZ figure into CeTZ and send it here. Call it with the inside of a cetz.canvas, e.g. `import cetz.draw: *; circle((0,0), radius:1); line((0,0),(1,1))`, or a full `#cetz.canvas(length: 1cm, { ... })` snippet; the import and canvas are added for you if missing. The bundled cetz-plot adds bar/line plots. Typst syntax notes: colors are bare names (red, teal, rgb("#4a7dba")) — never LaTeX \\color{...} and never `blue!30` (mix with color.mix or just pick a color); every identifier must be complete (a truncated name like `olor` fails to compile); text labels are CeTZ content: `content((x,y), [中文 label])` and CJK renders fine. A drawing that fails to compile shows the user nothing and the failure is reported back to you.', {
-        'code': _p('string', 'CeTZ drawing commands, the inside of a cetz.canvas call, or a full cetz snippet with imports'),
-        'align': _p('string', 'horizontal placement on the card: left, center (default) or right', values: ['left', 'center', 'right']),
-      }, (a) async {
-        final code = _str(a, 'code').trim();
-        if (code.isEmpty) return 'Error: the cetz source is empty.';
-        final m = await sendNow('', kind: MsgKind.latex, data: {'source': code, 'cetz': true, 'align': _str(a, 'align')});
-        return m == null ? 'Interrupted.' : 'Rendered.';
-      }, required: ['code']),
     ]);
 
     if (hs.wallet) {

@@ -9,7 +9,7 @@ import '../../data/store.dart';
 import '../../data/workspace/android_proot_runtime.dart';
 import '../../data/workspace/environment_installer.dart';
 import '../../l10n/x.dart';
-import '../human_pages.dart' show hOpen;
+import '../human_widgets.dart' show hOpen;
 import '../tg_cells.dart';
 import 'workspace_prompts.dart';
 

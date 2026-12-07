@@ -72,12 +72,9 @@ class LegacyCardSheet {
     }
 
     for (final (key, comment) in _textFields) {
-      if (key == 'taboos') {
-        // the old injection prefixed the prohibition for the model
-        add(comment, 'Never do or say: ${_text(raw[key])}');
-        continue;
-      }
-      add(comment, _text(raw[key]));
+      final content = _text(raw[key]);
+      if (content.isEmpty) continue;
+      add(comment, key == 'taboos' ? 'Never do or say: $content' : content);
     }
 
     final addresses = _addressProgression(raw);

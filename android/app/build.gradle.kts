@@ -1,4 +1,5 @@
 import java.io.FileInputStream
+import java.security.MessageDigest
 import java.util.Properties
 
 // Release signing material. The keystore and this file are both gitignored, so a
@@ -19,10 +20,7 @@ plugins {
 
 android {
     namespace = "fan.x0.para"
-    // permission_handler_android 14.1 references Manifest.permission
-    // ACCESS_LOCAL_NETWORK and VERSION_CODES.CINNAMON_BUN, which the android-36
-    // platform jars do not ship; they first exist in API 37 (Cinnamon Bun)
-    compileSdk = 37
+    compileSdk = 36
     // Pinned rather than taken from flutter.ndkVersion. The PTY JNI needs a
     // CMake that knows posix_openpt and that has been true since 22, and an
     // unpinned NDK is how a toolchain bump turns into a build failure on a
@@ -39,10 +37,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "fan.x0.para"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
@@ -164,12 +159,18 @@ val fetchWorkspaceLibs = tasks.register<Exec>("fetchWorkspaceLibs") {
     // path would resolve against workingDir, which is how a fresh checkout
     // (CI) died with 127 while a tree that already had the .so files built fine
     commandLine("bash", file("../../tool/fetch_proot.sh").absolutePath)
-    // only when something is actually missing. The script itself is a network
-    // round trip and a build should not need one.
     onlyIf {
+        val pinned = file("../../tool/proot_checksums.txt").readLines()
+            .filter { it.isNotBlank() && !it.startsWith("#") }
+            .associate { line ->
+                val (hash, path) = line.trim().split(Regex("\\s+"), limit = 2)
+                path.removePrefix("android/app/src/main/jniLibs/") to hash
+            }
+        require(pinned.keys == requiredWorkspaceLibs.toSet()) { "Incomplete PRoot checksums" }
         requiredWorkspaceLibs.any { rel ->
-            val f = file("src/main/jniLibs/$rel")
-            !f.exists() || f.length() == 0L
+            val library = file("src/main/jniLibs/$rel")
+            !library.isFile || MessageDigest.getInstance("SHA-256")
+                .digest(library.readBytes()).joinToString("") { "%02x".format(it) } != pinned[rel]
         }
     }
     outputs.upToDateWhen { false }

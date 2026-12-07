@@ -4,7 +4,13 @@ import '../core/anim.dart';
 import '../core/overlays.dart';
 import '../core/theme.dart';
 import '../core/ui_kit.dart';
+import '../data/ai/provider_model.dart' show ReplyMode;
+import '../data/ai_config.dart';
+import '../l10n/x.dart';
 import 'ai_model_picker.dart';
+import 'tg_cells.dart';
+
+export 'tg_cells.dart' show TgGroup;
 
 /// Shared row shape for the AI screens: icon tile, title, subtitle, optional
 /// trailing value or switch, chevron when tappable.
@@ -31,65 +37,19 @@ class AiRow extends StatelessWidget {
   final bool danger;
 
   @override
-  Widget build(BuildContext context) {
-    final p = context.p;
-    final tappable = onTap != null;
-    final height = subtitle == null ? 52.0 : 60.0;
-
-    final row = SizedBox(
-      height: height,
-      child: Row(children: [
-        const SizedBox(width: 16),
-        Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: p.aiIcon(ready: context.ai.ready)),
-          child: Center(child: TgIcon(icon, color: const Color(0xFFFFFFFF), size: 19, stroke: 1.7)),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Container(
-            decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: p.divider, width: .5))),
-            child: Row(children: [
-              Expanded(
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: danger ? p.danger : p.title, fontSize: 16, height: 1.2, decoration: TextDecoration.none, fontWeight: FontWeight.w400)),
-                  if (subtitle != null) Text(subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.subtitle, fontSize: 13, height: 1.3, decoration: TextDecoration.none, fontWeight: FontWeight.w400)),
-                ]),
-              ),
-              if (value != null) Text(value!, style: TextStyle(color: p.subtitle, fontSize: 15, decoration: TextDecoration.none, fontWeight: FontWeight.w400)),
-              if (trailing != null) trailing!,
-              if (tappable && trailing == null && value == null) TgIcon(Ic.chevron, color: p.subtitle, size: 18),
-              const SizedBox(width: 16),
-            ]),
-          ),
-        ),
-      ]),
-    );
-
-    return tappable ? Tap(highlight: true, onTap: onTap, child: row) : row;
-  }
-}
-
-/// Section header plus a white card of rows, the iOS grouped list shape.
-class TgGroup extends StatelessWidget {
-  const TgGroup({super.key, this.header, required this.children});
-
-  final String? header;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.p;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (header != null)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-          child: Text(header!, style: TextStyle(color: p.accent, fontSize: 15, fontWeight: FontWeight.w500, decoration: TextDecoration.none)),
-        ),
-      Container(color: p.bg, child: Column(children: children)),
-    ]);
-  }
+  Widget build(BuildContext context) => TgSettingsCell(
+        icon: icon,
+        colors: [context.p.aiIcon(ready: context.ai.ready)],
+        title: title,
+        sub: subtitle,
+        subtitleLines: 2,
+        value: value,
+        trailing: trailing,
+        onTap: onTap,
+        last: last,
+        danger: danger,
+        showChevron: true,
+      );
 }
 
 class TgFootnote extends StatelessWidget {
@@ -116,6 +76,20 @@ class AiTag extends StatelessWidget {
       child: Text(label, style: TextStyle(color: p.subtitle, fontSize: 10, height: 1.3, decoration: TextDecoration.none, fontWeight: FontWeight.w500)),
     );
   }
+}
+
+Future<void> pickReplyMode(BuildContext context, AiConfig config) async {
+  final l = context.l;
+  final mode = await showAiSelect<ReplyMode>(
+    context,
+    title: l.aiReplyStyle,
+    value: config.settings.replyMode,
+    options: [
+      (value: ReplyMode.full, label: l.aiReplyStyleFull, sub: l.aiReplyStyleFullSub),
+      (value: ReplyMode.character, label: l.aiReplyStyleCharacter, sub: l.aiReplyStyleCharacterSub),
+    ],
+  );
+  if (mode != null) config.update((settings) => settings.copyWith(replyMode: mode));
 }
 
 /// Single choice list presented as a sheet, used for every enum picker.

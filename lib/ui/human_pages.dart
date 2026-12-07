@@ -8,99 +8,19 @@ import 'package:flutter/widgets.dart';
 
 import '../core/anim.dart';
 import '../core/overlays.dart';
-import '../core/theme.dart';
 import '../core/ui_kit.dart';
-import '../data/human/hub.dart';
 import '../data/human/human_models.dart';
 import '../data/human/scheduler.dart';
 import '../data/models.dart';
 import '../data/store.dart';
-import 'world_book_page.dart';
 import '../l10n/x.dart';
 import 'human_data_pages.dart';
+import 'human_widgets.dart';
 import 'tg_cells.dart';
+import 'world_book_page.dart';
 
 // Settings > Humanize. Every screen is built from the same Telegram cells the
 // rest of the settings use (HeaderCell, TextCell, TextCheckCell, SlideChoose).
-
-void hOpen(BuildContext c, Widget page) => Navigator.of(c).push(TgRoute(builder: (_) => page));
-
-TextStyle hStyle(Pal p, {double size = 16, Color? color, FontWeight weight = FontWeight.w400}) => TextStyle(color: color ?? p.title, fontSize: size, fontWeight: weight, height: 1.25, decoration: TextDecoration.none);
-
-/// What the tools row counts.
-///
-/// It used to count the MCP tools alone, which read as "0 MCP" on every device
-/// that had not added a server of its own, even though the model can always
-/// call the built in ones. It counts both now: the enabled built in tools plus
-/// whatever the servers offered, with the MCP share in brackets when there is
-/// one, so the number predicts what the page behind the row holds.
-String toolsValue(BuildContext c, HumanHub h) {
-  final on = Store.read(c).workspace.toolsEnabled;
-  final builtin = kBuiltinTools.where((e) => on || !kWorkspaceTools.contains(e)).length;
-  final mcp = h.mcp.tools.length;
-  final total = builtin + mcp;
-  return mcp == 0 ? '$total' : '$total ($mcp MCP)';
-}
-
-/// Rebuilds when the hub changes, the hub is not part of the store notifier.
-class HLive extends StatelessWidget {
-  const HLive({super.key, required this.builder});
-  final Widget Function(BuildContext c, HumanHub h, Pal p) builder;
-
-  @override
-  Widget build(BuildContext context) {
-    final h = Store.of(context).human!;
-    return ListenableBuilder(listenable: h, builder: (c, _) => builder(c, h, c.p));
-  }
-}
-
-class HPage extends StatelessWidget {
-  const HPage({super.key, required this.title, required this.body, this.actions = const []});
-  final String title;
-  final List<Widget> Function(BuildContext c, HumanHub h, Pal p) body;
-  final List<Widget> actions;
-
-  @override
-  Widget build(BuildContext context) {
-    return TgSettingsPage(
-      title: title,
-      actions: actions,
-      builder: (c, _) => HLive(builder: (c, h, p) => ListView(physics: const ClampingScrollPhysics(), padding: const EdgeInsets.only(bottom: 40), children: body(c, h, p))),
-    );
-  }
-}
-
-/// slider row, value text on the right
-Widget hSlider(Pal p, String title, double value, double min, double max, ValueChanged<double> onChanged, {String Function(double v)? fmt, bool divider = true}) {
-  // A 0 to 1 probability and a 0 to 12 count are both sliders, but the first
-  // only means something with a hundredth of resolution. Deriving the step from
-  // the span keeps every call site unchanged and keeps the thumb reachable
-  // across the whole range.
-  final span = max - min;
-  final step = span > 1 ? 1.0 : (span >= 0.1 ? 0.01 : (span >= 0.01 ? 0.001 : span));
-  return Container(
-    color: p.bg,
-    padding: const EdgeInsets.fromLTRB(21, 10, 21, 4),
-    child: Column(children: [
-      Row(children: [
-        Expanded(child: Text(title, style: hStyle(p))),
-        Text(fmt != null ? fmt(value) : value.toStringAsFixed(2), style: hStyle(p, size: 15, color: p.accent, weight: FontWeight.w500)),
-      ]),
-      SizedBox(height: 32, child: TgSlider(value: value.clamp(min, max).toDouble(), min: min, max: max, step: step, onChanged: onChanged)),
-    ]),
-  );
-}
-
-Future<String?> hAsk(BuildContext c, String title, String hint, {String initial = '', int lines = 1, String? ok}) async {
-  final l = c.l;
-  final ctl = TextEditingController(text: initial);
-  final r = await showTgDialog<bool>(c, title: title, content: TgField(controller: ctl, hint: hint, maxLines: lines, autofocus: true), actions: [DialogAction(l.actionCancel, false), DialogAction(ok ?? l.actionOk, true)]);
-  final text = ctl.text;
-  ctl.dispose();
-  return r == true ? text : null;
-}
-
-String hClock(int m) => '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
 
 // ------------------------------------------------------------------ root
 
@@ -257,7 +177,7 @@ class HumanProactivePage extends StatelessWidget {
           ]),
           TgSection(header: l.proactiveServer, footer: l.proactiveServerFooter, children: [
             TgTextCell(title: l.proactiveServerUrl, value: s.serverUrl.isEmpty ? l.humanNotSet : s.serverUrl, divider: false, onTap: () async {
-              final r = await hAsk(c, l.proactiveServerUrl, 'https://example.com', initial: s.serverUrl);
+              final r = await showTgInput(c, title: l.proactiveServerUrl, hint: 'https://example.com', initial: s.serverUrl);
               if (r != null) set(() => s.serverUrl = r.trim());
             }),
           ]),
@@ -539,7 +459,7 @@ class _HumanChatState extends State<HumanChatPage> {
                   trailing: Tap(scale: .85, onTap: () => set(() => st.life.remove(e)), child: Padding(padding: const EdgeInsets.all(8), child: TgIcon(Ic.trash, color: p.danger, size: 22))),
                 ),
               TgTextCell(title: l.humanChatScheduleAdd, icon: Ic.plus, divider: false, onTap: () async {
-                final r = await hAsk(c, l.humanChatScheduleWhat, l.humanChatScheduleExample);
+                final r = await showTgInput(c, title: l.humanChatScheduleWhat, hint: l.humanChatScheduleExample, initial: '');
                 if (r == null || r.trim().isEmpty) return;
                 set(() => st.life.add(LifeEntry(id: 'life_$now', title: r.trim(), start: now, end: now + 60 * 60000, by: 'user')));
               }),

@@ -2,37 +2,25 @@ import 'package:flutter/widgets.dart';
 
 import '../core/anim.dart';
 import '../core/overlays.dart';
+import '../core/text_utils.dart';
 import '../core/theme.dart';
 import '../core/ui_kit.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
-import 'dialogs_page.dart';
+import 'nav.dart';
 
 /// The strip labels, in the order [SearchPageState._filter] indexes them.
 List<String> searchFilters(AppLocalizations l) => [l.searchFilterAll, l.tabChats, l.dataMessages, l.profileTabMedia, l.profileTabLinks, l.profileTabFiles];
 
 // text with every hit painted
 Widget hlText(String text, String q, TextStyle style, Color bg, {int maxLines = 1}) {
-  final t = q.trim().toLowerCase();
-  if (t.isEmpty) return Text(text, maxLines: maxLines, overflow: TextOverflow.ellipsis, style: style);
-  final low = text.toLowerCase();
-  final spans = <TextSpan>[];
-  var at = 0;
+  final needle = q.trim().toLowerCase();
+  if (needle.isEmpty) return Text(text, maxLines: maxLines, overflow: TextOverflow.ellipsis, style: style);
   // keep the first hit in view for long previews
-  var start = 0;
-  final first = low.indexOf(t);
-  if (first > 24) start = first - 24;
-  final body = start > 0 ? '…${text.substring(start)}' : text;
-  final lowBody = body.toLowerCase();
-  while (true) {
-    final i = lowBody.indexOf(t, at);
-    if (i < 0) break;
-    if (i > at) spans.add(TextSpan(text: body.substring(at, i)));
-    spans.add(TextSpan(text: body.substring(i, i + t.length), style: TextStyle(color: style.color, fontWeight: FontWeight.w600, backgroundColor: bg)));
-    at = i + t.length;
-  }
-  if (at < body.length) spans.add(TextSpan(text: body.substring(at)));
+  final first = text.toLowerCase().indexOf(needle);
+  final body = first > 24 ? '…${text.substring(first - 24)}' : text;
+  final spans = hlSpans(body, needle, style, style.color ?? bg, bg: bg, matchWeight: FontWeight.w600);
   return Text.rich(TextSpan(style: style, children: spans), maxLines: maxLines, overflow: TextOverflow.ellipsis);
 }
 

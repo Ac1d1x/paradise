@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import 'app_dirs.dart';
@@ -100,18 +100,19 @@ class AndroidProotRuntime implements WorkspaceStdioRuntime {
       };
 
   @override
-  Stream<CommandEvent> run(CommandRequest request) => execStream(request).events;
+  Stream<CommandEvent> run(CommandRequest request) async* {
+    final streams = await execStream(request);
+    yield* streams.events;
+  }
 
   /// Starts the command and returns both of its streams.
   ///
   /// Split out of [run] because the terminal needs the output stream and the
   /// tool layer only wants the exit, and neither should have to filter out the
   /// other's half.
-  ({Stream<CommandEvent> events, Stream<CommandOutput> output}) execStream(CommandRequest r) {
-    // the same reason as openPty: a missing zone root fails the bind before
-    // the command runs, and the tool layer only sees an empty output stream
-    unawaited(ensureZoneDirs());
-    return channel.exec(r);
+  Future<({Stream<CommandEvent> events, Stream<CommandOutput> output})> execStream(CommandRequest request) async {
+    await _ensureZoneDirs(request.mounts);
+    return channel.exec(request);
   }
 
   @override
@@ -135,16 +136,17 @@ class AndroidProotRuntime implements WorkspaceStdioRuntime {
     // isolate across a hot restart, and a counter would collide on the second
     // run of the app in development
     final id = sessionId.isEmpty ? 'pty-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}' : sessionId;
-    await ensureZoneDirs();
     final workspaceMount = mounts.where((m) => m.guest == WorkspacePaths.guestWorkspace && m.host != null && m.host!.isNotEmpty).firstOrNull;
     final userMounts = [for (final mount in mounts) if (mount != workspaceMount) mount];
+    final binds = [...zoneMounts(workspaceHost: workspaceMount?.host), ...extraMounts, ...userMounts];
+    await _ensureZoneDirs(binds);
     final session = ChannelPtySession(channel: channel, sessionId: id);
     try {
       await channel.ptyOpen(
         sessionId: id,
         rootfsDir: rootfsDir,
         tmpDir: tmpDir,
-        mounts: [...zoneMounts(workspaceHost: workspaceMount?.host), ...extraMounts, ...userMounts],
+        mounts: binds,
         cwd: cwd,
         env: env,
         cols: cols,
@@ -153,7 +155,7 @@ class AndroidProotRuntime implements WorkspaceStdioRuntime {
         shell: shell ?? this.shell,
       );
     } catch (_) {
-      await session.close();
+      await session.close().onError((_, __) {});
       rethrow;
     }
     return session;
@@ -171,24 +173,34 @@ class AndroidProotRuntime implements WorkspaceStdioRuntime {
   /// flag. A read-only preference is enforced by the file tools and by the write
   /// guards, and a shell program is not isolated from anything it can already
   /// see.
-  List<Mount> zoneMounts({String? workspaceHost}) => [
+  List<Mount> zoneMounts({String? workspaceHost, String? chatHost, String? skillsHost, String? tmpHost}) => [
         Mount(host: workspaceHost ?? rootfsDir, guest: WorkspacePaths.guestWorkspace),
-        Mount(host: p.join(envDir, 'sessions'), guest: WorkspacePaths.guestChat),
-        Mount(host: p.join(envDir, 'skills'), guest: WorkspacePaths.guestSkills),
-        Mount(host: tmpDir, guest: WorkspacePaths.guestTmp),
+        Mount(host: chatHost ?? p.join(envDir, 'sessions'), guest: WorkspacePaths.guestChat),
+        Mount(host: skillsHost ?? p.join(envDir, 'skills'), guest: WorkspacePaths.guestSkills),
+        Mount(host: tmpHost ?? tmpDir, guest: WorkspacePaths.guestTmp),
       ];
 
   /// Creates the zone roots the binds above name. proot aborts on a bind whose
   /// host side is absent, so this runs before every exec and pty rather than
   /// only at startup: a failed install cleanup can remove them mid session.
-  Future<void> ensureZoneDirs() async {
-    for (final d in [p.join(envDir, 'sessions'), p.join(envDir, 'skills'), tmpDir]) {
-      final dir = Directory(d);
-      try {
-        if (!await dir.exists()) await dir.create(recursive: true);
-      } catch (_) {
-        // a bind that cannot be made is reported by proot itself
+  Future<void> _ensureZoneDirs(List<Mount> mounts) async {
+    const zones = {
+      WorkspacePaths.guestWorkspace,
+      WorkspacePaths.guestChat,
+      WorkspacePaths.guestSkills,
+      WorkspacePaths.guestTmp,
+    };
+    final hosts = {
+      for (final mount in mounts)
+        if (zones.contains(mount.guest) && mount.host != null && mount.host!.isNotEmpty) mount.host!,
+    };
+    for (final host in hosts) {
+      final dir = Directory(host);
+      if (await dir.exists()) continue;
+      if (p.equals(host, rootfsDir)) {
+        throw FileSystemException('the Linux environment is not installed', host);
       }
+      await dir.create(recursive: true);
     }
   }
 }
@@ -212,7 +224,6 @@ class ChannelPtySession implements PtySession {
           }
         case 'ptyExit':
           final code = (event['exitCode'] as num?)?.toInt() ?? int.tryParse('${event['exitCode']}') ?? -1;
-          debugPrint('WorkspacePty: dart exit $sessionId code=$code received=$_received');
           if (!_exit.isCompleted) _exit.complete(code);
           unawaited(_detach());
       }
@@ -238,13 +249,6 @@ class ChannelPtySession implements PtySession {
 
   void _add(Uint8List bytes) {
     if (_output.isClosed) return;
-    if (_received < 4096) {
-      _received += bytes.length;
-      debugPrint(
-        'WorkspacePty: dart recv $sessionId +${bytes.length} total=$_received listener=${_output.hasListener} ' +
-            '${_preview(bytes)}',
-      );
-    }
     if (_output.hasListener) {
       _output.add(bytes);
       return;
@@ -256,13 +260,6 @@ class ChannelPtySession implements PtySession {
       _pending[_pending.length - 1] = bytes;
     }
   }
-
-  static String _preview(Uint8List bytes) {
-    final n = bytes.length > 120 ? 120 : bytes.length;
-    return String.fromCharCodes(bytes.sublist(0, n)).replaceAll('\n', '\\n').replaceAll('\r', '\\r');
-  }
-
-  int _received = 0;
 
   void _flushPending() {
     if (_pending.isEmpty || _output.isClosed) return;
@@ -297,21 +294,22 @@ class ChannelPtySession implements PtySession {
 
   @override
   Future<void> close() async {
-    if (!_exit.isCompleted) {
-      try {
-        await channel.ptyClose(sessionId);
-      } finally {
-        if (!_exit.isCompleted) _exit.complete(-1);
-      }
+    try {
+      if (!_exit.isCompleted) await channel.ptyClose(sessionId);
+    } finally {
+      if (!_exit.isCompleted) _exit.complete(-1);
+      await _detach();
     }
-    await _detach();
   }
 
   Future<void> _detach() async {
     if (_detached) return;
     _detached = true;
-    await _sub.cancel();
-    if (!_output.isClosed) await _output.close();
+    try {
+      await _sub.cancel();
+    } finally {
+      unawaited(_output.close());
+    }
   }
 }
 

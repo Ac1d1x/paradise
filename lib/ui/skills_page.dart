@@ -10,7 +10,7 @@ import '../core/ui_kit.dart';
 import '../data/skills/skill.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
-import 'human_pages.dart' show hAsk, hOpen;
+import 'human_widgets.dart' show hOpen;
 import 'tg_cells.dart';
 
 /// Installed skills: what the assistant may read through the `read_skill`
@@ -101,7 +101,7 @@ class SkillsPage extends StatelessWidget {
   Future<void> _importPaste(BuildContext context) async {
     final st = Store.read(context);
     final l = context.l;
-    final text = await hAsk(context, l.skillPasteTitle, l.skillPasteHint, lines: 8);
+    final text = await showTgInput(context, title: l.skillPasteTitle, hint: l.skillPasteHint, initial: '', maxLines: 8);
     if (text == null || text.trim().isEmpty || !context.mounted) return;
     try {
       final skill = await st.skills.importFromText(text);
@@ -130,7 +130,7 @@ class SkillsPage extends StatelessWidget {
   Future<void> _importUrl(BuildContext context) async {
     final st = Store.read(context);
     final l = context.l;
-    final url = await hAsk(context, l.skillUrlTitle, l.skillUrlHint);
+    final url = await showTgInput(context, title: l.skillUrlTitle, hint: l.skillUrlHint, initial: '');
     if (url == null || url.trim().isEmpty || !context.mounted) return;
     showBulletin(context, l.skillImporting);
     try {

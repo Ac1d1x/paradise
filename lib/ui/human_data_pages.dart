@@ -1,10 +1,7 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:image_picker/image_picker.dart' as ip;
-import 'package:path_provider/path_provider.dart';
 
 import '../core/anim.dart';
 import '../core/overlays.dart';
@@ -17,145 +14,16 @@ import '../data/human/memory.dart';
 import '../data/human/sticker_lib.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
-import 'human_pages.dart';
+import 'human_widgets.dart';
 import 'media_bubbles.dart' show walletFill, walletInk;
 import 'shop_page.dart';
-import 'tool_descriptions.dart';
+import 'sticker_widgets.dart';
 import 'tg_cells.dart';
+import 'tool_descriptions.dart';
 
-/// Navigator of the whole app, used to raise the tool permission dialog from
-/// the engine, which has no widget context of its own.
-final GlobalKey<NavigatorState> appNav = GlobalKey<NavigatorState>();
-
-/// Called by the engine when a tool is set to "ask".
-Future<bool> askToolPermission(String tool, Map<String, dynamic> args) async {
-  final ctx = appNav.currentState?.overlay?.context;
-  if (ctx == null) return false;
-  final l = ctx.l;
-  final text = const JsonEncoder.withIndent('  ').convert(args);
-  final r = await showTgDialog<bool>(
-    ctx,
-    title: l.toolPermTitle,
-    message:
-        '$tool\n${text.length > 600 ? '${text.substring(0, 600)}…' : text}',
-    actions: [
-      DialogAction(l.toolPermDeny, false, danger: true),
-      DialogAction(l.toolPermAllow, true)
-    ],
-  );
-  return r == true;
-}
+export 'human_widgets.dart' show kBuiltinTools, kWorkspaceTools;
 
 // ---------------------------------------------------------------- stickers
-
-/// One sticker drawn at any size, shared by the settings page and the panel.
-/// A library thumb wins over the full file so a grid of a hundred stickers
-/// never decodes a hundred full size originals.
-Widget stickerView(UserSticker s, double size) {
-  if (s.kind == StickerKind.emoji) {
-    return SizedBox(
-        width: size,
-        height: size,
-        child: Center(
-            child: Text(s.value,
-                style: TextStyle(
-                    fontSize: size * .62,
-                    height: 1.1,
-                    decoration: TextDecoration.none))));
-  }
-  final cache = (size * 2).round();
-  final local = s.thumb.isNotEmpty && File(s.thumb).existsSync() ? s.thumb : s.value;
-  // contain, never cover: a sticker is a png with transparent margins, and
-  // cropping it to fill the cell cuts the drawing the user picked
-  final img = s.isRemote
-      ? Image.network(s.value,
-          width: size,
-          height: size,
-          fit: BoxFit.contain,
-          gaplessPlayback: true,
-          cacheWidth: cache,
-          errorBuilder: (_, __, ___) => SizedBox(width: size, height: size))
-      : (File(local).existsSync()
-          ? Image.file(File(local),
-              width: size,
-              height: size,
-              fit: BoxFit.contain,
-              gaplessPlayback: true,
-              cacheWidth: cache)
-          : SizedBox(width: size, height: size));
-  return ClipRRect(borderRadius: BorderRadius.circular(8), child: img);
-}
-
-Future<String?> _copyIn(String dir, String path) async {
-  try {
-    final base = await getApplicationDocumentsDirectory();
-    final d = Directory('${base.path}/$dir');
-    if (!d.existsSync()) d.createSync(recursive: true);
-    final f = File(
-        '${d.path}/${DateTime.now().millisecondsSinceEpoch}_${path.split('/').last}');
-    await File(path).copy(f.path);
-    return f.path;
-  } catch (_) {
-    return path;
-  }
-}
-
-/// Still preview of a freshly imported sticker. Empty string when the codec
-/// cannot read the file, the sticker then simply renders from its full copy.
-Future<String> _thumbIn(String copiedPath) async {
-  try {
-    final base = await getApplicationDocumentsDirectory();
-    final d = Directory('${base.path}/stickers_thumbs');
-    if (!d.existsSync()) d.createSync(recursive: true);
-    final f = File(
-        '${d.path}/${DateTime.now().millisecondsSinceEpoch}_thumb.png');
-    return await makeStickerThumb(copiedPath, f.path) ?? '';
-  } catch (_) {
-    return '';
-  }
-}
-
-/// Add flow shared with the sticker tab and this page: a picked file or an url
-/// becomes a sticker, and a file or link that ends in .gif lands as a GIF.
-Future<void> addStickerFlow(BuildContext c) async {
-  final l = c.l;
-  final h = Store.read(c).human!;
-  // Only the two file sources. A plain emoji is one tap away in the panel, and
-  // the three long labels used to wrap in a 320pt dialog and stretch it tall.
-  final how = await showTgDialog<String>(c, title: l.stickerAddTitle, actions: [
-    DialogAction(l.actionCancel, null),
-    DialogAction(l.stickerAddGallery, 'gallery'),
-    DialogAction(l.stickerAddUrl, 'url'),
-  ]);
-  if (how == null || !c.mounted) return;
-  late String value;
-  var kind = StickerKind.image;
-  var thumb = '';
-  if (how == 'gallery') {
-    final x = await ip.ImagePicker().pickImage(source: ip.ImageSource.gallery);
-    if (x == null) return;
-    value = await _copyIn('stickers', x.path) ?? '';
-    kind = x.path.toLowerCase().endsWith('.gif')
-        ? StickerKind.gif
-        : StickerKind.image;
-    if (value.isNotEmpty) thumb = await _thumbIn(value);
-  } else {
-    value = (await hAsk(c, l.stickerLink, 'https://…'))?.trim() ?? '';
-    kind = value.toLowerCase().contains('.gif')
-        ? StickerKind.gif
-        : StickerKind.image;
-  }
-  if (value.isEmpty || !c.mounted) return;
-  final emotion =
-      await hAsk(c, l.stickerEmotionOptional, l.stickerEmotionExample);
-  h.stickers.add(
-      kind: kind,
-      value: value,
-      emotion: (emotion ?? '').trim(),
-      tags: [if ((emotion ?? '').trim().isNotEmpty) emotion!.trim()],
-      thumb: thumb);
-  h.changed();
-}
 
 Future<void> editStickerFlow(BuildContext c, UserSticker s) async {
   final l = c.l;
@@ -220,6 +88,12 @@ class _StickerSettingsState extends State<StickerSettingsPage> {
   final Set<String> _sel = {};
 
   @override
+  void initState() {
+    super.initState();
+    _q.addListener(() => setState(() {}));
+  }
+
+  @override
   void dispose() {
     _q.dispose();
     super.dispose();
@@ -280,8 +154,10 @@ class _StickerSettingsState extends State<StickerSettingsPage> {
     } else if (what == 'unfav') {
       lib.setFavorite(ids, false);
     } else if (what == 'move') {
-      final name = await hAsk(context, l.stickerFieldCategory,
-          l.stickerBatchNow(all.first.category));
+      final name = await showTgInput(context,
+          title: l.stickerFieldCategory,
+          initial: '',
+          hint: l.stickerBatchNow(all.first.category));
       if (name == null) return;
       lib.moveTo(ids, name);
     }
@@ -599,8 +475,8 @@ class MemoryPage extends StatelessWidget {
           scale: .88,
           onTap: () async {
             final h = Store.read(context).human!;
-            final text =
-                await hAsk(context, l.memoryNew, l.memoryNewWhat, lines: 3);
+            final text = await showTgInput(context,
+                title: l.memoryNew, initial: '', hint: l.memoryNewWhat, maxLines: 3);
             if (text == null || text.trim().isEmpty || !context.mounted) return;
             final t = await showTgDialog<String>(context,
                 title: l.memoryNewType,
@@ -660,47 +536,6 @@ class MemoryPage extends StatelessWidget {
 }
 
 // ------------------------------------------------------------------- tools
-
-/// The tools this build offers, in the order the page shows them.
-///
-/// The six file tools come last and only when the feature is on: they are a
-/// different kind of thing from the rest, which are all things it can do inside
-/// a conversation. Descriptions live in tool_descriptions.dart, and a test there
-/// fails if a name here has none.
-const kBuiltinTools = [
-  'get_time',
-  'schedule_message',
-  'cancel_scheduled',
-  'modify_scheduled',
-  'list_scheduled',
-  'set_status',
-  'adjust_feeling',
-  'write_memory',
-  'read_memory',
-  'complete_todo', //
-  'set_life_schedule', 'pin_message', 'edit_message', 'quote_message',
-  'update_world_entry', 'adjust_rating', 'send_sticker', 'save_sticker', //
-  'recall_message', 'send_typo', 'send_image', 'send_file', 'send_svg',
-  'send_html', 'send_latex', 'send_cetz',
-  'send_transfer', //
-  'ask',
-  'read_file', 'write_file', 'edit_file', 'list_dir', 'glob', 'grep', 'shell',
-  'view_image', 'read_skill',
-];
-
-/// The ones that only exist once a chat is bound to a workspace. shell and
-/// view_image also need an installed Linux environment, which is a separate
-/// condition and is handled where the runtime is.
-const kWorkspaceTools = {
-  'read_file',
-  'write_file',
-  'edit_file',
-  'list_dir',
-  'glob',
-  'grep',
-  'shell',
-  'view_image'
-};
 
 class ToolsPage extends StatefulWidget {
   const ToolsPage({super.key});
@@ -854,8 +689,7 @@ class _ToolsState extends State<ToolsPage> {
               header: l.toolBuiltinHeader,
               footer: on ? null : l.toolBuiltinFooter,
               children: [
-                for (final t in kBuiltinTools
-                    .where((e) => on || !kWorkspaceTools.contains(e)))
+                for (final t in visibleBuiltinTools(c))
                   permCell(t, toolDescription(l, t), external: false),
               ]),
         ];

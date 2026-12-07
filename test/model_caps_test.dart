@@ -74,6 +74,20 @@ void main() {
     expect(guessFromModelId('deepseek-chat').vision ?? false, isFalse);
   });
 
+  test('vision guessing follows the normalized version separators', () {
+    for (final id in ['GPT_4.1-mini', 'llama-3.8', 'qwen2.5-vl-72b', 'ernie-4.5-turbo']) {
+      expect(guessFromModelId(id).vision, isTrue, reason: id);
+    }
+    expect(guessFromModelId('gpt-4-128k').vision, isFalse);
+  });
+
+  test('reasoning thresholds compare major and minor without the patch or date', () {
+    expect(guessFromModelId('claude-3.7.1-sonnet-20250514').reasoning, isTrue);
+    expect(guessFromModelId('claude-3.5.9-sonnet').reasoning, isFalse);
+    expect(guessFromModelId('gemini-2.10.1-pro').reasoning, isTrue);
+    expect(guessFromModelId('gemini-2.0.9-flash-2025-01-01').reasoning, isFalse);
+  });
+
   test('deepseek v4.1 and qwen vl/omni ids guess video', () {
     expect(guessFromModelId('deepseek-v4.1-flash').video, isTrue);
     expect(guessFromModelId('deepseek-v4p1-flash').video, isTrue);

@@ -738,7 +738,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'These are the packages this app ships, each under its own licence. The full text sits in its repository.';
 
   @override
-  String get aboutDepArchive => 'Zipping a workspace for export';
+  String get aboutDepArchive => 'Zipping workspaces and backups';
 
   @override
   String get aboutDepAsync => 'Combining workspace event streams';
@@ -748,13 +748,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aboutDepCrypto =>
-      'Hashing in the workspace; nothing is hashed on device yet';
+      'Verifying downloads and backup attachments, and signing S3 requests';
 
   @override
   String get aboutDepFilePicker => 'Picking documents and audio files';
-
-  @override
-  String get aboutDepFlutterHighlight => 'Colouring the code preview';
 
   @override
   String get aboutDepFlutterLocalNotifications => 'Local notifications';
@@ -766,6 +763,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutDepFlutterSvg => 'Provider logos and vector icons';
 
   @override
+  String get aboutDepFlutterTts =>
+      'Speaking chat messages with the system voice';
+
+  @override
   String get aboutDepGlob => 'The workspace find tool';
 
   @override
@@ -775,26 +776,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutDepHttp => 'OpenAI compatible endpoints';
 
   @override
-  String get aboutDepImagePicker => 'Camera and gallery photos';
+  String get aboutDepImagePicker =>
+      'Taking photos and choosing media attachments';
+
+  @override
+  String get aboutDepImagePickerAndroid =>
+      'Choosing attachments with Android\'s system Photo Picker';
 
   @override
   String get aboutDepIntl => 'Date and number formatting';
+
+  @override
+  String get aboutDepJustAudio => 'Playing speech from a remote voice provider';
 
   @override
   String get aboutDepPath => 'Path arithmetic in the workspace sandbox';
 
   @override
   String get aboutDepPathProvider => 'App directory for stickers and exports';
-
-  @override
-  String get aboutDepPermissionHandler =>
-      'Asking for photos, contacts, location and notifications in one place';
-
-  @override
-  String get aboutDepPhotoManager => 'Album access for attachments';
-
-  @override
-  String get aboutDepRatex => 'The native LaTeX math card';
 
   @override
   String get aboutDepSharedPreferences => 'Settings and chat storage';
@@ -810,17 +809,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutDepTimezone => 'Timezone data for scheduled messages';
 
   @override
-  String get aboutDepTypstFlutter =>
-      'The embedded Typst compiler behind the CeTZ drawing card';
-
-  @override
   String get aboutDepUrlLauncher => 'Opening the links on this page';
 
   @override
   String get aboutDepVideoPlayer => 'Video playback in chat bubbles';
 
   @override
-  String get aboutDepWebview => 'Rendering html in a file preview';
+  String get aboutDepWebview =>
+      'Rendering offline HTML chat cards and file previews';
+
+  @override
+  String get aboutDepWebviewAndroid =>
+      'Keeping Android WebView previews offline';
 
   @override
   String get aboutDepWorkmanager =>
@@ -2565,31 +2565,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get attachUploadFiles => 'Upload files';
 
   @override
-  String get attachUploadFilesSub => 'Documents, archives and anything else';
-
-  @override
-  String get attachPhotoPermission => 'Allow access to your photos';
-
-  @override
   String get attachOpenSettings => 'Open Settings';
 
   @override
   String get attachTabGallery => 'Gallery';
-
-  @override
-  String get attachFilterAll => 'All';
-
-  @override
-  String get attachFilterImages => 'Photos';
-
-  @override
-  String get attachFilterVideos => 'Videos';
-
-  @override
-  String get attachFilterAllAlbums => 'All albums';
-
-  @override
-  String get attachAlbumFallback => 'Album';
 
   @override
   String get attachNoVision =>
@@ -2855,10 +2834,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String wsDeleteConfirm(String name) {
     return 'Delete \"$name\"?';
   }
-
-  @override
-  String get wsDeleteFilesFooter =>
-      'Off leaves the files on this device. A folder you picked yourself is never deleted either way.';
 
   @override
   String get wsNeverUsed => 'never used';
@@ -3387,10 +3362,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toolDescSendLatex => 'Render LaTeX math straight into the chat';
 
   @override
-  String get toolDescSendCetz =>
-      'Draw a diagram with CeTZ straight into the chat';
-
-  @override
   String get onboardSkip => 'Skip';
 
   @override
@@ -3410,7 +3381,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardPermBody =>
-      'Everything below is optional. Denying any of them never blocks chatting, and you can change them any time in system settings.';
+      'Notifications are optional. You can change this anytime in system settings.';
 
   @override
   String get onboardPermAllow => 'Allow';
@@ -3419,20 +3390,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onboardPermGranted => 'Granted';
 
   @override
-  String get onboardPermDenied => 'Denied. Enable it in system settings.';
-
-  @override
   String get onboardPermNotifName => 'Notifications';
 
   @override
   String get onboardPermNotifWhy =>
       'Proactive messages and scheduled replies need notifications to reach you in time.';
-
-  @override
-  String get onboardPermPhotosName => 'Media access';
-
-  @override
-  String get onboardPermPhotosWhy => 'Sending pictures and saving stickers.';
 
   @override
   String get onboardPrivacyIntro =>

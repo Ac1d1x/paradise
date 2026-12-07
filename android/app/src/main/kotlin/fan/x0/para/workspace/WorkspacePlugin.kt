@@ -7,7 +7,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.os.StatFs
-import android.util.Log
 import android.view.WindowManager
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
@@ -106,15 +105,8 @@ class WorkspacePlugin(private val context: Context) {
                         // to deliver it is still busy being the caller.
                         val args = asMap(call.arguments)
                         runOn(ptyExecutor, result, "workspace") {
-                            Log.i("WorkspacePty", "ptyOpen on worker busy=$environmentBusy")
-                            val pid = try {
-                                ptyOpen(args)
-                            } catch (error: Throwable) {
-                                Log.e("WorkspacePty", "ptyOpen failed", error)
-                                throw error
-                            }
-                            Log.i("WorkspacePty", "ptyOpen returning pid=$pid")
-                            mapOf("pid" to pid)
+                            require(!environmentBusy) { "environment is being replaced" }
+                            mapOf("pid" to ptyOpen(args))
                         }
                     }
                     "ptyWrite" -> {
@@ -232,6 +224,10 @@ class WorkspacePlugin(private val context: Context) {
         if (ptyExecutor.isShutdown) {
             ptySessions.close(sessionId)
             error("workspace is disposed")
+        }
+        if (environmentBusy) {
+            ptySessions.close(sessionId)
+            error("environment is being replaced")
         }
         return pid
     }

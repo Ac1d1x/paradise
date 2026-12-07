@@ -1422,7 +1422,7 @@ abstract class AppLocalizations {
   /// What this app uses archive for
   ///
   /// In en, this message translates to:
-  /// **'Zipping a workspace for export'**
+  /// **'Zipping workspaces and backups'**
   String get aboutDepArchive;
 
   /// No description provided for @aboutDepAsync.
@@ -1440,7 +1440,7 @@ abstract class AppLocalizations {
   /// What this app uses crypto for
   ///
   /// In en, this message translates to:
-  /// **'Hashing in the workspace; nothing is hashed on device yet'**
+  /// **'Verifying downloads and backup attachments, and signing S3 requests'**
   String get aboutDepCrypto;
 
   /// What this app uses file_picker for
@@ -1448,12 +1448,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Picking documents and audio files'**
   String get aboutDepFilePicker;
-
-  /// What this app uses flutter_highlight for
-  ///
-  /// In en, this message translates to:
-  /// **'Colouring the code preview'**
-  String get aboutDepFlutterHighlight;
 
   /// What this app uses flutter_local_notifications for
   ///
@@ -1472,6 +1466,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Provider logos and vector icons'**
   String get aboutDepFlutterSvg;
+
+  /// What this app uses flutter_tts for
+  ///
+  /// In en, this message translates to:
+  /// **'Speaking chat messages with the system voice'**
+  String get aboutDepFlutterTts;
 
   /// What this app uses glob for
   ///
@@ -1494,14 +1494,26 @@ abstract class AppLocalizations {
   /// What this app uses image_picker for
   ///
   /// In en, this message translates to:
-  /// **'Camera and gallery photos'**
+  /// **'Taking photos and choosing media attachments'**
   String get aboutDepImagePicker;
+
+  /// What this app uses image_picker_android for
+  ///
+  /// In en, this message translates to:
+  /// **'Choosing attachments with Android\'s system Photo Picker'**
+  String get aboutDepImagePickerAndroid;
 
   /// What this app uses intl for
   ///
   /// In en, this message translates to:
   /// **'Date and number formatting'**
   String get aboutDepIntl;
+
+  /// What this app uses just_audio for
+  ///
+  /// In en, this message translates to:
+  /// **'Playing speech from a remote voice provider'**
+  String get aboutDepJustAudio;
 
   /// What this app uses path for
   ///
@@ -1514,24 +1526,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'App directory for stickers and exports'**
   String get aboutDepPathProvider;
-
-  /// What this app uses permission_handler for
-  ///
-  /// In en, this message translates to:
-  /// **'Asking for photos, contacts, location and notifications in one place'**
-  String get aboutDepPermissionHandler;
-
-  /// What this app uses photo_manager for
-  ///
-  /// In en, this message translates to:
-  /// **'Album access for attachments'**
-  String get aboutDepPhotoManager;
-
-  /// What this app uses ratex_flutter for
-  ///
-  /// In en, this message translates to:
-  /// **'The native LaTeX math card'**
-  String get aboutDepRatex;
 
   /// What this app uses shared_preferences for
   ///
@@ -1557,12 +1551,6 @@ abstract class AppLocalizations {
   /// **'Timezone data for scheduled messages'**
   String get aboutDepTimezone;
 
-  /// What this app uses typst_flutter for
-  ///
-  /// In en, this message translates to:
-  /// **'The embedded Typst compiler behind the CeTZ drawing card'**
-  String get aboutDepTypstFlutter;
-
   /// What this app uses url_launcher for
   ///
   /// In en, this message translates to:
@@ -1578,8 +1566,14 @@ abstract class AppLocalizations {
   /// What this app uses webview_flutter for
   ///
   /// In en, this message translates to:
-  /// **'Rendering html in a file preview'**
+  /// **'Rendering offline HTML chat cards and file previews'**
   String get aboutDepWebview;
+
+  /// What this app uses webview_flutter_android for
+  ///
+  /// In en, this message translates to:
+  /// **'Keeping Android WebView previews offline'**
+  String get aboutDepWebviewAndroid;
 
   /// What this app uses workmanager for
   ///
@@ -4683,18 +4677,6 @@ abstract class AppLocalizations {
   /// **'Upload files'**
   String get attachUploadFiles;
 
-  /// Row subtitle
-  ///
-  /// In en, this message translates to:
-  /// **'Documents, archives and anything else'**
-  String get attachUploadFilesSub;
-
-  /// Title of the permission sheet
-  ///
-  /// In en, this message translates to:
-  /// **'Allow access to your photos'**
-  String get attachPhotoPermission;
-
   /// Button that jumps to the system settings
   ///
   /// In en, this message translates to:
@@ -4706,36 +4688,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Gallery'**
   String get attachTabGallery;
-
-  /// Gallery filter chip showing photos and videos together
-  ///
-  /// In en, this message translates to:
-  /// **'All'**
-  String get attachFilterAll;
-
-  /// Gallery filter chip limiting the grid to photos
-  ///
-  /// In en, this message translates to:
-  /// **'Photos'**
-  String get attachFilterImages;
-
-  /// Gallery filter chip limiting the grid to videos
-  ///
-  /// In en, this message translates to:
-  /// **'Videos'**
-  String get attachFilterVideos;
-
-  /// Album chip that merges every album back together
-  ///
-  /// In en, this message translates to:
-  /// **'All albums'**
-  String get attachFilterAllAlbums;
-
-  /// Name shown for an unnamed album
-  ///
-  /// In en, this message translates to:
-  /// **'Album'**
-  String get attachAlbumFallback;
 
   /// Hint when the user tries to attach an image to a model without image input
   ///
@@ -5210,12 +5162,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete \"{name}\"?'**
   String wsDeleteConfirm(String name);
-
-  /// Footer under the delete files checkbox
-  ///
-  /// In en, this message translates to:
-  /// **'Off leaves the files on this device. A folder you picked yourself is never deleted either way.'**
-  String get wsDeleteFilesFooter;
 
   /// A workspace that has never been bound to a chat
   ///
@@ -6195,12 +6141,6 @@ abstract class AppLocalizations {
   /// **'Render LaTeX math straight into the chat'**
   String get toolDescSendLatex;
 
-  /// No description provided for @toolDescSendCetz.
-  ///
-  /// In en, this message translates to:
-  /// **'Draw a diagram with CeTZ straight into the chat'**
-  String get toolDescSendCetz;
-
   /// Onboarding top-right skip
   ///
   /// In en, this message translates to:
@@ -6240,7 +6180,7 @@ abstract class AppLocalizations {
   /// Permissions step body
   ///
   /// In en, this message translates to:
-  /// **'Everything below is optional. Denying any of them never blocks chatting, and you can change them any time in system settings.'**
+  /// **'Notifications are optional. You can change this anytime in system settings.'**
   String get onboardPermBody;
 
   /// Permissions step allow button
@@ -6255,12 +6195,6 @@ abstract class AppLocalizations {
   /// **'Granted'**
   String get onboardPermGranted;
 
-  /// Permissions step permanently denied state
-  ///
-  /// In en, this message translates to:
-  /// **'Denied. Enable it in system settings.'**
-  String get onboardPermDenied;
-
   /// Permission row name
   ///
   /// In en, this message translates to:
@@ -6272,18 +6206,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Proactive messages and scheduled replies need notifications to reach you in time.'**
   String get onboardPermNotifWhy;
-
-  /// Permission row name
-  ///
-  /// In en, this message translates to:
-  /// **'Media access'**
-  String get onboardPermPhotosName;
-
-  /// Permission row reason
-  ///
-  /// In en, this message translates to:
-  /// **'Sending pictures and saving stickers.'**
-  String get onboardPermPhotosWhy;
 
   /// Privacy step intro
   ///

@@ -506,7 +506,7 @@ class _AdvancedTab extends StatelessWidget {
               icon: Ic.chats,
               title: l.aiReplyStyle,
               value: s.replyMode == ReplyMode.full ? l.aiReplyStyleFull : l.aiReplyStyleCharacter,
-              onTap: () => _pickReplyMode(context),
+              onTap: () => pickReplyMode(context, cfg),
             ),
           ],
         ),
@@ -640,22 +640,6 @@ class _AdvancedTab extends StatelessWidget {
       rows.add(KeyValue(key, line.substring(i + 1).trim()));
     }
     cfg.update((s) => s.copyWith(globalHeaders: rows));
-  }
-
-  Future<void> _pickReplyMode(BuildContext context) async {
-    final cfg = AiScope.read(context);
-    final l = context.l;
-    final v = await showAiSelect<ReplyMode>(
-      context,
-      title: l.aiReplyStyle,
-      value: cfg.settings.replyMode,
-      options: [
-        (value: ReplyMode.full, label: l.aiReplyStyleFull, sub: l.aiReplyStyleFullSub),
-        (value: ReplyMode.character, label: l.aiReplyStyleCharacter, sub: l.aiReplyStyleCharacterSub),
-      ],
-    );
-    if (v == null) return;
-    cfg.update((s) => s.copyWith(replyMode: v));
   }
 
   Future<void> _pickTemperature(BuildContext context) async {

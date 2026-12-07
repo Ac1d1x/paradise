@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/widgets.dart';
 import 'package:image_picker/image_picker.dart' as ip;
 
@@ -51,16 +49,6 @@ String roleLabel(AppLocalizations l, PersonaRole role) => switch (role) {
       PersonaRole.assistant => l.roleAssistant,
       PersonaRole.system => l.roleSystem,
     };
-
-const _avatarPalette = <List<Color>>[
-  [Color(0xFFFF845E), Color(0xFFD45246)],
-  [Color(0xFFFEBB5B), Color(0xFFF68136)],
-  [Color(0xFFB694F9), Color(0xFF6C61DF)],
-  [Color(0xFF9AD164), Color(0xFF46BA43)],
-  [Color(0xFF5BCBE3), Color(0xFF359AD4)],
-  [Color(0xFF5CAFFA), Color(0xFF408ACF)],
-  [Color(0xFFFF8AAC), Color(0xFFD95574)],
-];
 
 /// My own persona cards, the user side of a SillyTavern persona.
 ///
@@ -370,7 +358,7 @@ class _PersonaCardsSectionState extends State<PersonaCardsSection> {
       header: l.profileLabelPersonaCard,
       children: [
         TgTextCell(
-          leading: AnimatedAvatar(
+          leading: Avatar(
               path: card.avatarPath,
               name: card.name,
               color: card.color,
@@ -406,13 +394,16 @@ class _PersonaCardsSectionState extends State<PersonaCardsSection> {
         Padding(
           padding: const EdgeInsets.fromLTRB(21, 18, 21, 16),
           child: Column(children: [
-            AnimatedAvatar(
-              path: card.avatarPath,
-              name: card.name,
-              color: card.color,
-              size: 64,
+            Tap(
+              scale: .95,
               onTap: () => _pickAvatar(card.id),
               onLongPress: card.avatarPath.isEmpty ? null : _clearPhoto,
+              child: Avatar(
+                path: card.avatarPath,
+                name: card.name,
+                color: card.color,
+                size: 64,
+              ),
             ),
             const SizedBox(height: 10),
             Tap(
@@ -622,66 +613,6 @@ class _PersonaCardsSectionState extends State<PersonaCardsSection> {
   }
 }
 
-/// avatar with the photo link under it, also used by the chat header
-class AnimatedAvatar extends StatelessWidget {
-  const AnimatedAvatar(
-      {super.key,
-      required this.path,
-      required this.name,
-      required this.color,
-      required this.size,
-      this.onTap,
-      this.onLongPress});
-  final String path;
-  final String name;
-  final int color;
-  final double size;
-  final VoidCallback? onTap;
-  final VoidCallback? onLongPress;
-
-  @override
-  Widget build(BuildContext context) {
-    final g = _avatarPalette[color % _avatarPalette.length];
-    final ch = name.trim().isEmpty
-        ? '?'
-        : String.fromCharCodes(name.trim().runes.take(1)).toUpperCase();
-    return Tap(
-      scale: .95,
-      onTap: onTap,
-      onLongPress: onLongPress,
-      child: Container(
-        width: size,
-        height: size,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: g)),
-        child: path.isEmpty
-            ? Center(
-                child: Text(ch,
-                    style: TextStyle(
-                        color: const Color(0xFFFFFFFF),
-                        fontSize: size * .4,
-                        fontWeight: FontWeight.w500,
-                        decoration: TextDecoration.none)))
-            : Image.file(File(path),
-                fit: BoxFit.cover,
-                cacheWidth: (size * 3).round(),
-                errorBuilder: (_, __, ___) => Center(
-                    child: Text(ch,
-                        style: TextStyle(
-                            color: const Color(0xFFFFFFFF),
-                            fontSize: size * .4,
-                            fontWeight: FontWeight.w500,
-                            decoration: TextDecoration.none)))),
-      ),
-    );
-  }
-}
-
 /// The sheet behind the "current card" row: every card as one flat row, the
 /// one in hand ticked, the default one crowned, and the create row Telegram
 /// puts at the bottom of a list like this.
@@ -763,7 +694,7 @@ class _CardPickerSheet extends StatelessWidget {
               top: 0,
               bottom: 0,
               child: Center(
-                  child: AnimatedAvatar(
+                  child: Avatar(
                       path: c.avatarPath,
                       name: c.name,
                       color: c.color,
@@ -845,22 +776,25 @@ class _CharLinkSheet extends StatelessWidget {
                         decoration: TextDecoration.none)),
               ),
               Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.only(bottom: 8),
-                  children: [
-                    for (var i = 0; i < names.length; i++)
-                      TgTextCell(
-                        title: names[i],
-                        trailing:
-                            store.lockedTo(names[i]).any((e) => e.id == cardId)
-                                ? TgIcon(Ic.check,
-                                    color: p.accent, size: 22, stroke: 2.2)
-                                : null,
-                        onTap: () => store.toggleCharLock(names[i], cardId),
-                        divider: i != names.length - 1,
-                      ),
-                  ],
+                child: ListenableBuilder(
+                  listenable: store,
+                  builder: (context, _) => ListView(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.only(bottom: 8),
+                    children: [
+                      for (var i = 0; i < names.length; i++)
+                        TgTextCell(
+                          title: names[i],
+                          trailing:
+                              store.lockedTo(names[i]).any((e) => e.id == cardId)
+                                  ? TgIcon(Ic.check,
+                                      color: p.accent, size: 22, stroke: 2.2)
+                                  : null,
+                          onTap: () => store.toggleCharLock(names[i], cardId),
+                          divider: i != names.length - 1,
+                        ),
+                    ],
+                  ),
                 ),
               ),
               TgActionRow(

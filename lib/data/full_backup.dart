@@ -3,10 +3,13 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart' show getDatabasesPath;
+
+import 'auto_backup.dart' show autoBackupLegacyJson;
 
 /// The full backup: the entire data directory as one zip.
 ///
@@ -39,9 +42,11 @@ class FullBackup {
   /// compounds every time.
   static bool isBackupArtifact(String rel) {
     final norm = rel.replaceAll('\\', '/');
-    if (norm == 'backup/paradise_autobackup.json') return true;
+    if (norm == 'backup/$autoBackupLegacyJson') return true;
     final base = p.basename(norm);
-    return base.startsWith('paradise_full') && base.endsWith('.zip');
+    return base.endsWith('.zip') &&
+        (base.startsWith('paradise_full') ||
+            base.startsWith('paradise_autobackup'));
   }
 
   /// The databases directory as a path. Lives here rather than at the call
@@ -70,84 +75,48 @@ class FullBackup {
     if (sp == null && prefs == null) sp = await SharedPreferences.getInstance();
     prefs ??= {for (final k in sp!.getKeys()) k: sp.get(k)};
     tmp ??= await getTemporaryDirectory();
+    await tmp.create(recursive: true);
 
-    final out = File(outPath ?? p.join(tmp.path, 'paradise_full-${DateTime.now().microsecondsSinceEpoch}.zip'));
+    final out = File(outPath ??
+        p.join(tmp.path,
+            'paradise_full-${DateTime.now().microsecondsSinceEpoch}.zip'));
     if (await out.exists()) await out.delete();
 
     final encoder = ZipFileEncoder();
     encoder.create(out.path);
-
-    // the prefs ride along as one json entry: dumping every key is
-    // deliberate, a curated list is how the API keys got left behind once
-    // already
-    final prefsFile = File(p.join(tmp.path, '_prefs-${DateTime.now().microsecondsSinceEpoch}.json'));
-    await prefsFile.writeAsBytes(utf8.encode(jsonEncode(prefs)), flush: true);
-    await encoder.addFile(prefsFile, prefsEntry);
-    await prefsFile.delete();
-
-    if (await docs.exists()) {
-      await for (final entity in docs.list(recursive: true, followLinks: false)) {
-        if (entity is! File) continue;
-        final rel = p.relative(entity.path, from: docs.path).replaceAll('\\', '/');
-        if (isBackupArtifact(rel)) continue;
-        await encoder.addFile(entity, '$docsPrefix$rel');
+    try {
+      encoder.addArchiveFile(
+          ArchiveFile.bytes(prefsEntry, utf8.encode(jsonEncode(prefs))));
+      if (await docs.exists()) {
+        await for (final entity
+            in docs.list(recursive: true, followLinks: false)) {
+          if (entity is! File) continue;
+          final rel =
+              p.relative(entity.path, from: docs.path).replaceAll('\\', '/');
+          if (isBackupArtifact(rel)) continue;
+          await encoder.addFile(entity, '$docsPrefix$rel');
+        }
       }
+      for (final name in dbNames) {
+        final file = File(p.join(dbDir.path, name));
+        if (await file.exists())
+          await encoder.addFile(file, '$dbPrefix$name', 0);
+      }
+    } finally {
+      await encoder.close();
     }
-
-    // the database is included with its WAL sidecars so the snapshot is the
-    // whole story, not whatever pages happened to be checkpointed. SQLite
-    // files barely compress, so they are stored raw.
-    for (final name in dbNames) {
-      final f = File(p.join(dbDir.path, name));
-      if (!await f.exists()) continue;
-      await encoder.addFile(f, '$dbPrefix$name', 0);
-    }
-
-    await encoder.close();
     return out;
   }
 
   /// Writes the zip back onto disk and returns how many files landed.
   /// [docs], [dbDir] and [sp] are test seams; production callers pass nothing.
-  static Future<int> restore(Uint8List zip, {Directory? docs, Directory? dbDir, SharedPreferences? sp}) async {
+  static Future<int> restore(Uint8List zip,
+      {Directory? docs, Directory? dbDir, SharedPreferences? sp}) async {
     docs ??= await getApplicationDocumentsDirectory();
     dbDir ??= Directory(await getDatabasesPath());
     sp ??= await SharedPreferences.getInstance();
-    final archive = ZipDecoder().decodeBytes(zip);
-    final files = <String, Uint8List>{};
-    Map<String, dynamic>? prefs;
-    for (final f in archive.files) {
-      if (!f.isFile) continue;
-      final name = f.name.replaceAll('\\', '/');
-      // zip slip guard: no absolute paths, no parent traversal, ever
-      if (name.startsWith('/') || name.split('/').contains('..')) continue;
-      final bytes = f.content;
-      if (name == prefsEntry) {
-        final decoded = jsonDecode(utf8.decode(bytes));
-        if (decoded is Map) prefs = decoded.cast<String, dynamic>();
-        continue;
-      }
-      files[name] = bytes;
-    }
-
-    var n = 0;
-    for (final e in files.entries) {
-      final isDb = e.key.startsWith(dbPrefix);
-      final rel = e.key.substring((isDb ? dbPrefix : docsPrefix).length);
-      final target = File(p.join(isDb ? dbDir.path : docs.path, rel));
-      if (isDb && rel == 'paradise.db') {
-        // replacing a database: drop all three of its files first, otherwise
-        // a stale -wal could replay old pages over the restored main file
-        for (final suffix in const ['', '-wal', '-shm']) {
-          try {
-            await File('${target.path}$suffix').delete();
-          } catch (_) {}
-        }
-      }
-      await target.parent.create(recursive: true);
-      await target.writeAsBytes(e.value, flush: true);
-      n++;
-    }
+    final (n, prefs) = await compute(_restoreFullBackupFiles,
+        (zip: zip, docs: docs.path, dbDir: dbDir.path));
 
     if (prefs != null) {
       // exact restore: keys the backup never heard of belong to a different
@@ -173,6 +142,106 @@ class FullBackup {
     }
     return n;
   }
+}
+
+Future<(int, Map<String, dynamic>?)> _restoreFullBackupFiles(
+  ({Uint8List zip, String docs, String dbDir}) job,
+) async {
+  final archive = ZipDecoder().decodeBytes(job.zip);
+  final documents = <String, ArchiveFile>{};
+  final db = <String, ArchiveFile>{};
+  Map<String, dynamic>? prefs;
+  for (final entry in archive.files) {
+    if (!entry.isFile || entry.isSymbolicLink) continue;
+    final name = entry.name.replaceAll('\\', '/');
+    if (name == FullBackup.prefsEntry) {
+      final decoded = jsonDecode(utf8.decode(_fullEntryBytes(entry)));
+      if (decoded is! Map<String, dynamic>)
+        throw const FormatException('Invalid preferences in the full backup.');
+      prefs = decoded;
+    } else if (name.startsWith(FullBackup.dbPrefix)) {
+      final rel = name.substring(FullBackup.dbPrefix.length);
+      if (FullBackup.dbNames.contains(rel)) db[rel] = entry;
+    } else if (name.startsWith(FullBackup.docsPrefix)) {
+      final rel = name.substring(FullBackup.docsPrefix.length);
+      if (_isSafeDocsPath(rel)) documents[rel] = entry;
+    }
+  }
+
+  final database = <String, Uint8List>{};
+  if (db.containsKey(FullBackup.dbNames.first)) {
+    for (final entry in db.entries) {
+      database[entry.key] = _fullEntryBytes(entry.value);
+    }
+  }
+
+  var count = 0;
+  for (final entry in documents.entries) {
+    if (await _containsSymlink(job.docs, entry.key)) continue;
+    final target = File(p.join(job.docs, entry.key));
+    await target.parent.create(recursive: true);
+    await target.writeAsBytes(_fullEntryBytes(entry.value), flush: true);
+    entry.value.closeSync();
+    count++;
+  }
+
+  if (database.isNotEmpty) {
+    await Directory(job.dbDir).create(recursive: true);
+    for (final name in FullBackup.dbNames) {
+      final type = await FileSystemEntity.type(p.join(job.dbDir, name),
+          followLinks: false);
+      if (type != FileSystemEntityType.notFound &&
+          type != FileSystemEntityType.file) {
+        throw const FileSystemException('Unsafe database restore path.');
+      }
+    }
+    for (final name in FullBackup.dbNames) {
+      final old = File(p.join(job.dbDir, name));
+      if (await old.exists()) await old.delete();
+    }
+    for (final entry in database.entries) {
+      await File(p.join(job.dbDir, entry.key))
+          .writeAsBytes(entry.value, flush: true);
+      count++;
+    }
+  }
+  return (count, prefs);
+}
+
+Uint8List _fullEntryBytes(ArchiveFile entry) {
+  final bytes = entry.content;
+  if (bytes.length != entry.size ||
+      (entry.crc32 != null && getCrc32(bytes) != entry.crc32)) {
+    throw FormatException('Damaged file ${entry.name} in the full backup.');
+  }
+  return bytes;
+}
+
+bool _isSafeDocsPath(String rel) {
+  if (rel.contains(':') || rel.contains('\u0000')) return false;
+  return rel.split('/').every((part) =>
+      part.isNotEmpty &&
+      part != '.' &&
+      part != '..' &&
+      (!Platform.isWindows ||
+          (!part.endsWith(' ') &&
+              !part.endsWith('.') &&
+              !_windowsReservedName.hasMatch(part))));
+}
+
+final _windowsReservedName = RegExp(
+    r'^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(?:\.|$)',
+    caseSensitive: false);
+
+Future<bool> _containsSymlink(String root, String rel) async {
+  var path = root;
+  for (final part in rel.split('/')) {
+    path = p.join(path, part);
+    final type = await FileSystemEntity.type(path, followLinks: false);
+    if (type == FileSystemEntityType.link) return true;
+    if (type == FileSystemEntityType.notFound) return false;
+  }
+  return false;
 }
 
 /// What a worker isolate needs to build a snapshot: plain paths and a prefs
@@ -201,7 +270,8 @@ class FullBackupJob {
 Future<File?> runFullBackupJob(FullBackupJob job) async {
   File? out;
   try {
-    out = File(p.join(job.tmpPath, 'paradise_full-${DateTime.now().microsecondsSinceEpoch}.zip'));
+    out = File(p.join(job.tmpPath,
+        'paradise_full-${DateTime.now().microsecondsSinceEpoch}.zip'));
     final f = await FullBackup.buildToFile(
       docs: Directory(job.docsPath),
       dbDir: Directory(job.dbDirPath),

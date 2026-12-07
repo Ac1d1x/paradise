@@ -721,7 +721,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutLicensesSub => '以下是本应用随包发布的库，各自遵循其许可证，全文见各自的仓库。';
 
   @override
-  String get aboutDepArchive => '压缩工作区导出包';
+  String get aboutDepArchive => '压缩工作区和备份文件';
 
   @override
   String get aboutDepAsync => '合并工作区事件流';
@@ -730,13 +730,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutDepCharacters => '字形簇，用于正确计算文本宽度';
 
   @override
-  String get aboutDepCrypto => '工作区已声明，设备上尚未用于哈希';
+  String get aboutDepCrypto => '校验下载和备份附件，并为 S3 请求签名';
 
   @override
   String get aboutDepFilePicker => '文件与音频选择';
-
-  @override
-  String get aboutDepFlutterHighlight => '代码预览配色';
 
   @override
   String get aboutDepFlutterLocalNotifications => '本地通知';
@@ -748,6 +745,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutDepFlutterSvg => '服务商图标与矢量图标';
 
   @override
+  String get aboutDepFlutterTts => '使用系统语音朗读聊天消息';
+
+  @override
   String get aboutDepGlob => '工作区查找工具';
 
   @override
@@ -757,25 +757,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutDepHttp => 'OpenAI 兼容接口请求';
 
   @override
-  String get aboutDepImagePicker => '相机与相册图片';
+  String get aboutDepImagePicker => '拍照和选择媒体附件';
+
+  @override
+  String get aboutDepImagePickerAndroid => '使用 Android 系统照片选择器添加附件';
 
   @override
   String get aboutDepIntl => '日期与数字格式化';
+
+  @override
+  String get aboutDepJustAudio => '播放远程语音服务生成的音频';
 
   @override
   String get aboutDepPath => '工作区沙箱中的路径运算';
 
   @override
   String get aboutDepPathProvider => '应用目录，用于表情与导出文件';
-
-  @override
-  String get aboutDepPermissionHandler => '照片、联系人、位置与通知权限的统一申请入口';
-
-  @override
-  String get aboutDepPhotoManager => '相册访问，用于附件';
-
-  @override
-  String get aboutDepRatex => '原生渲染 LaTeX 数学卡片';
 
   @override
   String get aboutDepSharedPreferences => '设置与聊天记录存储';
@@ -790,16 +787,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutDepTimezone => '日程消息的时区数据';
 
   @override
-  String get aboutDepTypstFlutter => 'CeTZ 绘图卡片背后的内嵌 Typst 编译器';
-
-  @override
   String get aboutDepUrlLauncher => '打开本页的链接';
 
   @override
   String get aboutDepVideoPlayer => '聊天气泡中的视频播放';
 
   @override
-  String get aboutDepWebview => '文件预览中的 html 渲染';
+  String get aboutDepWebview => '离线渲染聊天 HTML 卡片和文件预览';
+
+  @override
+  String get aboutDepWebviewAndroid => '禁止 Android WebView 预览访问网络';
 
   @override
   String get aboutDepWorkmanager => '应用被杀后的后台送达';
@@ -2491,31 +2488,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get attachUploadFiles => '上传文件';
 
   @override
-  String get attachUploadFilesSub => '文档、压缩包以及其他文件';
-
-  @override
-  String get attachPhotoPermission => '允许访问你的照片';
-
-  @override
   String get attachOpenSettings => '打开设置';
 
   @override
   String get attachTabGallery => '相册';
-
-  @override
-  String get attachFilterAll => '全部';
-
-  @override
-  String get attachFilterImages => '图片';
-
-  @override
-  String get attachFilterVideos => '视频';
-
-  @override
-  String get attachFilterAllAlbums => '全部相簿';
-
-  @override
-  String get attachAlbumFallback => '相簿';
 
   @override
   String get attachNoVision => '当前模型不支持图片输入，只能发送普通文字文件';
@@ -2769,9 +2745,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String wsDeleteConfirm(String name) {
     return '删除「$name」？';
   }
-
-  @override
-  String get wsDeleteFilesFooter => '关闭则保留设备上的文件。你自己挑选的文件夹无论如何都不会被删除。';
 
   @override
   String get wsNeverUsed => '尚未使用';
@@ -3273,9 +3246,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get toolDescSendLatex => '在聊天里直接渲染 LaTeX 数学公式';
 
   @override
-  String get toolDescSendCetz => '在聊天里直接用 CeTZ 画图';
-
-  @override
   String get onboardSkip => '跳过';
 
   @override
@@ -3294,7 +3264,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onboardPermTitle => '权限';
 
   @override
-  String get onboardPermBody => '以下权限全部可选。拒绝任何一项都不影响聊天，之后也可以随时在系统设置里更改。';
+  String get onboardPermBody => '通知权限可选，之后可以随时在系统设置中更改。';
 
   @override
   String get onboardPermAllow => '允许';
@@ -3303,19 +3273,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onboardPermGranted => '已允许';
 
   @override
-  String get onboardPermDenied => '已被拒绝。可以到系统设置里打开。';
-
-  @override
   String get onboardPermNotifName => '通知';
 
   @override
   String get onboardPermNotifWhy => '主动发信和定时回复要靠通知才能及时提醒你。';
-
-  @override
-  String get onboardPermPhotosName => '访问媒体';
-
-  @override
-  String get onboardPermPhotosWhy => '发送图片、保存表情包。';
 
   @override
   String get onboardPrivacyIntro => '开始前请读一遍。我们故意写得很短。';
@@ -5228,7 +5189,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get aboutLicensesSub => '以下是本應用隨附的函式庫，各自遵循其授權條款，全文見各自的儲存庫。';
 
   @override
-  String get aboutDepArchive => '壓縮工作區匯出包';
+  String get aboutDepArchive => '壓縮工作區和備份檔案';
 
   @override
   String get aboutDepAsync => '合併工作區事件流';
@@ -5237,13 +5198,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get aboutDepCharacters => '字形叢集，用於正確計算文字寬度';
 
   @override
-  String get aboutDepCrypto => '工作區已宣告，裝置上尚未用於雜湊';
+  String get aboutDepCrypto => '驗證下載和備份附件，並為 S3 請求簽章';
 
   @override
   String get aboutDepFilePicker => '檔案與音訊選擇';
-
-  @override
-  String get aboutDepFlutterHighlight => '程式碼預覽配色';
 
   @override
   String get aboutDepFlutterLocalNotifications => '本機通知';
@@ -5255,6 +5213,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get aboutDepFlutterSvg => '服務商圖示與向量圖示';
 
   @override
+  String get aboutDepFlutterTts => '使用系統語音朗讀聊天訊息';
+
+  @override
   String get aboutDepGlob => '工作區尋找工具';
 
   @override
@@ -5264,25 +5225,22 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get aboutDepHttp => 'OpenAI 相容介面請求';
 
   @override
-  String get aboutDepImagePicker => '相機與相簿圖片';
+  String get aboutDepImagePicker => '拍照和選取媒體附件';
+
+  @override
+  String get aboutDepImagePickerAndroid => '使用 Android 系統相片選擇器加入附件';
 
   @override
   String get aboutDepIntl => '日期與數字格式化';
+
+  @override
+  String get aboutDepJustAudio => '播放遠端語音服務產生的音訊';
 
   @override
   String get aboutDepPath => '工作區沙箱中的路徑運算';
 
   @override
   String get aboutDepPathProvider => '應用程式目錄，用於表情與匯出檔案';
-
-  @override
-  String get aboutDepPermissionHandler => '照片、聯絡人、位置與通知權限的統一申請入口';
-
-  @override
-  String get aboutDepPhotoManager => '相簿存取，用於附件';
-
-  @override
-  String get aboutDepRatex => '原生算繪 LaTeX 數學卡片';
 
   @override
   String get aboutDepSharedPreferences => '設定與對話紀錄儲存';
@@ -5297,16 +5255,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get aboutDepTimezone => '排程訊息的時區資料';
 
   @override
-  String get aboutDepTypstFlutter => 'CeTZ 繪圖卡片背後的內嵌 Typst 編譯器';
-
-  @override
   String get aboutDepUrlLauncher => '開啟本頁的連結';
 
   @override
   String get aboutDepVideoPlayer => '對話氣泡中的影片播放';
 
   @override
-  String get aboutDepWebview => '檔案預覽中的 html 算繪';
+  String get aboutDepWebview => '離線呈現聊天 HTML 卡片和檔案預覽';
+
+  @override
+  String get aboutDepWebviewAndroid => '防止 Android WebView 預覽連線至網路';
 
   @override
   String get aboutDepWorkmanager => '應用程式被關閉後的後台送達';
@@ -6998,31 +6956,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get attachUploadFiles => '上傳檔案';
 
   @override
-  String get attachUploadFilesSub => '文件、壓縮檔以及其他內容';
-
-  @override
-  String get attachPhotoPermission => '允許存取你的照片';
-
-  @override
   String get attachOpenSettings => '開啟設定';
 
   @override
   String get attachTabGallery => '相簿';
-
-  @override
-  String get attachFilterAll => '全部';
-
-  @override
-  String get attachFilterImages => '圖片';
-
-  @override
-  String get attachFilterVideos => '影片';
-
-  @override
-  String get attachFilterAllAlbums => '全部相簿';
-
-  @override
-  String get attachAlbumFallback => '相簿';
 
   @override
   String get attachNoVision => '目前模型不支援圖片輸入，只能傳送普通文字檔案';
@@ -7276,9 +7213,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String wsDeleteConfirm(String name) {
     return '刪除「$name」？';
   }
-
-  @override
-  String get wsDeleteFilesFooter => '關閉則保留裝置上的檔案。你自己挑選的資料夾無論如何都不會被刪除。';
 
   @override
   String get wsNeverUsed => '尚未使用';
@@ -7780,9 +7714,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get toolDescSendLatex => '在聊天裡直接渲染 LaTeX 數學公式';
 
   @override
-  String get toolDescSendCetz => '在聊天裡直接用 CeTZ 畫圖';
-
-  @override
   String get onboardSkip => '跳過';
 
   @override
@@ -7801,7 +7732,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get onboardPermTitle => '權限';
 
   @override
-  String get onboardPermBody => '以下權限全部可選。拒絕任何一項都不影響聊天，之後也可以隨時在系統設定裡更改。';
+  String get onboardPermBody => '通知權限可選，之後可以隨時在系統設定中更改。';
 
   @override
   String get onboardPermAllow => '允許';
@@ -7810,19 +7741,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get onboardPermGranted => '已允許';
 
   @override
-  String get onboardPermDenied => '已被拒絕。可以到系統設定裡開啟。';
-
-  @override
   String get onboardPermNotifName => '通知';
 
   @override
   String get onboardPermNotifWhy => '主動傳訊和排定回覆要靠通知才能即時提醒你。';
-
-  @override
-  String get onboardPermPhotosName => '訪問媒體';
-
-  @override
-  String get onboardPermPhotosWhy => '傳送圖片、儲存貼圖。';
 
   @override
   String get onboardPrivacyIntro => '開始前請讀一遍。我們故意寫得很短。';

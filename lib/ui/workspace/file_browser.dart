@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart' as fp;
 import 'package:flutter/material.dart' show CircularProgressIndicator;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 
@@ -231,22 +232,24 @@ class _FileBrowserState extends State<FileBrowser> {
   }
 
   Future<void> _exportZip() async {
-    // zipped in a temp directory first: streaming straight into the destination
-    // would leave a half written archive there if the walk failed
-    final scratch = await Directory.systemTemp.createTemp('ws_zip');
-    final name =
-        safeFileName(widget.title.isEmpty ? 'workspace' : widget.title);
-    final out = File(p.join(scratch.path, '$name.zip'));
+    Directory? scratch;
+    var shared = false;
     try {
-      await _zip(widget.root.path, out);
+      scratch = await Directory.systemTemp.createTemp('ws_zip');
+      final name = '${safeFileName(widget.title, fallback: 'workspace')}.zip';
+      final out = File(p.join(scratch.path, name));
+      await _zip(widget.root, out);
       if (!mounted) return;
-      await shareFile(context, out, '$name.zip');
-    } catch (e) {
-      if (mounted) showBulletin(context, '$e');
+      await shareFile(context, out, name);
+      shared = true;
+    } catch (error) {
+      if (mounted) showBulletin(context, '$error');
     } finally {
-      // the archive is in the cache, the OS will get it, but an export the user
-      // abandoned should not sit there
-      if (await scratch.exists()) await scratch.delete(recursive: true);
+      if (!shared && scratch != null) {
+        try {
+          await scratch.delete(recursive: true);
+        } on FileSystemException {}
+      }
     }
   }
 
@@ -256,22 +259,21 @@ class _FileBrowserState extends State<FileBrowser> {
   /// package's encoder takes a whole Archive and a workspace is a directory the
   /// user already has. A cap stops a multi-gigabyte workspace from taking the
   /// app down: past it the export fails loudly instead of half succeeding.
-  static Future<void> _zip(String dir, File out,
+  static Future<void> _zip(Directory dir, File out,
       {int cap = 256 * 1024 * 1024}) async {
     final archive = Archive();
     var total = 0;
-    final entries = await FsOps.list(Directory(dir), showHidden: true);
-    for (final e in entries) {
-      if (e.isDirectory) continue;
-      try {
-        final bytes = await File(e.hostPath).readAsBytes();
+    const tooLarge = FormatException('workspace is too large to export as one zip');
+    await for (final entry in dir.list(recursive: true, followLinks: false)) {
+      final name = p.split(p.relative(entry.path, from: dir.path)).join('/');
+      if (entry is Directory) {
+        archive.addFile(ArchiveFile.directory(name));
+      } else if (entry is File) {
+        if (total + await entry.length() > cap) throw tooLarge;
+        final bytes = await entry.readAsBytes();
         total += bytes.length;
-        if (total > cap)
-          throw const FormatException(
-              'workspace is too large to export as one zip');
-        archive.addFile(ArchiveFile.noCompress(e.name, bytes.length, bytes));
-      } catch (_) {
-        // unreadable, leave it out rather than failing the whole export
+        if (total > cap) throw tooLarge;
+        archive.addFile(ArchiveFile.noCompress(name, bytes.length, bytes));
       }
     }
     await out.writeAsBytes(ZipEncoder().encode(archive));
@@ -634,5 +636,6 @@ class _FileBrowserState extends State<FileBrowser> {
 /// The path is already what the user would have to type, and on this app's own
 /// files it is a real file they can reach.
 Future<void> shareFile(BuildContext context, File file, String name) async {
-  copyWithToast(context, file.path, name);
+  await Clipboard.setData(ClipboardData(text: file.path));
+  if (context.mounted) showBulletin(context, name);
 }

@@ -41,7 +41,6 @@ String? toolDescription(AppLocalizations l, String tool) => switch (tool) {
       'send_svg' => l.toolDescSendSvg,
       'send_html' => l.toolDescSendHtml,
       'send_latex' => l.toolDescSendLatex,
-      'send_cetz' => l.toolDescSendCetz,
       'send_transfer' => l.toolDescSendTransfer,
       'ask' => l.toolDescAsk,
       'read_file' => l.wsToolDescRead,

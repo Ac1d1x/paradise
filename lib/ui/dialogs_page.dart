@@ -10,12 +10,19 @@ import '../data/models.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
 import 'chat_page.dart';
+import 'nav.dart';
 import 'persona_card.dart';
 import 'profile_page.dart';
 import 'search_page.dart';
 import 'settings_page.dart';
 import 'shop_page.dart';
 import 'workspace/workspace_prompts.dart' show askTypeDelete;
+
+Route<dynamic>? buildChatRoute(RouteSettings settings) {
+  final args = settings.arguments;
+  if (settings.name != chatRouteName || args is! ChatRouteArgs) return null;
+  return TgRoute<void>(builder: (_) => ChatPage(chat: args.chat, focusId: args.jumpTo, query: args.query, startSearch: args.search));
+}
 
 // main tabs shell like MainTabsActivity with the glass tab row floating at the bottom
 class DialogsPage extends StatefulWidget {
@@ -174,6 +181,7 @@ class _ChatsTabState extends State<ChatsTab> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _first = false);
     _scroll.addListener(() {
       final y = _scroll.offset;
       // fab leaves on scroll down and returns on scroll up
@@ -243,6 +251,7 @@ class _ChatsTabState extends State<ChatsTab> {
     final st = context.store;
     final mq = MediaQuery.of(context);
     final list = st.sorted;
+    if (_first) _known.addAll(list.map((chat) => chat.id));
     final top = mq.padding.top;
     return ColoredBox(
       color: p.bg,
@@ -345,10 +354,6 @@ class _ChatsTabState extends State<ChatsTab> {
       ]),
     );
   }
-}
-
-void openChat(BuildContext context, Chat c, {String? jumpTo, String query = '', bool search = false}) {
-  Navigator.of(context).push(TgRoute(builder: (_) => ChatPage(chat: c, focusId: jumpTo, query: query, startSearch: search)));
 }
 
 // rows glide to their new slot when pin or a new message reorders the list

@@ -1,13 +1,18 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/auto_backup.dart';
 import 'package:paradise/data/backup_archive.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/store.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'fake_paths.dart';
 
 /// Auto backup: the schedule decides when, the sink decides where, the store
 /// tick writes what. Each layer gets its own test so a regression points at
@@ -88,6 +93,7 @@ void main() {
       try {
         final sink = DirBackupSink(dir);
         expect(await sink.read(), isNull);
+        expect(await sink.exists(), isFalse);
         final backup = File(p.join(dir.path, autoBackupName));
         await sink.write([1, 2, 3]);
         expect(await backup.readAsBytes(), [1, 2, 3]);
@@ -105,11 +111,13 @@ void main() {
       try {
         final sink = DirBackupSink(dir);
         final json = File(p.join(dir.path, autoBackupLegacyJson));
-        final older = File(
-            p.join(dir.path, legacyAutoBackupFileName(DateTime(2026, 10, 6, 12))));
-        final newer = File(
-            p.join(dir.path, legacyAutoBackupFileName(DateTime(2026, 10, 7, 12))));
+        final older = File(p.join(
+            dir.path, legacyAutoBackupFileName(DateTime(2026, 10, 6, 12))));
+        final newer = File(p.join(
+            dir.path, legacyAutoBackupFileName(DateTime(2026, 10, 7, 12))));
         await json.writeAsBytes([1]);
+        expect(await sink.exists(), isTrue,
+            reason: 'legacy JSON is a discoverable candidate');
         expect(await sink.read(), [1]);
         await older.writeAsBytes([2]);
         await newer.writeAsBytes([3]);
@@ -120,8 +128,11 @@ void main() {
         await fixed.delete();
         await newer.delete();
         expect(await sink.read(), [2]);
+        await json.delete();
+        expect(await sink.exists(), isTrue,
+            reason: 'dated ZIPs are discoverable too');
         await older.delete();
-        expect(await sink.read(), [1]);
+        expect(await sink.exists(), isFalse);
       } finally {
         await dir.delete(recursive: true);
       }
@@ -132,8 +143,8 @@ void main() {
       final dir = await Directory.systemTemp.createTemp('autobackup_cleanup');
       try {
         final sink = DirBackupSink(dir);
-        final legacy =
-            File(p.join(dir.path, legacyAutoBackupFileName(DateTime(2026, 10, 6))));
+        final legacy = File(
+            p.join(dir.path, legacyAutoBackupFileName(DateTime(2026, 10, 6))));
         final json = File(p.join(dir.path, autoBackupLegacyJson));
         final similarlyNamed =
             File(p.join(dir.path, 'paradise_autobackup-other.zip'));
@@ -159,8 +170,8 @@ void main() {
       final dir = await Directory.systemTemp.createTemp('autobackup_failure');
       try {
         final sink = DirBackupSink(dir);
-        final legacy =
-            File(p.join(dir.path, legacyAutoBackupFileName(DateTime(2026, 10, 6))));
+        final legacy = File(
+            p.join(dir.path, legacyAutoBackupFileName(DateTime(2026, 10, 6))));
         await legacy.writeAsBytes([7]);
         // A destination directory makes the final rename fail after staging.
         await Directory(p.join(dir.path, autoBackupName)).create();
@@ -179,14 +190,67 @@ void main() {
     });
   });
 
+  test('MediaStore receives file paths and consumes its cache reads', () async {
+    final dir = await Directory.systemTemp.createTemp('autobackup_media');
+    final originalPaths = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = FakePathProvider(dir.path);
+    const channel = MethodChannel('paradise/backup');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    addTearDown(() async {
+      messenger.setMockMethodCallHandler(channel, null);
+      PathProviderPlatform.instance = originalPaths;
+      await dir.delete(recursive: true);
+    });
+    final nativeRead = File(p.join(dir.path, 'native-read.zip'));
+    await nativeRead.writeAsBytes([1, 2, 3]);
+    String? sentPath;
+    var sentSize = 0;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'write':
+          sentPath = (call.arguments as Map)['path'] as String;
+          sentSize = await File(sentPath!).length();
+          return null;
+        case 'read':
+          return nativeRead.path;
+        case 'exists':
+          return true;
+        default:
+          throw MissingPluginException();
+      }
+    });
+    final sink = MediaStoreBackupSink();
+    await sink.write(Uint8List(2 * 1024 * 1024));
+    expect(sentSize, 2 * 1024 * 1024);
+    expect(await File(sentPath!).exists(), isFalse);
+    expect(await sink.exists(), isTrue);
+    expect(await sink.read(), [1, 2, 3]);
+    expect(await nativeRead.exists(), isFalse);
+  });
+
   group('store tick', () {
     late Directory device;
 
     setUp(() async {
       device = await Directory.systemTemp.createTemp('autobackup_store');
       SharedPreferences.resetStatic();
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({
+        'chats': '[]',
+        'onboarded': true,
+        'autoBackup.fullAt': DateTime.now().millisecondsSinceEpoch,
+      });
     });
+
+    Future<Store> boot() async {
+      final store =
+          await Store.load(dbPath: p.join(device.path, 'paradise.db'));
+      addTearDown(() async {
+        await store.shutdownForReplace();
+        await device.delete(recursive: true);
+      });
+      return store;
+    }
 
     File onlyZip(Directory dir) => dir
         .listSync()
@@ -196,7 +260,7 @@ void main() {
 
     test('setAutoBackup writes a real backup archive through the sink',
         () async {
-      final s = await Store.load(dbPath: p.join(device.path, 'paradise.db'));
+      final s = await boot();
       final dir = Directory(p.join(device.path, 'out'));
       s.debugBackupSink = DirBackupSink(dir);
       s.chats.add(
@@ -216,7 +280,7 @@ void main() {
 
     test('backupNow writes a fresh archive even when the schedule just ran',
         () async {
-      final s = await Store.load(dbPath: p.join(device.path, 'paradise.db'));
+      final s = await boot();
       final dir = Directory(p.join(device.path, 'out'));
       s.debugBackupSink = DirBackupSink(dir);
 
@@ -232,5 +296,123 @@ void main() {
           reason: 'backupNow replaces the same name');
       expect((await newest.lastModified()).isBefore(t1), isFalse);
     });
+
+    test('15-second ticks skip serialization before the policy is due',
+        () async {
+      final store = await boot();
+      final chat = _CountingChat();
+      final sink = _RecordingSink();
+      store.chats.add(chat);
+      store.debugBackupSink = sink;
+      final now = DateTime.now();
+      store.autoBackup.lastAt = now.millisecondsSinceEpoch;
+      for (final seconds in [15, 30]) {
+        await store.debugAutoBackupTick(now.add(Duration(seconds: seconds)));
+        expect(chat.serializations, 0);
+        expect(sink.writes, 0);
+      }
+      await store.debugAutoBackupTick(now.add(const Duration(seconds: 45)));
+      expect(chat.serializations, 1);
+      expect(sink.writes, 1);
+      await store.debugAutoBackupTick(now.add(const Duration(seconds: 90)));
+      expect(chat.serializations, 1,
+          reason: 'backup bookkeeping does not dirty the Store');
+      expect(sink.writes, 1);
+    });
+
+    test(
+        'automatic writes wait until onboarding has offered the previous backup',
+        () async {
+      final store = await boot();
+      final sink = _RecordingSink();
+      store.debugBackupSink = sink;
+      store.setOnboarded(false);
+      final now = DateTime.now();
+      await store.debugAutoBackupTick(now);
+      expect(sink.writes, 0);
+      store.setOnboarded(true);
+      await store.debugAutoBackupTick(now.add(const Duration(seconds: 15)));
+      expect(sink.writes, 1);
+    });
+
+    test('a settings update during a write remains dirty for the next tick',
+        () async {
+      final store = await boot();
+      final entered = Completer<void>();
+      final finish = Completer<void>();
+      final sink = _RecordingSink(
+        onWrite: (count) async {
+          if (count != 1) return;
+          entered.complete();
+          await finish.future;
+        },
+      );
+      store.debugBackupSink = sink;
+      final now = DateTime.now();
+      final pending = store.debugAutoBackupTick(now);
+      await entered.future;
+      store.setHaptics(false);
+      finish.complete();
+      await pending;
+      expect(parseJsonBackupArchive(sink.bytes!).document.settings['haptics'],
+          isTrue);
+      await store.debugAutoBackupTick(now.add(const Duration(seconds: 45)));
+      expect(sink.writes, 2);
+      expect(parseJsonBackupArchive(sink.bytes!).document.settings['haptics'],
+          isFalse);
+    });
+
+    test('a failed write does not reset last success and remains eligible',
+        () async {
+      final store = await boot();
+      final sink = _RecordingSink(onWrite: (count) async {
+        if (count == 1)
+          throw const FileSystemException('simulated write failure');
+      });
+      store.debugBackupSink = sink;
+      final now = DateTime.now();
+      final lastSuccess =
+          now.subtract(const Duration(minutes: 1)).millisecondsSinceEpoch;
+      store.autoBackup.lastAt = lastSuccess;
+      await store.backupNow();
+      expect(store.autoBackup.lastAt, lastSuccess);
+      await store.debugAutoBackupTick(now);
+      expect(sink.writes, 2);
+      expect(store.autoBackup.lastAt, now.millisecondsSinceEpoch);
+    });
   });
+}
+
+class _CountingChat extends Chat {
+  _CountingChat()
+      : super(id: 'chat', persona: Persona(name: 'Her', prompt: 'x', color: 0));
+
+  int serializations = 0;
+
+  @override
+  Map<String, dynamic> toJson({bool includeMessages = true}) {
+    serializations++;
+    return super.toJson(includeMessages: includeMessages);
+  }
+}
+
+class _RecordingSink implements BackupSink {
+  _RecordingSink({this.onWrite});
+
+  final Future<void> Function(int)? onWrite;
+  int writes = 0;
+  List<int>? bytes;
+
+  @override
+  Future<void> write(List<int> bytes) async {
+    writes++;
+    await onWrite?.call(writes);
+    this.bytes = bytes;
+  }
+
+  @override
+  Future<bool> exists() async => bytes != null;
+
+  @override
+  Future<List<int>?> read() async => bytes;
 }

@@ -16,8 +16,13 @@ class Live {
   Live(this.client, this.response);
   final http.Client client;
   final http.StreamedResponse response;
+  var _closed = false;
 
-  void close() => client.close();
+  void close() {
+    if (_closed) return;
+    _closed = true;
+    client.close();
+  }
 }
 
 final _splitRe = RegExp(r'\r?\n\r?\n');
@@ -25,41 +30,47 @@ final _splitRe = RegExp(r'\r?\n\r?\n');
 SseEvent parseEvent(String raw) {
   final data = <String>[];
   var event = '';
-  for (final line in raw.split(RegExp(r'\r?\n'))) {
-    if (line.startsWith('event:')) {
-      event = line.substring(6).trim();
-    } else if (line.startsWith('data:')) {
-      data.add(line.substring(5).trim());
+  for (final line in const LineSplitter().convert(raw)) {
+    final colon = line.indexOf(':');
+    final field = colon < 0 ? line : line.substring(0, colon);
+    var value = colon < 0 ? '' : line.substring(colon + 1);
+    if (value.startsWith(' ')) value = value.substring(1);
+    switch (field) {
+      case 'event':
+        event = value;
+      case 'data':
+        data.add(value);
     }
   }
-  return SseEvent(data.join(''), event);
+  return SseEvent(data.join('\n'), event);
 }
 
 // streams server sent events off a live response
 // events are separated by a blank line so the tail is buffered until it closes
 Stream<SseEvent> readSse(Live live, {AiCancel? cancel}) async* {
-  if (cancel?.cancelled ?? false) throw AiError(AiErrorKind.aborted, 'Stopped', 0);
   // the loop can only check the token between chunks, and a server that has
   // gone quiet (a long think, a relay buffering the whole answer) sends none,
   // so a stop also closes the socket: the await for below wakes on the dead
   // connection instead of sitting there until the model deigns to speak
-  cancel?.addListener(live.close);
   try {
+    if (cancel?.cancelled ?? false) throw AiError(AiErrorKind.aborted, 'Stopped', 0);
+    cancel?.addListener(live.close);
     var buffer = '';
     await for (final chunk in live.response.stream.transform(utf8.decoder)) {
-      if (cancel?.cancelled ?? false) throw AiError(AiErrorKind.aborted, 'Stopped', 0);
       buffer += chunk;
       while (true) {
+        if (cancel?.cancelled ?? false) throw AiError(AiErrorKind.aborted, 'Stopped', 0);
         final m = _splitRe.firstMatch(buffer);
         if (m == null) break;
         final raw = buffer.substring(0, m.start);
         buffer = buffer.substring(m.end);
         final event = parseEvent(raw);
-        if (event.data.isNotEmpty && event.data != '[DONE]') yield event;
+        if (event.data.isNotEmpty && event.data.trim() != '[DONE]') yield event;
       }
     }
+    if (cancel?.cancelled ?? false) throw AiError(AiErrorKind.aborted, 'Stopped', 0);
     final tail = parseEvent(buffer);
-    if (tail.data.isNotEmpty && tail.data != '[DONE]') yield tail;
+    if (tail.data.isNotEmpty && tail.data.trim() != '[DONE]') yield tail;
   } on AiError {
     rethrow;
   } catch (e) {
@@ -74,39 +85,35 @@ Stream<SseEvent> readSse(Live live, {AiCancel? cancel}) async* {
 }
 
 Future<Live> postJson(String url, {required Map<String, String> headers, required Object body, Duration timeout = const Duration(seconds: 45), AiCancel? cancel, http.Client? client}) async {
-  // the client is injectable so a test can drive the abort without a socket
   final conn = client ?? http.Client();
-  final request = http.Request('POST', Uri.parse(url))
-    ..headers.addAll({'Content-Type': 'application/json', ...headers})
-    ..body = jsonEncode(body);
-  // while the send waits for response headers nothing else is checking the
-  // token, so the abort races the send and wins at once: a stop during the
-  // dead wait before the first byte never sits out the header timeout
-  final sent = conn.send(request).timeout(timeout);
-  final aborted = Completer<Live>();
-  void onAbort() {
-    if (!aborted.isCompleted) aborted.completeError(AiError(AiErrorKind.aborted, 'Stopped', 0));
-    conn.close();
-  }
+  final aborted = Completer<Never>();
+  // A client can fail synchronously before the race is listening.
+  aborted.future.ignore();
+  void onAbort() => aborted.completeError(AiError(AiErrorKind.aborted, 'Stopped', 0));
+  Future<Result> untilAbort<Result>(Future<Result> pending) =>
+      cancel == null ? pending : Future.any<Result>([pending, aborted.future]);
 
-  cancel?.addListener(onAbort);
+  var handedOff = false;
   try {
-    final winner = await Future.any<Object>([sent, aborted.future]);
-    // the abort future only ever errors, so the winner is the response
-    final res = winner as http.StreamedResponse;
-    if (res.statusCode >= 200 && res.statusCode < 300) return Live(conn, res);
-    final text = await _safeText(res);
-    throw classify(res.statusCode, text);
-  } on AiError {
-    conn.close();
-    rethrow;
-  } catch (e) {
-    // the abort close lands here as a socket error; a stop is not a network
-    // failure, the chain must not retry it and the row must not blame the wire
+    final request = http.Request('POST', Uri.parse(url))
+      ..headers.addAll({'Content-Type': 'application/json', ...headers})
+      ..body = jsonEncode(body);
     if (cancel?.cancelled ?? false) throw AiError(AiErrorKind.aborted, 'Stopped', 0);
-    throw toAiError(e);
+    cancel?.addListener(onAbort);
+    final response = await untilAbort(conn.send(request).timeout(timeout));
+    if (cancel?.cancelled ?? false) throw AiError(AiErrorKind.aborted, 'Stopped', 0);
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      handedOff = true;
+      return Live(conn, response);
+    }
+    throw classify(response.statusCode, await untilAbort(_safeText(response)));
+  } catch (cause) {
+    if (cancel?.cancelled ?? false) throw AiError(AiErrorKind.aborted, 'Stopped', 0);
+    if (cause is AiError) rethrow;
+    throw toAiError(cause);
   } finally {
     cancel?.removeListener(onAbort);
+    if (!handedOff) conn.close();
   }
 }
 

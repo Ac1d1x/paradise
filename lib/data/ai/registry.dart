@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 
 import 'model_catalog.dart';
 import 'model_id.dart';
-import 'provider_model.dart';
+import 'provider_types.dart';
 
 const _catalogUrl = 'https://models.dev/api.json';
 const _cacheTtl = Duration(days: 14);
@@ -111,11 +111,9 @@ Catalog _normalize(Map raw) {
   return out;
 }
 
-String normalizeId(String id) => id.trim().toLowerCase().replaceAll(RegExp(r'[-_.]+'), '-');
-
 // open router style ids carry a provider prefix the catalog does not
 List<String> _candidateKeys(String providerId) {
-  final base = normalizeId(providerId);
+  final base = normalizeModelId(providerId);
   const alias = {
     'google': 'google',
     'gemini': 'google',
@@ -142,18 +140,18 @@ List<String> _candidateKeys(String providerId) {
 }
 
 CatalogModel? _lookupIn(Catalog source, String providerId, String modelId, [String? modelName]) {
-  final wanted = normalizeId(modelId);
+  final wanted = normalizeModelId(modelId);
   // vendors list a friendlier display name than the catalog key, so the name
   // is real evidence too
-  final wantedName = modelName == null || modelName.trim().isEmpty ? '' : normalizeId(modelName);
+  final wantedName = modelName == null ? '' : normalizeModelId(modelName);
   for (final key in _candidateKeys(providerId)) {
     final models = source[key]?.models;
     if (models == null) continue;
     final direct = models[modelId];
     if (direct != null) return direct;
     for (final entry in models.entries) {
-      if (normalizeId(entry.key) == wanted) return entry.value;
-      if (wantedName.isNotEmpty && normalizeId(entry.value.n) == wantedName) return entry.value;
+      if (normalizeModelId(entry.key) == wanted) return entry.value;
+      if (wantedName.isNotEmpty && normalizeModelId(entry.value.n) == wantedName) return entry.value;
     }
   }
   return null;
@@ -189,7 +187,7 @@ CatalogModel? _matchModelId(Catalog source, String modelId) {
 }
 
 /// A provider whose key is the vendor named by the model id, e.g. deepseek.
-bool _keysMatch(String providerId, String vendor) => normalizeId(providerId) == vendor;
+bool _keysMatch(String providerId, String vendor) => normalizeModelId(providerId) == vendor;
 
 /// The catalog entry carries the vendor api host, so `api.deepseek.com` counts
 /// as the vendor even when the provider key is spelled differently.
@@ -213,7 +211,7 @@ bool _sameTokens(List<String> a, List<String> b) {
 /// rather than treated as a different one.
 List<String> _tokens(String id) {
   final tail = id.contains('/') ? id.split('/').last : id;
-  final parts = normalizeId(tail).split('-').where((t) => t.isNotEmpty).toList();
+  final parts = normalizeModelId(tail).split('-').where((t) => t.isNotEmpty).toList();
   if (parts.length > 1 && _latestAliases.contains(parts.last)) parts.removeLast();
   return parts;
 }

@@ -1,5 +1,6 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:permission_handler/permission_handler.dart' as ph;
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../../core/anim.dart';
 import '../../core/theme.dart';
@@ -7,9 +8,7 @@ import '../../data/store.dart';
 import '../../l10n/x.dart';
 
 // Shared scaffolding for the onboarding steps: the portrait title block every
-// step opens with, the pill row of dots that tracks the wizard position, and
-// the permission gate helper the permissions step and the self photo picker
-// both go through.
+// step opens with, and the pill row of dots that tracks the wizard position.
 
 /// One step of the wizard, built by [OnboardingPage].
 class OnboardingStep {
@@ -296,26 +295,41 @@ class TgIntroButton extends StatelessWidget {
   }
 }
 
-/// Asks through permission_handler, the one place the wizard talks to it.
-/// Returns the state after the ask so the row can render granted, denied or
-/// permanently-denied without a second probe. A platform without the plugin
-/// (tests, desktop) reports denied rather than throwing.
-Future<ph.PermissionStatus> askPermission(ph.Permission permission) async {
+enum AppPermState { granted, denied }
+
+const _appSettings = MethodChannel('paradise/app_settings');
+
+Future<AppPermState> notificationPermissionStatus() async {
   try {
-    return await permission.request();
-  } catch (_) {
-    return ph.PermissionStatus.denied;
+    final status = await _appSettings.invokeMethod<String>('notificationPermissionStatus');
+    return status == 'granted' ? AppPermState.granted : AppPermState.denied;
+  } on MissingPluginException {
+    return AppPermState.denied;
+  } on PlatformException {
+    return AppPermState.denied;
   }
 }
 
-/// The wizard's eight pages live with the page itself (onboarding_page.dart):
-/// importing them here would be a cycle, since every step builds on this file.
+Future<AppPermState> requestNotificationPermission() async {
+  try {
+    final granted = await AndroidFlutterLocalNotificationsPlugin().requestNotificationsPermission();
+    return granted == true ? AppPermState.granted : AppPermState.denied;
+  } on MissingPluginException {
+    return AppPermState.denied;
+  } on PlatformException {
+    return AppPermState.denied;
+  }
+}
 
-/// Maps a status onto what the row says: granted, askable, or sent to settings.
-String permissionStateLabel(ph.PermissionStatus status, AppLocalizations l) => switch (status) {
-      ph.PermissionStatus.granted ||
-      ph.PermissionStatus.limited ||
-      ph.PermissionStatus.provisional => l.onboardPermGranted,
-      ph.PermissionStatus.permanentlyDenied || ph.PermissionStatus.restricted => l.onboardPermDenied,
-      _ => l.onboardPermAllow,
-    };
+Future<bool> openAppSettings() async {
+  try {
+    return await _appSettings.invokeMethod<bool>('openAppSettings') ?? false;
+  } on MissingPluginException {
+    return false;
+  } on PlatformException {
+    return false;
+  }
+}
+
+String permissionStateLabel(AppPermState status, AppLocalizations strings) =>
+    status == AppPermState.granted ? strings.onboardPermGranted : strings.onboardPermAllow;

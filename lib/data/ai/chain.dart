@@ -82,9 +82,8 @@ class _RunState {
   final List<ToolCallPart> calls = [];
 }
 
-// walks the chain until one node produces text
-// a node is abandoned the moment it emits the first visible character
-// switching providers mid sentence would leave two half answers in one row
+// Once a node produces text or a tool call, keep it instead of switching
+// providers halfway through the answer.
 Future<ChainOutcome> runChain({
   required AiSettings settings,
   required Map<String, String> apiKeys,
@@ -109,8 +108,18 @@ Future<ChainOutcome> runChain({
     for (var attempt = 0; attempt < total; attempt++) {
       if (options.cancel?.cancelled ?? false) return bail(AiError(AiErrorKind.aborted, 'Stopped', 0));
       var visible = false;
-      var pending = (text: '', startedAt: DateTime.now().millisecondsSinceEpoch);
+      final pending = StringBuffer();
+      final reasoningTime = Stopwatch();
       var compacted = false;
+
+      void finishReasoning() {
+        if (pending.isEmpty) return;
+        reasoningTime.stop();
+        run.blocks.add((text: pending.toString(), ms: reasoningTime.elapsedMilliseconds));
+        pending.clear();
+        reasoningTime.reset();
+      }
+
       try {
         await for (final chunk in _streamNode(
           settings: settings,
@@ -122,37 +131,32 @@ Future<ChainOutcome> runChain({
           cancel: options.cancel,
           sessionId: options.sessionId,
         )) {
+          if (options.cancel?.cancelled ?? false) throw AiError(AiErrorKind.aborted, 'Stopped', 0);
           if (chunk.isReasoning) {
-            if (visible) {
-              // reasoning resumed after text so it becomes its own timeline step
-              if (run.blocks.isNotEmpty && run.blocks.last.ms < 0) {
-                final last = run.blocks.last;
-                run.blocks[run.blocks.length - 1] = (text: last.text, ms: DateTime.now().millisecondsSinceEpoch - last.ms);
-              }
-            }
-            pending = (text: pending.text + chunk.delta, startedAt: pending.startedAt);
+            if (chunk.delta.isEmpty) continue;
+            reasoningTime.start();
+            pending.write(chunk.delta);
             options.onChunk(chunk);
             continue;
           }
+          if (chunk.delta.isEmpty && chunk.call == null) continue;
+          finishReasoning();
           if (!visible) {
             visible = true;
-            run.blocks.add((text: pending.text, ms: DateTime.now().millisecondsSinceEpoch - pending.startedAt));
-            pending = (text: '', startedAt: DateTime.now().millisecondsSinceEpoch);
             run.servedBy = node;
           }
           run.text += chunk.delta;
           if (chunk.call != null) run.calls.add(chunk.call!);
           options.onChunk(chunk);
         }
+        if (visible) finishReasoning();
         if (options.cancel?.cancelled ?? false) return bail(AiError(AiErrorKind.aborted, 'Stopped', 0));
         if (!visible) throw AiError(AiErrorKind.empty, 'The model returned nothing', 0);
-        if (run.blocks.isNotEmpty && run.blocks.last.text.isEmpty && run.blocks.last.ms >= 0) {
-          run.blocks.removeLast();
-        }
         reports.add(AttemptReport(node: node, ok: true, attempts: attempt + 1));
         if (degradedFrom != null) options.onEvent?.call(ChainEvent(ChainEventKind.degraded, node: node, message: degradedFrom));
-        return ChainOutcome(toolCalls: run.calls, text: run.text, reasoningBlocks: run.blocks.where((b) => b.text.isNotEmpty).toList(), servedBy: run.servedBy, reports: reports);
+        return ChainOutcome(toolCalls: run.calls, text: run.text, reasoningBlocks: run.blocks, servedBy: run.servedBy, reports: reports);
       } catch (cause) {
+        if (visible) finishReasoning();
         final error = toAiError(cause);
         // a stop tears the socket down mid stream, so the raw cause can be a
         // connection error; whatever it looks like, once the token is cancelled
@@ -167,7 +171,7 @@ Future<ChainOutcome> runChain({
           // already on screen so keep the partial and do not switch provider
           reports.add(AttemptReport(node: node, ok: false, attempts: attempt + 1, error: error));
           options.onEvent?.call(ChainEvent(ChainEventKind.failed, node: node, message: describeErrorL10n(error)));
-          return ChainOutcome(text: run.text, reasoningBlocks: run.blocks.where((b) => b.text.isNotEmpty).toList(), servedBy: run.servedBy, reports: reports, error: error);
+          return ChainOutcome(text: run.text, reasoningBlocks: run.blocks, servedBy: run.servedBy, reports: reports, error: error);
         }
         if (error.kind == AiErrorKind.contextOverflow && !compacted && options.onCompact != null) {
           compacted = true;

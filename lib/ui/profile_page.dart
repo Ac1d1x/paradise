@@ -13,7 +13,7 @@ import '../data/models.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
 import 'account_page.dart';
-import 'dialogs_page.dart';
+import 'nav.dart';
 import 'persona_card.dart';
 import 'workspace/workspace_prompts.dart' show askTypeDelete;
 

@@ -16,6 +16,104 @@ import '../core/ui_kit.dart';
 
 const _none = TextDecoration.none;
 
+class TgGroupHeader extends StatelessWidget {
+  const TgGroupHeader(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+        child: Text(text, style: TextStyle(color: context.p.accent, fontSize: 15, fontWeight: FontWeight.w500, decoration: _none)),
+      );
+}
+
+class TgGroup extends StatelessWidget {
+  const TgGroup({super.key, this.header, required this.children});
+
+  final String? header;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (header != null) TgGroupHeader(header!),
+          Container(color: context.p.bg, child: Column(children: children)),
+        ],
+      );
+}
+
+class TgSettingsCell extends StatelessWidget {
+  const TgSettingsCell({
+    super.key,
+    required this.icon,
+    required this.colors,
+    required this.title,
+    this.sub,
+    this.subtitleLines = 1,
+    this.value,
+    this.trailing,
+    this.onTap,
+    this.last = false,
+    this.danger = false,
+    this.showChevron = false,
+  });
+
+  final Ic icon;
+  final List<Color> colors;
+  final String title;
+  final String? sub;
+  final int subtitleLines;
+  final String? value;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final bool last;
+  final bool danger;
+  final bool showChevron;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.p;
+    final solid = colors.length == 1;
+    final row = SizedBox(
+      height: sub == null ? 52 : 60,
+      child: Row(children: [
+        const SizedBox(width: 16),
+        Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            color: solid ? colors.single : null,
+            gradient: solid ? null : LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: p.iconTile(colors)),
+          ),
+          child: Center(child: TgIcon(icon, color: const Color(0xFFFFFFFF), size: 19, stroke: 1.7)),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Container(
+            decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: p.divider, width: .5))),
+            child: Row(children: [
+              Expanded(
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: danger ? p.danger : p.title, fontSize: 16, height: 1.2, decoration: _none, fontWeight: FontWeight.w400)),
+                  if (sub != null) Text(sub!, maxLines: subtitleLines, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.subtitle, fontSize: 13, height: 1.3, decoration: _none, fontWeight: FontWeight.w400)),
+                ]),
+              ),
+              if (value != null) Text(value!, style: TextStyle(color: p.subtitle, fontSize: 15, decoration: _none, fontWeight: FontWeight.w400)),
+              if (trailing != null) trailing!,
+              if (showChevron && onTap != null && trailing == null && value == null) TgIcon(Ic.chevron, color: p.subtitle, size: 18),
+              const SizedBox(width: 16),
+            ]),
+          ),
+        ),
+      ]),
+    );
+    return onTap == null ? row : Tap(highlight: true, onTap: onTap, child: row);
+  }
+}
+
 /// A white block: optional header inside, rows, then an info note or a plain gap.
 class TgSection extends StatelessWidget {
   const TgSection(

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -7,6 +8,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 const offlineHtmlHeightChannel = 'ParaCardH';
+const _maxHeight = 2000;
 
 const _viewport =
     '<meta name="viewport" content="width=device-width, initial-scale=1">';
@@ -43,6 +45,27 @@ String buildOfflineHtmlDocument(
   String source, {
   String fragmentHead = '',
   String fullDocumentHead = '',
+  bool enableHeightBridge = false,
+}) =>
+    _buildOfflineHtmlDocument(
+      source,
+      fragmentHead: fragmentHead,
+      fullDocumentHead: fullDocumentHead,
+      heightReportPrefix: enableHeightBridge ? _newHeightReportPrefix() : null,
+    );
+
+/// Native JavaScript channels can be exposed in subframes too. A fresh prefix
+/// known only to the shell and Dart authenticates reports forwarded by it.
+String _newHeightReportPrefix() {
+  final random = Random.secure();
+  return '${base64UrlEncode(List.generate(16, (_) => random.nextInt(256)))}:';
+}
+
+String _buildOfflineHtmlDocument(
+  String source, {
+  required String fragmentHead,
+  required String fullDocumentHead,
+  required String? heightReportPrefix,
 }) {
   final markup = source.startsWith('\uFEFF') ? source.substring(1) : source;
   final prefix = _startDocument("'none'");
@@ -50,9 +73,25 @@ String buildOfflineHtmlDocument(
       ? '$prefix$fullDocumentHead$markup'
       : '$prefix$_viewport$fragmentHead</head><body>$markup</body></html>';
   final srcdoc = const HtmlEscape(HtmlEscapeMode.attribute).convert(content);
+  final bridge = heightReportPrefix == null
+      ? ''
+      : '''
+<script>
+window.addEventListener('message', (event) => {
+  const iframe = document.querySelector('iframe');
+  if (!iframe || event.source !== iframe.contentWindow) return;
+  const data = event.data;
+  if (data === null || typeof data !== 'object') return;
+  const height = data.__paraCardH;
+  if (Number.isFinite(height) && height > 0 && height <= $_maxHeight) {
+    window.$offlineHtmlHeightChannel.postMessage('$heightReportPrefix' + String(height));
+  }
+});
+</script>
+''';
   return '''${_startDocument('about:')}$_viewport
 <style>html,body,iframe{margin:0;border:0;width:100%;height:100%;}body{overflow:hidden;}iframe{display:block;}</style>
-</head><body><iframe sandbox="allow-scripts" srcdoc="$srcdoc"></iframe></body></html>''';
+${bridge}</head><body><iframe sandbox="allow-scripts" srcdoc="$srcdoc"></iframe></body></html>''';
 }
 
 /// Loads one sandboxed document with no network base URL. A controller is
@@ -158,25 +197,32 @@ class _OfflineHtmlViewState extends State<OfflineHtmlView> {
       await controller.setBackgroundColor(widget.backgroundColor);
       await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
       if (!isCurrent()) return;
-      if (widget.onHeight != null) {
+      final heightReportPrefix =
+          widget.onHeight == null ? null : _newHeightReportPrefix();
+      if (heightReportPrefix != null) {
         hasHeightChannel = true;
         await controller.addJavaScriptChannel(offlineHtmlHeightChannel,
             onMessageReceived: (message) {
-          if (!isCurrent()) return;
-          final height = double.tryParse(message.message);
+          if (!isCurrent() || !message.message.startsWith(heightReportPrefix)) {
+            return;
+          }
+          final height = double.tryParse(
+            message.message.substring(heightReportPrefix.length),
+          );
           if (height != null &&
               height.isFinite &&
               height > 0 &&
-              height <= 2000) {
+              height <= _maxHeight) {
             widget.onHeight?.call(height);
           }
         });
       }
       if (!isCurrent()) return;
-      final document = buildOfflineHtmlDocument(
+      final document = _buildOfflineHtmlDocument(
         widget.source,
         fragmentHead: widget.fragmentHead,
         fullDocumentHead: widget.fullDocumentHead,
+        heightReportPrefix: heightReportPrefix,
       );
       // Android's app-initiated shell load bypasses the navigation delegate.
       allowShell = !android;

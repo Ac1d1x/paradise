@@ -31,8 +31,9 @@ import 'ai_model_picker.dart';
 import 'ai_reply_page.dart';
 import 'ai_settings_page.dart';
 import 'speech_page.dart';
-import 'human_pages.dart';
+import 'human_pages.dart' show openHumanSettings;
 import 'shop_page.dart';
+import 'tg_cells.dart';
 
 // IconBackgroundColors pairs top and bottom
 const _blue = [Color(0xFF1CA5ED), Color(0xFF1488E1)];
@@ -50,7 +51,14 @@ class SettingsTab extends StatelessWidget {
   const SettingsTab({super.key});
 
   void _open(BuildContext c, String title, List<Widget> Function(BuildContext) kids) {
-    Navigator.of(c).push(TgRoute(builder: (_) => _SubPage(title: title, body: kids)));
+    Navigator.of(c).push(TgRoute(builder: (_) => TgSettingsPage(
+      title: title,
+      builder: (context, _) => ListView(
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 24),
+        physics: const ClampingScrollPhysics(),
+        children: kids(context),
+      ),
+    )));
   }
 
   void _openAi(BuildContext c) {
@@ -73,60 +81,60 @@ class SettingsTab extends StatelessWidget {
             padding: EdgeInsets.only(top: top + 56 + 12, bottom: mq.padding.bottom + 56 + 8 + 24),
             children: [
               // the profile already has its own tab, so nothing here repeats it
-              _Group(children: [
-                _Cell(icon: Ic.user, colors: _blue, title: l.settingsAccount, sub: l.settingsAccountSub, onTap: () => openAccount(context)),
-                _Cell(
+              TgGroup(children: [
+                TgSettingsCell(icon: Ic.user, colors: _blue, title: l.settingsAccount, sub: l.settingsAccountSub, onTap: () => openAccount(context)),
+                TgSettingsCell(
                   icon: Ic.ai,
                   colors: _purple,
                   title: l.settingsAi,
                   sub: AiScope.of(context).ready ? aiProviderSummary(AiScope.of(context), l) : l.settingsAiSubNone,
                   onTap: () => _openAi(context),
                 ),
-                _Cell(icon: Ic.smile, colors: _cyan, title: l.humanTitle, sub: l.humanSubtitle, onTap: () => openHumanSettings(context)),
-                _Cell(icon: Ic.chats, colors: _teal, title: l.aiReplyTitle, sub: aiReplySummary(st), onTap: () => openAiReplySettings(context)),
-                _Cell(icon: Ic.unmute, colors: _cyan, title: l.speechTitle, sub: speechSummary(context, l), onTap: () => openSpeechSettings(context)),
-                _Cell(icon: Ic.folder, colors: _gray, title: l.wsTitle, sub: st.workspace.all.isEmpty ? l.wsSub : wsSettingsSummary(st), onTap: () => openWorkspaceSettings(context)),
+                TgSettingsCell(icon: Ic.smile, colors: _cyan, title: l.humanTitle, sub: l.humanSubtitle, onTap: () => openHumanSettings(context)),
+                TgSettingsCell(icon: Ic.chats, colors: _teal, title: l.aiReplyTitle, sub: aiReplySummary(st), onTap: () => openAiReplySettings(context)),
+                TgSettingsCell(icon: Ic.unmute, colors: _cyan, title: l.speechTitle, sub: speechSummary(context, l), onTap: () => openSpeechSettings(context)),
+                TgSettingsCell(icon: Ic.folder, colors: _gray, title: l.wsTitle, sub: st.workspace.all.isEmpty ? l.wsSub : wsSettingsSummary(st), onTap: () => openWorkspaceSettings(context)),
                 ListenableBuilder(
                   listenable: st.skills,
-                  builder: (_, __) => _Cell(icon: Ic.fileCode, colors: _purple, title: l.skillTitle, sub: skillSettingsSummary(st, l), onTap: () => openSkillsSettings(context)),
+                  builder: (_, __) => TgSettingsCell(icon: Ic.fileCode, colors: _purple, title: l.skillTitle, sub: skillSettingsSummary(st, l), onTap: () => openSkillsSettings(context)),
                 ),
                 // the world book sits with the other lore and tools rather
                 // than under a role: the books are shared, the per role
                 // binding lives on the role's own card
                 ListenableBuilder(
                   listenable: st.worldBooks,
-                  builder: (_, __) => _Cell(icon: Ic.book, colors: _teal, title: l.worldBookTitle, sub: worldBookSummary(st, l), onTap: () => openWorldBooks(context)),
+                  builder: (_, __) => TgSettingsCell(icon: Ic.book, colors: _teal, title: l.worldBookTitle, sub: worldBookSummary(st, l), onTap: () => openWorldBooks(context)),
                 ),
-                _Cell(icon: Ic.palette, colors: _orange, title: l.settingsAppearance, sub: l.settingsAppearanceSub, onTap: () => _open(context, l.settingsAppearance, _appearance)),
-                _Cell(icon: Ic.bell, colors: _red, title: l.settingsNotifications, sub: st.haptics ? l.settingsVibrationOn : l.settingsVibrationOff, onTap: () => _open(context, l.settingsNotifications, _notifications)),
-                _Cell(icon: Ic.globe, colors: _green, title: l.settingsLanguage, sub: languageLabel(st.localeTag, l), onTap: () => _openLanguage(context)),
-                _Cell(icon: Ic.storage, colors: _blueDeep, title: l.settingsData, sub: l.settingsDataSub(st.chats.length, fileSize(st.attachBytes)), onTap: () => _open(context, l.settingsData, _data)),
-                _Cell(icon: Ic.storage, colors: _gray, title: l.storageTitle, sub: l.storageSub, last: true, onTap: () => Navigator.of(context).push(TgRoute(builder: (_) => const StoragePage()))),
+                TgSettingsCell(icon: Ic.palette, colors: _orange, title: l.settingsAppearance, sub: l.settingsAppearanceSub, onTap: () => _open(context, l.settingsAppearance, _appearance)),
+                TgSettingsCell(icon: Ic.bell, colors: _red, title: l.settingsNotifications, sub: st.haptics ? l.settingsVibrationOn : l.settingsVibrationOff, onTap: () => _open(context, l.settingsNotifications, _notifications)),
+                TgSettingsCell(icon: Ic.globe, colors: _green, title: l.settingsLanguage, sub: languageLabel(st.localeTag, l), onTap: () => _openLanguage(context)),
+                TgSettingsCell(icon: Ic.storage, colors: _blueDeep, title: l.settingsData, sub: l.settingsDataSub(st.chats.length, fileSize(st.attachBytes)), onTap: () => _open(context, l.settingsData, _data)),
+                TgSettingsCell(icon: Ic.storage, colors: _gray, title: l.storageTitle, sub: l.storageSub, last: true, onTap: () => Navigator.of(context).push(TgRoute(builder: (_) => const StoragePage()))),
               ]),
               const SizedBox(height: 12),
-              _Group(children: [
-                _Cell(
+              TgGroup(children: [
+                TgSettingsCell(
                   icon: Ic.crown,
                   colors: _orange,
                   title: l.shopEntry,
                   sub: l.shopEntrySub,
                   onTap: () => Navigator.of(context).push(TgRoute(builder: (_) => const ShopPage())),
                 ),
-                _Cell(
+                TgSettingsCell(
                   icon: Ic.download,
                   colors: _green,
                   title: l.updateCheckTitle,
                   sub: l.updateCheckSub(appVersion),
                   onTap: () => checkAndShowUpdate(context, manual: true),
                 ),
-                _Cell(
+                TgSettingsCell(
                   icon: Ic.info,
                   colors: _gray,
                   title: l.settingsAbout,
                   sub: l.settingsAboutSub(appVersion),
                   onTap: () => openAboutPage(context),
                 ),
-                _Cell(
+                TgSettingsCell(
                   icon: Ic.up,
                   colors: _green,
                   title: l.whatsNewEntry,
@@ -165,15 +173,13 @@ class SettingsTab extends StatelessWidget {
     final l = context.l;
     final p = context.p;
     return [
-      _Head(l.appearanceTheme),
-      _Group(children: [
-        _Cell(icon: Ic.moon, colors: _cyan, title: l.appearanceNightMode, last: true, trailing: TgSwitch(value: st.dark, onChanged: st.setDark), onTap: () => st.setDark(!st.dark)),
+      TgGroup(header: l.appearanceTheme, children: [
+        TgSettingsCell(icon: Ic.moon, colors: _cyan, title: l.appearanceNightMode, last: true, trailing: TgSwitch(value: st.dark, onChanged: st.setDark), onTap: () => st.setDark(!st.dark)),
       ]),
-      _Head(l.appearancePreview),
+      TgGroupHeader(l.appearancePreview),
       const _Preview(),
-      _Head(l.wallpaperHeader),
-      _Group(children: [
-        _Cell(
+      TgGroup(header: l.wallpaperHeader, children: [
+        TgSettingsCell(
           icon: Ic.image,
           colors: _blue,
           title: l.wallpaperRow,
@@ -183,7 +189,7 @@ class SettingsTab extends StatelessWidget {
         // the blur switch only means something once there is a picture behind
         // it, and an always-on row that does nothing is worse than a hidden one
         if (st.wallpaperPath.isNotEmpty)
-          _Cell(
+          TgSettingsCell(
             icon: Ic.image,
             colors: _gray,
             title: l.wallpaperBlur,
@@ -196,8 +202,7 @@ class SettingsTab extends StatelessWidget {
           const SizedBox.shrink(),
       ]),
       if (st.wallpaperPath.isNotEmpty) ...[
-        _Head(l.wallpaperColorHeader),
-        _Group(children: [
+        TgGroup(header: l.wallpaperColorHeader, children: [
           WallpaperSwatches(path: st.wallpaperPath),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -225,19 +230,17 @@ class SettingsTab extends StatelessWidget {
           ],
         ]),
       ],
-      _Head(l.appearanceTextSize),
-      _Group(children: [
+      TgGroup(header: l.appearanceTextSize, children: [
         Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 0), child: Row(children: [Expanded(child: Text(l.appearanceSize, style: TextStyle(color: context.p.title, fontSize: 16, decoration: TextDecoration.none, fontWeight: FontWeight.w400))), Text(L10n.number('#,##0').format(st.textSize.round()), style: TextStyle(color: context.p.accent, fontSize: 16, fontWeight: FontWeight.w500, decoration: TextDecoration.none))])),
         Padding(padding: const EdgeInsets.fromLTRB(2, 0, 2, 6), child: TgSlider(value: st.textSize, min: 12, max: 30, onChanged: st.setTextSize)),
       ]),
-      _Head(l.appearanceCorners),
-      _Group(children: [
+      TgGroup(header: l.appearanceCorners, children: [
         Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 0), child: Row(children: [Expanded(child: Text(l.appearanceRadius, style: TextStyle(color: context.p.title, fontSize: 16, decoration: TextDecoration.none, fontWeight: FontWeight.w400))), Text(L10n.number('#,##0').format(st.bubbleRadius.round()), style: TextStyle(color: context.p.accent, fontSize: 16, fontWeight: FontWeight.w500, decoration: TextDecoration.none))])),
         Padding(padding: const EdgeInsets.fromLTRB(2, 0, 2, 6), child: TgSlider(value: st.bubbleRadius, min: 0, max: 17, onChanged: st.setRadius)),
       ]),
       const SizedBox(height: 12),
-      _Group(children: [
-        _Cell(
+      TgGroup(children: [
+        TgSettingsCell(
           icon: Ic.regen,
           colors: _gray,
           title: l.appearanceReset,
@@ -255,10 +258,9 @@ class SettingsTab extends StatelessWidget {
     final st = context.store;
     final l = context.l;
     return [
-      _Head(l.notifAlerts),
-      _Group(children: [
-        _Cell(icon: Ic.bell, colors: _red, title: l.notifVibrate, sub: l.notifVibrateSub, trailing: TgSwitch(value: st.haptics, onChanged: st.setHaptics), onTap: () => st.setHaptics(!st.haptics)),
-        _Cell(icon: Ic.mute, colors: _orange, title: l.notifCountMuted, sub: l.notifCountMutedSub, last: true, trailing: TgSwitch(value: st.countMuted, onChanged: st.setCountMuted), onTap: () => st.setCountMuted(!st.countMuted)),
+      TgGroup(header: l.notifAlerts, children: [
+        TgSettingsCell(icon: Ic.bell, colors: _red, title: l.notifVibrate, sub: l.notifVibrateSub, trailing: TgSwitch(value: st.haptics, onChanged: st.setHaptics), onTap: () => st.setHaptics(!st.haptics)),
+        TgSettingsCell(icon: Ic.mute, colors: _orange, title: l.notifCountMuted, sub: l.notifCountMutedSub, last: true, trailing: TgSwitch(value: st.countMuted, onChanged: st.setCountMuted), onTap: () => st.setCountMuted(!st.countMuted)),
       ]),
       Padding(padding: const EdgeInsets.fromLTRB(20, 10, 20, 0), child: Text(l.notifFooter, style: TextStyle(color: context.p.subtitle, fontSize: 13, height: 1.3, decoration: TextDecoration.none, fontWeight: FontWeight.w400))),
     ];
@@ -275,26 +277,22 @@ class SettingsTab extends StatelessWidget {
     }
 
     return [
-      _Head(l.dataUsage),
-      _Group(children: [
-        _Cell(icon: Ic.chats, colors: _blue, title: l.dataChats, value: L10n.number('#,##0').format(st.chats.length), noTap: true),
-        _Cell(icon: Ic.send, colors: _green, title: l.dataMessages, value: L10n.number('#,##0').format(msgs), noTap: true),
-        _Cell(icon: Ic.image, colors: _orange, title: l.dataMedia, value: '${L10n.number('#,##0').format(media)} · ${fileSize(st.attachBytes)}', noTap: true, last: true),
+      TgGroup(header: l.dataUsage, children: [
+        TgSettingsCell(icon: Ic.chats, colors: _blue, title: l.dataChats, value: L10n.number('#,##0').format(st.chats.length)),
+        TgSettingsCell(icon: Ic.send, colors: _green, title: l.dataMessages, value: L10n.number('#,##0').format(msgs)),
+        TgSettingsCell(icon: Ic.image, colors: _orange, title: l.dataMedia, value: '${L10n.number('#,##0').format(media)} · ${fileSize(st.attachBytes)}', last: true),
       ]),
-      _Head(l.dataClear),
-      _Group(children: [
-        _Cell(icon: Ic.search, colors: _gray, title: l.dataClearSearch, last: false, onTap: st.clearRecentSearch),
-        _Cell(icon: Ic.file, colors: _orange, title: l.dataClearMedia, onTap: () => ask(l.dataClearMediaTitle, l.dataClearMediaMessage, l.actionClear, st.clearMedia)),
-        _Cell(icon: Ic.trash, colors: _red, title: l.dataClearAll, last: true, danger: true, onTap: () => ask(l.dataClearAllTitle, l.dataClearAllMessage, l.actionClear, st.clearAll)),
+      TgGroup(header: l.dataClear, children: [
+        TgSettingsCell(icon: Ic.search, colors: _gray, title: l.dataClearSearch, onTap: st.clearRecentSearch),
+        TgSettingsCell(icon: Ic.file, colors: _orange, title: l.dataClearMedia, onTap: () => ask(l.dataClearMediaTitle, l.dataClearMediaMessage, l.actionClear, st.clearMedia)),
+        TgSettingsCell(icon: Ic.trash, colors: _red, title: l.dataClearAll, last: true, danger: true, onTap: () => ask(l.dataClearAllTitle, l.dataClearAllMessage, l.actionClear, st.clearAll)),
       ]),
-      _Head(l.dataBackup),
-      _Group(children: [
-        _Cell(icon: Ic.share, colors: _blue, title: l.humanExport, sub: l.dataBackupExportSub, onTap: () => _exportBackup(context)),
-        _Cell(icon: Ic.file, colors: _green, title: l.humanImportFile, sub: l.dataBackupImportSub, last: true, onTap: () => _importBackup(context)),
+      TgGroup(header: l.dataBackup, children: [
+        TgSettingsCell(icon: Ic.share, colors: _blue, title: l.humanExport, sub: l.dataBackupExportSub, onTap: () => _exportBackup(context)),
+        TgSettingsCell(icon: Ic.file, colors: _green, title: l.humanImportFile, sub: l.dataBackupImportSub, last: true, onTap: () => _importBackup(context)),
       ]),
-      _Head(l.autoBackupTitle),
-      _Group(children: [
-        _Cell(
+      TgGroup(header: l.autoBackupTitle, children: [
+        TgSettingsCell(
           icon: Ic.download,
           colors: _green,
           title: _autoBackupModeLabel(st, l),
@@ -303,9 +301,8 @@ class SettingsTab extends StatelessWidget {
           onTap: () => _autoBackupPick(context),
         ),
       ]),
-      _Head(l.remoteBackupTitle),
-      _Group(children: [
-        _Cell(
+      TgGroup(header: l.remoteBackupTitle, children: [
+        TgSettingsCell(
           icon: Ic.storage,
           colors: _blueDeep,
           title: l.remoteBackupTitle,
@@ -531,107 +528,6 @@ class _LanguageSheet extends StatelessWidget {
         const SizedBox(height: 8),
       ]),
     );
-  }
-}
-
-// pushed settings sub page with a flat bar and back arrow
-class _SubPage extends StatelessWidget {
-  const _SubPage({required this.title, required this.body});
-  final String title;
-  final List<Widget> Function(BuildContext) body;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.p;
-    final mq = MediaQuery.of(context);
-    context.store;
-    return SwipeBack(
-      child: ColoredBox(
-        color: p.gray,
-        child: Column(children: [
-          Container(
-            color: p.bar,
-            padding: EdgeInsets.only(top: mq.padding.top),
-            height: mq.padding.top + 56,
-            child: Row(children: [
-              Tap(scale: .88, onTap: () => Navigator.of(context).maybePop(), child: SizedBox(width: 56, height: 56, child: Center(child: TgIcon(Ic.back, color: p.icon, size: 24)))),
-              Text(title, style: TextStyle(color: p.title, fontSize: 20, fontWeight: FontWeight.w500, decoration: TextDecoration.none)),
-            ]),
-          ),
-          Expanded(child: ListView(padding: EdgeInsets.only(bottom: mq.padding.bottom + 24), physics: const ClampingScrollPhysics(), children: body(context))),
-        ]),
-      ),
-    );
-  }
-}
-
-class _Head extends StatelessWidget {
-  const _Head(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-        child: Text(text, style: TextStyle(color: context.p.accent, fontSize: 15, fontWeight: FontWeight.w500, decoration: TextDecoration.none)),
-      );
-}
-
-class _Group extends StatelessWidget {
-  const _Group({required this.children});
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Container(color: context.p.bg, child: Column(children: children));
-}
-
-// SettingCell gradient square icon title and optional two line subtitle
-class _Cell extends StatelessWidget {
-  const _Cell({required this.icon, this.colors = _blue, required this.title, this.sub, this.value, this.trailing, this.onTap, this.last = false, this.danger = false, this.noTap = false});
-  final Ic icon;
-  final List<Color> colors;
-  final String title;
-  final String? sub;
-  final String? value;
-  final Widget? trailing;
-  final VoidCallback? onTap;
-  final bool last;
-  final bool danger;
-  final bool noTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.p;
-    final row = SizedBox(
-      height: sub == null ? 52 : 60,
-      child: Row(children: [
-        const SizedBox(width: 16),
-        Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: p.iconTile(colors))),
-          child: Center(child: TgIcon(icon, color: const Color(0xFFFFFFFF), size: 19, stroke: 1.7)),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Container(
-            decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: p.divider, width: .5))),
-            child: Row(children: [
-              Expanded(
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: danger ? p.danger : p.title, fontSize: 16, height: 1.2, decoration: TextDecoration.none, fontWeight: FontWeight.w400)),
-                  if (sub != null) Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.subtitle, fontSize: 13, height: 1.3, decoration: TextDecoration.none, fontWeight: FontWeight.w400)),
-                ]),
-              ),
-              if (value != null) Text(value!, style: TextStyle(color: p.subtitle, fontSize: 15, decoration: TextDecoration.none, fontWeight: FontWeight.w400)),
-              if (trailing != null) trailing!,
-              const SizedBox(width: 16),
-            ]),
-          ),
-        ),
-      ]),
-    );
-    if (noTap) return row;
-    return Tap(highlight: true, onTap: onTap, child: row);
   }
 }
 

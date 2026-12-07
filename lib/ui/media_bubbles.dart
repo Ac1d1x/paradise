@@ -15,7 +15,6 @@ import '../data/store.dart';
 import '../l10n/x.dart';
 import 'video_view.dart';
 import 'workspace/file_preview_page.dart';
-import 'workspace/html_svg_view.dart';
 
 // painted stand in for a map tile used by the location tab and the location bubble
 class MapPainter extends CustomPainter {
@@ -447,7 +446,7 @@ class _PollView extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
                       Expanded(child: Text(opts[i], style: TextStyle(color: text, fontSize: 15, height: 1.2, decoration: TextDecoration.none, fontWeight: FontWeight.w400))),
-                      if (voted) Text(L10n.number('0%').format(total == 0 ? 0 : (votes[i] * 100 / total).round()), style: TextStyle(color: text, fontSize: 14, fontWeight: FontWeight.w600, decoration: TextDecoration.none)),
+                      if (voted) Text(L10n.number('0%').format(total == 0 ? 0 : votes[i] / total), style: TextStyle(color: text, fontSize: 14, fontWeight: FontWeight.w600, decoration: TextDecoration.none)),
                     ]),
                     const SizedBox(height: 4),
                     TweenAnimationBuilder<double>(

@@ -11,7 +11,8 @@ void main() {
         'id': id,
         'persona': {'name': 'p', 'prompt': 'x', 'color': 0},
         'msgs': [
-          for (var i = 0; i < msgs; i++) {'id': 'm$i', 'out': false, 'text': 't$i', 'time': i},
+          for (var i = 0; i < msgs; i++)
+            {'id': 'm$i', 'out': false, 'text': 't$i', 'time': i},
         ],
         'unread': 0,
       };
@@ -33,7 +34,8 @@ void main() {
     });
 
     test('message counts across chats add up', () {
-      final j = parseBackup(buildBackup(chats: [chat('a', msgs: 3), chat('b', msgs: 7)], personas: []));
+      final j = parseBackup(buildBackup(
+          chats: [chat('a', msgs: 3), chat('b', msgs: 7)], personas: []));
       expect(j.chats.length, 2);
       expect(j.messageCount, 10);
     });
@@ -51,7 +53,12 @@ void main() {
         personas: const [],
         ai: {
           'providers': [
-            {'id': 'p1', 'name': 'OpenAI', 'baseUrl': 'https://api.openai.com/v1', 'apiKeyRef': 'p1'},
+            {
+              'id': 'p1',
+              'name': 'OpenAI',
+              'baseUrl': 'https://api.openai.com/v1',
+              'apiKeyRef': 'p1'
+            },
           ],
           'chain': [
             {'id': 'n1', 'providerId': 'p1', 'modelId': 'gpt-4o-mini'},
@@ -70,14 +77,16 @@ void main() {
     test('a file that is not json is refused with a readable message', () {
       expect(
         () => parseBackup('{oops'),
-        throwsA(isA<FormatException>().having((e) => e.message, 'message', contains('not valid JSON'))),
+        throwsA(isA<FormatException>()
+            .having((e) => e.message, 'message', contains('not valid JSON'))),
       );
     });
 
     test('a json file that is not ours is refused', () {
       expect(
         () => parseBackup('{"kind":"something.else","version":1}'),
-        throwsA(isA<FormatException>().having((e) => e.message, 'message', contains('something.else'))),
+        throwsA(isA<FormatException>()
+            .having((e) => e.message, 'message', contains('something.else'))),
       );
     });
 
@@ -85,15 +94,18 @@ void main() {
       // the alternative is importing a file whose sections this build would
       // silently skip, which looks like a successful restore that lost things
       final raw = buildBackup(chats: const [], personas: const []);
-      final j = (jsonDecode(raw) as Map<String, dynamic>)..['version'] = backupVersion + 1;
+      final j = (jsonDecode(raw) as Map<String, dynamic>)
+        ..['version'] = backupVersion + 1;
       expect(
         () => parseBackup(jsonEncode(j)),
-        throwsA(isA<FormatException>().having((e) => e.message, 'message', contains('Update the app'))),
+        throwsA(isA<FormatException>()
+            .having((e) => e.message, 'message', contains('Update the app'))),
       );
     });
 
     test('a version of zero is refused', () {
-      expect(() => parseBackup('{"kind":"$backupKind","version":0}'), throwsFormatException);
+      expect(() => parseBackup('{"kind":"$backupKind","version":0}'),
+          throwsFormatException);
     });
 
     test('sections that are the wrong shape are ignored rather than fatal', () {
@@ -112,7 +124,8 @@ void main() {
       expect(j.settings, isEmpty);
     });
 
-    test('entries of the wrong type inside a list are dropped, the rest kept', () {
+    test('entries of the wrong type inside a list are dropped, the rest kept',
+        () {
       final raw = jsonEncode({
         'kind': backupKind,
         'version': 1,
@@ -129,14 +142,30 @@ void main() {
 
     test('the export time survives', () {
       final when = DateTime.fromMillisecondsSinceEpoch(1760000000000);
-      final j = parseBackup(buildBackup(chats: const [], personas: const [], exportedAt: when));
+      final j = parseBackup(
+          buildBackup(chats: const [], personas: const [], exportedAt: when));
       expect(j.exportedAt, when);
+    });
+
+    test('an invalid legacy timestamp does not prevent restoring the document',
+        () {
+      final raw = jsonEncode({
+        'kind': backupKind,
+        'version': 1,
+        'at': 8640000000000001,
+        'sections': {
+          'chats': [chat('keep')]
+        },
+      });
+      expect(readLegacyBackupExportedAt(raw), isNull);
+      expect(parseBackup(raw).chats.single['id'], 'keep');
     });
   });
 
   group('choosing chats', () {
     test('a fresh restore takes everything', () {
-      final doc = parseBackup(buildBackup(chats: [chat('a'), chat('b')], personas: const []));
+      final doc = parseBackup(
+          buildBackup(chats: [chat('a'), chat('b')], personas: const []));
       final r = selectChats(doc, const [], overwrite: false);
       expect(r.take.map((c) => c['id']), ['a', 'b']);
       expect(r.skipped, isEmpty);
@@ -145,14 +174,16 @@ void main() {
     test('without overwrite an existing chat is left alone', () {
       // restoring an old backup must not replace a conversation that has been
       // added to since, which is the whole reason this is not just take all
-      final doc = parseBackup(buildBackup(chats: [chat('a'), chat('b')], personas: const []));
+      final doc = parseBackup(
+          buildBackup(chats: [chat('a'), chat('b')], personas: const []));
       final r = selectChats(doc, const ['a'], overwrite: false);
       expect(r.take.map((c) => c['id']), ['b']);
       expect(r.skipped.single, contains('already here'));
     });
 
     test('with overwrite it replaces', () {
-      final doc = parseBackup(buildBackup(chats: [chat('a')], personas: const []));
+      final doc =
+          parseBackup(buildBackup(chats: [chat('a')], personas: const []));
       final r = selectChats(doc, const ['a'], overwrite: true);
       expect(r.take.map((c) => c['id']), ['a']);
       expect(r.skipped, isEmpty);
@@ -164,8 +195,12 @@ void main() {
       final raw = buildBackup(
         chats: const [],
         personas: const [],
-        images: const {'/old/avatar.png': {'b64': 'AAAA', 'name': 'avatar.png'}},
-        humanSettings: const {'wallet': {'balance': 42.0, 'txs': []}},
+        images: const {
+          '/old/avatar.png': {'b64': 'AAAA', 'name': 'avatar.png'}
+        },
+        humanSettings: const {
+          'wallet': {'balance': 42.0, 'txs': []}
+        },
         secrets: const {'prov_1': 'sk-xyz'},
       );
       final doc = parseBackup(raw);
@@ -183,7 +218,10 @@ void main() {
     });
 
     test('a chat with no id is reported rather than silently dropped', () {
-      final doc = parseBackup(buildBackup(chats: [chat('a'), {'persona': {}}], personas: const []));
+      final doc = parseBackup(buildBackup(chats: [
+        chat('a'),
+        {'persona': {}}
+      ], personas: const []));
       final r = selectChats(doc, const [], overwrite: false);
       expect(r.take.length, 1);
       expect(r.skipped.single, contains('no id'));

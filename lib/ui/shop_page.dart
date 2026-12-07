@@ -7,8 +7,8 @@ import '../data/models.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
 import 'ai_widgets.dart';
-import 'dialogs_page.dart';
-import 'human_pages.dart';
+import 'human_widgets.dart';
+import 'nav.dart';
 import 'tg_cells.dart';
 
 // The shop: the pretend balance finally has somewhere to go. Boosts land on

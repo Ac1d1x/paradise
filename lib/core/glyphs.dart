@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-import 'ui_kit.dart';
+import 'icons.dart';
 
 // glyphs for attach emoji search and profile screens stroked on the same 24 grid
 void paintGlyph(Canvas canvas, Ic ic, Paint sp, Paint fp) {
@@ -301,6 +301,7 @@ void paintGlyph(Canvas canvas, Ic ic, Paint sp, Paint fp) {
         ..lineTo(20.5, 16.2)
         ..lineTo(15.5, 13)
         ..close();
+      canvas.drawPath(p, sp);
       canvas.drawCircle(const Offset(8.2, 10.6), 1.2, fp);
       canvas.drawCircle(const Offset(12, 7.6), 1.2, fp);
       canvas.drawCircle(const Offset(16, 9.6), 1.2, fp);
@@ -353,6 +354,7 @@ void paintGlyph(Canvas canvas, Ic ic, Paint sp, Paint fp) {
         ..close();
       canvas.drawPath(p, sp);
       p
+        ..reset()
         ..moveTo(5.4, 5.2)
         ..lineTo(12, 11.4)
         ..lineTo(18.6, 5.2);
@@ -399,6 +401,7 @@ void paintGlyph(Canvas canvas, Ic ic, Paint sp, Paint fp) {
         ..lineTo(18.5, 7.6);
       canvas.drawPath(p, sp);
       p
+        ..reset()
         ..moveTo(3.5, 10)
         ..lineTo(20.5, 10)
         ..lineTo(17.9, 18.6)
@@ -438,6 +441,7 @@ void paintGlyph(Canvas canvas, Ic ic, Paint sp, Paint fp) {
         ..close();
       canvas.drawPath(p, sp);
       p
+        ..reset()
         ..moveTo(7.2, 9.2)
         ..lineTo(10, 12)
         ..lineTo(7.2, 14.8)
@@ -463,6 +467,7 @@ void paintGlyph(Canvas canvas, Ic ic, Paint sp, Paint fp) {
         ..lineTo(16.4, 10.2);
       canvas.drawPath(p, sp);
       p
+        ..reset()
         ..moveTo(4.6, 16.4)
         ..lineTo(4.6, 18.6)
         ..quadraticBezierTo(4.6, 20, 6, 20)
@@ -639,8 +644,10 @@ void paintGlyph(Canvas canvas, Ic ic, Paint sp, Paint fp) {
         ..lineTo(18.5, 6.1)
         ..cubicTo(16.1, 5.4, 13.7, 5.6, 12, 6.8);
       canvas.drawPath(p, sp);
-      p.moveTo(12, 6.8);
-      p.lineTo(12, 17.9);
+      p
+        ..reset()
+        ..moveTo(12, 6.8)
+        ..lineTo(12, 17.9);
       canvas.drawPath(p, sp);
     case Ic.hidden:
       // a struck-through eye, which reads as hidden without needing a label

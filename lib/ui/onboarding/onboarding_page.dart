@@ -1,4 +1,3 @@
-import 'dart:convert' show utf8;
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -9,14 +8,10 @@ import '../../core/anim.dart';
 import '../../core/overlays.dart';
 import '../../core/theme.dart';
 import '../../core/ui_kit.dart';
-import '../../data/ai_config.dart';
-import '../../data/backup.dart' show parseBackup;
-import '../../data/backup_archive.dart' show looksLikeZip, readBackupZip;
+import '../../data/backup_archive.dart' show readBackupExportedAt;
 import '../../data/full_backup.dart';
-import '../../data/oii/backup_archive.dart' show hasOiiBackupManifest, parseBackupArchive;
 import '../../data/store.dart';
 import '../../l10n/x.dart';
-import '../../main.dart' show TgApp, bootStore;
 import '../dialogs_page.dart';
 import 'common.dart';
 import 'step_brand.dart';
@@ -45,7 +40,9 @@ import 'step_workspace.dart';
 // Lives on [store.onboarded]: the last step flips the flag, the MaterialApp
 // rebuilds and the dialog list is simply what home is now.
 class OnboardingPage extends StatefulWidget {
-  const OnboardingPage({super.key});
+  const OnboardingPage({super.key, required this.onRestored});
+
+  final Future<void> Function() onRestored;
 
   @override
   State<OnboardingPage> createState() => _OnboardingPageState();
@@ -143,19 +140,11 @@ class _OnboardingPageState extends State<OnboardingPage> implements OnboardingFl
       ],
     );
     if (ok != true || !mounted) return;
+    final onRestored = widget.onRestored;
     try {
       await store.shutdownForReplace();
       await FullBackup.restore(zip);
-      final freshStore = await Store.load();
-      final freshAi = await AiConfig.load();
-      freshStore.attachAi(freshAi);
-      await freshStore.skills.rescan();
-      themeCtl.setAccent(freshStore.wallpaperColor, BubbleGrad.values[freshStore.wallpaperBubbleGrad]);
-      freshStore.addListener(() => themeCtl.setAccent(freshStore.wallpaperColor, BubbleGrad.values[freshStore.wallpaperBubbleGrad]));
-      await bootStore(freshStore);
-      // the restored prefs carry the onboarded flag, so the new tree lands
-      // on the dialog list exactly like a normal launch would
-      runApp(TgApp(store: freshStore, ai: freshAi));
+      await onRestored();
     } catch (_) {
       if (context.mounted) showBulletin(context, l.fullBackupRestoreFailed);
     }
@@ -170,9 +159,7 @@ class _OnboardingPageState extends State<OnboardingPage> implements OnboardingFl
     final l = context.l;
     var when = '';
     try {
-      final at = looksLikeZip(bytes) && hasOiiBackupManifest(bytes)
-          ? parseBackupArchive(bytes).exportedAt
-          : parseBackup(looksLikeZip(bytes) ? readBackupZip(bytes).json : utf8.decode(bytes, allowMalformed: true)).exportedAt;
+      final at = readBackupExportedAt(bytes);
       if (at != null) {
         String p(int v) => v.toString().padLeft(2, '0');
         when = '${at.year}-${p(at.month)}-${p(at.day)} ${p(at.hour)}:${p(at.minute)}';

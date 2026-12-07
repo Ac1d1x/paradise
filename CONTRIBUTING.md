@@ -39,6 +39,18 @@ flutter run
 There is no code generation step to run by hand and no signing config to fill
 in for local work. `flutter run` on a debug build is enough.
 
+Build local Android release APKs with `flutter build apk --release --split-per-abi`.
+Use stable Android SDK platform 36. A clean build also needs Bash, Python 3,
+curl and tar for the checksum-pinned PRoot libraries.
+
+On Windows, if the repository and the Pub cache are on different drives,
+disable Kotlin incremental compilation for the build from PowerShell:
+
+```powershell
+$env:GRADLE_OPTS = '-Dorg.gradle.project.kotlin.incremental=false -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process'
+flutter build apk --release --split-per-abi
+```
+
 ## Release signing
 
 A clone carries no keystore, and that is deliberate: `android/key.properties`

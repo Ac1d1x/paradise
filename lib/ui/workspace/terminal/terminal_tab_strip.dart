@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../../../core/anim.dart';
-import '../../../../core/overlays.dart';
-import '../../../../core/theme.dart';
-import '../../../../core/ui_kit.dart';
-import '../../../../l10n/x.dart';
+import '../../../core/anim.dart';
+import '../../../core/overlays.dart';
+import '../../../core/theme.dart';
+import '../../../core/ui_kit.dart';
+import '../../../l10n/x.dart';
 import 'terminal_session_manager.dart';
 
 /// the row of open shells above the terminal
@@ -20,14 +20,12 @@ class TerminalTabStrip extends StatefulWidget {
       required this.sessions,
       required this.activeId,
       required this.onSelect,
-      required this.onAdd,
       required this.onRename,
       required this.onClose});
 
   final List<TerminalSession> sessions;
   final String? activeId;
   final void Function(String id) onSelect;
-  final VoidCallback onAdd;
   final void Function(String id) onRename;
   final void Function(String id) onClose;
 

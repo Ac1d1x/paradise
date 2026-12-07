@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-/// Whole account backup.
+/// The original, single-document backup format (also used in legacy ZIPs).
 ///
 /// One JSON document, following the envelope the sticker and memory exports
 /// already use, so a file that is handed to somebody can be read without this
@@ -12,10 +12,8 @@ import 'dart:convert';
 /// rewrite the references.
 ///
 /// Provider API keys ARE included (the `secrets` section): without them a
-/// restore leaves every provider unconfigured, which for an auto backup that
-/// exists to survive a reinstall defeats the point. The file therefore stays
-/// as sensitive as the keys it carries — same as any credential store, and a
-/// reason the auto backup never leaves the device's backup location.
+/// restore leaves every provider unconfigured. The v2 archive deliberately
+/// excludes these keys so it can also be used by the remote backup targets.
 const backupKind = 'lib3.backup';
 
 /// Bumped only for a change that older builds cannot read. An unknown higher
@@ -70,6 +68,7 @@ class BackupDoc {
     required this.tasks,
     required this.settings,
     required this.ai,
+    this.speech,
     this.images,
     this.secrets,
   });
@@ -94,6 +93,7 @@ class BackupDoc {
 
   final Map<String, dynamic> settings;
   final Map<String, dynamic>? ai;
+  final Map<String, dynamic>? speech;
 
   /// Local image bytes, old absolute path -> {'b64': ..., 'name': file name}.
   /// Only the images personas and stickers point at; message attachments stay
@@ -104,7 +104,8 @@ class BackupDoc {
   /// back fully working, keys included.
   final Map<String, dynamic>? secrets;
 
-  int get messageCount => chats.fold(0, (n, c) => n + ((c['msgs'] as List?)?.length ?? 0));
+  int get messageCount =>
+      chats.fold(0, (n, c) => n + ((c['msgs'] as List?)?.length ?? 0));
 }
 
 /// Assembles the document from already serialised pieces.
@@ -151,48 +152,85 @@ String buildBackup({
 /// only two ways to get here are picking the wrong file and restoring a backup
 /// from a newer build.
 BackupDoc parseBackup(String raw) {
+  final (envelope, version) = _readBackupEnvelope(raw);
+  final sections = envelope['sections'] is Map<String, dynamic>
+      ? envelope['sections'] as Map<String, dynamic>
+      : const <String, dynamic>{};
+  List<Map<String, dynamic>> objects(String key) {
+    final list = sections[key];
+    if (list is! List) return const [];
+    return list.whereType<Map<String, dynamic>>().toList();
+  }
+
+  return BackupDoc(
+    version: version,
+    appVersion: envelope['app'] is String ? envelope['app'] as String : '',
+    exportedAt: _legacyDate(envelope),
+    chats: objects('chats'),
+    personas: objects('personas'),
+    stickers: sections['stickers'] is Map
+        ? (sections['stickers'] as Map).cast<String, dynamic>()
+        : null,
+    memory: sections['memory'] is Map
+        ? (sections['memory'] as Map).cast<String, dynamic>()
+        : null,
+    wallet: sections['wallet'] is Map
+        ? (sections['wallet'] as Map).cast<String, dynamic>()
+        : null,
+    human: sections['human'] is Map
+        ? (sections['human'] as Map).cast<String, dynamic>()
+        : null,
+    tasks: sections['tasks'] is List ? sections['tasks'] as List : null,
+    settings: sections['settings'] is Map
+        ? (sections['settings'] as Map).cast<String, dynamic>()
+        : const {},
+    ai: sections['ai'] is Map
+        ? (sections['ai'] as Map).cast<String, dynamic>()
+        : null,
+    images: sections['images'] is Map
+        ? (sections['images'] as Map).cast<String, dynamic>()
+        : null,
+    secrets: sections['secrets'] is Map
+        ? (sections['secrets'] as Map).cast<String, dynamic>()
+        : null,
+  );
+}
+
+/// Reads the legacy envelope's date without walking its decoded sections.
+DateTime? readLegacyBackupExportedAt(String raw) =>
+    _legacyDate(_readBackupEnvelope(raw).$1);
+
+DateTime? _legacyDate(Map<String, dynamic> envelope) {
+  final millis = envelope['at'];
+  if (millis is! num || !millis.isFinite || millis.abs() > 8640000000000000)
+    return null;
+  return DateTime.fromMillisecondsSinceEpoch(millis.toInt());
+}
+
+(Map<String, dynamic>, int) _readBackupEnvelope(String raw) {
   final Object? decoded;
   try {
     decoded = jsonDecode(raw);
   } catch (_) {
     throw const FormatException('That file is not valid JSON.');
   }
-  if (decoded is! Map) throw const FormatException('That is not a Paradise backup.');
-  final j = decoded.cast<String, dynamic>();
-  if (j['kind'] != backupKind) {
-    throw FormatException('Not a Paradise backup, it says "${j['kind'] ?? 'nothing'}".');
+  if (decoded is! Map<String, dynamic>)
+    throw const FormatException('That is not a Paradise backup.');
+  if (decoded['kind'] != backupKind) {
+    throw FormatException(
+        'Not a Paradise backup, it says "${decoded['kind'] ?? 'nothing'}".');
   }
-  final version = (j['version'] as num?)?.toInt() ?? 0;
+  final value = decoded['version'];
+  final version = value is num && value.isFinite ? value.toInt() : 0;
   if (version > backupVersion) {
     throw FormatException(
       'That backup is version $version and this build only reads up to $backupVersion. Update the app first.',
     );
   }
-  if (version < 1) throw const FormatException('That backup has no readable version.');
+  if (version < 1)
+    throw const FormatException('That backup has no readable version.');
 
-  final sections = (j['sections'] as Map?)?.cast<String, dynamic>() ?? const {};
-  List<Map<String, dynamic>> objects(String key) {
-    final list = sections[key];
-    if (list is! List) return const [];
-    return [for (final e in list) if (e is Map) e.cast<String, dynamic>()];
-  }
-
-  return BackupDoc(
-    version: version,
-    appVersion: j['app'] as String? ?? '',
-    exportedAt: (j['at'] as num?) == null ? null : DateTime.fromMillisecondsSinceEpoch((j['at'] as num).toInt()),
-    chats: objects('chats'),
-    personas: objects('personas'),
-    stickers: sections['stickers'] is Map ? (sections['stickers'] as Map).cast<String, dynamic>() : null,
-    memory: sections['memory'] is Map ? (sections['memory'] as Map).cast<String, dynamic>() : null,
-    wallet: sections['wallet'] is Map ? (sections['wallet'] as Map).cast<String, dynamic>() : null,
-    human: sections['human'] is Map ? (sections['human'] as Map).cast<String, dynamic>() : null,
-    tasks: sections['tasks'] is List ? sections['tasks'] as List : null,
-    settings: sections['settings'] is Map ? (sections['settings'] as Map).cast<String, dynamic>() : const {},
-    ai: sections['ai'] is Map ? (sections['ai'] as Map).cast<String, dynamic>() : null,
-    images: sections['images'] is Map ? (sections['images'] as Map).cast<String, dynamic>() : null,
-    secrets: sections['secrets'] is Map ? (sections['secrets'] as Map).cast<String, dynamic>() : null,
-  );
+  return (decoded, version);
 }
 
 /// Picks the chats to keep.
@@ -201,7 +239,9 @@ BackupDoc parseBackup(String raw) {
 /// backup cannot quietly replace a conversation the user has since added to.
 /// The id is matched, not the content, because the id is what the rest of the
 /// app hangs a persona, a wallpaper and an unread badge off.
-({List<Map<String, dynamic>> take, List<String> skipped}) selectChats(BackupDoc doc, Iterable<String> existingIds, {required bool overwrite}) {
+({List<Map<String, dynamic>> take, List<String> skipped}) selectChats(
+    BackupDoc doc, Iterable<String> existingIds,
+    {required bool overwrite}) {
   final have = existingIds.toSet();
   final take = <Map<String, dynamic>>[];
   final skipped = <String>[];
@@ -211,7 +251,7 @@ BackupDoc parseBackup(String raw) {
       skipped.add('a chat with no id');
       continue;
     }
-    if (!overwrite && have.contains(id)) {
+    if (!overwrite && !have.add(id)) {
       skipped.add('chat $id, already here');
       continue;
     }

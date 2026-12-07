@@ -32,7 +32,7 @@ void main() {
     }
   });
 
-  Future<void> show(WidgetTester t, {List<String> selected = const []}) async {
+  Future<void> show(WidgetTester t, {List<String> selected = const [], Widget? page}) async {
     await t.pumpWidget(StoreScope(
       store: st,
       child: ThemeScope(
@@ -40,7 +40,7 @@ void main() {
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: WorldBookPickerPage(selected: selected),
+          home: page ?? WorldBookPickerPage(selected: selected),
         ),
       ),
     ));
@@ -52,6 +52,7 @@ void main() {
     await show(t);
 
     expect(find.text('Choose world books'), findsOneWidget);
+    expect(t.widgetList<TgCheckCell>(find.byType(TgCheckCell)).map((row) => row.divider), [true, true, false]);
     // three books, one section: a section per book made the page explode
     // into a stack of floating rows with gaps between them
     expect(find.byType(TgSection), findsOneWidget);
@@ -87,8 +88,7 @@ void main() {
     await t.pumpAndSettle();
 
     expect(find.byType(TgSection), findsOneWidget);
-    // the state the page will hand back on Save
-    expect(st.worldBooks.books.map((b) => b.name), contains('Scifi'));
+    expect(t.widget<TgCheckCell>(find.widgetWithText(TgCheckCell, 'Scifi')).value, isTrue);
   });
 
   testWidgets('a pre-selected book starts ticked, still one card', (t) async {
@@ -110,6 +110,40 @@ void main() {
     expect(find.textContaining('Create one, or import'), findsOneWidget);
     // the pinned save still closes an empty page
     expect(find.text('Save'), findsOneWidget);
+  });
+
+  testWidgets('keywords accept Latin and CJK separators', (t) async {
+    final book = st.worldBooks.books.first;
+    final entryId = book.entries.single.id;
+    final l = AppLocalizationsEn();
+    await show(t, page: WorldEntryEditorPage(bookId: book.id, entryId: entryId));
+
+    final add = find.text(l.worldBookKeyAdd).first;
+    await t.scrollUntilVisible(add, 160, scrollable: find.byType(Scrollable).first);
+    await t.tap(add);
+    await t.pumpAndSettle();
+    await t.enterText(find.descendant(of: find.byType(TgField), matching: find.byType(EditableText)), 'alpha,beta，gamma、delta');
+    await t.tap(find.text(l.actionOk));
+    await t.pumpAndSettle();
+
+    expect(book.entryById(entryId)!.keys, ['alpha', 'beta', 'gamma', 'delta']);
+  });
+
+  testWidgets('group weight requires a group, but priority is always available', (t) async {
+    final book = st.worldBooks.books.first;
+    final l = AppLocalizationsEn();
+    await show(t, page: WorldEntryEditorPage(bookId: book.id, entryId: book.entries.single.id));
+
+    final group = find.widgetWithText(TgEditCell, l.worldBookEntryGroup);
+    await t.scrollUntilVisible(group, 160, scrollable: find.byType(Scrollable).first);
+    expect(find.text(l.worldBookEntryPriority), findsOneWidget);
+    expect(find.text(l.worldBookEntryGroupWeight), findsNothing);
+
+    await t.enterText(find.descendant(of: group, matching: find.byType(EditableText)), 'scenes');
+    await t.pump();
+
+    expect(find.text(l.worldBookEntryPriority), findsOneWidget);
+    expect(find.text(l.worldBookEntryGroupWeight), findsOneWidget);
   });
 
   group('budget', () {

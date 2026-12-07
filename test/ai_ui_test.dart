@@ -8,7 +8,10 @@ import 'package:paradise/data/store.dart';
 import 'package:paradise/main.dart';
 import 'package:paradise/ui/ai_model_picker.dart';
 import 'package:paradise/ui/ai_settings_page.dart';
+import 'package:paradise/ui/chat_page.dart';
 import 'package:paradise/ui/compaction_page.dart';
+import 'package:paradise/ui/dialogs_page.dart';
+import 'package:paradise/ui/nav.dart';
 import 'package:paradise/ui/provider_detail_page.dart';
 
 Future<void> settle(WidgetTester t, [int ms = 600]) async {
@@ -279,7 +282,7 @@ void main() {
     expect(ai.settings.stripMarkdownInCharacterMode, isTrue);
   });
 
-  testWidgets('picking character mode writes through to settings', (t) async {
+  testWidgets('both reply style pickers write through to the same settings', (t) async {
     final (_, ai) = await boot(t);
     expect(ai.settings.replyMode, ReplyMode.full);
 
@@ -296,6 +299,33 @@ void main() {
     await settle(t, 700);
 
     expect(ai.settings.replyMode, ReplyMode.character);
+
+    Navigator.of(t.element(find.byType(AiSettingsPage))).pop();
+    await settle(t);
+    await t.tap(find.text('AI replies').last);
+    await settle(t);
+    expect(find.text('Character'), findsOneWidget);
+
+    await t.tap(find.text('Reply style'));
+    await settle(t);
+    await t.tap(find.text('Full').last);
+    await settle(t);
+    expect(ai.settings.replyMode, ReplyMode.full);
+  });
+
+  testWidgets('app navigation forwards chat search and message focus', (t) async {
+    final (store, _) = await boot(t);
+    final chat = store.createChat('Jump target', '', greeting: 'A match');
+    final target = chat.msgs.single.id;
+
+    openChat(t.element(find.byType(DialogsPage)), chat, jumpTo: target, query: 'match', search: true);
+    await settle(t, 900);
+
+    final page = t.widget<ChatPage>(find.byType(ChatPage));
+    expect(page.chat, same(chat));
+    expect(page.focusId, target);
+    expect(page.query, 'match');
+    expect(page.startSearch, isTrue);
   });
 
   testWidgets('picking a temperature writes through', (t) async {

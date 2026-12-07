@@ -3,8 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_highlight/themes/atom-one-dark.dart';
-import 'package:flutter_highlight/themes/github.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 
 import '../core/anim.dart';
@@ -16,8 +14,9 @@ import '../core/ui_kit.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
-import 'media_bubbles.dart';
 import 'canvas_cards.dart';
+import 'code_themes.dart';
+import 'media_bubbles.dart';
 import 'workspace/html_svg_view.dart';
 import 'workspace/preview_kind.dart';
 
@@ -233,21 +232,24 @@ class _BubbleViewState extends State<BubbleView> {
       // a canvas message normally never reaches the bubble: the chat list draws
       // it flat through CanvasCard before the bubble branch runs. This is the
       // safety net for the few places that reuse the bubble outside the chat.
-      final ih = (m.data['h'] as num?)?.toDouble();
-      return wrap(SizedBox(
-          key: _gk,
-          width: double.infinity,
-          child: CanvasCard(
-            source: '${m.data['source'] ?? ''}',
-            latex: m.kind == MsgKind.latex,
-            cetz: m.data['cetz'] == true,
-            align: parseCardAlign(m.data['align']),
-            initialHeight: (ih != null && ih > 0 && ih <= 2000) ? ih : null,
-            onHeight: (h) {
-              final old = (m.data['h'] as num?)?.toDouble();
-              if (old == null || (h - old).abs() > 1) m.data['h'] = h;
-            },
-          )));
+      final legacyDrawing = m.kind == MsgKind.latex && m.data['cetz'] == true;
+      final CanvasCard card;
+      if (legacyDrawing) {
+        card = const CanvasCard.unavailable();
+      } else {
+        final height = m.data['h'];
+        card = CanvasCard(
+          source: '${m.data['source'] ?? ''}',
+          latex: m.kind == MsgKind.latex,
+          align: parseCardAlign(m.data['align']),
+          initialHeight: height is num && height > 0 && height <= 2000 ? height.toDouble() : null,
+          onHeight: (measured) {
+            final previous = m.data['h'];
+            if (previous is! num || (measured - previous).abs() > 1) m.data['h'] = measured;
+          },
+        );
+      }
+      return wrap(SizedBox(key: _gk, width: double.infinity, child: card));
     }
     final overlay = m.isMedia && m.text.isEmpty;
     Widget status(Color c) {
@@ -264,8 +266,12 @@ class _BubbleViewState extends State<BubbleView> {
             child: TgIcon(Ic.pin, color: timeStyle.color!, size: 9, stroke: 3.2),
           )
         : null;
-    final tp = TextPainter(text: TextSpan(text: stamp, style: timeStyle), textDirection: TextDirection.ltr)..layout();
-    final spacer = tp.width + (pinMark != null ? 12 : 0) + (out ? 25 : 8);
+    final timePainter = TextPainter(
+      text: TextSpan(text: stamp, style: timeStyle),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final spacer = timePainter.width + (pinMark != null ? 12 : 0) + (out ? 25 : 8);
+    timePainter.dispose();
     final time = Row(mainAxisSize: MainAxisSize.min, children: [
       if (pinMark != null) pinMark,
       Text(stamp, style: timeStyle),
@@ -413,12 +419,98 @@ List<Widget> mdBlocks(BuildContext context, String text, TextStyle base, Color c
       out.add(_CodeBlock(blk: b, base: base, mono: mono, codeBg: codeBg, accent: accent));
       if (last) out.add(const SizedBox(height: 14));
     } else {
-      final spans = _inline(b.text, base, accent, codeBg, onFileLink, onWebLink);
-      if (last) spans.add(WidgetSpan(alignment: PlaceholderAlignment.bottom, child: SizedBox(width: spacer, height: 14)));
-      out.add(Text.rich(TextSpan(children: spans), textWidthBasis: TextWidthBasis.longestLine));
+      out.add(_MarkdownParagraph(
+        text: b.text,
+        base: base,
+        accent: accent,
+        codeBg: codeBg,
+        spacer: last ? spacer : null,
+        onFileLink: onFileLink,
+        onWebLink: onWebLink,
+      ));
     }
   }
   return out;
+}
+
+typedef _LinkBuilder = TextSpan Function(String label, String url, TextStyle? style);
+
+class _MarkdownParagraph extends StatefulWidget {
+  const _MarkdownParagraph({
+    required this.text,
+    required this.base,
+    required this.accent,
+    required this.codeBg,
+    this.spacer,
+    this.onFileLink,
+    this.onWebLink,
+  });
+
+  final String text;
+  final TextStyle base;
+  final Color accent;
+  final Color codeBg;
+  final double? spacer;
+  final void Function(String)? onFileLink;
+  final void Function(String)? onWebLink;
+
+  @override
+  State<_MarkdownParagraph> createState() => _MarkdownParagraphState();
+}
+
+class _MarkdownParagraphState extends State<_MarkdownParagraph> {
+  final _recognizers = <TapGestureRecognizer>[];
+
+  _LinkBuilder? _linkBuilder(void Function(String)? onTap) {
+    if (onTap == null) return null;
+    final accent = widget.accent;
+    return (label, url, style) {
+      final recognizer = TapGestureRecognizer()..onTap = () => onTap(url);
+      _recognizers.add(recognizer);
+      return TextSpan(
+        text: label,
+        style: (style ?? const TextStyle()).copyWith(
+          color: accent,
+          decoration: TextDecoration.underline,
+          decorationColor: accent.withAlpha(120),
+        ),
+        recognizer: recognizer,
+      );
+    };
+  }
+
+  void _disposeRecognizers() {
+    for (final recognizer in _recognizers) {
+      recognizer.dispose();
+    }
+    _recognizers.clear();
+  }
+
+  @override
+  void dispose() {
+    _disposeRecognizers();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _disposeRecognizers();
+    final spans = _inline(
+      widget.text,
+      widget.base,
+      widget.codeBg,
+      fileLink: _linkBuilder(widget.onFileLink),
+      webLink: _linkBuilder(widget.onWebLink),
+    );
+    final spacer = widget.spacer;
+    if (spacer != null) {
+      spans.add(WidgetSpan(
+        alignment: PlaceholderAlignment.bottom,
+        child: SizedBox(width: spacer, height: 14),
+      ));
+    }
+    return Text.rich(TextSpan(children: spans), textWidthBasis: TextWidthBasis.longestLine);
+  }
 }
 
 /// One fenced code block in a bubble: header with the language, a wrap toggle,
@@ -577,15 +669,14 @@ final _mdLink = RegExp(r'\[([^\]\n]+)\]\((paradise://[^)\s]+)\)');
 
 /// Splits a stretch of plain text on the file links it cites. A link with a
 /// handler becomes the label underlined and tinted with its own tap target; a
-/// bare `paradise://…` url is the same thing with the url as its label. The
-/// recognizer is disposed by the span tree, a GestureRecognizer sink of one.
-List<TextSpan> _withLinks(String text, TextStyle style, Color accent, void Function(String link)? onFileLink) {
-  if (!text.contains('paradise://') || onFileLink == null) return [TextSpan(text: text, style: style)];
+/// bare `paradise://…` url is the same thing with the url as its label.
+List<TextSpan> _withLinks(String text, TextStyle style, _LinkBuilder? link) {
+  if (!text.contains('paradise://') || link == null) return [TextSpan(text: text, style: style)];
   final out = <TextSpan>[];
   var at = 0;
   for (final m in _mdLink.allMatches(text)) {
     if (m.start > at) out.add(TextSpan(text: text.substring(at, m.start), style: style));
-    out.add(_linkSpan(m.group(1)!, m.group(2)!, style, accent, onFileLink));
+    out.add(link(m.group(1)!, m.group(2)!, style));
     at = m.end;
   }
   // a bare link with no label: the url itself, up to whitespace
@@ -594,20 +685,11 @@ List<TextSpan> _withLinks(String text, TextStyle style, Color accent, void Funct
   var b = 0;
   for (final m in bare.allMatches(rest)) {
     if (m.start > b) out.add(TextSpan(text: rest.substring(b, m.start), style: style));
-    out.add(_linkSpan(m.group(0)!, m.group(0)!, style, accent, onFileLink));
+    out.add(link(m.group(0)!, m.group(0)!, style));
     b = m.end;
   }
   if (b < rest.length) out.add(TextSpan(text: rest.substring(b), style: style));
   return out;
-}
-
-TextSpan _linkSpan(String label, String link, TextStyle style, Color accent, void Function(String) onFileLink) {
-  final rec = TapGestureRecognizer()..onTap = () => onFileLink(link);
-  return TextSpan(
-    text: label,
-    style: style.copyWith(color: accent, decoration: TextDecoration.underline, decorationColor: accent.withAlpha(120)),
-    recognizer: rec,
-  );
 }
 
 // markdown and bare web links, `[label](https://…)` and a `https://…` on its
@@ -618,29 +700,29 @@ final _bareWeb = RegExp(r'https?://[^\s)\]]+');
 
 /// Second link pass over the spans [_withLinks] left alone. Only plain spans
 /// with no recognizer are split, so file links and inline code are never
-/// re-eaten. A null [onTap] keeps every byte as it was.
-List<InlineSpan> _linkifyWeb(List<InlineSpan> spans, Color accent, void Function(String link)? onTap) {
-  if (onTap == null) return spans;
+/// re-eaten. A null [link] keeps every byte as it was.
+List<InlineSpan> _linkifyWeb(List<InlineSpan> spans, _LinkBuilder? link) {
+  if (link == null) return spans;
   final out = <InlineSpan>[];
   for (final s in spans) {
     if (s is! TextSpan || s.text == null || s.recognizer != null || s.style?.fontFamily == 'monospace') {
       out.add(s);
       continue;
     }
-    out.addAll(_splitWeb(s.text!, s.style, accent, onTap));
+    out.addAll(_splitWeb(s.text!, s.style, link));
   }
   return out;
 }
 
-List<TextSpan> _splitWeb(String text, TextStyle? style, Color accent, void Function(String) onTap) {
+List<TextSpan> _splitWeb(String text, TextStyle? style, _LinkBuilder link) {
   final out = <TextSpan>[];
   var at = 0;
   for (final m in _mdWebLink.allMatches(text)) {
-    if (m.start > at) out.addAll(_bareSpans(text.substring(at, m.start), style, accent, onTap));
-    out.add(_webSpan(m.group(1)!, m.group(2)!, style, accent, onTap));
+    if (m.start > at) out.addAll(_bareSpans(text.substring(at, m.start), style, link));
+    out.add(link(m.group(1)!, m.group(2)!, style));
     at = m.end;
   }
-  if (at < text.length) out.addAll(_bareSpans(text.substring(at), style, accent, onTap));
+  if (at < text.length) out.addAll(_bareSpans(text.substring(at), style, link));
   if (out.isEmpty) out.add(TextSpan(text: text, style: style));
   return out;
 }
@@ -649,7 +731,7 @@ List<TextSpan> _splitWeb(String text, TextStyle? style, Color accent, void Funct
 /// not part of the address: a `https://x/y.` at the end of a sentence links
 /// without its full stop, and the same goes for the CJK `。` release notes in
 /// Chinese end with.
-List<TextSpan> _bareSpans(String text, TextStyle? style, Color accent, void Function(String) onTap) {
+List<TextSpan> _bareSpans(String text, TextStyle? style, _LinkBuilder link) {
   final out = <TextSpan>[];
   var at = 0;
   for (final m in _bareWeb.allMatches(text)) {
@@ -660,7 +742,7 @@ List<TextSpan> _bareSpans(String text, TextStyle? style, Color accent, void Func
       end--;
     }
     if (m.start > at) out.add(TextSpan(text: text.substring(at, m.start), style: style));
-    out.add(_webSpan(url, url, style, accent, onTap));
+    out.add(link(url, url, style));
     if (end < m.end) out.add(TextSpan(text: text.substring(end, m.end), style: style));
     at = m.end;
   }
@@ -669,22 +751,18 @@ List<TextSpan> _bareSpans(String text, TextStyle? style, Color accent, void Func
   return out;
 }
 
-TextSpan _webSpan(String label, String url, TextStyle? style, Color accent, void Function(String) onTap) {
-  final rec = TapGestureRecognizer()..onTap = () => onTap(url);
-  final base = style ?? const TextStyle();
-  return TextSpan(
-    text: label,
-    style: base.copyWith(color: accent, decoration: TextDecoration.underline, decorationColor: accent.withAlpha(120)),
-    recognizer: rec,
-  );
-}
-
 // one latex span. $$..$$ display first so $$ is never eaten as two $..$ pairs,
 // then \[..\] and \(..\), then the plain $..$ pair. The patterns never cross a
 // line break inside a $..$ span: a price like "$5\nand" must not become math.
 final _latex = RegExp(r'\$\$([^$]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\((.+?)\\\)|\$(?!\s)([^$\n]+?)(?<!\s)\$');
 
-List<InlineSpan> _inline(String text, TextStyle base, Color accent, Color codeBg, [void Function(String link)? onFileLink, void Function(String link)? onWebLink]) {
+List<InlineSpan> _inline(
+  String text,
+  TextStyle base,
+  Color codeBg, {
+  _LinkBuilder? fileLink,
+  _LinkBuilder? webLink,
+}) {
   final spans = <InlineSpan>[];
   final lines = text.split('\n');
   final re = RegExp(r'(\*\*[^*\n]+\*\*|`[^`\n]+`|\*[^*\n\s][^*\n]*\*)');
@@ -700,21 +778,21 @@ List<InlineSpan> _inline(String text, TextStyle base, Color accent, Color codeBg
     if (b != null) line = '${b.group(1)}\u2022 ${line.substring(b.end)}';
     var at = 0;
     for (final m in re.allMatches(line)) {
-      if (m.start > at) spans.addAll(_withLinks(line.substring(at, m.start), style, accent, onFileLink));
+      if (m.start > at) spans.addAll(_withLinks(line.substring(at, m.start), style, fileLink));
       final s = m.group(0)!;
       if (s.startsWith('**')) {
-        spans.addAll(_withLinks(s.substring(2, s.length - 2), style.copyWith(fontWeight: FontWeight.w600), accent, onFileLink));
+        spans.addAll(_withLinks(s.substring(2, s.length - 2), style.copyWith(fontWeight: FontWeight.w600), fileLink));
       } else if (s.startsWith('`')) {
         spans.add(TextSpan(text: s.substring(1, s.length - 1), style: style.copyWith(fontFamily: 'monospace', fontSize: style.fontSize! - 1.5, backgroundColor: codeBg)));
       } else {
-        spans.addAll(_withLinks(s.substring(1, s.length - 1), style.copyWith(fontStyle: FontStyle.italic), accent, onFileLink));
+        spans.addAll(_withLinks(s.substring(1, s.length - 1), style.copyWith(fontStyle: FontStyle.italic), fileLink));
       }
       at = m.end;
     }
-    if (at < line.length) spans.addAll(_withLinks(line.substring(at), style, accent, onFileLink));
+    if (at < line.length) spans.addAll(_withLinks(line.substring(at), style, fileLink));
     if (li < lines.length - 1) spans.add(TextSpan(text: '\n', style: style));
   }
-  return _latexify(_linkifyWeb(spans, accent, onWebLink), base);
+  return _latexify(_linkifyWeb(spans, webLink), base);
 }
 
 /// Second pass over the flat span list: any plain-text span is split again on
@@ -734,7 +812,7 @@ List<InlineSpan> _latexify(List<InlineSpan> spans, TextStyle base) {
   if (!hasDollar) return spans;
   final out = <InlineSpan>[];
   for (final s in spans) {
-    if (s is TextSpan && s.text != null && s.style?.fontFamily != 'monospace') {
+    if (s is TextSpan && s.text != null && s.recognizer == null && s.style?.fontFamily != 'monospace') {
       out.addAll(_latexSpan(s, base));
     } else {
       out.add(s);
@@ -765,9 +843,7 @@ List<InlineSpan> _latexSpan(TextSpan span, TextStyle base) {
   return out;
 }
 
-/// One formula. [flutter_math_fork] throws on input it cannot parse, which in
-/// a chat is usually a half written formula mid-stream, so every parse is
-/// guarded and a failure shows the raw dollars text instead.
+/// Shows the original text when a formula cannot be rendered.
 class _MathView extends StatelessWidget {
   const _MathView({required this.tex, required this.display, required this.base, required this.raw});
   final String tex;
@@ -777,23 +853,23 @@ class _MathView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    try {
-      final expr = Math.tex(
-        tex,
-        textStyle: base.copyWith(fontSize: (base.fontSize ?? 14) * 1.12, height: 1.25, fontFamily: null, decoration: TextDecoration.none),
-      );
-      return display
-          ? Container(
-              width: double.infinity,
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(vertical: 3),
-              child: expr,
-            )
-          : expr;
-    } catch (_) {
-      // half written or unsupported syntax: keep the characters the author
-      // wrote rather than a blank gap
-      return Text(raw, style: base);
-    }
+    final expr = Math.tex(
+      tex,
+      mathStyle: display ? MathStyle.display : MathStyle.text,
+      textStyle: base.copyWith(
+        fontSize: (base.fontSize ?? 14) * 1.12,
+        height: 1.25,
+        decoration: TextDecoration.none,
+      ),
+      onErrorFallback: (_) => Text(raw, style: base),
+    );
+    return display
+        ? Container(
+            width: double.infinity,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: expr,
+          )
+        : expr;
   }
 }

@@ -9,7 +9,6 @@
 // so there is nothing to avoid by not shipping it.
 
 #include <jni.h>
-#include <android/log.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdlib.h>
@@ -20,8 +19,6 @@
 #include <termios.h>
 #include <unistd.h>
 #include <vector>
-
-#define LOG_TAG "ParadisePtyJni"
 
 static char *copy_java_string(JNIEnv *env, jstring value) {
     if (value == nullptr) return nullptr;
@@ -76,11 +73,7 @@ Java_fan_x0_para_workspace_PtyJni_createSubprocess(
         jint columns) {
     char slave_name[128] = {};
     const int master = open_pty_master(slave_name, sizeof(slave_name));
-    if (master < 0) {
-        __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "open pty failed: %s", strerror(errno));
-        return -1;
-    }
-    __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "master=%d slave=%s", master, slave_name);
+    if (master < 0) return -1;
 
     char *command = copy_java_string(env, cmd);
     char *working_dir = copy_java_string(env, cwd);
@@ -99,7 +92,6 @@ Java_fan_x0_para_workspace_PtyJni_createSubprocess(
 
     const pid_t pid = fork();
     if (pid < 0) {
-        __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "fork failed: %s", strerror(errno));
         close(master);
         free(command);
         free(working_dir);
@@ -109,13 +101,9 @@ Java_fan_x0_para_workspace_PtyJni_createSubprocess(
     }
 
     if (pid == 0) {
-        __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "child %d starting", getpid());
         setsid();
         const int slave = open(slave_name, O_RDWR);
-        if (slave < 0) {
-            __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "child open slave %s failed: %s", slave_name, strerror(errno));
-            _exit(127);
-        }
+        if (slave < 0) _exit(127);
         ioctl(slave, TIOCSCTTY, 0);
 
         winsize size = {};
@@ -129,20 +117,13 @@ Java_fan_x0_para_workspace_PtyJni_createSubprocess(
         if (slave > STDERR_FILENO) close(slave);
         close(master);
 
-        if (working_dir != nullptr && working_dir[0] != '\0') {
-            if (chdir(working_dir) != 0) {
-                __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "child chdir %s failed: %s", working_dir, strerror(errno));
-            }
+        if (working_dir != nullptr && working_dir[0] != '\0' && chdir(working_dir) != 0) {
+            _exit(127);
         }
 
-        __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "child execve %s", command);
         execve(command, argv.data(), java_env.data());
-        // execve only returns on failure, and the reason is the whole story
-        __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "child execve %s failed: %s", command, strerror(errno));
         _exit(127);
     }
-
-    __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "parent forked pid=%d", pid);
 
     if (processId != nullptr) {
         jint process_ids[1] = {static_cast<jint>(pid)};
@@ -166,9 +147,26 @@ Java_fan_x0_para_workspace_PtyJni_setPtyWindowSize(
 }
 
 extern "C" JNIEXPORT jint JNICALL
+Java_fan_x0_para_workspace_PtyJni_observeExit(JNIEnv *, jclass, jint pid, jboolean blocking) {
+    if (pid <= 0) return -1;
+    siginfo_t info = {};
+    const int options = WEXITED | WNOWAIT | (blocking ? 0 : WNOHANG);
+    int result;
+    do {
+        result = waitid(P_PID, pid, &info, options);
+    } while (result < 0 && errno == EINTR);
+    return result == 0 ? info.si_pid : -1;
+}
+
+extern "C" JNIEXPORT jint JNICALL
 Java_fan_x0_para_workspace_PtyJni_waitFor(JNIEnv *, jclass, jint pid) {
+    if (pid <= 0) return -1;
     int status = 0;
-    if (waitpid(pid, &status, 0) < 0) return -1;
+    pid_t result;
+    do {
+        result = waitpid(pid, &status, 0);
+    } while (result < 0 && errno == EINTR);
+    if (result < 0) return -1;
     if (WIFEXITED(status)) return WEXITSTATUS(status);
     if (WIFSIGNALED(status)) return 128 + WTERMSIG(status);
     return status;

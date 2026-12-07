@@ -13,7 +13,7 @@ import '../../data/workspace/workspace.dart';
 import '../../data/workspace/android_proot_runtime.dart';
 import '../../data/workspace/workspace_tools.dart';
 import '../../l10n/x.dart';
-import '../human_pages.dart' show hOpen;
+import '../human_widgets.dart' show hOpen;
 import '../tg_cells.dart';
 import 'file_browser.dart';
 import 'workspace_prompts.dart';
@@ -25,6 +25,25 @@ import 'terminal/terminal_session_manager.dart';
 /// the chat menu.
 void openWorkspaceSettings(BuildContext c) =>
     hOpen(c, const WorkspaceSettingsPage());
+
+Future<bool> _deleteWorkspace(BuildContext context, Store store, Workspace workspace) async {
+  final l = context.l;
+  final managed = workspace.kind == WorkspaceKind.managed;
+  final confirmed = await askConfirm(
+    context,
+    title: managed ? l.wsDeleteFolderTitle : l.wsDelete,
+    message: managed ? workspace.name : l.wsDeleteConfirm(workspace.name),
+    confirmLabel: l.wsDelete,
+  );
+  if (!confirmed || !context.mounted) return false;
+  try {
+    await store.workspace.remove(workspace.id, deleteFiles: managed);
+    return true;
+  } catch (error) {
+    if (context.mounted) showBulletin(context, '$error');
+    return false;
+  }
+}
 
 class WorkspaceSettingsPage extends StatefulWidget {
   const WorkspaceSettingsPage({super.key});
@@ -149,7 +168,7 @@ class _WorkspaceSettingsState extends State<WorkspaceSettingsPage> {
         MenuItem(l.termSettings, Ic.download,
             () => openEnvironmentSettings(context)),
         MenuItem.gap(),
-        MenuItem(l.wsDelete, Ic.trash, () => _delete(context, st, w),
+        MenuItem(l.wsDelete, Ic.trash, () => _deleteWorkspace(context, st, w),
             danger: true),
       ],
     );
@@ -171,26 +190,6 @@ class _WorkspaceSettingsState extends State<WorkspaceSettingsPage> {
     w.name = name;
     st.workspace.update(w);
   }
-
-  /// A managed workspace's files go with it, and the switch is offered because
-  /// "delete the row but keep the files" is the safe reading and the other way
-  /// round loses work. A linked folder never offers it: that directory is the
-  /// user's own and the app has no business deleting it.
-  Future<void> _delete(BuildContext context, Store st, Workspace w) async {
-    final l = context.l;
-    final managed = w.kind == WorkspaceKind.managed;
-    var withFiles = managed;
-    final ok = await askConfirm(
-      context,
-      title: l.wsDelete,
-      message: managed
-          ? '${l.wsDeleteConfirm(w.name)}\n${l.wsDeleteFilesFooter}'
-          : l.wsDeleteConfirm(w.name),
-      confirmLabel: l.wsDelete,
-    );
-    if (!ok || !context.mounted) return;
-    await st.workspace.remove(w.id, deleteFiles: withFiles);
-  }
 }
 
 /// One workspace: its files, and which of the six tools it offers.
@@ -204,6 +203,7 @@ class WorkspaceFilesPage extends StatefulWidget {
 
 class _WorkspaceFilesPageState extends State<WorkspaceFilesPage> {
   final GlobalKey _menuKey = GlobalKey();
+  late final _rootPath = Store.read(context).workspace.hostRootFor(workspace);
   var _tab = 0;
 
   Workspace get workspace => widget.workspace;
@@ -241,16 +241,19 @@ class _WorkspaceFilesPageState extends State<WorkspaceFilesPage> {
           w.name = name;
           st.workspace.update(w);
         }),
-        MenuItem(context.l.wsDelete, Ic.trash,
-            () => Navigator.of(context).maybePop(),
-            danger: true),
+        MenuItem(context.l.wsDelete, Ic.trash, () async {
+          final removed = await _deleteWorkspace(context, st, w);
+          if (removed && context.mounted && ModalRoute.of(context)?.isCurrent == true) {
+            Navigator.of(context).pop();
+          }
+        }, danger: true),
       ],
     );
   }
 
   Widget _body(BuildContext context, Store st) {
     return FutureBuilder<String>(
-      future: st.workspace.hostRootFor(workspace),
+      future: _rootPath,
       builder: (c, snap) {
         if (snap.hasError) {
           return WsEmpty(icon: Ic.info, title: '${snap.error}');

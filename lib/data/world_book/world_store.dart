@@ -26,6 +26,7 @@ class WorldStore extends ChangeNotifier {
   final SharedPreferences _sp;
 
   final List<WorldBook> _books = [];
+  var _lastIdMicros = 0;
 
   /// The in-memory view, ordered by name.
   List<WorldBook> get books => List.unmodifiable(_books);
@@ -134,11 +135,11 @@ class WorldStore extends ChangeNotifier {
     final at = _books.indexWhere((b) => b.id == book.id);
     if (at < 0) {
       _books.add(book);
-      _books.sort((a, b) => a.name.compareTo(b.name));
     } else {
       book.updatedAt = DateTime.now().millisecondsSinceEpoch;
       _books[at] = book;
     }
+    _books.sort((first, second) => first.name.compareTo(second.name));
     await _save();
   }
 
@@ -185,18 +186,16 @@ class WorldStore extends ChangeNotifier {
   String newEntryId() => _allocate('we');
 
   String _allocate(String prefix) {
+    final now = DateTime.now().microsecondsSinceEpoch;
+    var micros = now > _lastIdMicros ? now : _lastIdMicros + 1;
     while (true) {
-      final id = '${prefix}_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
-      var taken = _books.any((b) => b.id == id);
+      final id = '${prefix}_${micros.toRadixString(36)}';
+      final taken = _books.any((book) => book.id == id || book.entries.any((entry) => entry.id == id));
       if (!taken) {
-        for (final b in _books) {
-          if (b.entries.any((e) => e.id == id)) {
-            taken = true;
-            break;
-          }
-        }
+        _lastIdMicros = micros;
+        return id;
       }
-      if (!taken) return id;
+      micros++;
     }
   }
 

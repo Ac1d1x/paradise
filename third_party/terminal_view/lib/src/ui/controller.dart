@@ -92,11 +92,21 @@ class TerminalController with ChangeNotifier {
 
   /// Clears the current selection.
   void clearSelection() {
+    _releaseSelection();
+    notifyListeners();
+  }
+
+  void _releaseSelection() {
     _selectionBase?.dispose();
     _selectionBase = null;
     _selectionExtent?.dispose();
     _selectionExtent = null;
-    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _releaseSelection();
+    super.dispose();
   }
 
   // Select which type of pointer events are send to the terminal.

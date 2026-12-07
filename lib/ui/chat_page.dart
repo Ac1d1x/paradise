@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import '../data/human/human_models.dart';
 import '../data/human/sticker_lib.dart';
-import 'human_pages.dart' show hAsk;
 
 import '../core/anim.dart';
 import '../core/overlays.dart';
@@ -29,7 +28,6 @@ import 'workspace/file_preview_page.dart' show showFilePreview;
 import 'persona_card.dart';
 import 'profile_page.dart';
 import 'trace_view.dart';
-import 'user_persona.dart';
 import 'wallpaper.dart';
 import 'wallpaper_page.dart';
 import 'workspace/workspace_pages.dart';
@@ -78,7 +76,6 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    TypstPackageStore.warm();
     _store = Store.read(context);
     _store.openId = chat.id;
     chat.unread = 0;
@@ -265,7 +262,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
 
   Future<void> _editMsg(Msg m) async {
     final l = context.l;
-    final t = await hAsk(context, l.chatEditMessageTitle, l.inputMessageHint, initial: m.text, lines: 4, ok: l.actionSave);
+    final t = await showTgInput(context, title: l.chatEditMessageTitle, hint: l.inputMessageHint, initial: m.text, maxLines: 4, confirmLabel: l.actionSave);
     if (t != null && mounted) _store.humanEdit(chat, m, t);
   }
 
@@ -643,12 +640,15 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
       // a rendered document is not a speech bubble: it lies flat on the page,
       // spans the full column width and grows to its own height. The long
       // press lands on the rendered thing itself and opens the same menu.
-      row = Padding(
-        padding: EdgeInsets.only(top: grouped ? 1 : 5, left: 4, right: 4),
-        child: CanvasCard(
+      void openMenu(Rect rect) => _menu(m, rect, null);
+      final legacyDrawing = m.kind == MsgKind.latex && m.data['cetz'] == true;
+      final CanvasCard card;
+      if (legacyDrawing) {
+        card = CanvasCard.unavailable(onLongPress: openMenu);
+      } else {
+        card = CanvasCard(
           source: '${m.data['source'] ?? ''}',
           latex: m.kind == MsgKind.latex,
-          cetz: m.data['cetz'] == true,
           align: parseCardAlign(m.data['align']),
           // remembered height so a re-entered chat starts at the right size
           // instead of flashing from the placeholder up; reported back into
@@ -669,11 +669,15 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
               chat.touch();
             }
           },
-          onLongPress: (rect) => _menu(m, rect, null),
+          onLongPress: openMenu,
           // the engine refused the source: mark the message so the transcript
           // tells the model, which can resend a corrected card
           onFailed: (err) => st.canvasRenderFailed(chat, m, err),
-        ),
+        );
+      }
+      row = Padding(
+        padding: EdgeInsets.only(top: grouped ? 1 : 5, left: 4, right: 4),
+        child: card,
       );
     } else {
       final tail = !_grouped(m, newer);
@@ -945,7 +949,12 @@ class _ChatLockSheet extends StatelessWidget {
   final Store store;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: store,
+        builder: (context, _) => _buildSheet(context),
+      );
+
+  Widget _buildSheet(BuildContext context) {
     final p = context.p;
     final l = context.l;
     final mq = MediaQuery.of(context);
@@ -1000,7 +1009,7 @@ class _ChatLockSheet extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 11, 16, 11),
           decoration: BoxDecoration(color: on ? p.accent.withAlpha(28) : p.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: on ? p.accent : const Color(0x00000000), width: .6)),
           child: Row(children: [
-            AnimatedAvatar(path: path, name: title, color: color < 0 ? 4 : color, size: 38),
+            Avatar(path: path, name: title, color: color < 0 ? 4 : color, size: 38),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

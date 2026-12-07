@@ -949,7 +949,7 @@
   "@aboutLicensesSub": {
     "description": "Note under the open source licenses row"
   },
-  "aboutDepArchive": "Zipping a workspace for export",
+  "aboutDepArchive": "Zipping workspaces and backups",
   "@aboutDepArchive": {
     "description": "What this app uses archive for"
   },
@@ -958,17 +958,13 @@
   "@aboutDepCharacters": {
     "description": "What this app uses characters for"
   },
-  "aboutDepCrypto": "Hashing in the workspace; nothing is hashed on device yet",
+  "aboutDepCrypto": "Verifying downloads and backup attachments, and signing S3 requests",
   "@aboutDepCrypto": {
     "description": "What this app uses crypto for"
   },
   "aboutDepFilePicker": "Picking documents and audio files",
   "@aboutDepFilePicker": {
     "description": "What this app uses file_picker for"
-  },
-  "aboutDepFlutterHighlight": "Colouring the code preview",
-  "@aboutDepFlutterHighlight": {
-    "description": "What this app uses flutter_highlight for"
   },
   "aboutDepFlutterLocalNotifications": "Local notifications",
   "@aboutDepFlutterLocalNotifications": {
@@ -982,6 +978,10 @@
   "@aboutDepFlutterSvg": {
     "description": "What this app uses flutter_svg for"
   },
+  "aboutDepFlutterTts": "Speaking chat messages with the system voice",
+  "@aboutDepFlutterTts": {
+    "description": "What this app uses flutter_tts for"
+  },
   "aboutDepGlob": "The workspace find tool",
   "@aboutDepGlob": {
     "description": "What this app uses glob for"
@@ -994,13 +994,21 @@
   "@aboutDepHttp": {
     "description": "What this app uses http for"
   },
-  "aboutDepImagePicker": "Camera and gallery photos",
+  "aboutDepImagePicker": "Taking photos and choosing media attachments",
   "@aboutDepImagePicker": {
     "description": "What this app uses image_picker for"
+  },
+  "aboutDepImagePickerAndroid": "Choosing attachments with Android's system Photo Picker",
+  "@aboutDepImagePickerAndroid": {
+    "description": "What this app uses image_picker_android for"
   },
   "aboutDepIntl": "Date and number formatting",
   "@aboutDepIntl": {
     "description": "What this app uses intl for"
+  },
+  "aboutDepJustAudio": "Playing speech from a remote voice provider",
+  "@aboutDepJustAudio": {
+    "description": "What this app uses just_audio for"
   },
   "aboutDepPath": "Path arithmetic in the workspace sandbox",
   "@aboutDepPath": {
@@ -1009,18 +1017,6 @@
   "aboutDepPathProvider": "App directory for stickers and exports",
   "@aboutDepPathProvider": {
     "description": "What this app uses path_provider for"
-  },
-  "aboutDepPermissionHandler": "Asking for photos, contacts, location and notifications in one place",
-  "@aboutDepPermissionHandler": {
-    "description": "What this app uses permission_handler for"
-  },
-  "aboutDepPhotoManager": "Album access for attachments",
-  "@aboutDepPhotoManager": {
-    "description": "What this app uses photo_manager for"
-  },
-  "aboutDepRatex": "The native LaTeX math card",
-  "@aboutDepRatex": {
-    "description": "What this app uses ratex_flutter for"
   },
   "aboutDepSharedPreferences": "Settings and chat storage",
   "@aboutDepSharedPreferences": {
@@ -1038,10 +1034,6 @@
   "@aboutDepTimezone": {
     "description": "What this app uses timezone for"
   },
-  "aboutDepTypstFlutter": "The embedded Typst compiler behind the CeTZ drawing card",
-  "@aboutDepTypstFlutter": {
-    "description": "What this app uses typst_flutter for"
-  },
   "aboutDepUrlLauncher": "Opening the links on this page",
   "@aboutDepUrlLauncher": {
     "description": "What this app uses url_launcher for"
@@ -1050,9 +1042,13 @@
   "@aboutDepVideoPlayer": {
     "description": "What this app uses video_player for"
   },
-  "aboutDepWebview": "Rendering html in a file preview",
+  "aboutDepWebview": "Rendering offline HTML chat cards and file previews",
   "@aboutDepWebview": {
     "description": "What this app uses webview_flutter for"
+  },
+  "aboutDepWebviewAndroid": "Keeping Android WebView previews offline",
+  "@aboutDepWebviewAndroid": {
+    "description": "What this app uses webview_flutter_android for"
   },
   "aboutDepWorkmanager": "Background delivery when the app is killed",
   "@aboutDepWorkmanager": {
@@ -3242,14 +3238,6 @@
   "@attachUploadFiles": {
     "description": "Row title of the file attachment"
   },
-  "attachUploadFilesSub": "Documents, archives and anything else",
-  "@attachUploadFilesSub": {
-    "description": "Row subtitle"
-  },
-  "attachPhotoPermission": "Allow access to your photos",
-  "@attachPhotoPermission": {
-    "description": "Title of the permission sheet"
-  },
   "attachOpenSettings": "Open Settings",
   "@attachOpenSettings": {
     "description": "Button that jumps to the system settings"
@@ -3257,26 +3245,6 @@
   "attachTabGallery": "Gallery",
   "@attachTabGallery": {
     "description": "Title of the attachment sheet tab"
-  },
-  "attachFilterAll": "All",
-  "@attachFilterAll": {
-    "description": "Gallery filter chip showing photos and videos together"
-  },
-  "attachFilterImages": "Photos",
-  "@attachFilterImages": {
-    "description": "Gallery filter chip limiting the grid to photos"
-  },
-  "attachFilterVideos": "Videos",
-  "@attachFilterVideos": {
-    "description": "Gallery filter chip limiting the grid to videos"
-  },
-  "attachFilterAllAlbums": "All albums",
-  "@attachFilterAllAlbums": {
-    "description": "Album chip that merges every album back together"
-  },
-  "attachAlbumFallback": "Album",
-  "@attachAlbumFallback": {
-    "description": "Name shown for an unnamed album"
   },
   "attachNoVision": "The current model does not accept images, so only plain text files can be sent",
   "@attachNoVision": {
@@ -3628,10 +3596,6 @@
         "type": "String"
       }
     }
-  },
-  "wsDeleteFilesFooter": "Off leaves the files on this device. A folder you picked yourself is never deleted either way.",
-  "@wsDeleteFilesFooter": {
-    "description": "Footer under the delete files checkbox"
   },
   "wsNeverUsed": "never used",
   "@wsNeverUsed": {
@@ -4195,7 +4159,6 @@
   "toolDescSendSvg": "Draw a vector picture and send it as a card",
   "toolDescSendHtml": "Render an html page straight into the chat",
   "toolDescSendLatex": "Render LaTeX math straight into the chat",
-  "toolDescSendCetz": "Draw a diagram with CeTZ straight into the chat",
   "onboardSkip": "Skip",
   "@onboardSkip": {
     "description": "Onboarding top-right skip"
@@ -4220,7 +4183,7 @@
   "@onboardPermTitle": {
     "description": "Permissions step title"
   },
-  "onboardPermBody": "Everything below is optional. Denying any of them never blocks chatting, and you can change them any time in system settings.",
+  "onboardPermBody": "Notifications are optional. You can change this anytime in system settings.",
   "@onboardPermBody": {
     "description": "Permissions step body"
   },
@@ -4232,24 +4195,12 @@
   "@onboardPermGranted": {
     "description": "Permissions step granted state"
   },
-  "onboardPermDenied": "Denied. Enable it in system settings.",
-  "@onboardPermDenied": {
-    "description": "Permissions step permanently denied state"
-  },
   "onboardPermNotifName": "Notifications",
   "@onboardPermNotifName": {
     "description": "Permission row name"
   },
   "onboardPermNotifWhy": "Proactive messages and scheduled replies need notifications to reach you in time.",
   "@onboardPermNotifWhy": {
-    "description": "Permission row reason"
-  },
-  "onboardPermPhotosName": "Media access",
-  "@onboardPermPhotosName": {
-    "description": "Permission row name"
-  },
-  "onboardPermPhotosWhy": "Sending pictures and saving stickers.",
-  "@onboardPermPhotosWhy": {
     "description": "Permission row reason"
   },
   "onboardPrivacyIntro": "Read this before you start. It is short on purpose.",

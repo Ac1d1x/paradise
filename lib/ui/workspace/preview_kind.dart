@@ -90,13 +90,6 @@ String? previewLanguage(String path) {
   return null;
 }
 
-/// A word for the header, so the user sees which grammar was guessed.
-String previewLanguageLabel(String path) {
-  final l = previewLanguage(path);
-  if (l == null) return 'text';
-  return l;
-}
-
 /// Global LRU of parsed highlight node trees, keyed by grammar + source.
 ///
 /// Ported from kelivo's `_highlightNodeCache`. `highlight.parse` builds a full

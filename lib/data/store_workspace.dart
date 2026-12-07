@@ -126,7 +126,7 @@ extension StoreWorkspace on Store {
     }
 
     final id = 'ws-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
-    final stream = runtime.execStream(
+    final stream = await runtime.execStream(
       CommandRequest(
         runId: id,
         command: request.command,
@@ -135,7 +135,12 @@ extension StoreWorkspace on Store {
         cwd: cwd,
         timeout: request.timeout,
         env: WorkspaceTools.guestEnv,
-        mounts: runtime.zoneMounts(workspaceHost: workspaceHost),
+        mounts: runtime.zoneMounts(
+          workspaceHost: workspaceHost,
+          chatHost: ctx.paths.chatHostRoot,
+          skillsHost: ctx.paths.skillsHostRoot,
+          tmpHost: ctx.paths.tmpHostRoot,
+        ),
       ),
     );
 

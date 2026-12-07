@@ -17,7 +17,7 @@ import '../data/world_book/world_import.dart';
 import '../data/world_book/world_store.dart';
 import '../l10n/x.dart';
 import 'ai_widgets.dart';
-import 'human_pages.dart' show hAsk, hOpen;
+import 'human_widgets.dart' show hOpen;
 import 'tg_cells.dart';
 
 // The world book pages: books, their entries, the per role binding and a
@@ -144,9 +144,9 @@ class _WorldBookPickerState extends State<WorldBookPickerPage> {
                         TgCheckCell(
                           icon: Ic.book,
                           title: all[i].name,
-                          subtitle: _bookSub(c, st.worldBooks, all[i]),
+                          subtitle: _bookSubtitle(l, all[i]),
                           value: _ids.contains(all[i].id),
-                          divider: i == all.length - 1,
+                          divider: i != all.length - 1,
                           onChanged: (v) => setState(() {
                             if (v) {
                               _ids.add(all[i].id);
@@ -186,12 +186,10 @@ class _WorldBookPickerState extends State<WorldBookPickerPage> {
       },
     );
   }
-
-  String _bookSub(BuildContext c, WorldStore store, WorldBook b) {
-    final l = c.l;
-    return '${l.worldBookEntries(b.entries.length)} · ${wbKindLabel(l, b.kind)}';
-  }
 }
+
+String _bookSubtitle(AppLocalizations l, WorldBook book) =>
+    '${l.worldBookEntries(book.entries.length)} · ${wbKindLabel(l, book.kind)}';
 
 // -------------------------------------------------------------- book list
 
@@ -229,13 +227,13 @@ class WorldBooksPage extends StatelessWidget {
                 for (var i = 0; i < books.length; i++)
                   TgTextCell(
                     title: books[i].name,
-                    subtitle: _sub(c, store, books[i]),
+                    subtitle: _bookSubtitle(l, books[i]),
                     icon: Ic.book,
                     trailing: TgSwitch(
                       value: books[i].enabled,
                       onChanged: (v) => st.worldBooks.setEnabled(books[i].id, v),
                     ),
-                    divider: i == books.length - 1,
+                    divider: i != books.length - 1,
                     onTap: () => hOpen(c, WorldBookPage(bookId: books[i].id)),
                   ),
               ]),
@@ -262,11 +260,6 @@ class WorldBooksPage extends StatelessWidget {
     );
   }
 
-  String _sub(BuildContext c, WorldStore store, WorldBook b) {
-    final l = c.l;
-    return '${l.worldBookEntries(b.entries.length)} · ${wbKindLabel(l, b.kind)}';
-  }
-
   Future<void> _addMenu(BuildContext context) async {
     final l = context.l;
     final how = await showTgDialog<String>(
@@ -291,7 +284,7 @@ class WorldBooksPage extends StatelessWidget {
 
   Future<void> _create(BuildContext context) async {
     final l = context.l;
-    final name = await hAsk(context, l.worldBookName, l.worldBookNameHint, initial: l.worldBookDefaultName);
+    final name = await showTgInput(context, title: l.worldBookName, hint: l.worldBookNameHint, initial: l.worldBookDefaultName);
     if (name == null || !context.mounted) return;
     final book = await Store.of(context).worldBooks.create(name: name.trim());
     if (!context.mounted) return;
@@ -300,7 +293,7 @@ class WorldBooksPage extends StatelessWidget {
 
   Future<void> _importPaste(BuildContext context) async {
     final l = context.l;
-    final text = await hAsk(context, l.worldBookImportTitle, l.worldBookImportHint, lines: 12);
+    final text = await showTgInput(context, title: l.worldBookImportTitle, hint: l.worldBookImportHint, initial: '', maxLines: 12);
     if (text == null || text.trim().isEmpty || !context.mounted) return;
     try {
       final books = await WorldIo.importInto(Store.of(context).worldBooks, text);
@@ -427,7 +420,7 @@ class WorldBookPage extends StatelessWidget {
                       title: entries[i].comment.trim().isEmpty ? l.worldBookEntryUntitled : entries[i].comment.trim(),
                       subtitle: _entrySub(c, entries[i]),
                       icon: entries[i].constant ? Ic.pin : Ic.list,
-                      divider: i == entries.length - 1,
+                      divider: i != entries.length - 1,
                       trailing: TgSwitch(
                         value: entries[i].enabled,
                         onChanged: (v) {
@@ -485,7 +478,7 @@ class WorldBookPage extends StatelessWidget {
 
   Future<void> _rename(BuildContext c, WorldBook book) async {
     final l = c.l;
-    final name = await hAsk(c, l.worldBookName, l.worldBookNameHint, initial: book.name);
+    final name = await showTgInput(c, title: l.worldBookName, hint: l.worldBookNameHint, initial: book.name);
     if (name == null || name.trim().isEmpty) return;
     book.name = name.trim();
     await Store.of(c).worldBooks.put(book);
@@ -848,41 +841,37 @@ class _WorldEntryEditorState extends State<WorldEntryEditorPage> {
           ]),
           TgSection(header: l.worldBookEntryStackHeader, footer: l.worldBookEntryStackFooter, children: [
             TgEditCell(controller: _group, hint: l.worldBookEntryGroupHint, label: l.worldBookEntryGroup, max: 40),
-            TgTextCell(
-              icon: Ic.minus,
-              title: l.worldBookEntryGroupWeight,
-              subtitle: l.worldBookEntryGroupWeightSub,
-              value: '${_draft.groupWeight}',
-              divider: _draft.inclusionGroup.trim().isEmpty,
-              onTap: () async {
-                final v = await showAiSelect<int>(
-                  c,
-                  title: l.worldBookEntryGroupWeight,
-                  value: _draft.groupWeight,
-                  options: [for (final w in const [0, 25, 50, 100, 150, 200]) (value: w, label: '$w', sub: null)],
-                );
-                if (v != null) _apply((e) => e.groupWeight = v);
-              },
-            ),
-            // the weight only means something inside a group, so it hides
-            // itself until there is a group to weigh against
-            if (_draft.inclusionGroup.trim().isEmpty)
+            if (_draft.inclusionGroup.trim().isNotEmpty)
               TgTextCell(
-                icon: Ic.list,
-                title: l.worldBookEntryPriority,
-                subtitle: l.worldBookEntryPrioritySub,
-                value: '${_draft.priority}',
-                divider: true,
+                icon: Ic.minus,
+                title: l.worldBookEntryGroupWeight,
+                subtitle: l.worldBookEntryGroupWeightSub,
+                value: '${_draft.groupWeight}',
                 onTap: () async {
                   final v = await showAiSelect<int>(
                     c,
-                    title: l.worldBookEntryPriority,
-                    value: _draft.priority,
-                    options: [for (var n = 0; n <= 20; n++) (value: n, label: '$n', sub: null)],
+                    title: l.worldBookEntryGroupWeight,
+                    value: _draft.groupWeight,
+                    options: [for (final w in const [0, 25, 50, 100, 150, 200]) (value: w, label: '$w', sub: null)],
                   );
-                  if (v != null) _apply((e) => e.priority = v);
+                  if (v != null) _apply((e) => e.groupWeight = v);
                 },
               ),
+            TgTextCell(
+              icon: Ic.list,
+              title: l.worldBookEntryPriority,
+              subtitle: l.worldBookEntryPrioritySub,
+              value: '${_draft.priority}',
+              onTap: () async {
+                final v = await showAiSelect<int>(
+                  c,
+                  title: l.worldBookEntryPriority,
+                  value: _draft.priority,
+                  options: [for (var n = 0; n <= 20; n++) (value: n, label: '$n', sub: null)],
+                );
+                if (v != null) _apply((e) => e.priority = v);
+              },
+            ),
             TgCheckCell(
               icon: Ic.ai,
               title: l.worldBookEntryAiEditable,
@@ -978,9 +967,9 @@ class _KeysField extends StatelessWidget {
           icon: Ic.plus,
           divider: false,
           onTap: () async {
-            final v = await hAsk(context, title, title);
+            final v = await showTgInput(context, title: title, hint: title, initial: '');
             if (v == null) return;
-            final parts = v.split(RegExp('[,,、]')).map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+            final parts = v.split(RegExp('[,，、]')).map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
             if (parts.isEmpty) return;
             onChange([...keys, ...parts]);
           },

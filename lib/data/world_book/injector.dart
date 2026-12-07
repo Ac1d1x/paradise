@@ -126,7 +126,7 @@ class WorldInjector {
       // inside 龙王 would be wrong too, but the boundary has to be drawn by
       // something the engine can see on both sides)
       try {
-        return RegExp('(?<![A-Za-z0-9_])(?:$key)(?![A-Za-z0-9_])', caseSensitive: e.caseSensitive).hasMatch(text);
+        return RegExp('(?<![A-Za-z0-9_])(?:${RegExp.escape(key)})(?![A-Za-z0-9_])', caseSensitive: e.caseSensitive).hasMatch(text);
       } catch (_) {
         return text.contains(key);
       }

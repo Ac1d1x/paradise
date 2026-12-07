@@ -16,75 +16,104 @@ Map<String, dynamic> _buildBody(StreamRequest req, List<ChatTurn> turns, String 
     if (req.tools.isNotEmpty) body['tools'] = openAiTools(req.tools);
   }
   if (req.temperature > 0) body['temperature'] = req.temperature;
-  if (req.maxOutput > 0) body['max_tokens'] = req.maxOutput;
+  if (req.maxOutput > 0) {
+    final limit = req.provider.kind == ProviderKind.openaiResponses ? 'max_output_tokens' : 'max_tokens';
+    body[limit] = req.maxOutput;
+  }
   return applyExtraBody(req.provider, body);
 }
 
-StreamChunk? _parseOpenAiChat(Map<String, dynamic> event) {
-  final choices = event['choices'];
-  if (choices is! List || choices.isEmpty) return null;
-  final delta = (choices.first as Map)['delta'];
-  if (delta is! Map) return null;
-  // deepseek and friends use reasoning_content, openrouter uses reasoning
-  final reasoning = delta['reasoning_content'] ?? delta['reasoning'];
-  if (reasoning is String && reasoning.isNotEmpty) return StreamChunk.reasoning(reasoning);
-  final content = delta['content'];
-  if (content is String && content.isNotEmpty) return StreamChunk.text(content);
-  return null;
+Iterable<StreamChunk> _splitChunks(({String reasoning, String text}) split) sync* {
+  if (split.reasoning.isNotEmpty) yield StreamChunk.reasoning(split.reasoning);
+  if (split.text.isNotEmpty) yield StreamChunk.text(split.text);
 }
 
-StreamChunk? _parseOpenAiResponses(Map<String, dynamic> event) {
+Iterable<StreamChunk> _parseOpenAiChat(Map<String, dynamic> event, ThinkSplitter splitter) sync* {
+  final choices = event['choices'];
+  if (choices is! List || choices.isEmpty) return;
+  final delta = (choices.first as Map)['delta'];
+  if (delta is! Map) return;
+  // deepseek and friends use reasoning_content, openrouter uses reasoning
+  final reasoning = delta['reasoning_content'] ?? delta['reasoning'];
+  if (reasoning is String && reasoning.isNotEmpty) yield StreamChunk.reasoning(reasoning);
+  final content = delta['content'];
+  if (content is String && content.isNotEmpty) yield* _splitChunks(splitter.push(content));
+}
+
+Iterable<StreamChunk> _parseOpenAiResponses(Map<String, dynamic> event) sync* {
   final type = event['type'] is String ? event['type'] as String : '';
-  final delta = event['delta'] is String ? event['delta'] as String : '';
-  if (type.contains('reasoning') && delta.isNotEmpty) return StreamChunk.reasoning(delta);
-  if (type == 'response.output_text.delta' && delta.isNotEmpty) return StreamChunk.text(delta);
   if (type == 'error' || type == 'response.failed') {
     throw AiError(AiErrorKind.server, 'The provider returned an error event', 0);
   }
-  if (type == 'response.refusal.delta' && delta.isNotEmpty) return StreamChunk.text(delta);
-  return null;
-}
-
-StreamChunk? _parseGemini(Map<String, dynamic> event) {
-  final candidates = event['candidates'];
-  if (candidates is! List || candidates.isEmpty) return null;
-  final content = (candidates.first as Map)['content'];
-  if (content is! Map) return null;
-  final parts = content['parts'];
-  if (parts is! List) return null;
-  final text = StringBuffer();
-  final reasoning = StringBuffer();
-  for (final p in parts) {
-    if (p is! Map) continue;
-    final value = p['text'];
-    if (value is! String || value.isEmpty) continue;
-    if (p['thought'] == true) {
-      reasoning.write(value);
-    } else {
-      text.write(value);
-    }
+  final delta = event['delta'];
+  if (delta is! String || delta.isEmpty) return;
+  if (type.contains('reasoning')) {
+    yield StreamChunk.reasoning(delta);
+  } else if (type == 'response.output_text.delta' || type == 'response.refusal.delta') {
+    yield StreamChunk.text(delta);
   }
-  if (reasoning.isNotEmpty) return StreamChunk.reasoning(reasoning.toString());
-  if (text.isNotEmpty) return StreamChunk.text(text.toString());
-  return null;
 }
 
-StreamChunk? _parseAnthropic(Map<String, dynamic> event) {
+Iterable<StreamChunk> _parseGemini(Map<String, dynamic> event) sync* {
+  final candidates = event['candidates'];
+  if (candidates is! List || candidates.isEmpty) return;
+  final content = (candidates.first as Map)['content'];
+  if (content is! Map) return;
+  final parts = content['parts'];
+  if (parts is! List) return;
+  for (final part in parts) {
+    if (part is! Map) continue;
+    final value = part['text'];
+    if (value is! String || value.isEmpty) continue;
+    yield part['thought'] == true ? StreamChunk.reasoning(value) : StreamChunk.text(value);
+  }
+}
+
+Iterable<StreamChunk> _parseAnthropic(Map<String, dynamic> event) sync* {
   final type = event['type'] is String ? event['type'] as String : '';
   if (type == 'error') {
     final error = event['error'];
-    final message = error is Map && error['message'] is String ? error['message'] as String : 'The provider returned an error event';
+    final message = error is Map && error['message'] is String
+        ? error['message'] as String
+        : 'The provider returned an error event';
     throw AiError(AiErrorKind.server, message, 0);
   }
   final delta = event['delta'];
-  if (delta is! Map) return null;
-  if (delta['type'] == 'thinking_delta' && delta['thinking'] is String && (delta['thinking'] as String).isNotEmpty) {
-    return StreamChunk.reasoning(delta['thinking'] as String);
+  switch (delta) {
+    case {'type': 'thinking_delta', 'thinking': final String thinking} when thinking.isNotEmpty:
+      yield StreamChunk.reasoning(thinking);
+    case {'type': 'text_delta', 'text': final String text} when text.isNotEmpty:
+      yield StreamChunk.text(text);
   }
-  if (delta['type'] == 'text_delta' && delta['text'] is String && (delta['text'] as String).isNotEmpty) {
-    return StreamChunk.text(delta['text'] as String);
+}
+
+Stream<StreamChunk> _streamEvents(
+  StreamRequest req,
+  String url, {
+  required Map<String, String> headers,
+  required Map<String, dynamic> body,
+  required void Function(ToolAccumulator tools, Map<String, dynamic> event) feed,
+  required Iterable<StreamChunk> Function(Map<String, dynamic> event) parse,
+  Iterable<StreamChunk> Function()? flush,
+}) async* {
+  final live = await postJson(url, headers: headers, body: body, cancel: req.cancel);
+  final tools = ToolAccumulator();
+  await for (final event in readSse(live, cancel: req.cancel)) {
+    final parsed = safeParse(event.data);
+    if (parsed == null) continue;
+    feed(tools, parsed);
+    for (final chunk in parse(parsed)) {
+      yield chunk;
+    }
   }
-  return null;
+  if (flush != null) {
+    for (final chunk in flush()) {
+      yield chunk;
+    }
+  }
+  for (final call in tools.drain()) {
+    yield StreamChunk.tool(call);
+  }
 }
 
 ModelMeta? _metaOf(StreamRequest req) {
@@ -98,28 +127,18 @@ class _OpenAiChatAdapter implements ProviderAdapter {
   const _OpenAiChatAdapter();
 
   @override
-  Stream<StreamChunk> stream(StreamRequest req) async* {
+  Stream<StreamChunk> stream(StreamRequest req) {
     final turns = makeTurns(req.messages);
-    final live = await postJson(joinUrl(req.provider.baseUrl, chatPathFor(req.provider)), headers: authHeaders(req.provider, req.apiKey, settings: req.settings, sessionId: req.sessionId), body: _buildBody(req, turns, req.system), cancel: req.cancel);
     final splitter = ThinkSplitter();
-    final tools = ToolAccumulator();
-    await for (final event in readSse(live, cancel: req.cancel)) {
-      final parsed = safeParse(event.data);
-      if (parsed == null) continue;
-      tools.feedOpenAi(parsed);
-      final chunk = _parseOpenAiChat(parsed);
-      if (chunk == null) continue;
-      if (chunk.isReasoning) {
-        yield chunk;
-        continue;
-      }
-      final split = splitter.push(chunk.delta);
-      if (split.reasoning.isNotEmpty) yield StreamChunk.reasoning(split.reasoning);
-      if (split.text.isNotEmpty) yield StreamChunk.text(split.text);
-    }
-    for (final call in tools.drain()) {
-      yield StreamChunk.tool(call);
-    }
+    return _streamEvents(
+      req,
+      joinUrl(req.provider.baseUrl, chatPathFor(req.provider)),
+      headers: authHeaders(req.provider, req.apiKey, settings: req.settings, sessionId: req.sessionId),
+      body: _buildBody(req, turns, req.system),
+      feed: (tools, event) => tools.feedOpenAi(event),
+      parse: (event) => _parseOpenAiChat(event, splitter),
+      flush: () => _splitChunks(splitter.flush()),
+    );
   }
 }
 
@@ -127,7 +146,7 @@ class _OpenAiResponsesAdapter implements ProviderAdapter {
   const _OpenAiResponsesAdapter();
 
   @override
-  Stream<StreamChunk> stream(StreamRequest req) async* {
+  Stream<StreamChunk> stream(StreamRequest req) {
     final turns = makeTurns(req.messages);
     final body = _buildBody(req, turns, req.system);
     // only first party openai accepts the effort field, gateways often reject it
@@ -135,18 +154,14 @@ class _OpenAiResponsesAdapter implements ProviderAdapter {
     if (req.provider.id == 'openai' && (meta?.reasoning ?? false)) {
       body['reasoning'] = {'effort': 'medium'};
     }
-    final live = await postJson(joinUrl(req.provider.baseUrl, chatPathFor(req.provider)), headers: authHeaders(req.provider, req.apiKey, settings: req.settings, sessionId: req.sessionId), body: body, cancel: req.cancel);
-    final tools = ToolAccumulator();
-    await for (final event in readSse(live, cancel: req.cancel)) {
-      final parsed = safeParse(event.data);
-      if (parsed == null) continue;
-      tools.feedResponses(parsed);
-      final chunk = _parseOpenAiResponses(parsed);
-      if (chunk != null) yield chunk;
-    }
-    for (final call in tools.drain()) {
-      yield StreamChunk.tool(call);
-    }
+    return _streamEvents(
+      req,
+      joinUrl(req.provider.baseUrl, chatPathFor(req.provider)),
+      headers: authHeaders(req.provider, req.apiKey, settings: req.settings, sessionId: req.sessionId),
+      body: body,
+      feed: (tools, event) => tools.feedResponses(event),
+      parse: _parseOpenAiResponses,
+    );
   }
 }
 
@@ -154,7 +169,7 @@ class _GeminiAdapter implements ProviderAdapter {
   const _GeminiAdapter();
 
   @override
-  Stream<StreamChunk> stream(StreamRequest req) async* {
+  Stream<StreamChunk> stream(StreamRequest req) {
     final turns = makeTurns(req.messages);
     final base = chatPathFor(req.provider).replaceFirst(RegExp(r'/$'), '');
     final path = '$base/${Uri.encodeComponent(req.model)}:streamGenerateContent';
@@ -176,23 +191,15 @@ class _GeminiAdapter implements ProviderAdapter {
     }
     if (generationConfig.isNotEmpty) body['generationConfig'] = generationConfig;
     if (req.tools.isNotEmpty) body['tools'] = geminiTools(req.tools);
-    final live = await postJson(
+    return _streamEvents(
+      req,
       url,
-      headers: authHeaders(req.provider, req.provider.authStyle == AuthStyle.queryKey ? '' : req.apiKey, settings: req.settings, sessionId: req.sessionId),
+      headers: authHeaders(req.provider, req.provider.authStyle == AuthStyle.queryKey ? '' : req.apiKey,
+          settings: req.settings, sessionId: req.sessionId),
       body: applyExtraBody(req.provider, body),
-      cancel: req.cancel,
+      feed: (tools, event) => tools.feedGemini(event),
+      parse: _parseGemini,
     );
-    final tools = ToolAccumulator();
-    await for (final event in readSse(live, cancel: req.cancel)) {
-      final parsed = safeParse(event.data);
-      if (parsed == null) continue;
-      tools.feedGemini(parsed);
-      final chunk = _parseGemini(parsed);
-      if (chunk != null) yield chunk;
-    }
-    for (final call in tools.drain()) {
-      yield StreamChunk.tool(call);
-    }
   }
 }
 
@@ -200,11 +207,12 @@ class _AnthropicAdapter implements ProviderAdapter {
   const _AnthropicAdapter();
 
   @override
-  Stream<StreamChunk> stream(StreamRequest req) async* {
+  Stream<StreamChunk> stream(StreamRequest req) {
     final turns = makeTurns(req.messages);
     final meta = _metaOf(req);
     final catalogMax = meta?.maxOutput ?? 0;
-    final maxTokens = req.maxOutput > 0 ? req.maxOutput : (catalogMax == 0 ? 4096 : (catalogMax < 1024 ? 1024 : catalogMax));
+    final maxTokens =
+        req.maxOutput > 0 ? req.maxOutput : (catalogMax == 0 ? 4096 : (catalogMax < 1024 ? 1024 : catalogMax));
     // thinking blocks would have to be replayed with every tool turn, so a
     // request that carries tools runs without extended thinking
     final wantsThinking = (meta?.reasoning ?? false) && req.tools.isEmpty;
@@ -220,26 +228,17 @@ class _AnthropicAdapter implements ProviderAdapter {
     if (req.temperature > 0 && !wantsThinking) body['temperature'] = req.temperature;
     if (budget > 0) body['thinking'] = {'type': 'enabled', 'budget_tokens': budget};
     if (req.tools.isNotEmpty) body['tools'] = anthropicTools(req.tools);
-    final live = await postJson(
+    return _streamEvents(
+      req,
       joinUrl(req.provider.baseUrl, chatPathFor(req.provider)),
       headers: {
         ...authHeaders(req.provider, req.apiKey, settings: req.settings, sessionId: req.sessionId),
         'anthropic-version': '2023-06-01',
       },
       body: applyExtraBody(req.provider, body),
-      cancel: req.cancel,
+      feed: (tools, event) => tools.feedAnthropic(event),
+      parse: _parseAnthropic,
     );
-    final tools = ToolAccumulator();
-    await for (final event in readSse(live, cancel: req.cancel)) {
-      final parsed = safeParse(event.data);
-      if (parsed == null) continue;
-      tools.feedAnthropic(parsed);
-      final chunk = _parseAnthropic(parsed);
-      if (chunk != null) yield chunk;
-    }
-    for (final call in tools.drain()) {
-      yield StreamChunk.tool(call);
-    }
   }
 }
 

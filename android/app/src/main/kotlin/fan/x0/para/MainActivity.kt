@@ -1,7 +1,11 @@
 package fan.x0.para
 
+import android.content.ContentUris
 import android.content.ContentValues
+import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import fan.x0.para.workspace.WorkspacePlugin
 import io.flutter.embedding.android.FlutterActivity
@@ -9,263 +13,179 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.IOException
-import java.io.OutputStream
 import java.util.UUID
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 class MainActivity : FlutterActivity() {
-    /// Registered here rather than in an application class because the plugin
-    /// needs an activity for FLAG_KEEP_SCREEN_ON and nothing else does.
-    // Activity fields are initialized before Android attaches the base context.
-    // Creating the plugin there makes applicationContext null on cold launch.
     private var workspacePlugin: WorkspacePlugin? = null
     private var backupChannel: MethodChannel? = null
+    private var backupExecutor: ExecutorService? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         flutterEngine.plugins.add(OfflineHtmlPlugin())
+        flutterEngine.plugins.add(AppSettingsPlugin())
         val plugin = WorkspacePlugin(applicationContext)
         workspacePlugin = plugin
         plugin.configure(flutterEngine.dartExecutor.binaryMessenger)
 
-        // Auto backup lives in MediaStore.Downloads because it is the one
-        // place a file outlives the app without any storage permission. The
-        // Dart side falls back to a private directory when this channel
-        // errors (old api levels, revoked collections).
-        //
-        // The full snapshot crosses as a *path*, never as a ByteArray: the
-        // snapshot is the whole data directory and a Binder transaction is
-        // capped near a megabyte. Dart streams the zip to a temp file, hands
-        // the path here, and this side streams it into MediaStore.
-        val ch = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "paradise/backup")
-        backupChannel = ch
-        ch.setMethodCallHandler { call, result ->
-            when (call.method) {
-                "write" -> backupWrite((call.arguments as? ByteArray) ?: ByteArray(0), result)
-                "read" -> backupRead(result)
-                // whether the auto backup file is visible at all, readable or
-                // not: the Dart side offers a manual pick on a fresh install
-                // when Android guards the old install's file
-                "exists" -> backupExists(result)
-                // the full zip snapshot rides the same channel: one directory,
-                // one overwrite policy, two logical files, and it crosses as a
-                // path rather than a ByteArray so a workspace-sized zip never
-                // touches this process's heap twice
-                "writeFull" -> backupWriteFull(call.arguments as? Map<*, *>, result)
-                "readFull" -> backupReadFull(result)
-                "existsFull" -> {
-                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-                        result.error("api", "MediaStore.Downloads needs api 29+", null)
-                    } else {
-                        result.success(rowFull() != null)
+        val executor = Executors.newSingleThreadExecutor()
+        val main = Handler(Looper.getMainLooper())
+        val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "paradise/backup")
+        backupExecutor = executor
+        backupChannel = channel
+        channel.setMethodCallHandler { call, result ->
+            val full = when (call.method) {
+                "write", "read", "exists" -> false
+                "writeFull", "readFull", "existsFull" -> true
+                else -> {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+            }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                result.error("api", "MediaStore.Downloads needs api 29+", null)
+                return@setMethodCallHandler
+            }
+            try {
+                executor.execute {
+                    try {
+                        val response = when (call.method) {
+                            "write", "writeFull" -> {
+                                val path = call.argument<String>("path")
+                                require(!path.isNullOrEmpty()) { "a backup file path is required" }
+                                publish(File(path), full)
+                                null
+                            }
+                            "read", "readFull" -> readBackup(full)
+                            else -> candidates(full).isNotEmpty()
+                        }
+                        main.post { result.success(response) }
+                    } catch (error: IllegalArgumentException) {
+                        main.post { result.error("args", error.message, null) }
+                    } catch (error: Exception) {
+                        main.post { result.error("io", error.message, null) }
                     }
                 }
-                else -> result.notImplemented()
+            } catch (error: RejectedExecutionException) {
+                result.error("io", "Backup channel is shutting down", null)
             }
         }
     }
 
-    /// The staged publish every backup write shares: a pending row is filled,
-    /// the old row moves aside, the new one takes the fixed name and only
-    /// then is anything deleted. A crash between steps may leave a previous-*
-    /// row, which the readers still recover.
-    private fun publish(result: MethodChannel.Result, name: String, previousPrefix: String, body: (OutputStream) -> Unit) {
-        if (Build.VERSION.SDK_INT < 29) {
-            result.error("api", "MediaStore.Downloads needs api 29+", null)
-            return
-        }
+    /** Publish a fully written pending row before cleaning up any older copy. */
+    private fun publish(source: File, full: Boolean) {
+        if (!source.isFile) throw IOException("the backup file is gone")
+        val name = if (full) BACKUP_FULL else BACKUP_NAME
+        val previousPrefix = if (full) FULL_PREVIOUS_PREFIX else PREVIOUS_PREFIX
         val values = ContentValues().apply {
-put(MediaStore.Downloads.DISPLAY_NAME, "$name-stage-${UUID.randomUUID()}.zip")
+            put(MediaStore.Downloads.DISPLAY_NAME, "$name-stage-${UUID.randomUUID()}.zip")
             put(MediaStore.Downloads.MIME_TYPE, "application/zip")
             put(MediaStore.Downloads.RELATIVE_PATH, BACKUP_PATH)
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
-        var staged: android.net.Uri? = null
-        var previous: android.net.Uri? = null
-        var previousMoved = false
-        var published = false
+        val staged = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: throw IOException("could not stage the backup")
+        var previous: BackupRow? = null
         try {
-            staged = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                ?: throw IOException("insert failed")
-contentResolver.openOutputStream(staged, "w")?.use(body) ?: throw IOException("no stream")
+            contentResolver.openOutputStream(staged, "w")?.use { output ->
+                source.inputStream().use { input -> input.copyTo(output) }
+            } ?: throw IOException("no backup output stream")
 
-            // MediaStore cannot atomically replace an existing row. Move the old
-            // name aside (without deleting its bytes), then publish the fully
-            // written pending row under the fixed name. A crash between updates
-// may leave a previous-* row; the readers can still recover it.
-            previous = rows().firstOrNull { it.name == name && it.path == BACKUP_PATH }?.uri
-            if (previous != null) {
-                rename(previous, "$previousPrefix-${UUID.randomUUID()}.zip")
-                previousMoved = true
-            }
+            previous = rows().firstOrNull { it.name == name && it.path == BACKUP_PATH }
+            previous?.let { rename(it.uri, "$previousPrefix${UUID.randomUUID()}.zip") }
+
             val publish = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, name)
                 put(MediaStore.Downloads.IS_PENDING, 0)
             }
-            if (contentResolver.update(staged, publish, null, null) != 1) throw IOException("publish failed")
-            published = true
-if (displayName(staged) != name) throw IOException("backup name was changed by MediaStore")
-
-            // Only remove files in our Paradise folder, after publication was
-            // confirmed. Do not delete the older fixed JSON or anything in
-            // a different Downloads location.
-            try {
-                for (old in rows()) {
-                    if (old.path != BACKUP_PATH || old.uri == staged) continue
-                    if (old.name.startsWith(previousPrefix) || old.name.matches(LEGACY_ZIP)) {
-                        try {
-                            contentResolver.delete(old.uri, null, null)
-                        } catch (_: Exception) {
-                            // An undeletable old backup is safer than a failed write.
-                        }
-                    }
-                }
-            } catch (_: Exception) {
-                // Publication succeeded, even if listing old rows failed.
+            if (contentResolver.update(staged, publish, null, null) != 1 || displayName(staged) != name) {
+                throw IOException("could not publish the backup under its fixed name")
             }
-            result.success(System.currentTimeMillis())
-        } catch (e: Exception) {
-            if (!published && previousMoved && previous != null) {
-                try {
-rename(previous, name)
-                } catch (_: Exception) {
-                    // The previous-* row remains readable if rollback fails.
+        } catch (error: Exception) {
+            runCatching { contentResolver.delete(staged, null, null) }
+            previous?.let { runCatching { rename(it.uri, name) } }
+            throw error
+        }
+
+        runCatching {
+            for (old in rows()) {
+                if (old.path != BACKUP_PATH || old.uri == staged) continue
+                if (old.name.startsWith(previousPrefix) || (!full && old.name.matches(LEGACY_ZIP))) {
+                    runCatching { contentResolver.delete(old.uri, null, null) }
                 }
             }
-            if (!published && staged != null) {
-                try {
-                    contentResolver.delete(staged, null, null)
-                } catch (_: Exception) {}
-            }
-            result.error("io", e.message, null)
         }
     }
 
-private fun backupWrite(content: ByteArray, result: MethodChannel.Result) {
-        publish(result, BACKUP_NAME, PREVIOUS_PREFIX) { out -> out.write(content) }
-    }
-
-    /// Streams a snapshot the Dart side already built in a temp file. The
-    /// bytes never enter this process twice, so a multi-hundred-megabyte
-    /// zip costs a buffer, not the heap.
-    private fun backupWriteFull(args: Map<*, *>?, result: MethodChannel.Result) {
-        val path = args?.get("path") as? String
-        if (path.isNullOrEmpty()) {
-            result.error("args", "a snapshot path is required", null)
-            return
-        }
-        val src = File(path)
-        if (!src.isFile) {
-            result.error("io", "the snapshot file is gone", null)
-            return
-        }
-        publish(result, BACKUP_FULL, FULL_PREVIOUS_PREFIX) { out ->
-            src.inputStream().use { input -> input.copyTo(out) }
-        }
-    }
-
-    /// Whether the auto backup file is visible at all, readable or not.
-    private fun backupExists(result: MethodChannel.Result) {
-        if (Build.VERSION.SDK_INT < 29) {
-            result.error("api", "MediaStore.Downloads needs api 29+", null)
-            return
-        }
-        result.success(rows().any { it.name == BACKUP_NAME })
-    }
-
-    private fun rename(uri: android.net.Uri, name: String) {
+    private fun rename(uri: Uri, name: String) {
         val values = ContentValues().apply { put(MediaStore.Downloads.DISPLAY_NAME, name) }
         if (contentResolver.update(uri, values, null, null) != 1 || displayName(uri) != name) {
             throw IOException("could not rename backup to $name")
         }
     }
 
-    private fun displayName(uri: android.net.Uri): String? {
-        contentResolver.query(uri, arrayOf(MediaStore.Downloads.DISPLAY_NAME), null, null, null)?.use { c ->
-            if (c.moveToFirst()) return c.getString(0)
+    private fun displayName(uri: Uri): String? {
+        contentResolver.query(uri, arrayOf(MediaStore.Downloads.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) return cursor.getString(0)
         }
         return null
     }
 
-    private data class BackupRow(val uri: android.net.Uri, val name: String, val path: String)
+    private data class BackupRow(val uri: Uri, val name: String, val path: String)
 
-private fun rowFull(): BackupRow? = rows().firstOrNull { it.name == BACKUP_FULL && it.path == BACKUP_PATH }
-
-    /// Restrict lookup to our folder and the old Downloads root. The latter is
-    /// only read, never cleaned; MediaStore names are checked exactly in code,
-    /// since SQL LIKE treats underscores in our prefix as wildcards.
+    /** The old Downloads root is read-only; cleanup is limited to Paradise. */
     private fun rows(): List<BackupRow> {
         val rows = mutableListOf<BackupRow>()
-        val cols = arrayOf(MediaStore.Downloads._ID, MediaStore.Downloads.DISPLAY_NAME, MediaStore.Downloads.RELATIVE_PATH)
-        val sel = "${MediaStore.Downloads.RELATIVE_PATH} IN (?, ?)"
-        contentResolver.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cols, sel, arrayOf(BACKUP_PATH, "Download/"), null)?.use { c ->
-            while (c.moveToNext()) {
-                val name = c.getString(1) ?: continue
-if (name != BACKUP_NAME && name != BACKUP_JSON && name != BACKUP_FULL &&
+        val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val columns = arrayOf(MediaStore.Downloads._ID, MediaStore.Downloads.DISPLAY_NAME, MediaStore.Downloads.RELATIVE_PATH)
+        val selection = "${MediaStore.Downloads.RELATIVE_PATH} IN (?, ?)"
+        val order = "${MediaStore.Downloads._ID} DESC"
+        contentResolver.query(collection, columns, selection, arrayOf(BACKUP_PATH, "Download/"), order)?.use { cursor ->
+            while (cursor.moveToNext()) {
+                val name = cursor.getString(1) ?: continue
+                if (name != BACKUP_NAME && name != BACKUP_JSON && name != BACKUP_FULL &&
                     !name.startsWith(PREVIOUS_PREFIX) && !name.startsWith(FULL_PREVIOUS_PREFIX) &&
-                    !name.matches(LEGACY_ZIP) && !name.matches(PREVIOUS_ZIP)) continue
-                rows.add(BackupRow(
-                    android.net.Uri.withAppendedPath(MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0).toString()),
-                    name,
-                    c.getString(2) ?: "",
-                ))
+                    !name.matches(LEGACY_ZIP)) continue
+                rows.add(BackupRow(ContentUris.withAppendedId(collection, cursor.getLong(0)), name, cursor.getString(2) ?: ""))
             }
         }
         return rows
     }
 
-    private fun backupRead(result: MethodChannel.Result) {
-        if (Build.VERSION.SDK_INT < 29) {
-            result.error("api", "MediaStore.Downloads needs api 29+", null)
-            return
+    private fun candidates(full: Boolean): List<BackupRow> {
+        val rows = rows()
+        if (full) {
+            val local = rows.filter { it.path == BACKUP_PATH }
+            return local.filter { it.name == BACKUP_FULL } + local.filter { it.name.startsWith(FULL_PREVIOUS_PREFIX) }
         }
-        try {
-val rows = rows()
-            val candidates = rows.filter { it.name == BACKUP_NAME && it.path == BACKUP_PATH } +
-                rows.filter { it.name == BACKUP_NAME && it.path != BACKUP_PATH } +
-                rows.filter { it.name.matches(LEGACY_ZIP) }.sortedByDescending { it.name } +
-                rows.filter { it.name.startsWith(PREVIOUS_PREFIX) } +
-                rows.filter { it.name == BACKUP_JSON }
-            for (row in candidates) {
-                try {
-                    val raw = contentResolver.openInputStream(row.uri)?.use { it.readBytes() }
-                    if (raw != null) {
-                        result.success(raw)
-                        return
-                    }
-                } catch (_: Exception) {
-                    // Try the next older readable archive.
-                }
-            }
-            result.success(null)
-        } catch (e: Exception) {
-            result.error("io", e.message, null)
-        }
+        return rows.filter { it.name == BACKUP_NAME && it.path == BACKUP_PATH } +
+            rows.filter { it.name == BACKUP_NAME && it.path != BACKUP_PATH } +
+            rows.filter { it.name.matches(LEGACY_ZIP) }.sortedByDescending { it.name } +
+            rows.filter { it.path == BACKUP_PATH && it.name.startsWith(PREVIOUS_PREFIX) } +
+            rows.filter { it.name == BACKUP_JSON }
     }
 
-/// Hands the snapshot back as a cache file path: Dart reads the bytes
-    /// itself, so the channel carries a string and the heap holds the zip
-    /// once rather than twice. The same path is reused, so nothing litters.
-    private fun backupReadFull(result: MethodChannel.Result) {
-        if (Build.VERSION.SDK_INT < 29) {
-            result.error("api", "MediaStore.Downloads needs api 29+", null)
-            return
-        }
-        val row = rowFull() ?: run {
-            result.success(null)
-            return
-        }
-        val out = File(cacheDir, FULL_READ_NAME)
-        try {
-            contentResolver.openInputStream(row.uri)?.use { input ->
-                out.outputStream().use { output -> input.copyTo(output) }
-            } ?: throw IOException("no stream")
-            result.success(out.absolutePath)
-        } catch (e: Exception) {
+    /** A unique cache path lets Dart consume a read without passing bytes through the channel. */
+    private fun readBackup(full: Boolean): String? {
+        for (row in candidates(full)) {
+            var staged: File? = null
             try {
-                if (out.exists()) out.delete()
-            } catch (_: Exception) {}
-            result.error("io", e.message, null)
+                val input = contentResolver.openInputStream(row.uri) ?: continue
+                val bytes = input.use {
+                    val output = File.createTempFile("paradise-backup-read-", ".zip", cacheDir)
+                    staged = output
+                    output.outputStream().use { stream -> input.copyTo(stream) }
+                }
+                if (bytes > 0) return staged?.absolutePath
+            } catch (_: Exception) {
+                // An unreadable copy should not hide the next candidate.
+            }
+            staged?.let { runCatching { it.delete() } }
         }
+        return null
     }
 
     override fun onAttachedToWindow() {
@@ -276,6 +196,8 @@ val rows = rows()
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         backupChannel?.setMethodCallHandler(null)
         backupChannel = null
+        backupExecutor?.shutdown()
+        backupExecutor = null
         workspacePlugin?.dispose()
         workspacePlugin = null
         super.cleanUpFlutterEngine(flutterEngine)
@@ -284,12 +206,10 @@ val rows = rows()
     companion object {
         const val BACKUP_NAME = "paradise_autobackup.zip"
         const val BACKUP_JSON = "paradise_autobackup.json"
-const val BACKUP_FULL = "paradise_full.zip"
+        const val BACKUP_FULL = "paradise_full.zip"
         const val BACKUP_PATH = "Download/Paradise/"
         const val PREVIOUS_PREFIX = "paradise_autobackup-previous-"
         const val FULL_PREVIOUS_PREFIX = "paradise_full-previous-"
-        const val FULL_READ_NAME = "paradise_full_read.zip"
         val LEGACY_ZIP = Regex("paradise_autobackup-[0-9]{8}-[0-9]{6}\\.zip")
-        val PREVIOUS_ZIP = Regex("$PREVIOUS_PREFIX[0-9a-f-]{36}\\.zip")
     }
 }

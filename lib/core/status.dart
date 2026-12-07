@@ -1,7 +1,13 @@
 import 'package:flutter/widgets.dart';
 
-import '../data/models.dart';
 import 'anim.dart';
+
+abstract final class _DeliveryState {
+  static const sending = 0;
+  static const sent = 1;
+  static const read = 2;
+  static const failed = 3;
+}
 
 // delivery mark port of drawStatusDrawable and MsgClockDrawable
 // clock while sending one check when sent two checks when read red bang on failure
@@ -9,6 +15,8 @@ import 'anim.dart';
 // every other change cross scales over 150ms
 class MsgStatus extends StatefulWidget {
   const MsgStatus({super.key, required this.state, required this.color, this.list = false, this.danger = const Color(0xFFDB4A48)});
+
+  /// Message delivery code: 0 sending, 1 sent, 2 read, 3 failed.
   final int state;
   final Color color;
   final bool list;
@@ -30,9 +38,9 @@ class _MsgStatusState extends State<MsgStatus> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _a.addStatusListener((s) {
-      if (s == AnimationStatus.completed && _to != St.sending && _from != St.sending) _clock.stop();
+      if (s == AnimationStatus.completed && _to != _DeliveryState.sending && _from != _DeliveryState.sending) _clock.stop();
     });
-    if (widget.state == St.sending) _clock.repeat();
+    if (widget.state == _DeliveryState.sending) _clock.repeat();
   }
 
   @override
@@ -41,10 +49,10 @@ class _MsgStatusState extends State<MsgStatus> with TickerProviderStateMixin {
     if (old.state == widget.state) return;
     _from = _to;
     _to = widget.state;
-    final move = _from == St.sent && _to == St.read;
+    final move = _from == _DeliveryState.sent && _to == _DeliveryState.read;
     _a.duration = Duration(milliseconds: move ? 220 : 150);
     _a.forward(from: 0);
-    if ((_to == St.sending || _from == St.sending) && !_clock.isAnimating) _clock.repeat();
+    if ((_to == _DeliveryState.sending || _from == _DeliveryState.sending) && !_clock.isAnimating) _clock.repeat();
   }
 
   @override
@@ -108,7 +116,7 @@ class _StatusPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final move = from == St.sent && to == St.read;
+    final move = from == _DeliveryState.sent && to == _DeliveryState.read;
     if (t >= 1 || from == to) {
       _draw(canvas, to, 1, false);
     } else if (move) {
@@ -145,7 +153,7 @@ class _StatusPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round
       ..isAntiAlias = true;
 
-    if (st == St.sending) {
+    if (st == _DeliveryState.sending) {
       final left = sentLeft;
       final c = Offset(left + 6, 6);
       void clockDraw() {
@@ -172,7 +180,7 @@ class _StatusPainter extends CustomPainter {
       return;
     }
 
-    if (st == St.failed) {
+    if (st == _DeliveryState.failed) {
       final c = Offset(sentLeft + 6, 6);
       void bang() {
         canvas.drawCircle(c, 6, Paint()..color = _c(danger, alpha));
@@ -191,7 +199,7 @@ class _StatusPainter extends CustomPainter {
       return;
     }
 
-    final read = st == St.read;
+    final read = st == _DeliveryState.read;
     stroke
       ..strokeWidth = 1.65
       ..color = _c(color, alpha);
@@ -231,5 +239,5 @@ class _StatusPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_StatusPainter o) => o.from != from || o.to != to || o.t != t || o.color != color || o.list != list;
+  bool shouldRepaint(_StatusPainter old) => old.from != from || old.to != to || old.t != t || old.color != color || old.danger != danger || old.list != list;
 }

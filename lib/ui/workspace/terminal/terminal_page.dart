@@ -52,7 +52,6 @@ class TerminalPageState extends State<TerminalPage> {
   // the middle is closed and then the selection clipboard belongs to the
   // wrong shell
   final Map<String, TerminalController> _controllers = {};
-  final Map<String, VoidCallback> _selectionListeners = {};
   final Map<String, Timer> _copyTimers = {};
   String? _activeId;
   bool _opening = false;
@@ -60,6 +59,10 @@ class TerminalPageState extends State<TerminalPage> {
   bool _environmentReady = false;
   String _statusReason = '';
   double _pinchBase = defaultTerminalFontSize;
+  ({bool dark, Color accent})? _terminalPalette;
+  late TerminalTheme _terminalTheme;
+  TerminalStyle _terminalStyle =
+      const TerminalStyle(fontSize: defaultTerminalFontSize);
   // anchors the overflow menu to the more button. held on the state because a
   // key minted inside build is new every rebuild and measures nothing
   final GlobalKey _moreKey = GlobalKey();
@@ -186,7 +189,7 @@ class TerminalPageState extends State<TerminalPage> {
       final c = TerminalController();
       // selection follows the desktop convention: lift the finger, the text
       // is on the clipboard. debounced because a drag emits a change a frame
-      void listener() {
+      c.addListener(() {
         _copyTimers[id]?.cancel();
         _copyTimers[id] = Timer(const Duration(milliseconds: 350), () {
           final s = _manager.byId(id);
@@ -196,18 +199,14 @@ class TerminalPageState extends State<TerminalPage> {
           if (text.trim().isEmpty) return;
           Clipboard.setData(ClipboardData(text: text));
         });
-      }
-
-      c.addListener(listener);
-      _selectionListeners[id] = listener;
+      });
       return c;
     });
   }
 
   void _dropSession(String id) {
     _copyTimers.remove(id)?.cancel();
-    final listener = _selectionListeners.remove(id);
-    if (listener != null) _controllers.remove(id)?.removeListener(listener);
+    _controllers.remove(id)?.dispose();
   }
 
   /// copies the selection if there is one, the whole scrollback if not
@@ -245,8 +244,17 @@ class TerminalPageState extends State<TerminalPage> {
   Widget _emulator(TerminalSession s) {
     final controller = _controllerFor(s.id);
     final mq = MediaQuery.of(context);
+    final palette = context.p;
+    final terminalPalette = (dark: palette.dark, accent: palette.accent);
+    if (terminalPalette != _terminalPalette) {
+      _terminalPalette = terminalPalette;
+      _terminalTheme = terminalTheme(palette);
+    }
+    if (_terminalStyle.fontSize != s.fontSize) {
+      _terminalStyle = TerminalStyle(fontSize: s.fontSize);
+    }
     return ColoredBox(
-      color: pEmulator(context.p),
+      color: _terminalTheme.background,
       child: GestureDetector(
         onScaleStart: (_) => _pinchBase = s.fontSize,
         onScaleUpdate: (d) {
@@ -262,8 +270,8 @@ class TerminalPageState extends State<TerminalPage> {
           deleteDetection: true,
           backgroundOpacity: 0,
           keyboardAppearance: mq.platformBrightness,
-          textStyle: TerminalStyle(fontSize: s.fontSize),
-          theme: terminalTheme(context.p),
+          textStyle: _terminalStyle,
+          theme: _terminalTheme,
         ),
       ),
     );
@@ -293,7 +301,6 @@ class TerminalPageState extends State<TerminalPage> {
               sessions: _manager.sessions,
               activeId: active?.id,
               onSelect: _select,
-              onAdd: () => unawaited(_open()),
               onRename: (id) => unawaited(_rename(id)),
               onClose: (id) => unawaited(_close(id)),
             ),

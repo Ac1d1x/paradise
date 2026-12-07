@@ -8,7 +8,10 @@ import 'package:flutter/widgets.dart';
 
 import 'anim.dart';
 import 'glyphs.dart';
+import 'icons.dart';
 import 'theme.dart';
+
+export 'icons.dart';
 
 // frosted pill used by the glass ui in chat and main tabs
 class Glass extends StatelessWidget {
@@ -45,82 +48,6 @@ class Glass extends StatelessWidget {
       ),
     );
   }
-}
-
-enum Ic {
-  back,
-  more,
-  search,
-  close,
-  pencil,
-  send,
-  stop,
-  ai,
-  pin,
-  pinTilt,
-  mute,
-  unmute,
-  down,
-  reply,
-  copy,
-  regen,
-  trash,
-  chats,
-  gear,
-  moon,
-  key,
-  globe,
-  textSize,
-  corner,
-  check,
-  attach,
-  smile,
-  keyboard,
-  sticker,
-  emoji,
-  clock,
-  cat,
-  image,
-  file,
-  music,
-  user,
-  calendar,
-  up,
-  chevron,
-  info,
-  share,
-  camera,
-  link,
-  storage,
-  palette,
-  bell,
-  plus,
-  minus,
-  list,
-  backspace,
-  check2,
-  video,
-  at,
-  lock,
-  crown,
-  hongbao,
-  wallet,
-  folder,
-  folderOpen,
-  fileCode,
-  terminal,
-  eye,
-  download,
-  wrap,
-  book,
-  star,
-  pizza,
-  ball,
-  car,
-  bulb,
-  heart,
-  flag,
-  hidden
 }
 
 // every glyph is stroked on a 24 grid

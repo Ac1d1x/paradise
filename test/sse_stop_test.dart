@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:async/async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:paradise/data/ai/adapter.dart';
 import 'package:paradise/data/ai/chain.dart';
 import 'package:paradise/data/ai/errors.dart';
@@ -46,7 +48,94 @@ Future<HttpServer> _silentServer({String first = ''}) async {
   return server;
 }
 
+class _TrackingClient extends http.BaseClient {
+  _TrackingClient(this.sendRequest);
+
+  final Future<http.StreamedResponse> Function(http.BaseRequest) sendRequest;
+  int sends = 0;
+  bool closed = false;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    sends++;
+    return sendRequest(request);
+  }
+
+  @override
+  void close() => closed = true;
+}
+
+Matcher _throwsKind(AiErrorKind kind) => throwsA(isA<AiError>().having((error) => error.kind, 'kind', kind));
+
 void main() {
+  test('SSE joins data lines with newlines and preserves field whitespace', () async {
+    final client = _TrackingClient((_) => throw StateError('unexpected send'));
+    final response = http.StreamedResponse(
+      Stream.fromIterable([
+        utf8.encode(': keepalive\r\nevent: delta\r\ndata: {"value":\r'),
+        utf8.encode('\ndata:   "hello"}\r\n\r\n'),
+      ]),
+      200,
+    );
+    final events = await readSse(Live(client, response)).toList();
+
+    expect(events.single.event, 'delta');
+    expect(events.single.data, '{"value":\n  "hello"}');
+    expect(safeParse(events.single.data), {'value': 'hello'});
+    expect(client.closed, isTrue);
+  });
+
+  test('postJson closes its client if body encoding fails before send', () async {
+    final client = _TrackingClient((_) => throw StateError('unexpected send'));
+    await expectLater(postJson('http://fixture.invalid', headers: const {}, body: Object(), client: client), throwsA(isA<AiError>()));
+
+    expect(client.sends, 0);
+    expect(client.closed, isTrue);
+  });
+
+  test('postJson closes its client after a network failure', () async {
+    final client = _TrackingClient((_) async => throw const SocketException('connection failed'));
+    await expectLater(postJson('http://fixture.invalid', headers: const {}, body: {}, client: client), _throwsKind(AiErrorKind.network));
+
+    expect(client.closed, isTrue);
+  });
+
+  test('a synchronous send failure during cancellation does not leak a future error', () async {
+    final cancel = AiCancel();
+    final client = _TrackingClient((_) {
+      cancel.cancel();
+      throw StateError('send failed');
+    });
+    await expectLater(postJson('http://fixture.invalid', headers: const {}, body: {}, cancel: cancel, client: client), _throwsKind(AiErrorKind.aborted));
+
+    expect(client.closed, isTrue);
+  });
+
+  test('a stop while waiting for an error body closes the client', () async {
+    final cancel = AiCancel();
+    final listening = Completer<void>();
+    final responseBody = StreamController<List<int>>.broadcast(onListen: listening.complete);
+    addTearDown(responseBody.close);
+    final client = _TrackingClient((_) async => http.StreamedResponse(responseBody.stream, 503));
+    final assertion = expectLater(postJson('http://fixture.invalid', headers: const {}, body: {}, cancel: cancel, client: client), _throwsKind(AiErrorKind.aborted));
+
+    await listening.future;
+    cancel.cancel();
+    await assertion.timeout(const Duration(seconds: 5));
+    expect(client.closed, isTrue);
+  });
+
+  test('a stop before reading SSE still closes the live response', () async {
+    final cancel = AiCancel();
+    final client = _TrackingClient((_) async => http.StreamedResponse(const Stream.empty(), 200));
+    final live = await postJson('http://fixture.invalid', headers: const {}, body: {}, cancel: cancel, client: client);
+    expect(client.closed, isFalse);
+
+    cancel.cancel();
+    await expectLater(readSse(live, cancel: cancel).toList(), _throwsKind(AiErrorKind.aborted));
+    expect(client.closed, isTrue);
+  });
+
   test('a stop closes an idle stream instead of waiting for the next chunk', () async {
     final server = await _silentServer(first: 'data: {"a":1}\n\n');
     addTearDown(() => server.close(force: true));

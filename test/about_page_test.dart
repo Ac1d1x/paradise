@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/app_info.dart';
@@ -8,6 +10,7 @@ import 'package:paradise/l10n/gen/l10n_en.dart';
 import 'package:paradise/l10n/gen/l10n_zh.dart';
 import 'package:paradise/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:yaml/yaml.dart';
 
 Future<void> settle(WidgetTester t, [int ms = 600]) async {
   for (var i = 0; i < ms ~/ 50; i++) {
@@ -90,5 +93,17 @@ void main() {
     expect(names.toSet().length, names.length);
     final sorted = [...names]..sort();
     expect(names, sorted);
+  });
+
+  test('the dependency ledger matches the runtime manifest and lockfile', () {
+    final manifest = loadYaml(File('pubspec.yaml').readAsStringSync()) as YamlMap;
+    final lockfile = loadYaml(File('pubspec.lock').readAsStringSync()) as YamlMap;
+    final direct = (manifest['dependencies'] as YamlMap).keys.cast<String>().toSet()
+      ..removeAll({'flutter', 'flutter_localizations'});
+    final locked = lockfile['packages'] as YamlMap;
+    expect(aboutDeps.map((dep) => dep.name).toSet(), direct);
+    for (final dep in aboutDeps) {
+      expect((locked[dep.name] as YamlMap)['version'], dep.version, reason: dep.name);
+    }
   });
 }

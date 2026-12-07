@@ -50,7 +50,6 @@ import 'human/notifications.dart';
 import 'human/scheduler.dart';
 import 'human/sticker_lib.dart';
 import 'models.dart';
-import 'oii/backup_archive.dart' show buildBackupArchive, hasOiiBackupManifest, parseBackupArchive, safeChatFileName, shaHex;
 import 'skills/skill.dart';
 import 'skills/skill_prompt.dart';
 import 'skills/skill_store.dart';
@@ -71,7 +70,6 @@ part 'store_agent.dart';
 part 'store_gen.dart';
 part 'store_workspace.dart';
 part 'backup_store.dart';
-part 'backup_store_oii.dart';
 
 class _Run {
   final AiCancel token = AiCancel();
@@ -250,9 +248,10 @@ class Store extends ChangeNotifier {
 
   BackupSink? _backupSink;
   FullBackupSink? _fullSink;
-FullBackupSink? _debugFullSink;
-  bool _backupDirty = false;
-  bool _backupRunning = false;
+  FullBackupSink? _debugFullSink;
+  int _dataVersion = 0;
+  bool _backupDirty = true;
+  Future<void>? _backupJob;
   bool _fullBackupRunning = false;
   Directory? _debugBackupDocsDir;
   int _seq = 0;
@@ -440,6 +439,7 @@ FullBackupSink? _debugFullSink;
     s.skippedRelease = s._sp.getString('skippedRelease') ?? '';
     await s._loadChats(dbPath: dbPath);
     s._loadAutoBackup();
+    s._watchHumanForBackup();
     s._loadRemoteBackup();
     s._backupSink = MediaStoreBackupSink();
     s._fullSink = MediaStoreFullBackupSink();
@@ -583,16 +583,20 @@ FullBackupSink? _debugFullSink;
 
   /// Called once from [load], right after the module has read its keys.
   void attachSpeech(SpeechConfig config) {
+    _speech?.removeListener(_onSpeechChanged);
     _speech = config;
-    _speech!.addListener(notifyListeners);
+    config.addListener(_onSpeechChanged);
   }
 
   void attachAi(AiConfig config) {
+    _ai?.removeListener(_onAiChanged);
     _ai = config;
-    _ai!.addListener(_onAiChanged);
+    config.addListener(_onAiChanged);
   }
 
-  void _onAiChanged() => notifyListeners();
+  void _onAiChanged() => bump();
+
+  void _onSpeechChanged() => bump();
 
   /// Foreground heartbeat of the scheduler, wired to notifications once. The
   /// background isolate does not call this, it runs [runDueHeadless] instead.
@@ -621,7 +625,7 @@ FullBackupSink? _debugFullSink;
     _humanTimer = null;
     _saveTimer?.cancel();
     _saveTimer = null;
-_fullBackupRunning = false;
+    await _backupJob;
     for (final c in chats) {
       _unlisten(c);
     }
@@ -799,6 +803,7 @@ _fullBackupRunning = false;
   /// bounded-staleness writer: the write happens no later than
   /// [_flushMinInterval] after the previous one, whatever the delta rate.
   void _scheduleSave() {
+    _markBackupDirty();
     if (_saveTimer?.isActive ?? false) return;
     final last = _lastSaveAt;
     var wait = _flushIdle;
@@ -816,19 +821,22 @@ _fullBackupRunning = false;
   /// chats wholesale, and each of them must be written back.
   void chatsChanged() {
     _dirtyIds.addAll(chats.map((e) => e.id));
-    _backupDirty = true;
     // A restore replaces chat objects wholesale, so every message row of every
     // chat is new. Marking them head-only here would write the metadata and
     // silently keep the old bodies.
     _dirtyIdsFallback.addAll(chats.map((e) => e.id));
-    notifyListeners();
+    bump();
     _scheduleSave();
   }
 
-  /// Rebuilds listeners without marking anything dirty. Public for the same
-  /// reason as chatsChanged: extensions in this library are not instance
-  /// members, so the protected notifyListeners is off limits to them.
-  void bump() => notifyListeners();
+  void _markBackupDirty() => _dataVersion++;
+
+  /// Rebuilds listeners after a change. Backup bookkeeping does not change
+  /// the exported data and should not schedule another backup.
+  void bump({bool dataChanged = true}) {
+    if (dataChanged) _markBackupDirty();
+    notifyListeners();
+  }
 
   /// Stops the periodic timers. The app never calls this (the process owns
   /// them); it exists so tests can shut a store down cleanly.
@@ -845,7 +853,6 @@ _fullBackupRunning = false;
   /// has to go. The blob path cannot lose a deletion because it rewrites the
   /// surviving list in full.
   void _save() {
-    _backupDirty = true;
     _lastSaveAt = DateTime.now();
     final db = _db;
     if (db == null) {
@@ -1004,6 +1011,7 @@ _fullBackupRunning = false;
   }
 
   void _savePersonas() {
+    _markBackupDirty();
     _sp.setString('userPersonas', jsonEncode(personas.map((e) => e.toJson()).toList()));
     _sp.setString('activePersona', _activePersonaId);
     if (_defaultPersonaId != null) {
@@ -1116,9 +1124,7 @@ _fullBackupRunning = false;
     // keeps both in one connections array, so unsetting one must leave the
     // other standing
     c.personaId = c.personaId == id ? null : id;
-    c.touch();
-    _savePersonas();
-    notifyListeners();
+    saveChat(c);
   }
 
   void toggleCharLock(String charName, String id) {
@@ -1158,7 +1164,7 @@ _fullBackupRunning = false;
     }
     if (bio != null) userBio = bio.trim();
     _sp.setString('userBio', userBio);
-    notifyListeners();
+    bump();
   }
 
   // the photo lands on its own the moment it is picked, so it must not drag the
@@ -1175,31 +1181,31 @@ _fullBackupRunning = false;
   void setHaptics(bool v) {
     haptics = v;
     _sp.setBool('haptics', v);
-    notifyListeners();
+    bump();
   }
 
   void setCountMuted(bool v) {
     countMuted = v;
     _sp.setBool('countMuted', v);
-    notifyListeners();
+    bump();
   }
 
   void setShowThinking(bool v) {
     showThinking = v;
     _sp.setBool('showThinking', v);
-    notifyListeners();
+    bump();
   }
 
   void setAgentMode(bool v) {
     agentMode = v;
     _sp.setBool('agentMode', v);
-    notifyListeners();
+    bump();
   }
 
   void setAgentMaxPass(int v) {
     agentMaxPass = v;
     _sp.setInt('agentMaxPass', v);
-    notifyListeners();
+    bump();
   }
 
   /// Called by the last step of the onboarding. Flipping it rebuilds [TgApp]'s
@@ -1216,19 +1222,19 @@ _fullBackupRunning = false;
     dark = v;
     _sp.setBool('dark', v);
     themeCtl.setDark(v);
-    notifyListeners();
+    bump();
   }
 
   void setTextSize(double v) {
     textSize = v;
     _sp.setDouble('textSize', v);
-    notifyListeners();
+    bump();
   }
 
   void setRadius(double v) {
     bubbleRadius = v;
     _sp.setDouble('radius', v);
-    notifyListeners();
+    bump();
   }
 
   void setWallpaper(String path) {
@@ -1247,13 +1253,13 @@ _fullBackupRunning = false;
       setWallpaperColor(null);
       return; // that already notified
     }
-    notifyListeners();
+    bump();
   }
 
   void setWallpaperBlur(bool v) {
     wallpaperBlur = v;
     _sp.setBool('wallpaperBlur', v);
-    notifyListeners();
+    bump();
   }
 
   /// Picks one of the three outgoing bubble gradients, as an index into
@@ -1268,7 +1274,7 @@ _fullBackupRunning = false;
     wallpaperBubbleGrad = v;
     _sp.setInt('wallpaperBubbleGrad', v);
     themeCtl.setAccent(wallpaperColor, BubbleGrad.values[v]);
-    notifyListeners();
+    bump();
   }
 
   void setWallpaperColor(int? argb) {
@@ -1279,7 +1285,7 @@ _fullBackupRunning = false;
       _sp.setInt('wallpaperColor', argb);
     }
     themeCtl.setAccent(argb, BubbleGrad.values[wallpaperBubbleGrad]);
-    notifyListeners();
+    bump();
   }
 
   /// Sets or clears the wallpaper of one conversation. Null hands the chat back
@@ -1315,7 +1321,7 @@ _fullBackupRunning = false;
     } else {
       _sp.setString('locale', tag);
     }
-    notifyListeners();
+    bump();
   }
 
   /// Whether [tag] was skipped from the update sheet. An empty tag is never
@@ -1929,9 +1935,7 @@ void editPersona(Chat c, String name, String prompt, {String? bio, String? greet
         // here would only burn context. A card the engine refused is marked on
         // the message, so the model learns the syntax was wrong and can send a
         // fixed one; the user only sees the small notice.
-        final what = m.kind == MsgKind.html
-            ? 'HTML'
-            : (m.data['cetz'] == true ? 'CeTZ drawing' : 'LaTeX');
+        final what = m.kind == MsgKind.html ? 'HTML' : 'LaTeX';
         final err = '${m.data['renderError'] ?? ''}';
         if (err.isNotEmpty) return '[$what card render FAILED: $err. The user sees a small notice, not the source. Send a corrected version or move on.]$cap';
         return '[$what card rendered]$cap';

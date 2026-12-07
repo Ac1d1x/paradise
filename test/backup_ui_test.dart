@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -5,7 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/core/ui_kit.dart';
 import 'package:paradise/data/ai_config.dart';
-import 'package:paradise/data/oii/backup_archive.dart';
+import 'package:paradise/data/backup_archive.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/store.dart';
 import 'package:paradise/main.dart';
@@ -57,8 +58,10 @@ void main() {
     // the storage and world book rows pushed the data row below the fold, and
     // a lazy ListView has not built it yet: locate the list through the first
     // row on screen and drag the data row into view before tapping it
-    final list = find.ancestor(of: find.text('My Account'), matching: find.byType(ListView));
-    await t.dragUntilVisible(find.text('Data and Storage'), list, const Offset(0, -220));
+    final list = find.ancestor(
+        of: find.text('My Account'), matching: find.byType(ListView));
+    await t.dragUntilVisible(
+        find.text('Data and Storage'), list, const Offset(0, -220));
     await settle(t, 300);
     await t.ensureVisible(find.text('Data and Storage'));
     await t.tap(find.text('Data and Storage'));
@@ -71,10 +74,20 @@ void main() {
   /// finds nothing. The list is located through a section header that is on
   /// screen, the same trick about_page_test uses.
   Future<void> scrollToBackupRows(WidgetTester t) async {
-    final list = find.ancestor(of: find.text('Usage'), matching: find.byType(ListView));
-    await t.dragUntilVisible(find.text('Import from file'), list, const Offset(0, -260));
+    final list =
+        find.ancestor(of: find.text('Usage'), matching: find.byType(ListView));
+    await t.dragUntilVisible(
+        find.text('Import from file'), list, const Offset(0, -260));
     await settle(t, 300);
     await t.ensureVisible(find.text('Export'));
+  }
+
+  Future<void> exportFromStorage(WidgetTester tester) async {
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Export'));
+      await picker.saved.future.timeout(const Duration(seconds: 10));
+    });
+    await settleBulletin(tester);
   }
 
   testWidgets('the storage page offers both backup rows', (t) async {
@@ -85,38 +98,41 @@ void main() {
     expect(find.text('Backup'), findsOneWidget, reason: 'the section header');
     expect(find.text('Export'), findsOneWidget);
     expect(find.text('Import from file'), findsOneWidget);
-    expect(find.text('Conversations, cards, stickers and settings'), findsOneWidget);
+    expect(find.text('Conversations, cards, stickers and settings'),
+        findsOneWidget);
     expect(find.text('From a file you exported before'), findsOneWidget);
   });
 
-  testWidgets('export asks the system where to save and writes a real backup', (t) async {
+  testWidgets('export asks the system where to save and writes a real backup',
+      (t) async {
     final (store, _) = await boot(t);
-    store.createChat('Her', 'a persona').msgs.add(Msg(id: 'm1', out: false, text: 'hello', time: 1));
+    store
+        .createChat('Her', 'a persona')
+        .msgs
+        .add(Msg(id: 'm1', out: false, text: 'hello', time: 1));
 
     await openStorage(t);
     await scrollToBackupRows(t);
-    await t.tap(find.text('Export'));
-    await settleBulletin(t);
+    await exportFromStorage(t);
 
     expect(picker.calls, 1, reason: 'the save dialog was actually opened');
-    expect(picker.fileName, matches(RegExp(r'^paradise-[0-9]{8}-[0-9]{4}[.]zip$')));
+    expect(picker.fileName,
+        matches(RegExp(r'^paradise-[0-9]{8}-[0-9]{4}[.]zip$')));
     expect(picker.mimeType, 'application/zip');
 
-    final archive = parseBackupArchive(picker.bytes!);
-    expect(archive.docs.keys.where((k) => k.startsWith('chats/')), hasLength(1));
-    final chat = archive.docs.values.firstWhere((v) => v['id'] is String);
-    expect(chat['msgs'], hasLength(1));
+    final document = parseJsonBackupArchive(picker.bytes!).document;
+    expect(document.chats.single['msgs'], hasLength(1));
   });
 
-  testWidgets('export with nothing to export still hands over a valid file', (t) async {
+  testWidgets('export with nothing to export still hands over a valid file',
+      (t) async {
     await boot(t);
     await openStorage(t);
     await scrollToBackupRows(t);
-    await t.tap(find.text('Export'));
-    await settleBulletin(t);
+    await exportFromStorage(t);
 
     expect(picker.calls, 1);
-    expect(parseBackupArchive(picker.bytes!).docs.keys.where((k) => k.startsWith('chats/')), isEmpty);
+    expect(parseJsonBackupArchive(picker.bytes!).document.chats, isEmpty);
   });
 
   testWidgets('backing out of the save dialog is not an error', (t) async {
@@ -124,8 +140,7 @@ void main() {
     picker.result = null;
     await openStorage(t);
     await scrollToBackupRows(t);
-    await t.tap(find.text('Export'));
-    await settleBulletin(t);
+    await exportFromStorage(t);
 
     expect(picker.calls, 1);
     // nothing claimed failure, and nothing said it was saved either
@@ -139,13 +154,15 @@ void main() {
 /// The bytes are kept rather than written anywhere, because the whole point of
 /// the change is that the app no longer decides where a backup lands.
 class _FakePicker extends FilePickerPlatform {
+  final saved = Completer<void>();
   int calls = 0;
   String? fileName;
   String? mimeType;
   Uint8List? bytes;
 
   /// null to simulate the user backing out of the dialog
-  Uri? result = Uri.parse('content://com.android.providers.downloads.documents/document/backup');
+  Uri? result = Uri.parse(
+      'content://com.android.providers.downloads.documents/document/backup');
 
   @override
   Future<Uri?> saveFile({
@@ -163,6 +180,7 @@ class _FakePicker extends FilePickerPlatform {
     this.fileName = fileName;
     this.mimeType = mimeType;
     this.bytes = bytes;
+    saved.complete();
     return result;
   }
 

@@ -29,6 +29,11 @@ String _escapedFrame(String shell) {
   return frame!.group(1)!;
 }
 
+String _heightReportPrefix(String shell) =>
+    RegExp(r"ParaCardH\.postMessage\('([^']+)' \+ String\(height\)\)")
+        .firstMatch(shell)!
+        .group(1)!;
+
 Widget _host(Widget child) => Directionality(
       textDirection: TextDirection.ltr,
       child: child,
@@ -87,6 +92,24 @@ void main() {
       expect(frame, endsWith(_escape.convert(document)));
       expect(frame, isNot(contains('padding: 14px')));
     }
+  });
+
+  test('an opt-in bridge checks the frame source and bounds in the shell', () {
+    final plain = buildOfflineHtmlDocument(_fragment);
+    final bridged =
+        buildOfflineHtmlDocument(_fragment, enableHeightBridge: true);
+    const listener = "window.addEventListener('message'";
+    expect(plain, isNot(contains(listener)));
+    expect(plain, isNot(contains(offlineHtmlHeightChannel)));
+    expect(bridged, contains(listener));
+    expect(bridged.indexOf(listener), lessThan(bridged.indexOf('<iframe')));
+    expect(bridged, contains('event.source !== iframe.contentWindow'));
+    expect(bridged, contains("data === null || typeof data !== 'object'"));
+    expect(bridged,
+        contains('Number.isFinite(height) && height > 0 && height <= 2000'));
+    final frame = _escapedFrame(bridged);
+    expect(frame, _escapedFrame(plain));
+    expect(frame, isNot(contains(_heightReportPrefix(bridged))));
   });
 
   testWidgets('waits for policy installation and only allows local bootstrap',
@@ -214,19 +237,31 @@ void main() {
       'script'
     ];
     expect(card.calls, [...restrictions, 'channel', 'load']);
-    expect(card.document, contains('align-items:flex-end'));
+    final cardDocument = card.document!;
+    final frame = _escapedFrame(cardDocument);
+    expect(frame, contains('align-items:flex-end'));
+    expect(
+        frame,
+        contains(_escape
+            .convert("window.parent.postMessage({__paraCardH: height}, '*')")));
+    expect(frame, isNot(contains(offlineHtmlHeightChannel)));
+    final prefix = _heightReportPrefix(cardDocument);
     final send = card.channel!.onMessageReceived;
+    send(const JavaScriptMessage(message: '120'));
+    send(const JavaScriptMessage(message: 'other:120'));
     for (final message in [
       'NaN',
       'Infinity',
       '0',
-      '2010',
+      '-1',
+      '2000.01',
       'Example text',
-      '120'
+      '120',
+      '2000',
     ]) {
-      send(JavaScriptMessage(message: message));
+      send(JavaScriptMessage(message: '$prefix$message'));
     }
-    expect(heights, [124]);
+    expect(heights, [124, 2004]);
     final cardPolicy = platform.delegates.single;
     expect(await cardPolicy.decide('about:blank'), NavigationDecision.prevent);
     expect(await cardPolicy.decide('about:srcdoc', mainFrame: false),
@@ -238,11 +273,12 @@ void main() {
         _host(const HtmlSvgView(kind: PreviewKind.html, source: _fragment)));
     await tester.pump();
     expect(card.calls.last, 'remove channel');
-    send(const JavaScriptMessage(message: '140'));
-    expect(heights, [124]);
+    send(JavaScriptMessage(message: '${prefix}140'));
+    expect(heights, [124, 2004]);
     final preview = platform.controllers.last;
     expect(preview.calls, [...restrictions, 'load']);
     expect(preview.document, contains('padding:14px'));
+    expect(preview.document, isNot(contains(offlineHtmlHeightChannel)));
     expect(nativeCalls.map((call) => call.method),
         ['blockNetwork', 'blockNetwork']);
     expect(nativeCalls.map((call) => call.arguments), [1, 2]);

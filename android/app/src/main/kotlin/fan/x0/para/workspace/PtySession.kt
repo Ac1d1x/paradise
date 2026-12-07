@@ -1,11 +1,15 @@
 package fan.x0.para.workspace
 
 import android.os.ParcelFileDescriptor
+import android.system.ErrnoException
 import android.system.Os
-import android.util.Log
+import android.system.OsConstants
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 class PtySessions(
     private val events: WorkspaceEvents,
@@ -25,7 +29,6 @@ class PtySessions(
         prootArguments: List<String> = emptyList(),
         shell: String? = null,
     ): Int {
-        close(sessionId)
         tmpDir.mkdirs()
         ProotCommand.stageTalloc(nativeLibDir, tmpDir)
         RootfsCertificates.ensureInstalled(rootfsDir)
@@ -40,10 +43,14 @@ class PtySessions(
             extraArgs = prootArguments,
             shell = shell,
         )
-        val session = PtySession(sessionId, events)
-        val pid = session.start(launch, rows = rows, cols = cols)
-        sessions[sessionId] = session
-        return pid
+        val session = PtySession(sessionId, events) { ended -> sessions.remove(sessionId, ended) }
+        sessions.put(sessionId, session)?.close()
+        return try {
+            session.start(launch, rows = rows, cols = cols)
+        } catch (error: Throwable) {
+            sessions.remove(sessionId, session)
+            throw error
+        }
     }
 
     fun write(sessionId: String, data: ByteArray) {
@@ -66,14 +73,16 @@ class PtySessions(
 class PtySession(
     private val sessionId: String,
     private val events: WorkspaceEvents,
+    private val onExit: (PtySession) -> Unit,
 ) {
-    private var masterFd: Int = -1
+    private val lifecycle = Any()
     private var masterPfd: ParcelFileDescriptor? = null
     private var pid: Int = -1
-    private var bytes = 0
-    private val closed = AtomicBoolean(false)
+    private var killTask: ScheduledFuture<*>? = null
+    @Volatile private var closed = false
 
     fun start(launch: ProotLaunch, rows: Int, cols: Int): Int {
+        check(!closed) { "workspace PTY was closed before launch" }
         val pidOut = IntArray(1)
         val hostEnv = launch.processEnv.map { "${it.key}=${it.value}" }.toTypedArray()
         val args = launch.argv.drop(1).toTypedArray()
@@ -89,16 +98,35 @@ class PtySession(
         if (fd < 0) {
             throw IllegalStateException("failed to open workspace PTY")
         }
-        masterFd = fd
-        masterPfd = ParcelFileDescriptor.fromFd(fd)
-        pid = pidOut[0]
-        Thread({ readLoop() }, "ws-pty-$sessionId").apply { isDaemon = true; start() }
-        return pid
+        val childPid = pidOut[0]
+        val descriptor = try {
+            ParcelFileDescriptor.adoptFd(fd)
+        } catch (error: Throwable) {
+            PtyJni.close(fd)
+            stopUnstarted(childPid)
+            throw error
+        }
+        try {
+            synchronized(lifecycle) {
+                check(!closed) { "workspace PTY was closed during launch" }
+                Thread({ readLoop(descriptor, childPid) }, "ws-pty-$sessionId").apply {
+                    isDaemon = true
+                    start()
+                }
+                masterPfd = descriptor
+                pid = childPid
+            }
+        } catch (error: Throwable) {
+            closeMaster(descriptor)
+            stopUnstarted(childPid)
+            throw error
+        }
+        return childPid
     }
 
     fun write(data: ByteArray) {
-        val descriptor = masterPfd?.fileDescriptor ?: return
         if (data.isEmpty()) return
+        val descriptor = synchronized(lifecycle) { masterPfd?.fileDescriptor } ?: return
         var offset = 0
         while (offset < data.size) {
             val written = Os.write(descriptor, data, offset, data.size - offset)
@@ -108,51 +136,35 @@ class PtySession(
     }
 
     fun resize(rows: Int, cols: Int) {
-        val fd = masterFd
-        if (fd < 0) return
-        PtyJni.setPtyWindowSize(fd, rows, cols)
+        synchronized(lifecycle) {
+            val fd = masterPfd?.fd ?: return
+            PtyJni.setPtyWindowSize(fd, rows, cols)
+        }
     }
 
     fun close() {
-        if (!closed.compareAndSet(false, true)) return
-        val fd = masterFd
-        masterFd = -1
-        try {
-            masterPfd?.close()
-        } catch (_: Exception) {
-        }
-        masterPfd = null
-        if (fd >= 0) {
-            try {
-                PtyJni.close(fd)
-            } catch (_: Exception) {
-            }
+        synchronized(lifecycle) {
+            if (closed) return
+            closed = true
+            closeMaster(masterPfd)
+            masterPfd = null
+            if (!signalRunningChild(pid, OsConstants.SIGHUP)) return
+            killTask = shutdown.schedule({
+                synchronized(lifecycle) { signalRunningChild(pid, OsConstants.SIGKILL) }
+            }, 500L, TimeUnit.MILLISECONDS)
         }
     }
 
-    private fun readLoop() {
+    private fun readLoop(descriptor: ParcelFileDescriptor, childPid: Int) {
         val buffer = ByteArray(4096)
         try {
-            while (!closed.get()) {
-                val descriptor = masterPfd?.fileDescriptor ?: break
+            while (!closed) {
                 val read = try {
-                    Os.read(descriptor, buffer, 0, buffer.size)
-                } catch (error: Exception) {
-                    Log.d(TAG, "pty read ended: ${error.message}")
+                    Os.read(descriptor.fileDescriptor, buffer, 0, buffer.size)
+                } catch (_: Exception) {
                     break
                 }
-                if (read <= 0) {
-                    Log.i(TAG, "pty eof $sessionId after $bytes bytes")
-                    break
-                }
-                bytes += read
-                if (bytes <= 4096) {
-                    Log.i(
-                        TAG,
-                        "pty read $sessionId +$read total=$bytes: " +
-                            String(buffer, 0, read.coerceAtMost(200), Charsets.UTF_8).replace("\n", "\\n"),
-                    )
-                }
+                if (read <= 0 || closed) break
                 events.emit(
                     mapOf(
                         "type" to "pty",
@@ -162,13 +174,17 @@ class PtySession(
                 )
             }
         } finally {
-            val exitCode = try {
-                if (pid > 0) PtyJni.waitFor(pid) else -1
-            } catch (_: Exception) {
-                -1
+            val exited = PtyJni.observeExit(childPid, blocking = true) == childPid
+            val exitCode = synchronized(lifecycle) {
+                pid = -1
+                closed = true
+                killTask?.cancel(false)
+                killTask = null
+                closeMaster(masterPfd)
+                masterPfd = null
+                if (exited) PtyJni.waitFor(childPid) else -1
             }
-            close()
-            Log.i(TAG, "pty exit $sessionId code=$exitCode bytes=$bytes")
+            onExit(this)
             events.emit(
                 mapOf(
                     "type" to "ptyExit",
@@ -180,6 +196,31 @@ class PtySession(
     }
 
     private companion object {
-        const val TAG = "WorkspacePty"
+        val shutdown = ScheduledThreadPoolExecutor(1) { task ->
+            Thread(task, "ws-pty-shutdown").apply { isDaemon = true }
+        }.apply { removeOnCancelPolicy = true }
+
+        fun closeMaster(descriptor: ParcelFileDescriptor?) {
+            try {
+                descriptor?.close()
+            } catch (_: IOException) {
+            }
+        }
+
+        fun stopUnstarted(pid: Int) {
+            signalRunningChild(pid, OsConstants.SIGKILL)
+            PtyJni.waitFor(pid)
+        }
+
+        /** The reader leaves the PID reserved until it can reap under the same lock as signaling. */
+        fun signalRunningChild(pid: Int, signal: Int): Boolean {
+            if (pid <= 0 || PtyJni.observeExit(pid, blocking = false) != 0) return false
+            try {
+                Os.kill(pid, signal)
+            } catch (error: ErrnoException) {
+                if (error.errno == OsConstants.ESRCH) return false
+            }
+            return true
+        }
     }
 }

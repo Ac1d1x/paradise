@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart' show SelectableText;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -12,7 +10,6 @@ import '../../l10n/x.dart';
 import '../offline_html_view.dart';
 import 'preview_kind.dart';
 import 'workspace_prompts.dart' show WsEmpty;
-import 'file_preview_page.dart';
 
 /// Renders one html or svg document: a webview for html, flutter_svg for svg.
 ///
@@ -73,19 +70,6 @@ Future<void> showSnippetPreview(BuildContext context, String source, {required P
   return Navigator.of(context).push(TgRoute(
     builder: (_) => _SnippetPreviewPage(source: source, kind: kind, title: title),
   ));
-}
-
-/// Same page for a file on disk: an svg card the model sent taps through here.
-/// The kind is read off the extension, like the workspace preview does.
-Future<void> showSnippetPreviewFromFile(BuildContext context, File file) async {
-  final kind = previewKindFor(file.path);
-  if (kind != PreviewKind.html && kind != PreviewKind.image) {
-    await showFilePreview(context, file);
-    return;
-  }
-  final source = await file.readAsString();
-  if (!context.mounted) return;
-  await showSnippetPreview(context, source, kind: kind == PreviewKind.image ? PreviewKind.image : PreviewKind.html, title: file.path.split('/').last);
 }
 
 class _SnippetPreviewPage extends StatefulWidget {

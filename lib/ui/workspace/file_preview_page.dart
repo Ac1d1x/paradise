@@ -6,8 +6,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart'
     show CircularProgressIndicator, SelectableText;
 import 'package:flutter/widgets.dart';
-import 'package:flutter_highlight/themes/atom-one-dark.dart';
-import 'package:flutter_highlight/themes/github.dart';
 import 'package:path/path.dart' as path;
 
 import '../../core/anim.dart';
@@ -17,9 +15,10 @@ import '../../core/ui_kit.dart';
 import '../../data/models.dart' show fileSize;
 import '../../data/workspace/host_file_tools.dart';
 import '../../l10n/x.dart';
+import '../code_themes.dart';
+import 'html_svg_view.dart';
 import 'preview_file_type.dart';
 import 'preview_kind.dart';
-import 'html_svg_view.dart';
 import 'workspace_prompts.dart';
 
 /// Opens a file, routed by what it is.
@@ -36,6 +35,23 @@ Future<void> showFilePreview(BuildContext context, File file,
   await Navigator.of(context).push(TgRoute(
       builder: (_) =>
           FilePreviewPage(file: file, modelPathOf: modelPathOf, title: title)));
+}
+
+/// Opens a rendered snippet from disk, or the regular preview for other files.
+Future<void> showSnippetPreviewFromFile(BuildContext context, File file) async {
+  final kind = previewKindFor(file.path);
+  if (kind != PreviewKind.html && kind != PreviewKind.image) {
+    await showFilePreview(context, file);
+    return;
+  }
+  final source = await file.readAsString();
+  if (!context.mounted) return;
+  await showSnippetPreview(
+    context,
+    source,
+    kind: kind,
+    title: path.basename(file.path),
+  );
 }
 
 /// The preview page: a header with the file's actions and one of six bodies.

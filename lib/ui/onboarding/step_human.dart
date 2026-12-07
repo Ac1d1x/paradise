@@ -6,7 +6,7 @@ import '../../data/human/human_models.dart';
 import '../../l10n/x.dart';
 import 'common.dart';
 import '../tg_cells.dart';
-import '../human_pages.dart' show HLive;
+import '../human_widgets.dart' show HLive;
 import '../../core/anim.dart';
 
 /// Step 6: how much of a person the assistants act like. Five temper cards,

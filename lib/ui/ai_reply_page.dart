@@ -9,7 +9,7 @@ import '../l10n/x.dart';
 import 'ai_model_picker.dart' show AiScope;
 import 'ai_widgets.dart';
 import 'human_data_pages.dart' show ToolsPage;
-import 'human_pages.dart';
+import 'human_widgets.dart' show hOpen;
 import 'tg_cells.dart';
 
 // Settings > AI replies. The switches that decide what the model is allowed
@@ -47,7 +47,7 @@ class AiReplyPage extends StatelessWidget {
                 icon: Ic.chats,
                 title: l.aiReplyStyle,
                 value: ai.settings.replyMode == ReplyMode.full ? l.aiReplyStyleFull : l.aiReplyStyleCharacter,
-                onTap: () => _pickReplyMode(context, ai),
+                onTap: () => pickReplyMode(context, ai),
               ),
               // both only act in character mode, the plain mode streams one bubble
               TgTextCell(
@@ -143,21 +143,6 @@ class AiReplyPage extends StatelessWidget {
     );
     if (v == null || v == st.agentMaxPass) return;
     st.setAgentMaxPass(v);
-  }
-
-  Future<void> _pickReplyMode(BuildContext context, AiConfig ai) async {
-    final l = context.l;
-    final v = await showAiSelect<ReplyMode>(
-      context,
-      title: l.aiReplyStyle,
-      value: ai.settings.replyMode,
-      options: [
-        (value: ReplyMode.full, label: l.aiReplyStyleFull, sub: l.aiReplyStyleFullSub),
-        (value: ReplyMode.character, label: l.aiReplyStyleCharacter, sub: l.aiReplyStyleCharacterSub),
-      ],
-    );
-    if (v == null) return;
-    ai.update((s) => s.copyWith(replyMode: v));
   }
 
   Future<void> _pickFirstBubbleDelay(BuildContext context, AiConfig ai) async {

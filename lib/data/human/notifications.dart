@@ -1,15 +1,7 @@
-import 'dart:ui' show DartPluginRegistrant;
-
-import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
-import 'package:workmanager/workmanager.dart';
 
-import '../ai_config.dart';
-import '../store.dart';
-
-// Local notifications and the background half of proactive messages.
+// Local notifications for proactive messages.
 //
 // Two layers keep scheduled messages alive when the app is not in front:
 //  1. a local notification is scheduled for every open task, so even a killed
@@ -31,7 +23,6 @@ class Notifier {
   Future<void> init() async {
     if (_ready) return;
     try {
-      tzdata.initializeTimeZones();
       await _plugin.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
       // The ask moved into the onboarding permissions step: requesting here
       // fired the system dialog on the very first launch, before the wizard
@@ -84,35 +75,5 @@ class Notifier {
         uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
       );
     } catch (_) {}
-  }
-}
-
-const bgTaskName = 'lib3.proactive.sweep';
-
-/// WorkManager entry point, runs in its own isolate.
-@pragma('vm:entry-point')
-void backgroundDispatcher() {
-  Workmanager().executeTask((task, input) async {
-    try {
-      WidgetsFlutterBinding.ensureInitialized();
-      DartPluginRegistrant.ensureInitialized();
-      await Notifier.instance.init();
-      final store = await Store.load();
-      final ai = await AiConfig.load();
-      store.attachAi(ai);
-      await store.runDueHeadless();
-    } catch (_) {
-      return Future.value(false);
-    }
-    return Future.value(true);
-  });
-}
-
-Future<void> registerBackground() async {
-  try {
-    await Workmanager().initialize(backgroundDispatcher);
-    await Workmanager().registerPeriodicTask(bgTaskName, bgTaskName, frequency: const Duration(minutes: 15), existingWorkPolicy: ExistingPeriodicWorkPolicy.update);
-  } catch (_) {
-    // unsupported platform
   }
 }

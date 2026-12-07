@@ -23,8 +23,7 @@ class AutoBackup {
   /// Last successful write, ms epoch.
   int lastAt = 0;
 
-  /// Content fingerprint at lastAt, so the change mode can skip re-writing
-  /// identical data.
+  /// The last backed-up Store revision in this process, not a persisted hash.
   int lastHash = 0;
 
   bool get enabled => mode != 'off';
@@ -83,6 +82,7 @@ String remoteBackupFileName(DateTime at) {
   String p(int v) => v.toString().padLeft(2, '0');
   return 'paradise-${at.year}${p(at.month)}${p(at.day)}.$autoBackupExt';
 }
+
 /// The private fallback copy of the full snapshot. It lives under the
 /// documents directory, which is exactly why [FullBackup.isBackupArtifact]
 /// folds it back out of every zip it builds.
@@ -106,64 +106,53 @@ class DirBackupSink implements BackupSink {
 
   final Directory dir;
 
-  List<File> _oldArchives() {
-    if (!dir.existsSync()) return const [];
-    final out = dir
-        .listSync()
-        .whereType<File>()
-        .where((f) => _legacyZipName.hasMatch(f.uri.pathSegments.last))
-        .toList()
-      ..sort((a, b) => b.path.compareTo(a.path));
-    return out;
+  Future<List<File>> _oldArchives() async {
+    final files = <File>[];
+    try {
+      await for (final entry in dir.list(followLinks: false)) {
+        if (entry is File &&
+            _legacyZipName.hasMatch(entry.uri.pathSegments.last))
+          files.add(entry);
+      }
+    } on FileSystemException {
+      // The directory may not exist yet or may not be listable.
+    }
+    return files..sort((first, second) => second.path.compareTo(first.path));
+  }
+
+  Stream<File> _candidates() async* {
+    yield File('${dir.path}/$autoBackupName');
+    for (final old in await _oldArchives()) {
+      yield old;
+    }
+    yield File('${dir.path}/$autoBackupLegacyJson');
   }
 
   @override
   Future<void> write(List<int> bytes) async {
-    if (!await dir.exists()) await dir.create(recursive: true);
-    // A temporary directory guarantees a unique staging path on the same file
-    // system. Never open the only good backup for writing; rename over it only
-    // after the new file has been flushed and closed.
-    final staging = await dir.createTemp('.paradise_autobackup-');
-    try {
-      final temp = File('${staging.path}/$autoBackupName');
-      await temp.writeAsBytes(bytes, flush: true);
-      await temp.rename('${dir.path}/$autoBackupName');
-    } finally {
-      try {
-        await staging.delete(recursive: true);
-      } catch (_) {
-        // The staging directory is ours, but cleanup must not mask a write.
-      }
-    }
-    // Migration cleanup is best effort and must never touch other directories,
-    // fixed-name JSON, or unrelated files with a similar prefix.
-    for (final old in _oldArchives()) {
-      try {
-        await old.delete();
-      } catch (_) {
-        // The new fixed-name archive is already safe.
-      }
+    await _writeAtomically(
+        dir, autoBackupName, (temp) => temp.writeAsBytes(bytes, flush: true));
+    for (final old in await _oldArchives()) {
+      await _deleteQuietly(old);
     }
   }
 
   @override
   Future<List<int>?> read() async {
-    for (final file in [
-      File('${dir.path}/$autoBackupName'),
-      ..._oldArchives(),
-      File('${dir.path}/$autoBackupLegacyJson')
-    ]) {
-      try {
-        if (await file.exists()) return await file.readAsBytes();
-      } catch (_) {
-        // A missing or unreadable file must not hide older readable backups.
-      }
+    await for (final file in _candidates()) {
+      final bytes = await _readFile(file);
+      if (bytes != null) return bytes;
     }
     return null;
   }
 
   @override
-  Future<bool> exists() => File('${dir.path}/$autoBackupName').exists();
+  Future<bool> exists() async {
+    await for (final file in _candidates()) {
+      if (await file.exists()) return true;
+    }
+    return false;
+  }
 }
 
 /// MediaStore-backed sink (Android). A backup that only lives in app-private
@@ -173,56 +162,59 @@ class DirBackupSink implements BackupSink {
 /// failure drops to the private directory sink: a fragile private backup still
 /// beats none.
 class MediaStoreBackupSink implements BackupSink {
-  static const _ch = MethodChannel('paradise/backup');
-
   BackupSink? _fallback;
   bool _broken = false;
 
-  Future<BackupSink> _fb() async {
-    return _fallback ??= DirBackupSink(
-        Directory('${(await getApplicationDocumentsDirectory()).path}/backup'));
-  }
+  Future<BackupSink> _fb() async =>
+      _fallback ??= DirBackupSink(await _privateBackupDir());
 
   @override
   Future<void> write(List<int> bytes) async {
     if (_broken) return (await _fb()).write(bytes);
+    Directory? staging;
     try {
-      await _ch.invokeMethod<int>(
-          'write', bytes is Uint8List ? bytes : Uint8List.fromList(bytes));
+      final tmp = await getTemporaryDirectory();
+      await tmp.create(recursive: true);
+      staging = await tmp.createTemp('paradise-backup-');
+      final file = await File('${staging.path}/$autoBackupName')
+          .writeAsBytes(bytes, flush: true);
+      await _channel.invokeMethod<void>('write', {'path': file.path});
+      return;
     } on MissingPluginException {
       _broken = true;
-      return (await _fb()).write(bytes);
     } on PlatformException {
-      // MediaStore refused (old api, revoked collection...): keep a private
-      // copy rather than no copy
-      return (await _fb()).write(bytes);
+      // A private copy is still useful when MediaStore refuses the write.
+    } on FileSystemException {
+      // The cache may be inaccessible even though the documents path works.
+    } on MissingPlatformDirectoryException {
+      // Try the documents path if the platform has no cache directory.
+    } finally {
+      if (staging != null) await _deleteQuietly(staging, recursive: true);
     }
+    await (await _fb()).write(bytes);
   }
 
   @override
   Future<List<int>?> read() async {
     if (_broken) return (await _fb()).read();
     try {
-      return await _ch.invokeMethod<Uint8List>('read');
+      final data = await _readMediaStoreFile('read');
+      if (data != null) return data;
     } on MissingPluginException {
       _broken = true;
-      return (await _fb()).read();
-    } on PlatformException {
-      return (await _fb()).read();
-    }
+    } on PlatformException {}
+    return (await _fb()).read();
   }
 
   @override
   Future<bool> exists() async {
     if (_broken) return (await _fb()).exists();
     try {
-      return await _ch.invokeMethod<bool>('exists') ?? false;
+      if (await _channel.invokeMethod<bool>('exists') == true) return true;
     } on MissingPluginException {
       _broken = true;
-      return (await _fb()).exists();
-    } on PlatformException {
-      return (await _fb()).exists();
-    }
+    } on PlatformException {}
+    return (await _fb()).exists();
   }
 }
 
@@ -246,45 +238,31 @@ class DirFullBackupSink implements FullBackupSink {
 
   final Directory dir;
 
-File get _file => File('${dir.path}/$fullBackupName');
+  File get _file => File('${dir.path}/$fullBackupName');
 
   @override
-  Future<void> writeFile(File file) async {
-    if (!await dir.exists()) await dir.create(recursive: true);
-    await file.copy(_file.path);
-  }
+  Future<void> writeFile(File file) =>
+      _writeAtomically(dir, fullBackupName, (temp) => file.copy(temp.path));
 
   @override
-  Future<Uint8List?> read() async {
-    final f = _file;
-    if (!await f.exists()) return null;
-    try {
-      return await f.readAsBytes();
-    } catch (_) {
-      return null;
-    }
-  }
+  Future<Uint8List?> read() => _readFile(_file);
 
   @override
   Future<bool> exists() => _file.exists();
 }
 
 class MediaStoreFullBackupSink implements FullBackupSink {
-  static const _ch = MethodChannel('paradise/backup');
-
   FullBackupSink? _fallback;
   bool _broken = false;
 
-  Future<FullBackupSink> _fb() async {
-return _fallback ??= DirFullBackupSink(
-        Directory('${(await getApplicationDocumentsDirectory()).path}/backup'));
-  }
+  Future<FullBackupSink> _fb() async =>
+      _fallback ??= DirFullBackupSink(await _privateBackupDir());
 
   @override
   Future<void> writeFile(File file) async {
     if (_broken) return (await _fb()).writeFile(file);
     try {
-      await _ch.invokeMethod<void>('writeFull', {'path': file.path});
+      await _channel.invokeMethod<void>('writeFull', {'path': file.path});
     } on MissingPluginException {
       _broken = true;
       return (await _fb()).writeFile(file);
@@ -297,29 +275,67 @@ return _fallback ??= DirFullBackupSink(
   Future<Uint8List?> read() async {
     if (_broken) return (await _fb()).read();
     try {
-// the platform streams the row to a cache file and hands back its
-      // path: reading it here keeps the channel payload a string
-      final path = await _ch.invokeMethod<String>('readFull');
-      if (path == null) return null;
-      return await File(path).readAsBytes();
+      final data = await _readMediaStoreFile('readFull');
+      if (data != null) return data;
     } on MissingPluginException {
       _broken = true;
-      return (await _fb()).read();
-    } on PlatformException {
-      return (await _fb()).read();
-    }
+    } on PlatformException {}
+    return (await _fb()).read();
   }
 
   @override
   Future<bool> exists() async {
     if (_broken) return (await _fb()).exists();
     try {
-      return await _ch.invokeMethod<bool>('existsFull') ?? false;
+      if (await _channel.invokeMethod<bool>('existsFull') == true) return true;
     } on MissingPluginException {
       _broken = true;
-      return (await _fb()).exists();
-    } on PlatformException {
-      return (await _fb()).exists();
-    }
+    } on PlatformException {}
+    return (await _fb()).exists();
+  }
+}
+
+const _channel = MethodChannel('paradise/backup');
+
+Future<Directory> _privateBackupDir() async =>
+    Directory('${(await getApplicationDocumentsDirectory()).path}/backup');
+
+Future<void> _writeAtomically(
+    Directory dir, String name, Future<File> Function(File) write) async {
+  await dir.create(recursive: true);
+  final staging = await dir.createTemp('.paradise-stage-');
+  try {
+    final temp = await write(File('${staging.path}/$name'));
+    await temp.rename('${dir.path}/$name');
+  } finally {
+    await _deleteQuietly(staging, recursive: true);
+  }
+}
+
+Future<void> _deleteQuietly(FileSystemEntity entry,
+    {bool recursive = false}) async {
+  try {
+    await entry.delete(recursive: recursive);
+  } on FileSystemException {}
+}
+
+Future<Uint8List?> _readFile(File file) async {
+  try {
+    final bytes = await file.readAsBytes();
+    return bytes.isEmpty ? null : bytes;
+  } on FileSystemException {
+    return null;
+  }
+}
+
+/// Android streams each read to a unique cache file and transfers ownership.
+Future<Uint8List?> _readMediaStoreFile(String method) async {
+  final path = await _channel.invokeMethod<String>(method);
+  if (path == null) return null;
+  final file = File(path);
+  try {
+    return await _readFile(file);
+  } finally {
+    await _deleteQuietly(file);
   }
 }

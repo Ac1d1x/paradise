@@ -251,30 +251,63 @@ void main() {
       addTearDown(() => workspaceRuntimeProvider.debugSetStatus(null));
     });
 
-    test('file tools and shell share the bound workspace and cwd without extra mounts', () async {
+    test('file tools and shell share all four roots and the bound cwd', () async {
       chat.ws.cwd = 'sub';
       final tools = {for (final tool in await st.wsTools(chat)) tool.name: tool};
       final write = await tools['write_file']!.run({'path': 'input.txt', 'content': 'from file tool'});
       expect(jsonDecode(write)['ok'], isTrue);
       final workspaceRoot = await Directory(ctx.paths.workspaceHostRoot).resolveSymbolicLinks();
+      await File(p.join(ctx.paths.skillsHostRoot, 'example.txt')).writeAsString('from installed skill');
+      final skillWrite = await tools['write_file']!.run({'path': '/skills/example.txt', 'content': 'not allowed'});
+      expect(jsonDecode(skillWrite)['error'], 'skills_readonly');
+      final tmpWrite = await tools['write_file']!.run({'path': '/tmp/input.txt', 'content': 'from tmp'});
+      expect(jsonDecode(tmpWrite)['ok'], isTrue);
 
       channel.onExec = (request) async {
         expect(request.cwd, '/workspace/sub');
         expect(request.rootfsDir, dirs.rootfs);
         expect(request.mounts, [
           Mount(host: workspaceRoot, guest: '/workspace'),
-          Mount(host: dirs.sessions, guest: '/chat'),
-          Mount(host: dirs.skills, guest: '/skills'),
-          Mount(host: dirs.tmp, guest: '/tmp'),
+          Mount(host: ctx.paths.chatHostRoot, guest: '/chat'),
+          Mount(host: ctx.paths.skillsHostRoot, guest: '/skills'),
+          Mount(host: ctx.paths.tmpHostRoot, guest: '/tmp'),
         ]);
-        final mount = request.mounts.first.host!;
-        expect(await File(p.join(mount, 'sub', 'input.txt')).readAsString(), 'from file tool');
-        await File(p.join(mount, 'sub', 'output.txt')).writeAsString('from fake shell');
+        final roots = {for (final mount in request.mounts) mount.guest: mount.host!};
+        expect(await File(p.join(roots['/workspace']!, 'sub', 'input.txt')).readAsString(), 'from file tool');
+        expect(await File(p.join(roots['/skills']!, 'example.txt')).readAsString(), 'from installed skill');
+        expect(await File(p.join(roots['/tmp']!, 'input.txt')).readAsString(), 'from tmp');
+        await File(p.join(roots['/workspace']!, 'sub', 'output.txt')).writeAsString('from fake shell');
+        final spill = File(p.join(roots['/chat']!, 'outputs', 'spill.txt'));
+        await spill.parent.create(recursive: true);
+        await spill.writeAsString('from fake spill');
       };
 
       final result = await tools['shell']!.run({'command': 'printf hello'});
-      expect(jsonDecode(result)['changed_files'], ['/workspace/sub/output.txt']);
+      expect(jsonDecode(result)['changed_files'], unorderedEquals(['/workspace/sub/output.txt', '/chat/outputs/spill.txt']));
       expect(await tools['read_file']!.run({'path': 'output.txt'}), contains('from fake shell'));
+      expect(await tools['read_file']!.run({'path': '/chat/outputs/spill.txt'}), contains('from fake spill'));
+    });
+
+    test('exec creates the supplied zone directories before dispatch', () async {
+      final runtime = st.workspaceStack!.runtime();
+      final root = p.join(tmp.path, 'missing-zones');
+      final mounts = runtime.zoneMounts(
+        workspaceHost: p.join(root, 'workspace'),
+        chatHost: p.join(root, 'chat'),
+        skillsHost: p.join(root, 'skills'),
+        tmpHost: p.join(root, 'tmp'),
+      );
+      expect(Directory(root).existsSync(), isFalse);
+
+      final streams = await runtime.execStream(CommandRequest(
+        runId: 'test-zones',
+        command: 'true',
+        rootfsDir: dirs.rootfs,
+        tmpDir: dirs.tmp,
+        mounts: mounts,
+      ));
+      expect(await streams.events.single, isA<CommandExited>());
+      expect(channel.requests.single.mounts, mounts);
     });
 
     test('an unmapped working directory never reaches exec', () async {
@@ -340,6 +373,9 @@ class _RecordingChannel extends WorkspaceChannel {
 
   @override
   ({Stream<CommandEvent> events, Stream<CommandOutput> output}) exec(CommandRequest request) {
+    for (final mount in request.mounts) {
+      expect(Directory(mount.host!).existsSync(), isTrue, reason: '${mount.guest} must exist before exec');
+    }
     requests.add(request);
     return (events: _exitAfter(request), output: const Stream<CommandOutput>.empty());
   }

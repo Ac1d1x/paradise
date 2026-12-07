@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 // matched text goes accent and medium like the search cells
-List<InlineSpan> hlSpans(String text, String q, TextStyle base, Color accent, {Color? bg}) {
+List<InlineSpan> hlSpans(String text, String q, TextStyle base, Color accent, {Color? bg, FontWeight? matchWeight}) {
   final s = q.trim().toLowerCase();
   if (s.isEmpty) return [TextSpan(text: text, style: base)];
   final low = text.toLowerCase();
@@ -11,7 +11,7 @@ List<InlineSpan> hlSpans(String text, String q, TextStyle base, Color accent, {C
     final i = low.indexOf(s, at);
     if (i < 0) break;
     if (i > at) out.add(TextSpan(text: text.substring(at, i), style: base));
-    out.add(TextSpan(text: text.substring(i, i + s.length), style: bg != null ? base.copyWith(backgroundColor: bg) : base.copyWith(color: accent, fontWeight: FontWeight.w500)));
+    out.add(TextSpan(text: text.substring(i, i + s.length), style: bg != null ? base.copyWith(backgroundColor: bg, fontWeight: matchWeight) : base.copyWith(color: accent, fontWeight: matchWeight ?? FontWeight.w500)));
     at = i + s.length;
   }
   if (at < text.length) out.add(TextSpan(text: text.substring(at), style: base));

@@ -14,7 +14,7 @@ final _baseInstruction = [
 final _characterRules = [
   'When you share code, put it in its own ``` fenced block with the language label. A fenced block arrives as one message, so never split one across bubbles.',
   r'When a formula helps, write it in LaTeX: $..$ inline or $$..$$ on its own line, and it renders as real math.',
-  'To draw a picture, use the send_cetz tool (CeTZ). Never write TikZ: \\begin{tikzpicture}, \\draw and \\node are not supported and nothing will appear.',
+  r'To draw a picture, use send_svg for vector graphics and charts, or send_html for complex layouts and Canvas drawings. Never write TikZ: \begin{tikzpicture}, \draw and \node are not supported.',
   'Send several short messages like a real person would. How many and how long varies turn by turn: sometimes one line, sometimes a burst of small ones. Never the same count with the same size twice.',
 ].join('\n');
 

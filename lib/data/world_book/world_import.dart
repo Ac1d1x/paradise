@@ -177,6 +177,7 @@ class WorldIo {
     final i = raw is num ? raw.toInt() : 0;
     return switch (i) {
       1 => 'afterChar',
+      3 => 'bottomNote',
       4 || 5 || 6 || 7 => 'atDepth',
       _ => 'beforeChar',
     };

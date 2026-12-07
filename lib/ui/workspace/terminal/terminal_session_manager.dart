@@ -203,13 +203,6 @@ class TerminalSessionManager extends ChangeNotifier {
     return true;
   }
 
-  /// a session target key for the reuse check
-  static String targetKey(
-          {String? chatId, String? workspaceId, required String cwd}) =>
-      chatId != null
-          ? 'conversation:$chatId|$cwd'
-          : (workspaceId != null ? 'workspace:$workspaceId|$cwd' : 'cwd:$cwd');
-
   Future<TerminalSession> open({
     String? chatId,
     String? workspaceId,

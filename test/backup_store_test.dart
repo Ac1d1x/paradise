@@ -23,7 +23,8 @@ void main() {
   /// the store seeds its starter conversations, which is right for a real first
   /// launch and wrong for a test that wants nothing in the way. An explicit
   /// empty list is what a user who deleted everything would actually have.
-  Future<(Store, AiConfig)> boot([Map<String, Object> prefs = const {'chats': '[]'}]) async {
+  Future<(Store, AiConfig)> boot(
+      [Map<String, Object> prefs = const {'chats': '[]'}]) async {
     // Two things stand between a clean boot and a stale one. The store saves on
     // a debounce, so a store built a moment ago can still have a save in flight
     // that would land in the next mock. And getInstance hands back the same
@@ -49,7 +50,8 @@ void main() {
     final raw = await s.exportBackupString();
 
     // a second install, nothing carried over
-    final (fresh, _) = await boot({'dark': true, 'textSize': 22.0, 'chats': '[]'});
+    final (fresh, _) =
+        await boot({'dark': true, 'textSize': 22.0, 'chats': '[]'});
     expect(fresh.chats, isEmpty);
 
     final report = await fresh.importBackupString(raw, overwrite: true);
@@ -63,10 +65,14 @@ void main() {
   });
 
   for (final overwrite in [false, true]) {
-    test('imported personas survive reloading the store (overwrite: $overwrite)', () async {
+    test(
+        'imported personas survive reloading the store (overwrite: $overwrite)',
+        () async {
       final (source, _) = await boot();
-      final shared = source.createPersonaCard(name: 'Ada', description: 'From backup');
-      final added = source.createPersonaCard(name: 'Grace', description: 'New card');
+      final shared =
+          source.createPersonaCard(name: 'Ada', description: 'From backup');
+      final added =
+          source.createPersonaCard(name: 'Grace', description: 'New card');
       final raw = source.exportBackupString();
 
       final local = shared.copyWith(description: 'Local edit');
@@ -97,7 +103,8 @@ void main() {
     final raw = await s.exportBackupString();
 
     final (fresh, _) = await boot();
-    expect(fresh.textSize, 16, reason: 'a fresh install is at its own defaults');
+    expect(fresh.textSize, 16,
+        reason: 'a fresh install is at its own defaults');
 
     await fresh.importBackupString(raw, overwrite: true);
     expect(fresh.textSize, 21);
@@ -108,26 +115,29 @@ void main() {
     expect(fresh.wallpaperBubbleGrad, 2);
   });
 
-  test('a colour of zero in the file clears rather than setting black', () async {
+  test('a colour of zero in the file clears rather than setting black',
+      () async {
     // the store treats 0 as absent on the way in, so a file written by a build
     // that stored it that way must not turn the accent black
     final (s, _) = await boot();
-    final raw = (await s.exportBackupString()).replaceFirst('"wallpaperColor": null', '"wallpaperColor": 0');
+    final raw = (await s.exportBackupString())
+        .replaceFirst('"wallpaperColor": null', '"wallpaperColor": 0');
     await s.importBackupString(raw, overwrite: true);
     expect(s.wallpaperColor, isNull);
   });
 
-test('the document carries the provider keys and a restore stays configured', () async {
+  test('the document carries the provider keys and a restore stays configured',
+      () async {
     // The user's own backup is handed to the system save dialog, so the keys
     // travel: backup.dart documents the trade ("a backup whose restore
     // leaves every provider unconfigured is no backup"). What must never
-    // travel is the OII archive built for the remote targets, which strips
+    // travel is the v2 archive built for the remote targets, which strips
     // them and is what _uploadRemote sends.
     final (s, ai) = await boot();
     ai.saveApiKey(ai.settings.providers.first.id, 'sk-secret-value-1234');
     s.setSetting(base: 'https://api.example.com/v1');
 
-final raw = s.exportBackupString();
+    final raw = s.exportBackupString();
     expect(raw, contains('secrets'));
 
     // a second install, nothing carried over
@@ -136,7 +146,8 @@ final raw = s.exportBackupString();
     expect(report.ai, isTrue);
     expect(freshAi.apiKeys.values, contains('sk-secret-value-1234'),
         reason: 'the whole point of the secrets section');
-    expect(freshAi.settings.providers.map((p) => p.id), ai.settings.providers.map((p) => p.id));
+    expect(freshAi.settings.providers.map((p) => p.id),
+        ai.settings.providers.map((p) => p.id));
     expect(freshAi.settings.chain.length, ai.settings.chain.length);
   });
 
@@ -159,11 +170,15 @@ final raw = s.exportBackupString();
     // the loader this replaces wrapped the whole list in one try and cleared it,
     // so one bad record used to cost every conversation in the file
     final (s, _) = await boot();
-    s.createChat('Keep', 'p').msgs.add(Msg(id: 'm1', out: false, text: 'safe', time: 1));
+    s
+        .createChat('Keep', 'p')
+        .msgs
+        .add(Msg(id: 'm1', out: false, text: 'safe', time: 1));
 
     // valid json throughout, and a persona that is a string where an object
     // belongs, so the record only fails when it is turned back into a Chat
-    final doc = jsonDecode(await s.exportBackupString()) as Map<String, dynamic>;
+    final doc =
+        jsonDecode(await s.exportBackupString()) as Map<String, dynamic>;
     final sections = doc['sections'] as Map<String, dynamic>;
     sections['chats'] = [
       ...(sections['chats'] as List),
@@ -171,7 +186,8 @@ final raw = s.exportBackupString();
     ];
 
     final (fresh, _) = await boot();
-    final report = await fresh.importBackupString(jsonEncode(doc), overwrite: true);
+    final report =
+        await fresh.importBackupString(jsonEncode(doc), overwrite: true);
 
     expect(report.chats, 1, reason: 'the good conversation still arrived');
     expect(report.warnings.single, contains('broken'));
@@ -179,16 +195,19 @@ final raw = s.exportBackupString();
     expect(fresh.chats.single.msgs.single.text, 'safe');
   });
 
-  test('a restored chat is wired to the store so later edits are saved', () async {
+  test('a restored chat is wired to the store so later edits are saved',
+      () async {
     // a chat without the store's change listener changes on screen and never
     // reaches storage, which is exactly what createChat guards against
     final (s, _) = await boot();
     s.createChat('Her', 'p');
     final (fresh, _) = await boot();
-    await fresh.importBackupString(await s.exportBackupString(), overwrite: true);
+    await fresh.importBackupString(await s.exportBackupString(),
+        overwrite: true);
 
     final restored = fresh.chats.single;
-    restored.msgs.add(Msg(id: 'm9', out: false, text: 'after restore', time: 9));
+    restored.msgs
+        .add(Msg(id: 'm9', out: false, text: 'after restore', time: 9));
 
     // the store persists through the debounce
     await Future<void>.delayed(const Duration(milliseconds: 600));
@@ -205,12 +224,14 @@ final raw = s.exportBackupString();
     final raw = s.exportBackupString();
 
     final (fresh, _) = await boot();
-    expect(fresh.human!.wallet.balance, 1000, reason: 'a fresh install starts at its own default');
+    expect(fresh.human!.wallet.balance, 1000,
+        reason: 'a fresh install starts at its own default');
 
     final report = fresh.importBackupString(raw, overwrite: true);
     expect(report.wallet, isTrue);
     expect(report.human, isTrue);
     expect(fresh.human!.wallet.balance, 4321);
-    expect(fresh.human!.settings.enabled, isFalse, reason: 'the assistant settings came back too');
+    expect(fresh.human!.settings.enabled, isFalse,
+        reason: 'the assistant settings came back too');
   });
 }

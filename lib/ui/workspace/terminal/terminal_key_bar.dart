@@ -3,9 +3,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:terminal_view/terminal_view.dart' show TerminalKey;
 
-import '../../../../core/anim.dart';
-import '../../../../core/theme.dart';
-import '../../../../core/ui_kit.dart';
+import '../../../core/anim.dart';
+import '../../../core/theme.dart';
+import '../../../core/ui_kit.dart';
 
 import 'terminal_session_manager.dart';
 
