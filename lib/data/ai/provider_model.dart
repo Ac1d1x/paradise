@@ -2,6 +2,7 @@ import 'provider_types.dart';
 import 'registry.dart';
 
 export 'provider_types.dart';
+export 'model_params.dart';
 
 ModelCaps capsOf(AiSettings settings, ChainNode node) {
   final model = findModel(settings, node.providerId, node.modelId);
@@ -15,7 +16,7 @@ ModelCaps capsOf(AiSettings settings, ChainNode node) {
 ModelCaps chainCaps(AiSettings settings, List<ChainNode> chain) {
   var caps = const ModelCaps();
   for (final node in chain) {
-    if (node.enabled) caps = caps | capsOf(settings, node);
+    if (node.enabled && findProvider(settings, node.providerId)?.enabled != false) caps = caps | capsOf(settings, node);
   }
   return caps;
 }

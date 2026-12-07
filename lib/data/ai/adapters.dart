@@ -250,7 +250,7 @@ ProviderAdapter adapterFor(ProviderKind kind) {
     ProviderKind.gemini => const _GeminiAdapter(),
     ProviderKind.anthropic => const _AnthropicAdapter(),
     ProviderKind.openaiResponses => const _OpenAiResponsesAdapter(),
-    ProviderKind.openaiChat || ProviderKind.openaiCompatible => const _OpenAiChatAdapter(),
+    ProviderKind.openaiChat => const _OpenAiChatAdapter(),
   };
 }
 

@@ -439,6 +439,11 @@ extension BackupStore on Store {
         secrets: _ai?.apiKeys.isEmpty == false
             ? Map<String, dynamic>.of(_ai!.apiKeys)
             : null,
+        secretPool: {
+          for (final provider in _ai?.settings.providers ?? const <Provider>[])
+            if (_ai!.keysOf(provider.id).length > 1)
+              provider.id: _ai!.keysOf(provider.id).map((entry) => entry.toJson(includeId: false)).toList(),
+        },
       );
 
   /// The preferences worth carrying to another phone.
@@ -574,14 +579,17 @@ extension BackupStore on Store {
         report.warnings.add('the model configuration, could not be read');
       }
     }
-    final secrets = doc.secrets;
-    if (secrets != null) {
-      for (final e in secrets.entries) {
-        final v = e.value;
-        if (v is String && v.isNotEmpty) {
-          ai?.saveApiKey(e.key, v);
-          report.secrets++;
-        }
+    final secrets = doc.secrets ?? const <String, dynamic>{};
+    final pools = doc.secretPool ?? const <String, dynamic>{};
+    for (final providerId in {...secrets.keys, ...pools.keys}) {
+      if (ai?.restoreKeyPool(providerId, pools[providerId]) ?? false) {
+        report.secrets++;
+        continue;
+      }
+      final value = secrets[providerId];
+      if (value is String && value.trim().isNotEmpty) {
+        ai?.restoreKeyPool(providerId, [{'secret': value, 'label': '\u9ed8\u8ba4'}]);
+        report.secrets++;
       }
     }
 

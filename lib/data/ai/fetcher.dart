@@ -53,6 +53,8 @@ Map<String, String> authHeaders(Provider provider, String apiKey, {AiSettings? s
         put('x-api-key', apiKey);
       case AuthStyle.bearer:
         put('Authorization', 'Bearer $apiKey');
+      case AuthStyle.googHeader:
+        put('x-goog-api-key', apiKey);
       case AuthStyle.queryKey:
         break;
     }

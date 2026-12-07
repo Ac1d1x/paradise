@@ -570,7 +570,7 @@ void main() {
 
     test('a provider defaults to the openai compatible shape', () {
       final p = Provider.defaults(id: 'x', name: 'X');
-      expect(p.kind, ProviderKind.openaiCompatible);
+      expect(p.kind, ProviderKind.openaiChat);
       expect(p.chatPath, '/chat/completions');
       expect(p.authStyle, AuthStyle.bearer);
     });

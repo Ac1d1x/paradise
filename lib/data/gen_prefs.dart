@@ -62,7 +62,7 @@ class GenPrefs {
   Provider get ttsProvider => Provider.defaults(
         id: 'speech',
         name: 'Speech',
-        kind: ProviderKind.openaiCompatible,
+        kind: ProviderKind.openaiChat,
         baseUrl: ttsBaseUrl,
         apiKeyRef: 'speech',
         authStyle: ttsAuthStyle,

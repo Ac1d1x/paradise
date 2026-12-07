@@ -326,7 +326,7 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
       title: l.provProtocol,
       value: provider.kind,
       options: [
-        for (final k in ProviderKind.values) (value: k, label: providerKindLabel(k), sub: k == ProviderKind.openaiCompatible ? l.provProtocolSub : null),
+        for (final k in ProviderKind.values) (value: k, label: providerKindLabel(k), sub: k == ProviderKind.openaiChat ? l.provProtocolSub : null),
       ],
     );
     if (v == null) return;
@@ -456,6 +456,7 @@ String authStyleLabel(AuthStyle style) => switch (style) {
       AuthStyle.bearer => 'Authorization: Bearer',
       AuthStyle.xApiKey => 'x-api-key',
       AuthStyle.queryKey => '?key=',
+      AuthStyle.googHeader => 'x-goog-api-key',
     };
 
 class _InlineNameField extends StatefulWidget {

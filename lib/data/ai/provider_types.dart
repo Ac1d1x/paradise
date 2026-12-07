@@ -1,12 +1,14 @@
+import 'model_params.dart';
+
 // provider kind decides both the auth style and the request shape
-enum ProviderKind { openaiChat, openaiResponses, gemini, anthropic, openaiCompatible }
+enum ProviderKind { openaiChat, openaiResponses, gemini, anthropic }
 
 ProviderKind providerKindOf(String raw) => switch (raw) {
       'openai-chat' => ProviderKind.openaiChat,
       'openai-responses' => ProviderKind.openaiResponses,
       'gemini' => ProviderKind.gemini,
       'anthropic' => ProviderKind.anthropic,
-      _ => ProviderKind.openaiCompatible,
+      _ => ProviderKind.openaiChat,
     };
 
 String kindWire(ProviderKind k) => switch (k) {
@@ -14,22 +16,21 @@ String kindWire(ProviderKind k) => switch (k) {
       ProviderKind.openaiResponses => 'openai-responses',
       ProviderKind.gemini => 'gemini',
       ProviderKind.anthropic => 'anthropic',
-      ProviderKind.openaiCompatible => 'openai-compatible',
     };
 
 String providerKindLabel(ProviderKind k) => switch (k) {
-      ProviderKind.openaiCompatible => 'OpenAI compatible',
-      ProviderKind.openaiChat => 'OpenAI Chat Completions',
+      ProviderKind.openaiChat => 'OpenAI compatible (Chat Completions)',
       ProviderKind.openaiResponses => 'OpenAI Responses',
       ProviderKind.gemini => 'Google Gemini',
       ProviderKind.anthropic => 'Anthropic',
     };
 
-enum AuthStyle { bearer, xApiKey, queryKey }
+enum AuthStyle { bearer, xApiKey, queryKey, googHeader }
 
 AuthStyle authStyleOf(String raw) => switch (raw) {
       'x-api-key' => AuthStyle.xApiKey,
       'query-key' => AuthStyle.queryKey,
+      'x-goog-api-key' => AuthStyle.googHeader,
       _ => AuthStyle.bearer,
     };
 
@@ -37,6 +38,7 @@ String authWire(AuthStyle a) => switch (a) {
       AuthStyle.bearer => 'bearer',
       AuthStyle.xApiKey => 'x-api-key',
       AuthStyle.queryKey => 'query-key',
+      AuthStyle.googHeader => 'x-goog-api-key',
     };
 
 /// Which engine speaks a reply out loud.
@@ -197,12 +199,14 @@ class Provider {
     this.sessionHeader = '',
     this.userAgent = '',
     this.relay = false,
+    this.enabled = true,
+    this.net,
   });
 
   factory Provider.defaults({
     required String id,
     required String name,
-    ProviderKind kind = ProviderKind.openaiCompatible,
+    ProviderKind kind = ProviderKind.openaiChat,
     String baseUrl = '',
     String? apiKeyRef,
     String? modelsPath,
@@ -215,6 +219,8 @@ class Provider {
     bool builtIn = false,
     bool relay = false,
     List<ModelMeta> models = const [],
+    bool enabled = true,
+    NetPolicy? net,
   }) =>
       Provider(
         id: id,
@@ -236,6 +242,8 @@ class Provider {
         modelsSource: ModelSource.none,
         builtIn: builtIn,
         relay: relay,
+        enabled: enabled,
+        net: net,
       );
 
   final String id;
@@ -274,13 +282,15 @@ class Provider {
   int modelsFetchedAt;
   ModelSource modelsSource;
   bool builtIn;
+  bool enabled;
+  NetPolicy? net;
 
-  Provider copy() => Provider(
-        id: id,
+  Provider copy({String? id, bool? builtIn}) => Provider(
+        id: id ?? this.id,
         name: name,
         kind: kind,
         baseUrl: baseUrl,
-        apiKeyRef: apiKeyRef,
+        apiKeyRef: id ?? apiKeyRef,
         modelsPath: modelsPath,
         chatPath: chatPath,
         imagesPath: imagesPath,
@@ -293,8 +303,10 @@ class Provider {
         models: [...models],
         modelsFetchedAt: modelsFetchedAt,
         modelsSource: modelsSource,
-        builtIn: builtIn,
+        builtIn: builtIn ?? this.builtIn,
         relay: relay,
+        enabled: enabled,
+        net: net,
       );
 
   Map<String, dynamic> toJson() => {
@@ -317,12 +329,14 @@ class Provider {
         'modelsSource': sourceWire(modelsSource),
         'builtIn': builtIn,
         'relay': relay,
+        'enabled': enabled,
+        if (net != null) 'net': net!.toJson(),
       };
 
   static Provider fromJson(Map<String, dynamic> j) => Provider(
         id: j['id'] as String,
         name: j['name'] as String? ?? j['id'] as String,
-        kind: providerKindOf(j['kind'] as String? ?? 'openai-compatible'),
+        kind: providerKindOf(j['kind'] as String? ?? 'openai-chat'),
         baseUrl: j['baseUrl'] as String? ?? '',
         apiKeyRef: j['apiKeyRef'] as String? ?? j['id'] as String,
         modelsPath: j['modelsPath'] as String? ?? '/models',
@@ -341,6 +355,8 @@ class Provider {
         modelsFetchedAt: (j['modelsFetchedAt'] as num?)?.toInt() ?? 0,
         modelsSource: modelSourceOf(j['modelsSource'] as String? ?? 'none'),
         builtIn: j['builtIn'] as bool? ?? false,
+        enabled: j['enabled'] is bool ? j['enabled'] as bool : true,
+        net: j['net'] is Map ? NetPolicy.fromJson(j['net'], partial: true) : null,
       );
 
   static List<KeyValue> _kvList(Object? raw) =>
@@ -348,17 +364,30 @@ class Provider {
 }
 
 class ChainNode {
-  const ChainNode({required this.id, required this.providerId, required this.modelId, this.retries = 0, this.enabled = true});
+  const ChainNode({required this.id, required this.providerId, required this.modelId, this.retries = 0, this.enabled = true, this.params = ModelParams.none, this.net});
 
   final String id;
   final String providerId;
   final String modelId;
   final int retries;
   final bool enabled;
+  final ModelParams params;
+  final NetPolicy? net;
 
-  ChainNode copyWith({int? retries, bool? enabled}) => ChainNode(id: id, providerId: providerId, modelId: modelId, retries: retries ?? this.retries, enabled: enabled ?? this.enabled);
+  ChainNode copyWith({String? id, int? retries, bool? enabled, ModelParams? params, NetPolicy? net, bool inheritNet = false}) => ChainNode(
+    id: id ?? this.id,
+    providerId: providerId,
+    modelId: modelId,
+    retries: retries ?? this.retries,
+    enabled: enabled ?? this.enabled,
+    params: params ?? this.params,
+    net: inheritNet ? null : net ?? this.net,
+  );
 
-  Map<String, dynamic> toJson() => {'id': id, 'providerId': providerId, 'modelId': modelId, 'retries': retries, 'enabled': enabled};
+  Map<String, dynamic> toJson() => {
+    'id': id, 'providerId': providerId, 'modelId': modelId, 'retries': retries, 'enabled': enabled,
+    'params': params.toJson(), if (net != null) 'net': net!.toJson(),
+  };
 
   static ChainNode fromJson(Map<String, dynamic> j) => ChainNode(
         id: j['id'] as String,
@@ -366,6 +395,8 @@ class ChainNode {
         modelId: j['modelId'] as String,
         retries: (j['retries'] as num?)?.toInt() ?? 0,
         enabled: j['enabled'] as bool? ?? true,
+        params: ModelParams.fromJson(j['params']),
+        net: j['net'] is Map ? NetPolicy.fromJson(j['net'], partial: true) : null,
       );
 }
 
@@ -428,6 +459,9 @@ class AiSettings {
     this.imageModelId = '',
     this.imageSize = '1024x1024',
     this.historyImages = defaultHistoryImages,
+    this.net = const NetPolicy(),
+    this.cooldownEnabled = true,
+    this.requestLogEnabled = true,
   });
 
   final List<Provider> providers;
@@ -470,6 +504,9 @@ class AiSettings {
   /// Ceiling on the pictures a request carries, see [defaultHistoryImages].
   /// Zero sends none at all, not even the ones the user just sent.
   final int historyImages;
+  final NetPolicy net;
+  final bool cooldownEnabled;
+  final bool requestLogEnabled;
 
   AiSettings copyWith({
     List<Provider>? providers,
@@ -488,6 +525,9 @@ class AiSettings {
     String? imageModelId,
     String? imageSize,
     int? historyImages,
+    NetPolicy? net,
+    bool? cooldownEnabled,
+    bool? requestLogEnabled,
   }) =>
       AiSettings(
         providers: providers ?? this.providers,
@@ -506,9 +546,13 @@ class AiSettings {
         imageModelId: imageModelId ?? this.imageModelId,
         imageSize: imageSize ?? this.imageSize,
         historyImages: historyImages ?? this.historyImages,
+        net: net ?? this.net,
+        cooldownEnabled: cooldownEnabled ?? this.cooldownEnabled,
+        requestLogEnabled: requestLogEnabled ?? this.requestLogEnabled,
       );
 
   Map<String, dynamic> toJson() => {
+        'schema': 2,
         'providers': providers.map((e) => e.toJson()).toList(),
         'chain': chain.map((e) => e.toJson()).toList(),
         'replyMode': replyWire(replyMode),
@@ -525,6 +569,9 @@ class AiSettings {
         'imageModelId': imageModelId,
         'imageSize': imageSize,
         'historyImages': historyImages,
+        'net': net.toJson(),
+        'cooldownEnabled': cooldownEnabled,
+        'requestLogEnabled': requestLogEnabled,
       };
 
   static AiSettings fromJson(Map<String, dynamic> j) => AiSettings(
@@ -547,6 +594,9 @@ class AiSettings {
         // hand, must not be able to talk the app into sending a thousand
         // pictures or none at all by accident
         historyImages: ((j['historyImages'] as num?)?.toInt() ?? defaultHistoryImages).clamp(0, maxHistoryImages),
+        net: NetPolicy.fromJson(j['net']),
+        cooldownEnabled: j['cooldownEnabled'] is bool ? j['cooldownEnabled'] as bool : true,
+        requestLogEnabled: j['requestLogEnabled'] is bool ? j['requestLogEnabled'] as bool : true,
       );
 }
 
@@ -580,7 +630,7 @@ String modelDisplayLabel(AiSettings settings, String providerId, String modelId,
   return modelId;
 }
 
-List<ChainNode> activeChain(AiSettings settings) => settings.chain.where((n) => n.enabled).toList();
+List<ChainNode> activeChain(AiSettings settings) => settings.chain.where((n) => n.enabled && findProvider(settings, n.providerId)?.enabled != false).toList();
 
 bool chainReady(AiSettings settings) => activeChain(settings).isNotEmpty;
 

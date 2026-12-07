@@ -7,10 +7,15 @@ import '../l10n/x.dart';
 import 'ai/adapter.dart';
 import 'ai/compaction.dart';
 import 'ai/fetcher.dart';
+import 'ai/gateway.dart';
+import 'ai/health.dart';
 import 'ai/provider_model.dart';
 import 'ai/registry.dart';
+import 'ai/request_log.dart';
 
 const _settingsKey = 'ai.settings';
+const _keyPrefix = 'paradise.keys.';
+const _legacyKeyPrefix = 'paradise.key.';
 
 // the providers the app ships with
 List<Provider> _seedProviders() => [
@@ -37,7 +42,7 @@ List<Provider> _seedProviders() => [
         kind: ProviderKind.gemini,
         baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
         chatPath: '/models',
-        authStyle: AuthStyle.queryKey,
+        authStyle: AuthStyle.googHeader,
         builtIn: true,
       ),
       Provider.defaults(
@@ -143,7 +148,38 @@ AiSettings sanitizeAiSettings(Object? value) {
     imageModelId: imageModelId is String ? imageModelId : base.imageModelId,
     imageSize: imageSize is String ? imageSize : base.imageSize,
     historyImages: historyImages is num && historyImages.isFinite ? historyImages.toInt().clamp(0, maxHistoryImages) : base.historyImages,
+    net: NetPolicy.fromJson(raw['net']),
+    cooldownEnabled: raw['cooldownEnabled'] is bool ? raw['cooldownEnabled'] as bool : base.cooldownEnabled,
+    requestLogEnabled: raw['requestLogEnabled'] is bool ? raw['requestLogEnabled'] as bool : base.requestLogEnabled,
   );
+}
+
+class KeyEntry {
+  const KeyEntry({required this.id, required this.label, required this.secret, this.enabled = true});
+
+  final String id;
+  final String label;
+  final String secret;
+  final bool enabled;
+
+  KeyEntry copyWith({String? label, String? secret, bool? enabled}) => KeyEntry(
+    id: id, label: label ?? this.label, secret: secret ?? this.secret, enabled: enabled ?? this.enabled,
+  );
+
+  Map<String, dynamic> toJson({bool includeId = true}) => {
+    if (includeId) 'id': id, 'label': label, 'secret': secret, 'enabled': enabled,
+  };
+
+  static KeyEntry? fromJson(Object? raw, {required String id, bool keepId = true}) {
+    if (raw is! Map || raw['secret'] is! String) return null;
+    final storedId = raw['id'];
+    return KeyEntry(
+      id: keepId && storedId is String && storedId.isNotEmpty ? storedId : id,
+      label: raw['label'] is String ? raw['label'] as String : '',
+      secret: (raw['secret'] as String).trim(),
+      enabled: raw['enabled'] is bool ? raw['enabled'] as bool : true,
+    );
+  }
 }
 
 /// Owns the provider list, the fallback chain and every per provider API key.
@@ -156,19 +192,36 @@ class AiConfig extends ChangeNotifier {
   final SharedPreferences _sp;
 
   AiSettings _settings = defaultAiSettings();
-  final Map<String, String> _keys = {};
+  final Map<String, List<KeyEntry>> _keys = {};
   final Map<String, Compaction> _compactions = {};
+  final health = HealthBook();
+  late final requestLog = RequestLog(secrets: () => allSecrets);
+  late final gateway = AiGateway(this);
   int _seq = 0;
 
   AiSettings get settings => _settings;
-  Map<String, String> get apiKeys => Map.unmodifiable(_keys);
+  Map<String, String> get apiKeys => Map.unmodifiable({
+    for (final id in _keys.keys)
+      if (usableKeys(id).firstOrNull case final entry?) id: entry.secret,
+  });
   Map<String, Compaction> get compactions => Map.unmodifiable(_compactions);
 
-  String keyOf(String providerId) => _keys[providerId] ?? '';
+  List<KeyEntry> keysOf(String providerId) => List.unmodifiable(_keys[providerId] ?? const <KeyEntry>[]);
+
+  List<KeyEntry> usableKeys(String providerId) => [
+    for (final entry in _keys[providerId] ?? const <KeyEntry>[])
+      if (entry.enabled && entry.secret.isNotEmpty) entry,
+  ];
+
+  bool hasUsableKey(String providerId) => usableKeys(providerId).isNotEmpty;
+
+  Iterable<String> get allSecrets => _keys.values.expand((pool) => pool.map((entry) => entry.secret));
+
+  String keyOf(String providerId) => usableKeys(providerId).firstOrNull?.secret ?? '';
 
   bool get ready => chainReady(_settings);
 
-  bool hasAnyKey() => _settings.providers.any((p) => (_keys[p.id] ?? '').trim().isNotEmpty);
+  bool hasAnyKey() => _settings.providers.any((p) => hasUsableKey(p.id));
 
   /// True when every enabled chain node points at a provider that holds a key.
   /// A key on an unrelated provider does not make the chain runnable.
@@ -205,7 +258,7 @@ class AiConfig extends ChangeNotifier {
     final raw = sp.getString(_settingsKey);
     if (raw == null) {
       c._settings = defaultAiSettings();
-      c._migrateLegacy();
+      await c._migrateLegacy();
     } else {
       try {
         c._settings = sanitizeAiSettings(jsonDecode(raw));
@@ -215,9 +268,8 @@ class AiConfig extends ChangeNotifier {
       c._ensureBuiltIns();
     }
 
-    for (final p in c._settings.providers) {
-      final k = sp.getString('paradise.key.${p.id}');
-      if (k != null && k.isNotEmpty) c._keys[p.id] = k;
+    for (final provider in c._settings.providers) {
+      if (!c._keys.containsKey(provider.id)) await c._loadKeyPool(provider.id);
     }
     c._loadCompactions();
     return c;
@@ -235,7 +287,7 @@ class AiConfig extends ChangeNotifier {
 
   /// The pre chain build stored one flat base/key/model triple.
   /// Fold it into a single provider and a one node chain so nothing is lost.
-  void _migrateLegacy() {
+  Future<void> _migrateLegacy() async {
     final base = _sp.getString('base');
     final key = _sp.getString('key') ?? '';
     final model = _sp.getString('model') ?? '';
@@ -252,8 +304,53 @@ class AiConfig extends ChangeNotifier {
           ChainNode(id: 'node_legacy', providerId: 'legacy', modelId: model.trim(), retries: 1, enabled: true),
       ],
     );
-    if (key.trim().isNotEmpty) _keys[provider.id] = key.trim();
-    _save();
+    if (key.trim().isNotEmpty) {
+      await _loadKeyPool(provider.id, flatKey: key);
+      if (_sp.getString('$_keyPrefix${provider.id}') == null) return;
+    }
+    await _save();
+  }
+
+  Future<void> _loadKeyPool(String providerId, {String? flatKey}) async {
+    final oldPref = '$_legacyKeyPrefix$providerId';
+    final newPref = '$_keyPrefix$providerId';
+    final legacy = (_sp.getString(oldPref) ?? flatKey ?? '').trim();
+    final stored = _sp.getString(newPref);
+    if (stored != null) {
+      try {
+        final raw = jsonDecode(stored);
+        if (raw is List) {
+          final entries = _readPool(raw, keepIds: true);
+          if (raw.isEmpty || entries.isNotEmpty) {
+            if (entries.isNotEmpty) _keys[providerId] = entries;
+            if (_sp.containsKey(oldPref)) await _sp.remove(oldPref);
+            return;
+          }
+        }
+      } catch (_) {}
+    }
+    if (legacy.isEmpty) return;
+    final entries = [KeyEntry(id: 'k1', label: '\u9ed8\u8ba4', secret: legacy)];
+    _keys[providerId] = entries;
+    try {
+      if (await _writePool(providerId, entries)) {
+        if (_sp.containsKey(oldPref)) await _sp.remove(oldPref);
+      } else {
+        await _sp.reload();
+      }
+    } catch (_) {
+      await _sp.reload();
+    }
+  }
+
+  List<KeyEntry> _readPool(List<dynamic> raw, {required bool keepIds}) {
+    final entries = <KeyEntry>[];
+    final used = <String>{};
+    for (final item in raw) {
+      final entry = KeyEntry.fromJson(item, id: _newId('key'), keepId: keepIds);
+      if (entry != null && used.add(entry.id)) entries.add(entry);
+    }
+    return entries;
   }
 
   void _loadCompactions() {
@@ -266,9 +363,7 @@ class AiConfig extends ChangeNotifier {
     }
   }
 
-  void _save() {
-    _sp.setString(_settingsKey, jsonEncode(_settings.toJson()));
-  }
+  Future<bool> _save() => _sp.setString(_settingsKey, jsonEncode(_settings.toJson()));
 
   void _commit(AiSettings next) {
     _settings = next;
@@ -276,32 +371,88 @@ class AiConfig extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _drop() {
+  void _drop(Iterable<String> previousProviders) {
     // a provider gone from the list must not keep its secret around
     final live = _settings.providers.map((p) => p.id).toSet();
-    for (final id in _keys.keys.toList()) {
+    for (final id in {...previousProviders, ..._keys.keys}) {
       if (!live.contains(id)) {
         _keys.remove(id);
-        _sp.remove('paradise.key.$id');
+        _sp.remove('$_legacyKeyPrefix$id');
+        _sp.remove('$_keyPrefix$id');
+        health.reset(providerId: id);
       }
     }
   }
 
   void update(AiSettings Function(AiSettings) patch) {
+    final previousProviders = _settings.providers.map((provider) => provider.id).toList();
     _commit(patch(_settings));
-    _drop();
+    _drop(previousProviders);
   }
 
   void saveApiKey(String providerId, String value) {
     final trimmed = value.trim();
-    if (trimmed.isEmpty) {
-      _keys.remove(providerId);
-      _sp.remove('paradise.key.$providerId');
+    final first = keysOf(providerId).firstOrNull;
+    if (first == null) {
+      if (trimmed.isNotEmpty) addKey(providerId, label: '\u9ed8\u8ba4', secret: trimmed);
+    } else if (trimmed.isEmpty) {
+      removeKey(providerId, first.id);
     } else {
-      _keys[providerId] = trimmed;
-      _sp.setString('paradise.key.$providerId', trimmed);
+      patchKey(providerId, first.id, secret: trimmed, enabled: true);
     }
+  }
+
+  KeyEntry addKey(String providerId, {required String label, required String secret, bool enabled = true}) {
+    final entry = KeyEntry(id: _newId('key'), label: label.trim(), secret: secret.trim(), enabled: enabled);
+    _setKeyPool(providerId, [...keysOf(providerId), entry]);
+    return entry;
+  }
+
+  void patchKey(String providerId, String keyId, {String? label, String? secret, bool? enabled}) {
+    final entries = keysOf(providerId);
+    if (!entries.any((entry) => entry.id == keyId)) return;
+    if (secret != null || enabled != null) health.reset(providerId: providerId, keyId: keyId);
+    _setKeyPool(providerId, [
+      for (final entry in entries)
+        if (entry.id == keyId) entry.copyWith(label: label?.trim(), secret: secret?.trim(), enabled: enabled) else entry,
+    ]);
+  }
+
+  void removeKey(String providerId, String keyId) {
+    health.reset(providerId: providerId, keyId: keyId);
+    _setKeyPool(providerId, keysOf(providerId).where((entry) => entry.id != keyId).toList());
+  }
+
+  bool restoreKeyPool(String providerId, Object? raw) {
+    if (raw is! List) return false;
+    final entries = _readPool(raw, keepIds: false);
+    if (entries.isEmpty) return false;
+    health.reset(providerId: providerId);
+    _setKeyPool(providerId, entries);
+    return true;
+  }
+
+  void _setKeyPool(String providerId, List<KeyEntry> entries) {
+    if (entries.isEmpty) {
+      _keys.remove(providerId);
+    } else {
+      _keys[providerId] = entries;
+    }
+    _writePool(providerId, entries).then((saved) {
+      if (saved) _sp.remove('$_legacyKeyPrefix$providerId');
+    });
     notifyListeners();
+  }
+
+  Future<bool> _writePool(String providerId, List<KeyEntry> entries) => _sp.setString(
+    '$_keyPrefix$providerId', jsonEncode(entries.map((entry) => entry.toJson()).toList()),
+  );
+
+  @override
+  void dispose() {
+    health.dispose();
+    requestLog.dispose();
+    super.dispose();
   }
 
   void patchProvider(String providerId, void Function(Provider p) patch) => update((s) => s.copyWith(
@@ -376,9 +527,13 @@ class AiConfig extends ChangeNotifier {
         return s.copyWith(chain: list);
       });
 
-  void patchNode(String nodeId, {int? retries, bool? enabled}) => update((s) => s.copyWith(
-        chain: [for (final n in s.chain) if (n.id == nodeId) n.copyWith(retries: retries, enabled: enabled) else n],
+  void patchNode(String nodeId, {int? retries, bool? enabled, ModelParams? params, NetPolicy? net, bool inheritNet = false}) => update((s) => s.copyWith(
+        chain: [for (final n in s.chain) if (n.id == nodeId) n.copyWith(retries: retries, enabled: enabled, params: params, net: net, inheritNet: inheritNet) else n],
       ));
+
+  void duplicateNode(ChainNode node) => update((s) => s.copyWith(chain: [
+    for (final current in s.chain) ...[current, if (current.id == node.id) current.copyWith(id: _newId('node'))],
+  ]));
 
   void setChainRetries(String nodeId, int retries) => patchNode(nodeId, retries: retries < 0 ? 0 : (retries > 4 ? 4 : retries));
 

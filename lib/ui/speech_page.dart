@@ -176,6 +176,7 @@ class SpeechPage extends StatelessWidget {
         AuthStyle.bearer => l.speechAuthBearer,
         AuthStyle.xApiKey => l.speechAuthXApiKey,
         AuthStyle.queryKey => l.speechAuthQuery,
+        AuthStyle.googHeader => 'x-goog-api-key',
       };
 
   Future<void> _edit(

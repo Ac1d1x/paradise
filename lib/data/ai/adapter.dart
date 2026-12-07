@@ -155,7 +155,7 @@ List<ChatTurn> makeTurns(List<ChatTurn> messages) => messages
 // every protocol but the openai compatible family has exactly one path so it is
 // derived from the kind and the field is hidden instead of asked for
 String chatPathFor(Provider provider) {
-  if (provider.kind == ProviderKind.openaiChat || provider.kind == ProviderKind.openaiCompatible) {
+  if (provider.kind == ProviderKind.openaiChat) {
     final p = provider.chatPath.trim();
     return p.isEmpty ? '/chat/completions' : p;
   }
@@ -168,7 +168,7 @@ String chatPathFor(Provider provider) {
 }
 
 // only the openai compatible family has a path worth overriding by hand
-bool pathIsEditable(ProviderKind kind) => kind == ProviderKind.openaiChat || kind == ProviderKind.openaiCompatible;
+bool pathIsEditable(ProviderKind kind) => kind == ProviderKind.openaiChat;
 
 String withKeyInUrl(String url, String apiKey) {
   if (apiKey.isEmpty) return url;

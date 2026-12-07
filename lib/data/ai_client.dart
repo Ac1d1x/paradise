@@ -32,7 +32,7 @@ class AiClient {
     final provider = Provider.defaults(
       id: probeId,
       name: 'probe',
-      kind: base?.kind ?? ProviderKind.openaiCompatible,
+      kind: base?.kind ?? ProviderKind.openaiChat,
       baseUrl: baseUrl,
       chatPath: base?.chatPath,
       authStyle: base?.authStyle ?? AuthStyle.bearer,

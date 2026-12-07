@@ -145,7 +145,7 @@ class SpeechConfig extends ChangeNotifier {
   Provider get asProvider => Provider.defaults(
         id: 'speech',
         name: 'Speech',
-        kind: ProviderKind.openaiCompatible,
+        kind: ProviderKind.openaiChat,
         baseUrl: _baseUrl,
         apiKeyRef: 'speech',
         authStyle: _authStyle,

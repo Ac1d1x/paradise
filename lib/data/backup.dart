@@ -71,6 +71,7 @@ class BackupDoc {
     this.speech,
     this.images,
     this.secrets,
+    this.secretPool,
   });
 
   final int version;
@@ -103,6 +104,7 @@ class BackupDoc {
   /// Provider id -> API key. Present means the restore can put a provider
   /// back fully working, keys included.
   final Map<String, dynamic>? secrets;
+  final Map<String, dynamic>? secretPool;
 
   int get messageCount =>
       chats.fold(0, (n, c) => n + ((c['msgs'] as List?)?.length ?? 0));
@@ -123,6 +125,7 @@ String buildBackup({
   Map<String, dynamic>? ai,
   Map<String, dynamic>? images,
   Map<String, dynamic>? secrets,
+  Map<String, dynamic>? secretPool,
   String appVersion = '',
   DateTime? exportedAt,
 }) =>
@@ -143,6 +146,7 @@ String buildBackup({
         if (ai != null) 'ai': ai,
         if (images != null && images.isNotEmpty) 'images': images,
         if (secrets != null && secrets.isNotEmpty) 'secrets': secrets,
+        if (secretPool != null && secretPool.isNotEmpty) 'secretPool': secretPool,
       },
     });
 
@@ -192,6 +196,9 @@ BackupDoc parseBackup(String raw) {
         : null,
     secrets: sections['secrets'] is Map
         ? (sections['secrets'] as Map).cast<String, dynamic>()
+        : null,
+    secretPool: sections['secretPool'] is Map
+        ? (sections['secretPool'] as Map).cast<String, dynamic>()
         : null,
   );
 }
