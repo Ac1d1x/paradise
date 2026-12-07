@@ -50,15 +50,6 @@ class Skill {
         updatedAt: updatedAt ?? this.updatedAt,
       );
 
-  Map<String, dynamic> recordJson() => {
-        'id': id,
-        'enabled': enabled,
-        'useCount': useCount,
-        'source': source.name,
-        'installedAt': installedAt.toIso8601String(),
-        'updatedAt': updatedAt.toIso8601String(),
-      };
-
   static SkillSource sourceOf(String? raw) => switch (raw) {
         'file' => SkillSource.file,
         'url' => SkillSource.url,

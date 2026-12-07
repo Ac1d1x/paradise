@@ -53,6 +53,7 @@ app.*.map.json
 # project root, but Gradle writes a second one inside android/ and that is by
 # far the largest thing that would otherwise get committed.
 android/.gradle/
+android/.kotlin/
 android/build/
 android/app/build/
 android/local.properties
@@ -70,6 +71,7 @@ google-services.json
 # lives in lib/, not sources of their own.
 tmp/
 *.zip
+/.cc-topology/
 
 # The OII bridge build hook regenerates these outputs.
 packages/oii_bridge/native/target/

@@ -184,9 +184,6 @@ class WorldStore extends ChangeNotifier {
   /// A fresh entry id, not yet attached to any book.
   String newEntryId() => _allocate('we');
 
-  /// A fresh book id, for a draft the import layer is still building.
-  String newBookId() => _allocate('wb');
-
   String _allocate(String prefix) {
     while (true) {
       final id = '${prefix}_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';

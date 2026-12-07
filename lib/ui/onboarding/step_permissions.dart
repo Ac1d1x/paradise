@@ -166,7 +166,6 @@ class _PermListState extends State<_PermList> with WidgetsBindingObserver {
                 subtitle: why(l),
                 state: permissionStateLabel(_states[perm] ?? ph.PermissionStatus.denied, l),
                 granted: _isGranted(_states[perm]),
-                denied: _states[perm] == ph.PermissionStatus.permanentlyDenied,
                 onAsk: () => _ask(perm),
               ),
           ],
@@ -186,7 +185,6 @@ class _PermRow extends StatelessWidget {
     required this.subtitle,
     required this.state,
     required this.granted,
-    required this.denied,
     required this.onAsk,
   });
 
@@ -195,7 +193,6 @@ class _PermRow extends StatelessWidget {
   final String subtitle;
   final String state;
   final bool granted;
-  final bool denied;
   final VoidCallback onAsk;
 
   @override

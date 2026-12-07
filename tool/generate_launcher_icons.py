@@ -49,8 +49,7 @@ VIEWBOX = 100.0
 # The artwork's height in dp on the 108dp adaptive canvas. The geometric bound
 # is about 52, past which a round mask starts clipping the P, but filling the
 # safe zone that tightly reads as oversized on a home screen, so this sits well
-# under it. Run tool/preview_icon_sizes.py to see a range composited under the
-# standard circle mask before changing it.
+# under it.
 ADAPTIVE_DP = 30.0
 # legacy has no mask over it, so it is allowed to sit larger in its frame
 LEGACY_BOX = 40.0

@@ -140,10 +140,6 @@
   "@actionEdit": {
     "description": "Generic edit button"
   },
-  "actionSend": "傳送",
-  "@actionSend": {
-    "description": "Generic send button"
-  },
   "actionRemoveShort": "移除",
   "@actionRemoveShort": {
     "description": "Menu entry that drops one row"
@@ -936,6 +932,7 @@
   "@aboutDepArchive": {
     "description": "What this app uses archive for"
   },
+  "aboutDepAsync": "合併工作區事件流",
   "aboutDepCharacters": "字形叢集，用於正確計算文字寬度",
   "@aboutDepCharacters": {
     "description": "What this app uses characters for"
@@ -947,10 +944,6 @@
   "aboutDepFilePicker": "檔案與音訊選擇",
   "@aboutDepFilePicker": {
     "description": "What this app uses file_picker for"
-  },
-  "aboutDepFlutterContacts": "分享聯絡人名片",
-  "@aboutDepFlutterContacts": {
-    "description": "What this app uses flutter_contacts for"
   },
   "aboutDepFlutterHighlight": "程式碼預覽配色",
   "@aboutDepFlutterHighlight": {
@@ -967,10 +960,6 @@
   "aboutDepFlutterSvg": "服務商圖示與向量圖示",
   "@aboutDepFlutterSvg": {
     "description": "What this app uses flutter_svg for"
-  },
-  "aboutDepGeolocator": "位置附件",
-  "@aboutDepGeolocator": {
-    "description": "What this app uses geolocator for"
   },
   "aboutDepGlob": "工作區尋找工具",
   "@aboutDepGlob": {
@@ -1136,10 +1125,6 @@
   "@wallpaperColorFooter": {
     "description": "Note under the colour swatches"
   },
-  "wallpaperColorNone": "預設",
-  "@wallpaperColorNone": {
-    "description": "Swatch that clears the extracted accent"
-  },
   "wallpaperNoColors": "這張圖沒有可取的顏色",
   "@wallpaperNoColors": {
     "description": "Shown when extraction found nothing"
@@ -1163,10 +1148,6 @@
   "wallpaperBubbleGradSub": "控制你發出的氣泡從上到下的深淺跨度。",
   "@wallpaperBubbleGradSub": {
     "description": "Note under the gradient picker"
-  },
-  "wallpaperRemoved": "已移除壁紙",
-  "@wallpaperRemoved": {
-    "description": "Bulletin after clearing a wallpaper"
   },
   "wallpaperChatTitle": "本對話壁紙",
   "@wallpaperChatTitle": {
@@ -1315,10 +1296,6 @@
   "dayYesterday": "昨天",
   "@dayYesterday": {
     "description": "Date separator for messages from yesterday"
-  },
-  "emojiSearchHint": "輸入以搜尋",
-  "@emojiSearchHint": {
-    "description": "Empty search results in the emoji panel"
   },
   "emojiNothingFound": "找不到",
   "@emojiNothingFound": {
@@ -1812,29 +1789,13 @@
   "@errorStoppedEarly": {
     "description": "Service message when the chain fell back to another node"
   },
-  "pluralChats": "{count, plural, =1{1 個對話} other{{count} 個對話}}",
-  "@pluralChats": {
-    "description": "Count of chats"
-  },
   "pluralVotes": "{count, plural, =0{還沒有人投票} =1{1 票} other{{count} 票}}",
   "@pluralVotes": {
     "description": "Count of votes on a poll, also covers zero"
   },
-  "pluralSelected": "{count, plural, other{已選 {count} 個}}",
-  "@pluralSelected": {
-    "description": "Count of picked attachments"
-  },
-  "pluralModels": "{count, plural, =1{1 個模型} other{{count} 個模型}}",
-  "@pluralModels": {
-    "description": "Count of models known to a provider"
-  },
   "pluralRetries": "{count, plural, =1{重試 1 次} other{重試 {count} 次}}",
   "@pluralRetries": {
     "description": "Count of retries before the chain moves on"
-  },
-  "pluralOptions": "{count, plural, other{{count} 個選項}}",
-  "@pluralOptions": {
-    "description": "Count of poll options"
   },
   "pluralChars": "{count, plural, other{{count} 個字元}}",
   "@pluralChars": {
@@ -2016,10 +1977,6 @@
   "traceThoughtFor": "思考了 {seconds}",
   "@traceThoughtFor": {
     "description": "Reasoning block title once it is done, with the duration"
-  },
-  "traceRunning": "執行中",
-  "@traceRunning": {
-    "description": "Tag over a tool call that is still running"
   },
   "traceFailed": "失敗",
   "@traceFailed": {
@@ -2268,10 +2225,6 @@
   },
   "stickerMyStickers": "我的表情",
   "@stickerMyStickers": {
-    "description": "Section header of the sticker tab in the panel"
-  },
-  "stickerTabAll": "表情",
-  "@stickerTabAll": {
     "description": "Section header of the sticker tab in the panel"
   },
   "stickerFavorites": "收藏",
@@ -3246,94 +3199,6 @@
   "@attachOpenSettings": {
     "description": "Button that jumps to the system settings"
   },
-  "attachBrowseAudio": "瀏覽音訊",
-  "@attachBrowseAudio": {
-    "description": "Row title of the music picker"
-  },
-  "attachBrowseFiles": "瀏覽檔案",
-  "@attachBrowseFiles": {
-    "description": "Row title of the file picker"
-  },
-  "attachPickSongs": "選擇歌曲和語音錄音",
-  "@attachPickSongs": {
-    "description": "Row subtitle of the music picker"
-  },
-  "attachPickDocs": "從裝置中選擇文件",
-  "@attachPickDocs": {
-    "description": "Row subtitle of the file picker"
-  },
-  "attachLocationOff": "定位服務已關閉",
-  "@attachLocationOff": {
-    "description": "Bulletin when location services are off"
-  },
-  "attachLocationDenied": "定位權限遭拒",
-  "@attachLocationDenied": {
-    "description": "Bulletin when the permission was refused"
-  },
-  "attachSendLocation": "傳送我目前的位置",
-  "@attachSendLocation": {
-    "description": "Sheet title of the location attachment"
-  },
-  "attachLocationUnavailable": "無法取得位置",
-  "@attachLocationUnavailable": {
-    "description": "Shown when no fix could be read"
-  },
-  "attachLocationAccuracy": "精確度 {meters} 公尺",
-  "@attachLocationAccuracy": {
-    "description": "Subtitle of the location sheet, with the accuracy"
-  },
-  "attachLocationWaiting": "正在等待 GPS",
-  "@attachLocationWaiting": {
-    "description": "Subtitle while the fix is still coming"
-  },
-  "attachContactsPermission": "請在系統設定中\n允許存取通訊錄",
-  "@attachContactsPermission": {
-    "description": "Title of the contacts permission sheet"
-  },
-  "attachSearchContacts": "搜尋通訊錄",
-  "@attachSearchContacts": {
-    "description": "Placeholder of the contact search"
-  },
-  "attachNoContacts": "通訊錄為空",
-  "@attachNoContacts": {
-    "description": "Empty state of the contact list"
-  },
-  "attachPollQuestion": "提出一個問題",
-  "@attachPollQuestion": {
-    "description": "Placeholder of the poll question"
-  },
-  "attachPollOption": "選項 {index}",
-  "@attachPollOption": {
-    "description": "Placeholder of a poll option"
-  },
-  "attachPollAddOption": "新增選項",
-  "@attachPollAddOption": {
-    "description": "Row that appends a poll option"
-  },
-  "attachPollAnonymous": "匿名投票",
-  "@attachPollAnonymous": {
-    "description": "Poll option toggle"
-  },
-  "attachPollMultiple": "多選",
-  "@attachPollMultiple": {
-    "description": "Poll option toggle"
-  },
-  "attachPollQuiz": "問答模式",
-  "@attachPollQuiz": {
-    "description": "Poll option toggle"
-  },
-  "attachPollQuizHint": "點選正確答案旁邊的圓圈。",
-  "@attachPollQuizHint": {
-    "description": "Note under the quiz toggle"
-  },
-  "attachPollFooter": "投票會顯示在聊天中，並以文字形式傳送給 AI。",
-  "@attachPollFooter": {
-    "description": "Note at the bottom of the poll sheet"
-  },
-  "attachPollCreate": "建立投票",
-  "@attachPollCreate": {
-    "description": "Button that sends the poll"
-  },
   "attachSelected": "已選 {count} 項",
   "@attachSelected": {
     "description": "Sheet title while attachments are picked"
@@ -3376,10 +3241,6 @@
   },
   "attachLoading": "正在載入…",
   "@attachLoading": {
-    "description": ""
-  },
-  "attachLocating": "定位中…",
-  "@attachLocating": {
     "description": ""
   },
   "attachTabGallery": "相簿",
@@ -3598,18 +3459,6 @@
   "@attachCamera": {
     "description": "相簿網格頂部相機入口的文案"
   },
-  "attachPollQuestionLabel": "問題",
-  "@attachPollQuestionLabel": {
-    "description": ""
-  },
-  "attachPollOptionsLabel": "選項",
-  "@attachPollOptionsLabel": {
-    "description": ""
-  },
-  "attachPollSettingsLabel": "設定",
-  "@attachPollSettingsLabel": {
-    "description": ""
-  },
   "cardDepthLabel": "深度",
   "@cardDepthLabel": {
     "description": ""
@@ -3666,32 +3515,21 @@
   "wsToolsOn": "檔案工具",
   "wsToolsFooter": "開啟後，已綁定工作區的對話會獲得六個檔案工具。每次寫入都會先把改動給你看。",
   "wsConfirmWrites": "每次寫入都確認",
-  "wsConfirmWritesFooter": "關閉後 AI 會直接寫入，不再逐次詢問。改動仍會顯示在步驟列裡。",
   "wsNew": "新增工作區",
   "wsNewTitle": "名稱",
-  "wsCreate": "建立",
   "wsRename": "重新命名",
   "wsDelete": "刪除",
   "wsDeleteConfirm": "刪除「{name}」？",
-  "wsDeleteFiles": "同時刪除其中的檔案",
   "wsDeleteFilesFooter": "關閉則保留裝置上的檔案。你自己挑選的資料夾無論如何都不會被刪除。",
-  "wsBoundTo": "{count} 個對話使用",
   "wsNeverUsed": "尚未使用",
   "wsFiles": "檔案",
   "wsToolsTab": "工具",
   "wsToolShell": "Shell",
   "wsToolViewImage": "檢視圖片",
   "wsToolsTabFooter": "在這裡關閉的工具不會提供給 AI。重新開啟也不會覆蓋你在工具頁設定的權限。",
-  "wsBind": "綁定工作區",
   "wsBindTitle": "選擇工作區",
-  "wsBindNone": "不綁定",
   "wsUnbind": "解除綁定",
   "wsUnbindConfirm": "AI 已經在本對話用過這個工作區，仍要解除綁定嗎？",
-  "wsChange": "更換",
-  "wsCwd": "工作目錄",
-  "wsCwdEmpty": "工作區根目錄",
-  "wsCwdInvalid": "該路徑不在工作區內",
-  "wsReveal": "檢視檔案",
   "wsEmpty": "這裡還是空的",
   "wsEmptyHint": "讓 AI 寫一個檔案，它就會出現在這個清單裡。",
   "wsShowHidden": "顯示隱藏檔案",
@@ -3703,26 +3541,18 @@
   "wsNewFolder": "新增資料夾",
   "wsNewFile": "新增檔案",
   "wsImport": "匯入",
-  "wsExport": "匯出",
   "wsExportZip": "打包為 zip",
-  "wsMove": "移動",
-  "wsMoveHere": "移動到這裡",
   "wsCopyPath": "複製路徑",
   "wsCopiedPath": "路徑已複製",
-  "wsOpenWith": "用其他應用程式開啟",
   "wsShare": "分享",
   "wsEmptyDir": "這個資料夾是空的",
-  "wsTruncated": "清單在 {count} 項處截斷",
   "wsPreview": "預覽",
   "wsPreviewMissing": "檔案已不存在",
   "wsPreviewTooBig": "檔案太大，無法預覽",
   "wsPreviewBinary": "這不是文字檔",
-  "wsPreviewEmpty": "空檔案",
   "wsWrap": "自動換行",
   "wsZoomIn": "放大",
   "wsZoomOut": "縮小",
-  "wsRendered": "渲染",
-  "wsSource": "原始碼",
   "wsWriteTitle": "允許這次改動嗎",
   "wsWriteNew": "新增檔案",
   "wsWriteReplace": "替換整個檔案",
@@ -3732,19 +3562,12 @@
   "wsWriteAllow": "允許",
   "wsWriteAllowAll": "本對話全部允許",
   "wsWriteRefuse": "拒絕",
-  "wsWriteRefused": "你拒絕了這次改動",
-  "wsWriteNoUi": "本次未經確認",
   "wsToolRead": "讀取",
   "wsToolWrite": "寫入",
   "wsToolEdit": "編輯",
   "wsToolList": "列出",
   "wsToolGlob": "尋找",
   "wsToolGrep": "搜尋",
-  "wsToolDenied": "已拒絕",
-  "wsLines": "{count} 行",
-  "wsFilesCount": "{count} 個檔案",
-  "wsBytesCount": "{size}",
-  "wsOpenFile": "開啟",
   "wsNameEmpty": "給它取個名字",
   "wsNameSlash": "名稱不能包含斜線",
   "wsNameDot": "這個名稱不可用",
@@ -3792,7 +3615,7 @@
   "toolBuiltinFooter": "開啟檔案工具並為對話綁定工作區後，會出現六個檔案工具。",
   "wsSubOn": "每個已綁定工作區的對話獲得六個檔案工具",
   "wsToolDescShell": "在 Linux 環境裡執行 shell 命令",
-  "wsToolDescViewImage": "讓 AI 檢視一張圖片",
+  "wsToolDescViewImage": "在應用程式內預覽工作區圖片",
   "actionClose": "關閉",
   "termTitle": "終端機",
   "termNoEnvironment": "尚未安裝 Linux 環境",
@@ -3807,18 +3630,6 @@
   "@termCopied": {
     "description": "Toast after copying terminal text"
   },
-  "termSessionDead": "該 shell 已關閉",
-  "@termSessionDead": {
-    "description": "Toast when a closed shell was reopened"
-  },
-  "termLinkUnsupported": "無法從這裡開啟此連結",
-  "@termLinkUnsupported": {
-    "description": "Toast for a link the terminal emitted that the app cannot handle"
-  },
-  "termHint": "在下方輸入命令。長按標籤可重新命名。",
-  "@termHint": {
-    "description": "Empty state hint under the terminal"
-  },
   "termSettings": "環境",
   "@termSettings": {
     "description": "Row that opens the environment settings"
@@ -3827,15 +3638,6 @@
   "@termInstallEnvironment": {
     "description": "Empty state action when no rootfs is installed"
   },
-  "termShellPath": "Shell 路徑",
-  "@termShellPath": {
-    "description": "Row showing which shell the guest starts"
-  },
-  "termProotArgs": "PRoot 選項",
-  "@termProotArgs": {
-    "description": "Row opening the proot argument editor"
-  },
-  "actionPaste": "貼上",
   "termCloseConfirm": "關閉這個 shell？正在執行的程式會停止。",
   "termOpenFailedShort": "無法開啟 shell",
   "envTitle": "Linux 環境",
@@ -3870,13 +3672,9 @@
   "envErrorInvalid": "已安裝的環境不完整",
   "onboardSkip": "跳過",
   "onboardNext": "下一步",
-  "onboardBack": "上一步",
   "onboardStart": "開始使用",
-  "onboardSplashTagline": "正在抵達彼岸",
   "onboardBrandTitle": "彼岸雙生",
   "onboardBrandTagline": "一款 Telegram 風格的沉浸式 AI 聊天應用。",
-  "onboardBrandBody": "本地優先，自帶 API Key。給每個助手一個工作區、一段記憶，和自己的脾氣。",
-  "onboardBrandLicense": "以 AGPL v3 授權散布。© 殘月",
   "onboardPermTitle": "權限",
   "onboardPermBody": "以下權限全部可選。拒絕任何一項都不影響聊天，之後也可以隨時在系統設定裡更改。",
   "onboardPermAllow": "允許",
@@ -3886,7 +3684,6 @@
   "onboardPermNotifWhy": "主動傳訊和排定回覆要靠通知才能即時提醒你。",
   "onboardPermPhotosName": "訪問媒體",
   "onboardPermPhotosWhy": "傳送圖片、儲存貼圖。",
-  "onboardPrivacyTitle": "隱私協議",
   "onboardPrivacyIntro": "開始前請讀一遍。我們故意寫得很短。",
   "onboardPrivacy1Title": "本地優先",
   "onboardPrivacy1Body": "聊天紀錄、人設、記憶和工作區檔案都保存在這台裝置上。",
@@ -3924,7 +3721,6 @@
   "onboardHumanTitle": "沉浸聊天",
   "onboardHumanBody": "助手可以像真人一樣打字：拆成多條訊息、猶豫、打錯字再收回、主動找你。先選個脾氣，之後隨時細調。",
   "onboardHumanEnabled": "沉浸式回覆",
-  "onboardHumanPresetHeader": "脾氣",
   "onboardHumanPresetClingy": "黏人",
   "onboardHumanPresetClingySub": "會主動找你，打字很快，不放過任何話題",
   "onboardHumanPresetCold": "高冷",
@@ -3935,10 +3731,6 @@
   "onboardHumanPresetQuietSub": "從不主動，標點乾淨，沒有錯別字",
   "onboardHumanPresetBalanced": "平衡",
   "onboardHumanPresetBalancedSub": "預設的手感",
-  "onboardHumanPresetBalancedSub2": "恢復預設值，如果你之前調過",
-  "onboardHumanStickerHeader": "細節",
-  "onboardHumanTypo": "錯別字與收回",
-  "onboardHumanProactive": "主動傳訊",
   "onboardSelfTitle": "你自己",
   "onboardSelfBody": "助手們在和誰聊天。你的名片會進入每一段提示詞，名字和頭像也會出現在應用的各個角落。",
   "onboardSelfName": "你的名字",
@@ -3950,7 +3742,6 @@
   "onboardSelfRole": "注入角色",
   "onboardPersonaTitle": "人設",
   "onboardPersonaBody": "選好誰在彼岸等你。點一下加入，再點一下移除。之後都可以隨意修改。",
-  "onboardPersonaCreate": "建立 {n} 個聊天",
   "personaBoyfriendName": "沈嶼",
   "personaBoyfriendBio": "溫柔又愛逗你的建築師男友，記得你說過的每件小事。",
   "personaBoyfriendGreeting": "剛開完會，腦子還是糊的。你今天怎麼樣，吃飯了沒",
@@ -4226,7 +4017,7 @@
     }
   },
   "autoBackupRestoreAction": "恢復",
-  "autoBackupPickMessage": "在 下載/Paradise 資料夾找到了備份，但新安裝的應用無法直接讀取——系統會保護舊安裝留下的檔案。點下方按鈕手動選擇 paradise_autobackup.json 即可恢復全部資料。",
+  "autoBackupPickMessage": "在 下載/Paradise 資料夾找到了備份，但新安裝的應用無法直接讀取——系統會保護舊安裝留下的檔案。點下方按鈕手動選擇 paradise_autobackup.zip 即可恢復全部資料。",
   "autoBackupPickAction": "選擇備份檔案",
   "autoBackupRestored": "備份已恢復",
   "autoBackupRestoreFailed": "備份讀取失敗",
@@ -4255,7 +4046,6 @@
   "voiceImageEngineApi": "語音介面",
   "voiceImageEngineApiSub": "任意 OpenAI 相容的 audio/speech 介面，可以使用克隆音色。",
   "voiceImageVoice": "音色",
-  "voiceImageVoiceSub": "留空則使用全域預設",
   "voiceImageAutoSpeak": "自動朗讀回覆",
   "voiceImageAutoSpeakSub": "每條回覆完成後自動朗讀，無需模型呼叫工具",
   "voiceImageNotConfigured": "請先在 設定 > AI 回覆 裡設定預設的畫圖和語音介面。",
@@ -4264,12 +4054,6 @@
   "aiSettingsImageProvider": "畫圖介面",
   "aiSettingsImageModel": "畫圖模型",
   "aiSettingsImageSize": "圖片尺寸",
-  "aiSettingsTtsEngine": "語音引擎",
-  "aiSettingsTtsProvider": "語音介面",
-  "aiSettingsTtsModel": "語音模型",
-  "aiSettingsTtsVoice": "預設音色",
-  "aiSettingsTtsSpeed": "語速",
-  "aiSettingsTtsSpeedSub": "合成語音的播放速度，1.00x 為介面預設值",
   "actionNone": "無",
   "voiceImageFollowGlobal": "跟隨全域",
   "speechTitle": "語音",
@@ -4909,62 +4693,5 @@
   "worldBookEnabled": "啟用這本書",
   "@worldBookEnabled": {
     "description": "Switch that disables a whole book"
-  },
-  "humanChatSpeechStyle": "說話風格",
-  "@humanChatSpeechStyle": {
-    "description": "Field of the character card"
-  },
-  "humanChatCatchphrases": "口頭禪",
-  "@humanChatCatchphrases": {
-    "description": "Field of the character card"
-  },
-  "humanChatCatchphrasesHint": "口頭禪（以逗號分隔）",
-  "@humanChatCatchphrasesHint": {
-    "description": "Prompt title for the catchphrase list"
-  },
-  "humanChatValues": "價值觀",
-  "@humanChatValues": {
-    "description": "Field of the character card"
-  },
-  "humanChatTaboos": "禁忌",
-  "@humanChatTaboos": {
-    "description": "Field of the character card"
-  },
-  "humanChatAddressStranger": "稱呼：陌生人",
-  "@humanChatAddressStranger": {
-    "description": "Field of the character card"
-  },
-  "humanChatAddressAcquaintance": "稱呼：熟人",
-  "@humanChatAddressAcquaintance": {
-    "description": "Field of the character card"
-  },
-  "humanChatAddressClose": "稱呼：親近的人",
-  "@humanChatAddressClose": {
-    "description": "Field of the character card"
-  },
-  "humanChatExportCard": "匯出角色卡（chara_card_v2）",
-  "@humanChatExportCard": {
-    "description": "Row that copies the card as json"
-  },
-  "humanChatCardCopied": "角色卡已複製到剪貼簿",
-  "@humanChatCardCopied": {
-    "description": "Bulletin after copying the card"
-  },
-  "humanChatImportCard": "從剪貼簿匯入角色卡",
-  "@humanChatImportCard": {
-    "description": "Row that imports the card from the clipboard"
-  },
-  "humanChatImportCardTitle": "匯入角色卡",
-  "@humanChatImportCardTitle": {
-    "description": "Dialog title of the card import"
-  },
-  "humanChatImportCardFooter": "覆蓋會取代整張角色卡，合併只填補空白欄位。",
-  "@humanChatImportCardFooter": {
-    "description": "Body of the card import mode picker"
-  },
-  "humanChatInvalidCard": "角色卡無效",
-  "@humanChatInvalidCard": {
-    "description": "Bulletin when the card payload is broken"
-  },
-  "toolDescCharacterCard": "讓它緩慢微調自己的人設"
+  }
 }

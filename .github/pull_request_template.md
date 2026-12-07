@@ -6,7 +6,7 @@
 
 ## How it was checked
 
-- [ ] `flutter analyze` is clean
+- [ ] `flutter analyze --no-fatal-infos` reports no errors or warnings
 - [ ] `flutter test` passes
 - [ ] `flutter gen-l10n` was re-run if anything under `lib/l10n/` changed
 - [ ] Tested on a device or emulator, not only in a test

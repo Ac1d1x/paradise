@@ -119,9 +119,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get actionEdit => 'Edit';
 
   @override
-  String get actionSend => 'Send';
-
-  @override
   String get actionRemoveShort => 'Remove';
 
   @override
@@ -744,6 +741,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutDepArchive => 'Zipping a workspace for export';
 
   @override
+  String get aboutDepAsync => 'Combining workspace event streams';
+
+  @override
   String get aboutDepCharacters => 'Grapheme clusters for text measurement';
 
   @override
@@ -752,9 +752,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aboutDepFilePicker => 'Picking documents and audio files';
-
-  @override
-  String get aboutDepFlutterContacts => 'Sharing a contact card';
 
   @override
   String get aboutDepFlutterHighlight => 'Colouring the code preview';
@@ -767,9 +764,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aboutDepFlutterSvg => 'Provider logos and vector icons';
-
-  @override
-  String get aboutDepGeolocator => 'Location attachments';
 
   @override
   String get aboutDepGlob => 'The workspace find tool';
@@ -909,9 +903,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Pick a colour to recolour the accent and your own bubbles.';
 
   @override
-  String get wallpaperColorNone => 'Default';
-
-  @override
   String get wallpaperNoColors => 'This photo has no colour to take';
 
   @override
@@ -929,9 +920,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get wallpaperBubbleGradSub =>
       'How far your own bubbles fade from top to bottom.';
-
-  @override
-  String get wallpaperRemoved => 'Wallpaper removed';
 
   @override
   String get wallpaperChatTitle => 'Wallpaper of this chat';
@@ -1049,9 +1037,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dayYesterday => 'Yesterday';
-
-  @override
-  String get emojiSearchHint => 'Type to search';
 
   @override
   String get emojiNothingFound => 'Nothing found';
@@ -1444,17 +1429,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String pluralChats(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count chats',
-      one: '1 chat',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String pluralVotes(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -1467,43 +1441,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String pluralSelected(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count selected',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String pluralModels(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count models',
-      one: '1 model',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String pluralRetries(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
       other: '$count retries',
       one: '1 retry',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String pluralOptions(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count options',
     );
     return '$_temp0';
   }
@@ -1678,9 +1621,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String traceThoughtFor(String seconds) {
     return 'Thought for $seconds';
   }
-
-  @override
-  String get traceRunning => 'Running';
 
   @override
   String get traceFailed => 'Failed';
@@ -1883,9 +1823,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stickerMyStickers => 'My stickers';
-
-  @override
-  String get stickerTabAll => 'Stickers';
 
   @override
   String get stickerFavorites => 'Favorites';
@@ -2637,90 +2574,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get attachOpenSettings => 'Open Settings';
 
   @override
-  String get attachBrowseAudio => 'Browse audio';
-
-  @override
-  String get attachBrowseFiles => 'Browse files';
-
-  @override
-  String get attachPickSongs => 'Pick songs and voice recordings';
-
-  @override
-  String get attachPickDocs => 'Pick documents from your device';
-
-  @override
-  String get attachLocating => 'Locating...';
-
-  @override
-  String get attachLocationOff => 'Location services are turned off';
-
-  @override
-  String get attachLocationDenied => 'Location permission was denied';
-
-  @override
-  String get attachSendLocation => 'Send My Current Location';
-
-  @override
-  String get attachLocationUnavailable => 'Location unavailable';
-
-  @override
-  String attachLocationAccuracy(int meters) {
-    return 'Accurate to $meters meters';
-  }
-
-  @override
-  String get attachLocationWaiting => 'Waiting for GPS';
-
-  @override
-  String get attachContactsPermission =>
-      'Allow access to your contacts\nin system settings';
-
-  @override
-  String get attachSearchContacts => 'Search contacts';
-
-  @override
-  String get attachNoContacts => 'No contacts';
-
-  @override
-  String get attachPollQuestionLabel => 'Question';
-
-  @override
-  String get attachPollOptionsLabel => 'Options';
-
-  @override
-  String get attachPollSettingsLabel => 'Settings';
-
-  @override
-  String get attachPollQuestion => 'Ask a question';
-
-  @override
-  String attachPollOption(int index) {
-    return 'Option $index';
-  }
-
-  @override
-  String get attachPollAddOption => 'Add an option';
-
-  @override
-  String get attachPollAnonymous => 'Anonymous Voting';
-
-  @override
-  String get attachPollMultiple => 'Multiple Answers';
-
-  @override
-  String get attachPollQuiz => 'Quiz Mode';
-
-  @override
-  String get attachPollQuizHint => 'Tap the circle next to the correct answer.';
-
-  @override
-  String get attachPollFooter =>
-      'Polls are shown in the chat and sent to the assistant as text.';
-
-  @override
-  String get attachPollCreate => 'Create Poll';
-
-  @override
   String get attachTabGallery => 'Gallery';
 
   @override
@@ -2987,17 +2840,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wsConfirmWrites => 'Confirm every write';
 
   @override
-  String get wsConfirmWritesFooter =>
-      'Off means the assistant writes without stopping to ask. The change is still shown on the step row afterwards.';
-
-  @override
   String get wsNew => 'New workspace';
 
   @override
   String get wsNewTitle => 'Name';
-
-  @override
-  String get wsCreate => 'Create';
 
   @override
   String get wsRename => 'Rename';
@@ -3011,16 +2857,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get wsDeleteFiles => 'Also delete its files';
-
-  @override
   String get wsDeleteFilesFooter =>
       'Off leaves the files on this device. A folder you picked yourself is never deleted either way.';
-
-  @override
-  String wsBoundTo(int count) {
-    return 'Bound to $count chat(s)';
-  }
 
   @override
   String get wsNeverUsed => 'never used';
@@ -3042,13 +2880,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'A tool switched off here is not offered to the assistant at all. Switching one on does not override the permission you set on the tools page.';
 
   @override
-  String get wsBind => 'Bind a workspace';
-
-  @override
   String get wsBindTitle => 'Choose a workspace';
-
-  @override
-  String get wsBindNone => 'No workspace';
 
   @override
   String get wsUnbind => 'Unbind';
@@ -3056,21 +2888,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get wsUnbindConfirm =>
       'The assistant has already used this workspace in this chat. Unbind anyway?';
-
-  @override
-  String get wsChange => 'Change';
-
-  @override
-  String get wsCwd => 'Working directory';
-
-  @override
-  String get wsCwdEmpty => 'Workspace root';
-
-  @override
-  String get wsCwdInvalid => 'That path is not inside the workspace';
-
-  @override
-  String get wsReveal => 'Show files';
 
   @override
   String get wsEmpty => 'Nothing here yet';
@@ -3107,16 +2924,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wsImport => 'Import';
 
   @override
-  String get wsExport => 'Export';
-
-  @override
   String get wsExportZip => 'Export as zip';
-
-  @override
-  String get wsMove => 'Move';
-
-  @override
-  String get wsMoveHere => 'Move here';
 
   @override
   String get wsCopyPath => 'Copy path';
@@ -3125,18 +2933,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wsCopiedPath => 'Path copied';
 
   @override
-  String get wsOpenWith => 'Open with';
-
-  @override
   String get wsShare => 'Share';
 
   @override
   String get wsEmptyDir => 'This folder is empty';
-
-  @override
-  String wsTruncated(int count) {
-    return 'List cut short at $count entries';
-  }
 
   @override
   String get wsPreview => 'Preview';
@@ -3151,9 +2951,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wsPreviewBinary => 'This file is not text';
 
   @override
-  String get wsPreviewEmpty => 'Empty file';
-
-  @override
   String get wsWrap => 'Wrap lines';
 
   @override
@@ -3161,12 +2958,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wsZoomOut => 'Smaller text';
-
-  @override
-  String get wsRendered => 'Rendered';
-
-  @override
-  String get wsSource => 'Source';
 
   @override
   String get wsWriteTitle => 'Allow this change?';
@@ -3200,12 +2991,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wsWriteRefuse => 'Refuse';
 
   @override
-  String get wsWriteRefused => 'You refused the change';
-
-  @override
-  String get wsWriteNoUi => 'This ran without asking';
-
-  @override
   String get wsToolRead => 'Read';
 
   @override
@@ -3222,27 +3007,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wsToolGrep => 'Search';
-
-  @override
-  String get wsToolDenied => 'Refused';
-
-  @override
-  String wsLines(int count) {
-    return '$count lines';
-  }
-
-  @override
-  String wsFilesCount(int count) {
-    return '$count files';
-  }
-
-  @override
-  String wsBytesCount(String size) {
-    return '$size';
-  }
-
-  @override
-  String get wsOpenFile => 'Open';
 
   @override
   String get wsNameEmpty => 'Name it something';
@@ -3392,7 +3156,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Run a shell command inside the Linux environment';
 
   @override
-  String get wsToolDescViewImage => 'Let the assistant look at an image file';
+  String get wsToolDescViewImage => 'Open a workspace image in the app';
 
   @override
   String get actionClose => 'Close';
@@ -3428,29 +3192,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get termCopied => 'Copied';
 
   @override
-  String get termSessionDead => 'That shell has closed';
-
-  @override
-  String get termLinkUnsupported => 'That link cannot be opened from here';
-
-  @override
-  String get termHint => 'Type a command below. Long press a tab to rename it.';
-
-  @override
   String get termSettings => 'Environment';
 
   @override
   String get termInstallEnvironment =>
       'Install a Linux environment to use the terminal';
-
-  @override
-  String get termShellPath => 'Shell path';
-
-  @override
-  String get termProotArgs => 'PRoot options';
-
-  @override
-  String get actionPaste => 'Paste';
 
   @override
   String get termCloseConfirm =>
@@ -3651,26 +3397,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onboardNext => 'Next';
 
   @override
-  String get onboardBack => 'Back';
-
-  @override
   String get onboardStart => 'Start';
-
-  @override
-  String get onboardSplashTagline => 'Loading the other shore';
 
   @override
   String get onboardBrandTitle => 'Paradise';
 
   @override
   String get onboardBrandTagline => 'A Telegram-style immersive AI chat app.';
-
-  @override
-  String get onboardBrandBody =>
-      'Local first. Bring your own key. Give every assistant a workspace, a memory and a temper of its own.';
-
-  @override
-  String get onboardBrandLicense => 'Licensed AGPL v3. © 殘月';
 
   @override
   String get onboardPermTitle => 'Permissions';
@@ -3700,9 +3433,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardPermPhotosWhy => 'Sending pictures and saving stickers.';
-
-  @override
-  String get onboardPrivacyTitle => 'Privacy';
 
   @override
   String get onboardPrivacyIntro =>
@@ -3831,9 +3561,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onboardHumanEnabled => 'Immersive replies';
 
   @override
-  String get onboardHumanPresetHeader => 'Temper';
-
-  @override
   String get onboardHumanPresetClingy => 'Clingy';
 
   @override
@@ -3866,19 +3593,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardHumanPresetBalancedSub => 'The default feel';
-
-  @override
-  String get onboardHumanPresetBalancedSub2 =>
-      'The defaults, in case you tuned them before';
-
-  @override
-  String get onboardHumanStickerHeader => 'Details';
-
-  @override
-  String get onboardHumanTypo => 'Typos and recalls';
-
-  @override
-  String get onboardHumanProactive => 'Messages first';
 
   @override
   String get onboardSelfTitle => 'You';
@@ -3915,11 +3629,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get onboardPersonaBody =>
       'Pick who is waiting for you on the other shore. Tap to add, tap again to remove. Everything is editable later.';
-
-  @override
-  String onboardPersonaCreate(int n) {
-    return 'Create $n chats';
-  }
 
   @override
   String get personaBoyfriendName => 'Shen Yu';
@@ -4291,7 +4000,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get autoBackupPickMessage =>
-      'A backup was found in Download/Paradise, but a fresh install cannot read it directly — Android protects files left by the old install. Tap below and pick paradise_autobackup.json to restore everything.';
+      'A backup was found in Download/Paradise, but a fresh install cannot read it directly — Android protects files left by the old install. Tap below and pick paradise_autobackup.zip to restore everything.';
 
   @override
   String get autoBackupPickAction => 'Choose backup file';
@@ -4365,9 +4074,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceImageVoice => 'Voice id';
 
   @override
-  String get voiceImageVoiceSub => 'Empty uses the global default';
-
-  @override
   String get voiceImageAutoSpeak => 'Read replies aloud';
 
   @override
@@ -4393,25 +4099,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiSettingsImageSize => 'Image size';
-
-  @override
-  String get aiSettingsTtsEngine => 'Speech engine';
-
-  @override
-  String get aiSettingsTtsProvider => 'Speech endpoint';
-
-  @override
-  String get aiSettingsTtsModel => 'Speech model';
-
-  @override
-  String get aiSettingsTtsVoice => 'Default voice';
-
-  @override
-  String get aiSettingsTtsSpeed => 'Speed';
-
-  @override
-  String get aiSettingsTtsSpeedSub =>
-      'Playback rate for synthesized speech, 1.00x is the endpoint default';
 
   @override
   String get actionNone => 'None';
@@ -5032,51 +4719,4 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get worldBookEnabled => 'Enable this book';
-
-  @override
-  String get humanChatSpeechStyle => 'Speaking style';
-
-  @override
-  String get humanChatCatchphrases => 'Catchphrases';
-
-  @override
-  String get humanChatCatchphrasesHint => 'Catchphrases (comma separated)';
-
-  @override
-  String get humanChatValues => 'Values';
-
-  @override
-  String get humanChatTaboos => 'Taboos';
-
-  @override
-  String get humanChatAddressStranger => 'Address: stranger';
-
-  @override
-  String get humanChatAddressAcquaintance => 'Address: acquaintance';
-
-  @override
-  String get humanChatAddressClose => 'Address: close';
-
-  @override
-  String get humanChatExportCard => 'Export card (chara_card_v2)';
-
-  @override
-  String get humanChatCardCopied => 'Card copied to the clipboard';
-
-  @override
-  String get humanChatImportCard => 'Import card from clipboard';
-
-  @override
-  String get humanChatImportCardTitle => 'Import card';
-
-  @override
-  String get humanChatImportCardFooter =>
-      'Overwrite replaces the card, merge only fills empty fields.';
-
-  @override
-  String get humanChatInvalidCard => 'Not a valid card';
-
-  @override
-  String get toolDescCharacterCard =>
-      'Let it tune its own character sheet slowly';
 }

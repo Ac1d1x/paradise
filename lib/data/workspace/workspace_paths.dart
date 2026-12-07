@@ -26,10 +26,6 @@ class PathResolutionException implements Exception {
   String toString() => message;
 }
 
-/// The two subdirectories of the per chat session dir. Separate because the
-/// model is told they are separate and a glob should not cross between them.
-enum ChatZone { attachments, outputs }
-
 /// A host folder bound into the guest. Empty until external mounts land, but
 /// the type is here so the path layer does not have to change shape when they do.
 class ExternalMount {
@@ -143,13 +139,15 @@ class WorkspacePaths {
   /// the prompt builder, which wants to print a path without touching the disk.
   ResolvedPath resolve(String modelPath, {String? cwd}) => _resolve(modelPath, base: cwd == null ? this.cwd : _absModel(cwd));
 
-  /// Lexical resolve, then follow symlinks, then classify again. A link inside
-  /// the workspace pointing at /data therefore reads back as `outside` and the
-  /// write gate refuses it, which a purely lexical check would have let through.
+  /// Lexical resolve, then follow symlinks and reject targets outside all zones.
   Future<ResolvedPath> resolveReal(String modelPath, {String? cwd}) async {
     final lex = resolve(modelPath, cwd: cwd);
     final real = await _resolveHostPath(lex.hostPath);
-    return ResolvedPath(hostPath: real, modelPath: toModelPath(real), zone: _classifyHost(real));
+    final zone = _classifyHost(real);
+    if (zone == WorkspaceZone.outside) {
+      throw PathResolutionException('path escapes a workspace zone: $modelPath');
+    }
+    return ResolvedPath(hostPath: real, modelPath: toModelPath(real), zone: zone);
   }
 
   ResolvedPath _resolve(String modelPath, {required String base}) {
@@ -313,6 +311,9 @@ class WorkspacePaths {
         } catch (_) {
           // try the next flavour
         }
+      }
+      if (FileSystemEntity.typeSync(cur, followLinks: false) == FileSystemEntityType.link) {
+        throw PathResolutionException('path contains an unresolved symbolic link');
       }
       final parent = p.dirname(cur);
       if (parent == cur) return _canon(hostPath);

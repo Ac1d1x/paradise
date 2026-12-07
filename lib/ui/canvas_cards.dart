@@ -6,13 +6,13 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:ratex_flutter/ratex_flutter.dart';
 import 'package:ratex_flutter/src/ratex_painter.dart';
 import 'package:typst_flutter/typst_flutter.dart' as typst;
-import 'package:webview_flutter/webview_flutter.dart';
 
 import '../core/anim.dart';
 import '../core/theme.dart';
 import '../core/ui_kit.dart' show Ic, TgIcon, TypingDots;
 import '../data/store.dart';
 import '../l10n/x.dart';
+import 'offline_html_view.dart';
 
 /// One log line per card event, tagged `ParaCanvas` so a logcat filtered on
 /// the flutter tag reads as the whole story of what the engines did: parse
@@ -354,16 +354,12 @@ class HtmlDoc extends StatefulWidget {
 }
 
 class _HtmlDocState extends State<HtmlDoc> {
-  static const _channel = 'ParaCardH';
-
   /// Last measured content height by source, so a re-entered chat starts at
   /// the right size while its own webview is still loading.
   static final Map<String, double> _cache = {};
 
   static String _key(String source, CardAlign align) => '${align.name}|${source.length}|${source.hashCode}';
 
-  WebViewController? _controller;
-  String? _error;
   double? _height;
   bool _loaded = false;
 
@@ -374,90 +370,55 @@ class _HtmlDocState extends State<HtmlDoc> {
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _load();
-  }
-
-  @override
   void didUpdateWidget(covariant HtmlDoc old) {
     super.didUpdateWidget(old);
     if (old.source != widget.source || old.align != widget.align) {
-      _controller = null;
       _height = _cache[_key(widget.source, widget.align)] ?? widget.initialHeight;
       _loaded = false;
-      _error = null;
-      _load();
     }
   }
 
-  void _load() {
-    if (_controller != null) return;
-    final dark = context.p.dark;
-    try {
-      final controller = WebViewController()
-        ..setJavaScriptMode(JavaScriptMode.unrestricted)
-        ..setBackgroundColor(const Color(0x00000000))
-        ..addJavaScriptChannel(_channel, onMessageReceived: _onMessage)
-        ..loadHtmlString(_document(widget.source, align: widget.align, dark: dark));
-      cardLog('html load', '${widget.source.length} chars');
-      setState(() => _controller = controller);
-    } catch (e) {
-      // no webview implementation (tests, or an unsupported platform): show
-      // the quiet notice rather than a raw source dump
-      cardLog('html FAILED', '$e');
-      _error = '$e';
-      widget.onFailed('$e');
-    }
-  }
-
-  void _onMessage(JavaScriptMessage message) {
-    final body = message.message.trim();
-    if (body.startsWith('E:')) {
-      final err = body.substring(2);
-      cardLog('html FAILED', err);
-      if (mounted) setState(() => _error = err);
-      widget.onFailed(err);
-      return;
-    }
-    final h = double.tryParse(body);
-    if (h == null || h <= 0) return;
-    // Clamp absurd values from a first layout with no width yet: content
-    // measured at ~0 width wraps enormously tall, and scrollHeight would then
-    // stick (it is max(content, viewport)), so the card would keep the tall
-    // size forever. Content taller than this is a page, not a card.
-    if (h > 2000) return;
-    if (!_loaded) cardLog('html ok', '${h.toStringAsFixed(0)}px');
+  void _onHeight(double height) {
+    if (!_loaded) cardLog('html ok', '${height.toStringAsFixed(0)}px');
     _loaded = true;
     final last = _height;
-    if (last != null && (h - last).abs() < 0.5) return;
-    _cache[_key(widget.source, widget.align)] = h;
-    widget.onHeight?.call(h + 4);
-    if (mounted) setState(() => _height = h);
+    if (last != null && (height - last).abs() < 0.5) return;
+    _cache[_key(widget.source, widget.align)] = height;
+    widget.onHeight?.call(height + 4);
+    if (mounted) setState(() => _height = height);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_error != null) return const CanvasNotice();
-    final c = _controller;
-    if (c == null) return const SizedBox.shrink();
-    return SizedBox(
-      height: _height ?? widget.initialHeight ?? 90,
-      width: double.infinity,
-      child: IgnorePointer(child: WebViewWidget(controller: c)),
+    final head = _cardHead(context.p.dark);
+    final alignment = switch (widget.align) {
+      CardAlign.left => 'flex-start',
+      CardAlign.center => '',
+      CardAlign.right => 'flex-end',
+    };
+    return OfflineHtmlView(
+      source: widget.source,
+      backgroundColor: const Color(0x00000000),
+      fullDocumentHead: head,
+      fragmentHead: alignment.isEmpty
+          ? head
+          : '$head<style>body{display:flex;flex-direction:column;align-items:$alignment;}</style>',
+      onHeight: _onHeight,
+      onFailed: (error) {
+        cardLog('html FAILED', '$error');
+        widget.onFailed('$error');
+      },
+      errorBuilder: (context, error) => const CanvasNotice(),
+      wrapView: (view) => SizedBox(
+        height: _height ?? widget.initialHeight ?? 90,
+        width: double.infinity,
+        child: IgnorePointer(child: view),
+      ),
     );
   }
 
-  /// A transparent page that measures itself and posts the height back. The
-  /// `E:` prefix is the failure protocol the chat reads. A non-center [align]
-  /// is served by a one row flex body so the model's fragment lines up to the
-  /// side it asked for; center keeps the page untouched.
-  String _document(String body, {required CardAlign align, required bool dark}) {
-    final t = body.trimLeft().toLowerCase();
-    final full = t.startsWith('<!doctype html') || t.startsWith('<html');
-    final head = '''
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+  /// A transparent page that reports content height rather than viewport height.
+  String _cardHead(bool dark) => '''
 <style>
   html,body{margin:0;padding:0;background:transparent;}
   body{color:${dark ? '#e8eaed' : '#1b1b1b'};font-family:-apple-system,Roboto,'Segoe UI','PingFang SC','Noto Sans CJK SC',sans-serif;word-break:break-word;}
@@ -465,30 +426,24 @@ class _HtmlDocState extends State<HtmlDoc> {
 <script>
 (function(){
   function post(){
+    var body = document.body;
+    if (!body) return;
+    var height = Math.ceil(body.getBoundingClientRect().height) || body.offsetHeight;
     try {
-      // Content height, not viewport height: scrollHeight is max(content,
-      // viewport), so once the card grows it can never shrink back and a
-      // first layout at ~0 width (enormously tall wrapping) sticks forever.
-      // getBoundingClientRect is the content box and lets the card shrink as
-      // well as grow.
-      var h = Math.ceil(document.body.getBoundingClientRect().height);
-      if (!(h > 0)) h = Math.ceil(document.body.offsetHeight);
-      if (h > 0) $_channel.postMessage(String(h));
-    } catch(e) { try { $_channel.postMessage('E:' + e); } catch(_) {} }
+      if (height > 0) $offlineHtmlHeightChannel.postMessage(String(height));
+    } catch (_) {}
   }
   window.addEventListener('load', post);
-  document.addEventListener('DOMContentLoaded', post);
-  try { new ResizeObserver(post).observe(document.body); } catch(_) {}
+  document.addEventListener('DOMContentLoaded', function(){
+    post();
+    if (document.body && typeof ResizeObserver === 'function') {
+      new ResizeObserver(post).observe(document.body);
+    }
+  });
   setTimeout(post, 60);
   setTimeout(post, 400);
 })();
 </script>''';
-    if (full) return body.replaceFirst(RegExp(r'<head[^>]*>', caseSensitive: false), '<head>$head');
-    if (align == CardAlign.center) return '<!DOCTYPE html><html><head>$head</head><body>$body</body></html>';
-    final justify = align == CardAlign.left ? 'flex-start' : 'flex-end';
-    return '<!DOCTYPE html><html><head>$head</head>'
-        '<body style="display:flex;flex-direction:column;align-items:$justify;">$body</body></html>';
-  }
 }
 
 /// The cetz / cetz-plot / oxifmt sources, unpacked once from the bundle and

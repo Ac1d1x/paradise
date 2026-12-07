@@ -3,7 +3,6 @@ import 'package:permission_handler/permission_handler.dart' as ph;
 
 import '../../core/anim.dart';
 import '../../core/theme.dart';
-import '../../core/ui_kit.dart';
 import '../../data/store.dart';
 import '../../l10n/x.dart';
 
@@ -19,7 +18,6 @@ class OnboardingStep {
     this.title,
     this.body,
     this.skippable = true,
-    this.bottomBuilder,
   });
 
   /// The 26sp centered heading. Null on the steps that paint their own hero
@@ -35,38 +33,6 @@ class OnboardingStep {
 
   /// False only for the privacy step, the one screen with no way around.
   final bool skippable;
-
-  /// Overrides the default Next row. The privacy step replaces it with its
-  /// Agree / decline pair.
-  final Widget? Function(BuildContext, OnboardingFlow, bool)? bottomBuilder;
-
-  /// The bottom button row. Defaults to a single Next that turns into Start
-  /// on the last page.
-  Widget bottom(BuildContext c, OnboardingFlow flow, bool onLast) {
-    final custom = bottomBuilder?.call(c, flow, onLast);
-    if (custom != null) return custom;
-    return BottomRow(nextLabel: onLast ? c.l.onboardStart : c.l.onboardNext, flow: flow);
-  }
-}
-
-/// The default bottom row: one full width Next, or Start when done.
-class BottomRow extends StatelessWidget {
-  const BottomRow({super.key, required this.nextLabel, required this.flow, this.leading});
-
-  final String nextLabel;
-  final OnboardingFlow flow;
-
-  /// An optional widget docked left of the button, the steps that carry a
-  /// second action (the relay disable, the persona count) use it.
-  final Widget? leading;
-
-  @override
-  Widget build(BuildContext context) {
-    final button = Expanded(
-      child: TgButton(label: nextLabel, onTap: flow.next),
-    );
-    return Row(children: [if (leading != null) leading!, button]);
-  }
 }
 
 /// The OnboardingFlow the page implements, plus the persona picker state the

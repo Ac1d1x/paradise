@@ -1,12 +1,9 @@
-import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart' as fp;
 import 'package:flutter/widgets.dart';
-import 'package:flutter_contacts/flutter_contacts.dart' as fc;
-import 'package:geolocator/geolocator.dart' as geo;
 import 'package:image_picker/image_picker.dart' as ip;
 import 'package:path_provider/path_provider.dart';
 import 'package:photo_manager/photo_manager.dart' as pm;
@@ -20,11 +17,9 @@ import '../data/models.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
 import 'ai_model_picker.dart' show AiScope;
-import 'media_bubbles.dart';
 
 typedef _Item = ({MsgKind kind, Map<String, dynamic> data, String text});
 
-// ChatAttachAlert port gallery file location music poll and contact behind glass tabs
 Future<void> showAttachSheet(BuildContext context, {required Chat chat, String? replyId}) {
   return showTgSheet<void>(context, (_) => _AttachSheet(chat: chat, replyId: replyId));
 }
@@ -68,8 +63,6 @@ class _Pick {
   final String key;
 }
 
-// only the gallery stays reachable, everything else moved behind the upload
-// card at the top of it, the tabs below are kept for the ai to hand files back
 class _AttachSheet extends StatefulWidget {
   const _AttachSheet({required this.chat, required this.replyId});
   final Chat chat;
@@ -80,7 +73,6 @@ class _AttachSheet extends StatefulWidget {
 }
 
 class _AttachSheetState extends State<_AttachSheet> {
-  int _tab = 0;
   final List<_Pick> _sel = [];
   final TextEditingController _cap = TextEditingController();
 
@@ -191,7 +183,7 @@ class _AttachSheetState extends State<_AttachSheet> {
     final p = context.p;
     final l = context.l;
     final h = math.min(MediaQuery.of(context).size.height * .7, 620.0);
-    final cap = _tab == 0 && _sel.isNotEmpty;
+    final cap = _sel.isNotEmpty;
     return TgSheet(
       child: SizedBox(
         height: h,
@@ -208,13 +200,15 @@ class _AttachSheetState extends State<_AttachSheet> {
             ]),
           ),
           Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child: KeyedSubtree(key: ValueKey(_tab), child: _body()),
+            child: _Gallery(
+              sel: _sel,
+              caps: _caps,
+              onToggle: _toggle,
+              onCamera: _camera,
+              onUpload: _send,
+              onUnsupported: _unsupported,
             ),
           ),
-          // nothing to send means nothing to show down here, a single tab row
-          // has no one left to switch to
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 240),
             switchInCurve: TgCurves.easeOutQuint,
@@ -224,24 +218,6 @@ class _AttachSheetState extends State<_AttachSheet> {
         ]),
       ),
     );
-  }
-
-  Widget _body() {
-    final caps = _caps;
-    switch (_tab) {
-      case 0:
-        return _Gallery(sel: _sel, caps: caps, onToggle: _toggle, onCamera: _camera, onUpload: _send, onUnsupported: _unsupported);
-      case 1:
-        return _Files(music: false, caps: caps, onSend: _send, onUnsupported: _unsupported);
-      case 2:
-        return _LocationTab(onSend: _send);
-      case 3:
-        return _Files(music: true, caps: caps, onSend: _send, onUnsupported: _unsupported);
-      case 4:
-        return _PollTab(onSend: _send);
-      default:
-        return _ContactsTab(onSend: _send);
-    }
   }
 
   Widget _captionBar(Pal p) {
@@ -764,7 +740,7 @@ class _Check extends StatelessWidget {
   }
 }
 
-Widget _bigRow(Pal p, Ic ic, String title, String sub, VoidCallback? onTap, {Color? color}) {
+Widget _bigRow(Pal p, Ic ic, String title, String sub, VoidCallback onTap) {
   return Tap(
     highlight: true,
     onTap: onTap,
@@ -772,7 +748,7 @@ Widget _bigRow(Pal p, Ic ic, String title, String sub, VoidCallback? onTap, {Col
       height: 64,
       child: Row(children: [
         const SizedBox(width: 16),
-        Container(width: 44, height: 44, decoration: BoxDecoration(color: color ?? p.accent, shape: BoxShape.circle), child: Center(child: TgIcon(ic, color: const Color(0xFFFFFFFF), size: 24, stroke: 1.8))),
+        Container(width: 44, height: 44, decoration: BoxDecoration(color: p.accent, shape: BoxShape.circle), child: Center(child: TgIcon(ic, color: const Color(0xFFFFFFFF), size: 24, stroke: 1.8))),
         const SizedBox(width: 14),
         Expanded(
           child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -784,391 +760,4 @@ Widget _bigRow(Pal p, Ic ic, String title, String sub, VoidCallback? onTap, {Col
       ]),
     ),
   );
-}
-
-// file and music tabs browse the device or resend something shared before
-class _Files extends StatelessWidget {
-  const _Files({required this.music, required this.caps, required this.onSend, required this.onUnsupported});
-  final bool music;
-  final ModelCaps caps;
-  final void Function(List<_Item>) onSend;
-  final void Function(bool video) onUnsupported;
-
-  Future<void> _browse(BuildContext context) async {
-    try {
-      final files = await fp.FilePicker.pickFiles(type: music ? fp.FileType.audio : fp.FileType.any);
-      final items = <_Item>[];
-      for (final f in files) {
-        final path = f.path;
-        if (path == null) continue;
-        final size = await f.length() ?? 0;
-        if (!music) {
-          // images and videos picked here take the real media path, not the
-          // file one, or the model would never receive the bytes; a model
-          // without the matching modality gets a hint instead of the file
-          switch (classifyFile(f.name)) {
-            case _FileClass.image:
-              if (!caps.vision) {
-                onUnsupported(false);
-                continue;
-              }
-              items.add((kind: MsgKind.photo, data: {'path': path, 'name': f.name, 'size': size}, text: ''));
-              continue;
-            case _FileClass.video:
-              if (!caps.video) {
-                onUnsupported(true);
-                continue;
-              }
-              items.add((kind: MsgKind.video, data: {'path': path, 'name': f.name, 'size': size, 'duration': 0}, text: ''));
-              continue;
-            case _FileClass.other:
-              break;
-          }
-        }
-        items.add((kind: music ? MsgKind.music : MsgKind.file, data: {'path': path, 'name': f.name, 'size': size}, text: ''));
-      }
-      onSend(items);
-    } catch (_) {
-      if (context.mounted) showBulletin(context, context.l.attachPickerFailed);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.p;
-    final l = context.l;
-    final st = context.store;
-    final kind = music ? MsgKind.music : MsgKind.file;
-    final seen = <String>{};
-    final recent = <Msg>[];
-    for (final c in st.chats) {
-      for (final m in c.msgs.reversed) {
-        final path = m.data['path'] as String?;
-        if (m.kind == kind && path != null && seen.add(path) && File(path).existsSync()) recent.add(m);
-      }
-    }
-    return ListView(physics: const ClampingScrollPhysics(), children: [
-      _bigRow(p, music ? Ic.music : Ic.file, music ? l.attachBrowseAudio : l.attachBrowseFiles, music ? l.attachPickSongs : l.attachPickDocs, () => _browse(context), color: music ? const Color(0xFFF45255) : p.accent),
-      if (recent.isNotEmpty) Container(height: 32, padding: const EdgeInsets.symmetric(horizontal: 16), alignment: Alignment.centerLeft, color: p.gray, child: Text(l.searchRecent, style: TextStyle(color: p.accent, fontSize: 14, fontWeight: FontWeight.w500, decoration: TextDecoration.none))),
-      for (final m in recent.take(30))
-        Tap(
-          highlight: true,
-          onTap: () => onSend([(kind: kind, data: Map<String, dynamic>.from(m.data), text: '')]),
-          child: SizedBox(
-            height: 56,
-            child: Row(children: [
-              const SizedBox(width: 16),
-              Container(width: 40, height: 40, decoration: BoxDecoration(color: p.gray, borderRadius: BorderRadius.circular(10)), child: Center(child: TgIcon(music ? Ic.music : Ic.file, color: p.subtitle, size: 22, stroke: 1.7))),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${m.data['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.title, fontSize: 16, decoration: TextDecoration.none, fontWeight: FontWeight.w400)),
-                  Text(fileSize((m.data['size'] as num?) ?? 0), style: TextStyle(color: p.subtitle, fontSize: 13, decoration: TextDecoration.none, fontWeight: FontWeight.w400)),
-                ]),
-              ),
-              const SizedBox(width: 16),
-            ]),
-          ),
-        ),
-    ]);
-  }
-}
-
-// location tab finds a fix then offers to send it the map is a painted stand in
-class _LocationTab extends StatefulWidget {
-  const _LocationTab({required this.onSend});
-  final void Function(List<_Item>) onSend;
-
-  @override
-  State<_LocationTab> createState() => _LocationTabState();
-}
-
-class _LocationTabState extends State<_LocationTab> with SingleTickerProviderStateMixin {
-  geo.Position? _pos;
-  String? _err;
-  bool _busy = true;
-  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat();
-
-  @override
-  void initState() {
-    super.initState();
-    _locate();
-  }
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
-
-  Future<void> _locate() async {
-    setState(() {
-      _busy = true;
-      _err = null;
-    });
-    try {
-      if (!await geo.Geolocator.isLocationServiceEnabled()) throw L10n.current.attachLocationOff;
-      var perm = await geo.Geolocator.checkPermission();
-      if (perm == geo.LocationPermission.denied) perm = await geo.Geolocator.requestPermission();
-      if (perm == geo.LocationPermission.denied || perm == geo.LocationPermission.deniedForever) throw L10n.current.attachLocationDenied;
-      final pos = await geo.Geolocator.getCurrentPosition(locationSettings: const geo.LocationSettings(accuracy: geo.LocationAccuracy.high));
-      if (mounted) setState(() => _pos = pos);
-    } catch (e) {
-      if (mounted) setState(() => _err = '$e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.p;
-    final l = context.l;
-    final pos = _pos;
-    return Column(children: [
-      Expanded(
-        child: ClipRect(
-          child: AnimatedBuilder(
-            animation: _pulse,
-            builder: (_, __) => CustomPaint(size: Size.infinite, painter: MapPainter(dark: p.dark, accent: p.accent, t: _pulse.value, located: pos != null)),
-          ),
-        ),
-      ),
-      _bigRow(
-        p,
-        Ic.pinLoc,
-        pos != null ? l.attachSendLocation : (_busy ? l.attachLocating : l.attachLocationUnavailable),
-        pos != null ? l.attachLocationAccuracy(pos.accuracy.round()) : (_err ?? l.attachLocationWaiting),
-        pos != null
-            ? () => widget.onSend([(kind: MsgKind.location, data: {'lat': double.parse(pos.latitude.toStringAsFixed(6)), 'lng': double.parse(pos.longitude.toStringAsFixed(6)), 'acc': pos.accuracy.round()}, text: '')])
-            : (_busy ? null : _locate),
-        color: pos != null ? p.accent : p.hint,
-      ),
-      const SizedBox(height: 6),
-    ]);
-  }
-}
-
-// contacts tab with a live filter field
-class _ContactsTab extends StatefulWidget {
-  const _ContactsTab({required this.onSend});
-  final void Function(List<_Item>) onSend;
-
-  @override
-  State<_ContactsTab> createState() => _ContactsTabState();
-}
-
-class _ContactsTabState extends State<_ContactsTab> {
-  final List<({String name, String phone})> _all = [];
-  final TextEditingController _q = TextEditingController();
-  bool _loading = true;
-  bool _denied = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  @override
-  void dispose() {
-    _q.dispose();
-    super.dispose();
-  }
-
-  Future<void> _load() async {
-    try {
-      final st = await fc.FlutterContacts.permissions.request(fc.PermissionType.read);
-      if (st != fc.PermissionStatus.granted && st != fc.PermissionStatus.limited) {
-        if (mounted) setState(() => _denied = true);
-        return;
-      }
-      final list = await fc.FlutterContacts.getAll(properties: {fc.ContactProperty.phone});
-      for (final c in list) {
-        final name = c.displayName ?? '';
-        if (name.isEmpty) continue;
-        _all.add((name: name, phone: c.phones.isEmpty ? '' : c.phones.first.number));
-      }
-      _all.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    } catch (_) {
-      if (mounted) setState(() => _denied = true);
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.p;
-    final l = context.l;
-    if (_loading) return Center(child: Text(l.attachLoading, style: TextStyle(color: p.subtitle, fontSize: 15, decoration: TextDecoration.none, fontWeight: FontWeight.w400)));
-    if (_denied) {
-      return Center(child: Text(l.attachContactsPermission, textAlign: TextAlign.center, style: TextStyle(color: p.subtitle, fontSize: 16, height: 1.3, decoration: TextDecoration.none, fontWeight: FontWeight.w400)));
-    }
-    final q = _q.text.trim().toLowerCase();
-    final list = _all.where((c) => q.isEmpty || c.name.toLowerCase().contains(q) || c.phone.contains(q)).toList();
-    return Column(children: [
-      Container(
-        height: 40,
-        margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(color: p.gray, borderRadius: BorderRadius.circular(20)),
-        child: Row(children: [
-          TgIcon(Ic.search, color: p.hint, size: 20),
-          const SizedBox(width: 10),
-          Expanded(child: TgEdit(controller: _q, hint: l.attachSearchContacts, onChanged: (_) => setState(() {}), style: TextStyle(color: p.title, fontSize: 16, decoration: TextDecoration.none, fontWeight: FontWeight.w400), hintStyle: TextStyle(color: p.hint, fontSize: 16, decoration: TextDecoration.none, fontWeight: FontWeight.w400))),
-        ]),
-      ),
-      Expanded(
-        child: list.isEmpty
-            ? Center(child: Text(l.attachNoContacts, style: TextStyle(color: p.subtitle, fontSize: 15, decoration: TextDecoration.none, fontWeight: FontWeight.w400)))
-            : ListView.builder(
-                physics: const ClampingScrollPhysics(),
-                itemCount: list.length,
-                itemBuilder: (_, i) {
-                  final c = list[i];
-                  return Tap(
-                    highlight: true,
-                    onTap: () => widget.onSend([(kind: MsgKind.contact, data: {'name': c.name, 'phone': c.phone}, text: '')]),
-                    child: SizedBox(
-                      height: 56,
-                      child: Row(children: [
-                        const SizedBox(width: 14),
-                        Avatar(name: c.name, color: c.name.hashCode.abs(), size: 40),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.title, fontSize: 16, fontWeight: FontWeight.w500, decoration: TextDecoration.none)),
-                            Text(c.phone.isEmpty ? l.attachNoPhone : c.phone, style: TextStyle(color: p.subtitle, fontSize: 13, decoration: TextDecoration.none, fontWeight: FontWeight.w400)),
-                          ]),
-                        ),
-                      ]),
-                    ),
-                  );
-                },
-              ),
-      ),
-    ]);
-  }
-}
-
-// poll builder question options and the three switches like ChatAttachAlertPollLayout
-class _PollTab extends StatefulWidget {
-  const _PollTab({required this.onSend});
-  final void Function(List<_Item>) onSend;
-
-  @override
-  State<_PollTab> createState() => _PollTabState();
-}
-
-class _PollTabState extends State<_PollTab> {
-  final TextEditingController _q = TextEditingController();
-  final List<TextEditingController> _opts = [TextEditingController(), TextEditingController()];
-  bool _anon = true;
-  bool _multi = false;
-  bool _quiz = false;
-  int _correct = -1;
-
-  @override
-  void dispose() {
-    _q.dispose();
-    for (final o in _opts) {
-      o.dispose();
-    }
-    super.dispose();
-  }
-
-  List<String> get _texts => _opts.map((e) => e.text.trim()).where((e) => e.isNotEmpty).toList();
-
-  bool get _valid => _q.text.trim().isNotEmpty && _texts.length >= 2 && (!_quiz || (_correct >= 0 && _correct < _opts.length && _opts[_correct].text.trim().isNotEmpty));
-
-  void _create() {
-    final keep = <int>[for (var i = 0; i < _opts.length; i++) if (_opts[i].text.trim().isNotEmpty) i];
-    final texts = [for (final i in keep) _opts[i].text.trim()];
-    final correct = _quiz ? keep.indexOf(_correct) : null;
-    widget.onSend([
-      (
-        kind: MsgKind.poll,
-        data: {'q': _q.text.trim(), 'opts': texts, 'votes': List<int>.filled(texts.length, 0), 'mine': <int>[], 'multi': _multi && !_quiz, 'quiz': _quiz, 'anon': _anon, 'correct': correct},
-        text: '',
-      )
-    ]);
-  }
-
-  Widget _label(Pal p, String t) => Padding(padding: const EdgeInsets.fromLTRB(18, 14, 18, 6), child: Text(t, style: TextStyle(color: p.accent, fontSize: 14, fontWeight: FontWeight.w500, decoration: TextDecoration.none)));
-
-  Widget _switchRow(Pal p, String t, bool v, ValueChanged<bool> on) => Tap(highlight: true, onTap: () => on(!v), child: SizedBox(height: 50, child: Row(children: [const SizedBox(width: 18), Expanded(child: Text(t, style: TextStyle(color: p.title, fontSize: 16, decoration: TextDecoration.none, fontWeight: FontWeight.w400))), TgSwitch(value: v, onChanged: on), const SizedBox(width: 16)])));
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.p;
-    final l = context.l;
-    final style = TextStyle(color: p.title, fontSize: 16, decoration: TextDecoration.none, fontWeight: FontWeight.w400);
-    final hint = TextStyle(color: p.hint, fontSize: 16, decoration: TextDecoration.none, fontWeight: FontWeight.w400);
-    return ListView(physics: const ClampingScrollPhysics(), padding: const EdgeInsets.only(bottom: 12), children: [
-      _label(p, l.attachPollQuestionLabel),
-      Padding(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4), child: TgEdit(controller: _q, hint: l.attachPollQuestion, maxLines: 3, style: style, hintStyle: hint, onChanged: (_) => setState(() {}))),
-      _label(p, l.attachPollOptionsLabel),
-      for (var i = 0; i < _opts.length; i++)
-        Enter(
-          key: ObjectKey(_opts[i]),
-          child: SizedBox(
-            height: 46,
-            child: Row(children: [
-              const SizedBox(width: 10),
-              AnimatedSize(
-                duration: const Duration(milliseconds: 200),
-                child: _quiz
-                    ? Tap(
-                        scale: .85,
-                        onTap: () => setState(() => _correct = i),
-                        child: SizedBox(
-                          width: 34,
-                          height: 46,
-                          child: Center(
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 180),
-                              width: 22,
-                              height: 22,
-                              decoration: BoxDecoration(shape: BoxShape.circle, color: _correct == i ? const Color(0xFF46AA36) : const Color(0x00000000), border: Border.all(color: _correct == i ? const Color(0xFF46AA36) : p.hint, width: 1.6)),
-                              child: _correct == i ? Center(child: TgIcon(Ic.check, color: const Color(0xFFFFFFFF), size: 14, stroke: 2.2)) : null,
-                            ),
-                          ),
-                        ),
-                      )
-                    : const SizedBox(width: 8),
-              ),
-              Expanded(child: TgEdit(controller: _opts[i], hint: l.attachPollOption(i + 1), style: style, hintStyle: hint, onChanged: (_) => setState(() {}))),
-              if (_opts.length > 2)
-                Tap(
-                  scale: .85,
-                  onTap: () => setState(() {
-                    _opts.removeAt(i).dispose();
-                    if (_correct == i) _correct = -1;
-                    if (_correct > i) _correct--;
-                  }),
-                  child: SizedBox(width: 48, height: 46, child: Center(child: TgIcon(Ic.close, color: p.hint, size: 18))),
-                )
-              else
-                const SizedBox(width: 18),
-            ]),
-          ),
-        ),
-      if (_opts.length < 10)
-        Tap(
-          highlight: true,
-          onTap: () => setState(() => _opts.add(TextEditingController())),
-          child: SizedBox(height: 48, child: Row(children: [const SizedBox(width: 18), TgIcon(Ic.plus, color: p.accent, size: 22, stroke: 1.9), const SizedBox(width: 14), Text(l.attachPollAddOption, style: TextStyle(color: p.accent, fontSize: 16, decoration: TextDecoration.none, fontWeight: FontWeight.w400))])),
-        ),
-      _label(p, l.attachPollSettingsLabel),
-      _switchRow(p, l.attachPollAnonymous, _anon, (v) => setState(() => _anon = v)),
-      AnimatedSize(duration: const Duration(milliseconds: 220), curve: TgCurves.easeOutQuint, child: _quiz ? const SizedBox(width: double.infinity) : _switchRow(p, l.attachPollMultiple, _multi, (v) => setState(() => _multi = v))),
-      _switchRow(p, l.attachPollQuiz, _quiz, (v) => setState(() {
-            _quiz = v;
-            if (!v) _correct = -1;
-          })),
-      Padding(padding: const EdgeInsets.fromLTRB(18, 6, 18, 0), child: Text(_quiz ? l.attachPollQuizHint : l.attachPollFooter, style: TextStyle(color: p.subtitle, fontSize: 13, height: 1.3, decoration: TextDecoration.none, fontWeight: FontWeight.w400))),
-      Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 0), child: TgButton(label: l.attachPollCreate, enabled: _valid, onTap: _create)),
-    ]);
-  }
 }

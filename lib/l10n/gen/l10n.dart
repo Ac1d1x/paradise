@@ -309,12 +309,6 @@ abstract class AppLocalizations {
   /// **'Edit'**
   String get actionEdit;
 
-  /// Generic send button
-  ///
-  /// In en, this message translates to:
-  /// **'Send'**
-  String get actionSend;
-
   /// Menu entry that drops one row
   ///
   /// In en, this message translates to:
@@ -1431,6 +1425,12 @@ abstract class AppLocalizations {
   /// **'Zipping a workspace for export'**
   String get aboutDepArchive;
 
+  /// No description provided for @aboutDepAsync.
+  ///
+  /// In en, this message translates to:
+  /// **'Combining workspace event streams'**
+  String get aboutDepAsync;
+
   /// What this app uses characters for
   ///
   /// In en, this message translates to:
@@ -1448,12 +1448,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Picking documents and audio files'**
   String get aboutDepFilePicker;
-
-  /// What this app uses flutter_contacts for
-  ///
-  /// In en, this message translates to:
-  /// **'Sharing a contact card'**
-  String get aboutDepFlutterContacts;
 
   /// What this app uses flutter_highlight for
   ///
@@ -1478,12 +1472,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Provider logos and vector icons'**
   String get aboutDepFlutterSvg;
-
-  /// What this app uses geolocator for
-  ///
-  /// In en, this message translates to:
-  /// **'Location attachments'**
-  String get aboutDepGeolocator;
 
   /// What this app uses glob for
   ///
@@ -1731,12 +1719,6 @@ abstract class AppLocalizations {
   /// **'Pick a colour to recolour the accent and your own bubbles.'**
   String get wallpaperColorFooter;
 
-  /// Swatch that clears the extracted accent
-  ///
-  /// In en, this message translates to:
-  /// **'Default'**
-  String get wallpaperColorNone;
-
   /// Shown when extraction found nothing
   ///
   /// In en, this message translates to:
@@ -1772,12 +1754,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'How far your own bubbles fade from top to bottom.'**
   String get wallpaperBubbleGradSub;
-
-  /// Bulletin after clearing a wallpaper
-  ///
-  /// In en, this message translates to:
-  /// **'Wallpaper removed'**
-  String get wallpaperRemoved;
 
   /// Title of the per chat wallpaper sheet
   ///
@@ -1988,12 +1964,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Yesterday'**
   String get dayYesterday;
-
-  /// Empty search results in the emoji panel
-  ///
-  /// In en, this message translates to:
-  /// **'Type to search'**
-  String get emojiSearchHint;
 
   /// Empty search results in the emoji panel
   ///
@@ -2703,41 +2673,17 @@ abstract class AppLocalizations {
   /// **'Stopped early: {reason}'**
   String errorStoppedEarly(String reason);
 
-  /// Count of chats
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 chat} other{{count} chats}}'**
-  String pluralChats(int count);
-
   /// Count of votes on a poll, also covers zero
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =0{No votes yet} =1{1 vote} other{{count} votes}}'**
   String pluralVotes(int count);
 
-  /// Count of picked attachments
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, other{{count} selected}}'**
-  String pluralSelected(int count);
-
-  /// Count of models known to a provider
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 model} other{{count} models}}'**
-  String pluralModels(int count);
-
   /// Count of retries before the chain moves on
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 retry} other{{count} retries}}'**
   String pluralRetries(int count);
-
-  /// Count of poll options
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, other{{count} options}}'**
-  String pluralOptions(int count);
 
   /// Count of characters for the summary length
   ///
@@ -3002,12 +2948,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Thought for {seconds}'**
   String traceThoughtFor(String seconds);
-
-  /// Tag over a tool call that is still running
-  ///
-  /// In en, this message translates to:
-  /// **'Running'**
-  String get traceRunning;
 
   /// State of a tool call that failed
   ///
@@ -3374,12 +3314,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'My stickers'**
   String get stickerMyStickers;
-
-  /// Section header of the sticker tab in the panel
-  ///
-  /// In en, this message translates to:
-  /// **'Stickers'**
-  String get stickerTabAll;
 
   /// Chip that filters to the favourite stickers
   ///
@@ -4767,162 +4701,6 @@ abstract class AppLocalizations {
   /// **'Open Settings'**
   String get attachOpenSettings;
 
-  /// Row title of the music picker
-  ///
-  /// In en, this message translates to:
-  /// **'Browse audio'**
-  String get attachBrowseAudio;
-
-  /// Row title of the file picker
-  ///
-  /// In en, this message translates to:
-  /// **'Browse files'**
-  String get attachBrowseFiles;
-
-  /// Row subtitle of the music picker
-  ///
-  /// In en, this message translates to:
-  /// **'Pick songs and voice recordings'**
-  String get attachPickSongs;
-
-  /// Row subtitle of the file picker
-  ///
-  /// In en, this message translates to:
-  /// **'Pick documents from your device'**
-  String get attachPickDocs;
-
-  /// Row label while the GPS fix is being taken
-  ///
-  /// In en, this message translates to:
-  /// **'Locating...'**
-  String get attachLocating;
-
-  /// Bulletin when location services are off
-  ///
-  /// In en, this message translates to:
-  /// **'Location services are turned off'**
-  String get attachLocationOff;
-
-  /// Bulletin when the permission was refused
-  ///
-  /// In en, this message translates to:
-  /// **'Location permission was denied'**
-  String get attachLocationDenied;
-
-  /// Sheet title of the location attachment
-  ///
-  /// In en, this message translates to:
-  /// **'Send My Current Location'**
-  String get attachSendLocation;
-
-  /// Shown when no fix could be read
-  ///
-  /// In en, this message translates to:
-  /// **'Location unavailable'**
-  String get attachLocationUnavailable;
-
-  /// Subtitle of the location sheet, with the accuracy
-  ///
-  /// In en, this message translates to:
-  /// **'Accurate to {meters} meters'**
-  String attachLocationAccuracy(int meters);
-
-  /// Subtitle while the fix is still coming
-  ///
-  /// In en, this message translates to:
-  /// **'Waiting for GPS'**
-  String get attachLocationWaiting;
-
-  /// Title of the contacts permission sheet
-  ///
-  /// In en, this message translates to:
-  /// **'Allow access to your contacts\nin system settings'**
-  String get attachContactsPermission;
-
-  /// Placeholder of the contact search
-  ///
-  /// In en, this message translates to:
-  /// **'Search contacts'**
-  String get attachSearchContacts;
-
-  /// Empty state of the contact list
-  ///
-  /// In en, this message translates to:
-  /// **'No contacts'**
-  String get attachNoContacts;
-
-  /// Section label above the poll question field
-  ///
-  /// In en, this message translates to:
-  /// **'Question'**
-  String get attachPollQuestionLabel;
-
-  /// Section label above the poll option fields
-  ///
-  /// In en, this message translates to:
-  /// **'Options'**
-  String get attachPollOptionsLabel;
-
-  /// Section label above the poll option switches
-  ///
-  /// In en, this message translates to:
-  /// **'Settings'**
-  String get attachPollSettingsLabel;
-
-  /// Placeholder of the poll question
-  ///
-  /// In en, this message translates to:
-  /// **'Ask a question'**
-  String get attachPollQuestion;
-
-  /// Placeholder of a poll option
-  ///
-  /// In en, this message translates to:
-  /// **'Option {index}'**
-  String attachPollOption(int index);
-
-  /// Row that appends a poll option
-  ///
-  /// In en, this message translates to:
-  /// **'Add an option'**
-  String get attachPollAddOption;
-
-  /// Poll option toggle
-  ///
-  /// In en, this message translates to:
-  /// **'Anonymous Voting'**
-  String get attachPollAnonymous;
-
-  /// Poll option toggle
-  ///
-  /// In en, this message translates to:
-  /// **'Multiple Answers'**
-  String get attachPollMultiple;
-
-  /// Poll option toggle
-  ///
-  /// In en, this message translates to:
-  /// **'Quiz Mode'**
-  String get attachPollQuiz;
-
-  /// Note under the quiz toggle
-  ///
-  /// In en, this message translates to:
-  /// **'Tap the circle next to the correct answer.'**
-  String get attachPollQuizHint;
-
-  /// Note at the bottom of the poll sheet
-  ///
-  /// In en, this message translates to:
-  /// **'Polls are shown in the chat and sent to the assistant as text.'**
-  String get attachPollFooter;
-
-  /// Button that sends the poll
-  ///
-  /// In en, this message translates to:
-  /// **'Create Poll'**
-  String get attachPollCreate;
-
   /// Title of the attachment sheet tab
   ///
   /// In en, this message translates to:
@@ -5403,12 +5181,6 @@ abstract class AppLocalizations {
   /// **'Confirm every write'**
   String get wsConfirmWrites;
 
-  /// Footer under the confirm writes switch
-  ///
-  /// In en, this message translates to:
-  /// **'Off means the assistant writes without stopping to ask. The change is still shown on the step row afterwards.'**
-  String get wsConfirmWritesFooter;
-
   /// Button that creates a workspace
   ///
   /// In en, this message translates to:
@@ -5420,12 +5192,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Name'**
   String get wsNewTitle;
-
-  /// Confirms creating a workspace
-  ///
-  /// In en, this message translates to:
-  /// **'Create'**
-  String get wsCreate;
 
   /// Item in the workspace row menu
   ///
@@ -5445,23 +5211,11 @@ abstract class AppLocalizations {
   /// **'Delete \"{name}\"?'**
   String wsDeleteConfirm(String name);
 
-  /// Checkbox in the delete confirmation, managed workspaces only
-  ///
-  /// In en, this message translates to:
-  /// **'Also delete its files'**
-  String get wsDeleteFiles;
-
   /// Footer under the delete files checkbox
   ///
   /// In en, this message translates to:
   /// **'Off leaves the files on this device. A folder you picked yourself is never deleted either way.'**
   String get wsDeleteFilesFooter;
-
-  /// How many chats point at this workspace
-  ///
-  /// In en, this message translates to:
-  /// **'Bound to {count} chat(s)'**
-  String wsBoundTo(int count);
 
   /// A workspace that has never been bound to a chat
   ///
@@ -5499,23 +5253,11 @@ abstract class AppLocalizations {
   /// **'A tool switched off here is not offered to the assistant at all. Switching one on does not override the permission you set on the tools page.'**
   String get wsToolsTabFooter;
 
-  /// Row in the chat menu that opens the workspace picker
-  ///
-  /// In en, this message translates to:
-  /// **'Bind a workspace'**
-  String get wsBind;
-
   /// Title of the workspace picker sheet
   ///
   /// In en, this message translates to:
   /// **'Choose a workspace'**
   String get wsBindTitle;
-
-  /// Picker entry that unbinds the chat
-  ///
-  /// In en, this message translates to:
-  /// **'No workspace'**
-  String get wsBindNone;
 
   /// Removes the chat's workspace
   ///
@@ -5528,36 +5270,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The assistant has already used this workspace in this chat. Unbind anyway?'**
   String get wsUnbindConfirm;
-
-  /// Picker entry that swaps the bound workspace
-  ///
-  /// In en, this message translates to:
-  /// **'Change'**
-  String get wsChange;
-
-  /// Row showing the directory the tools start in
-  ///
-  /// In en, this message translates to:
-  /// **'Working directory'**
-  String get wsCwd;
-
-  /// Value of the working directory row when it is the root
-  ///
-  /// In en, this message translates to:
-  /// **'Workspace root'**
-  String get wsCwdEmpty;
-
-  /// Rejected when a typed working directory escapes the root
-  ///
-  /// In en, this message translates to:
-  /// **'That path is not inside the workspace'**
-  String get wsCwdInvalid;
-
-  /// Opens the file browser at the workspace root
-  ///
-  /// In en, this message translates to:
-  /// **'Show files'**
-  String get wsReveal;
 
   /// Empty state of an empty workspace
   ///
@@ -5625,29 +5337,11 @@ abstract class AppLocalizations {
   /// **'Import'**
   String get wsImport;
 
-  /// Saves the selection out of the app
-  ///
-  /// In en, this message translates to:
-  /// **'Export'**
-  String get wsExport;
-
   /// Zips the folder and offers to share it
   ///
   /// In en, this message translates to:
   /// **'Export as zip'**
   String get wsExportZip;
-
-  /// Item in the file row menu
-  ///
-  /// In en, this message translates to:
-  /// **'Move'**
-  String get wsMove;
-
-  /// Picker row that confirms a move
-  ///
-  /// In en, this message translates to:
-  /// **'Move here'**
-  String get wsMoveHere;
 
   /// Item in the file row menu
   ///
@@ -5661,12 +5355,6 @@ abstract class AppLocalizations {
   /// **'Path copied'**
   String get wsCopiedPath;
 
-  /// Hands the file to another app
-  ///
-  /// In en, this message translates to:
-  /// **'Open with'**
-  String get wsOpenWith;
-
   /// Opens the system share sheet
   ///
   /// In en, this message translates to:
@@ -5678,12 +5366,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This folder is empty'**
   String get wsEmptyDir;
-
-  /// Note under a capped file listing
-  ///
-  /// In en, this message translates to:
-  /// **'List cut short at {count} entries'**
-  String wsTruncated(int count);
 
   /// Item in the file row menu
   ///
@@ -5709,12 +5391,6 @@ abstract class AppLocalizations {
   /// **'This file is not text'**
   String get wsPreviewBinary;
 
-  /// Shown for a zero byte file
-  ///
-  /// In en, this message translates to:
-  /// **'Empty file'**
-  String get wsPreviewEmpty;
-
   /// Toggle in the code preview header
   ///
   /// In en, this message translates to:
@@ -5732,18 +5408,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Smaller text'**
   String get wsZoomOut;
-
-  /// Preview tab that shows the formatted file
-  ///
-  /// In en, this message translates to:
-  /// **'Rendered'**
-  String get wsRendered;
-
-  /// Preview tab that shows the raw text
-  ///
-  /// In en, this message translates to:
-  /// **'Source'**
-  String get wsSource;
 
   /// Title of the write confirmation sheet
   ///
@@ -5799,18 +5463,6 @@ abstract class AppLocalizations {
   /// **'Refuse'**
   String get wsWriteRefuse;
 
-  /// Toast after refusing a write
-  ///
-  /// In en, this message translates to:
-  /// **'You refused the change'**
-  String get wsWriteRefused;
-
-  /// Shown on a row whose write had nobody to confirm it
-  ///
-  /// In en, this message translates to:
-  /// **'This ran without asking'**
-  String get wsWriteNoUi;
-
   /// Trace row title
   ///
   /// In en, this message translates to:
@@ -5846,36 +5498,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Search'**
   String get wsToolGrep;
-
-  /// Trace row status when the write was not allowed
-  ///
-  /// In en, this message translates to:
-  /// **'Refused'**
-  String get wsToolDenied;
-
-  /// Line count on a read trace row
-  ///
-  /// In en, this message translates to:
-  /// **'{count} lines'**
-  String wsLines(int count);
-
-  /// Result count on a list, glob or grep trace row
-  ///
-  /// In en, this message translates to:
-  /// **'{count} files'**
-  String wsFilesCount(int count);
-
-  /// Size on a write trace row
-  ///
-  /// In en, this message translates to:
-  /// **'{size}'**
-  String wsBytesCount(String size);
-
-  /// Opens the preview for a file on a trace row
-  ///
-  /// In en, this message translates to:
-  /// **'Open'**
-  String get wsOpenFile;
 
   /// Rejection message in the file name dialog
   ///
@@ -6138,7 +5760,7 @@ abstract class AppLocalizations {
   /// Tool row subtitle on the tools page
   ///
   /// In en, this message translates to:
-  /// **'Let the assistant look at an image file'**
+  /// **'Open a workspace image in the app'**
   String get wsToolDescViewImage;
 
   /// Terminal workspace UI
@@ -6210,24 +5832,6 @@ abstract class AppLocalizations {
   /// Terminal workspace UI
   ///
   /// In en, this message translates to:
-  /// **'That shell has closed'**
-  String get termSessionDead;
-
-  /// Terminal workspace UI
-  ///
-  /// In en, this message translates to:
-  /// **'That link cannot be opened from here'**
-  String get termLinkUnsupported;
-
-  /// Terminal workspace UI
-  ///
-  /// In en, this message translates to:
-  /// **'Type a command below. Long press a tab to rename it.'**
-  String get termHint;
-
-  /// Terminal workspace UI
-  ///
-  /// In en, this message translates to:
   /// **'Environment'**
   String get termSettings;
 
@@ -6236,24 +5840,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Install a Linux environment to use the terminal'**
   String get termInstallEnvironment;
-
-  /// Terminal workspace UI
-  ///
-  /// In en, this message translates to:
-  /// **'Shell path'**
-  String get termShellPath;
-
-  /// Terminal workspace UI
-  ///
-  /// In en, this message translates to:
-  /// **'PRoot options'**
-  String get termProotArgs;
-
-  /// Terminal UI
-  ///
-  /// In en, this message translates to:
-  /// **'Paste'**
-  String get actionPaste;
 
   /// Terminal UI
   ///
@@ -6627,23 +6213,11 @@ abstract class AppLocalizations {
   /// **'Next'**
   String get onboardNext;
 
-  /// Onboarding previous step button
-  ///
-  /// In en, this message translates to:
-  /// **'Back'**
-  String get onboardBack;
-
   /// Onboarding final button, enters the app
   ///
   /// In en, this message translates to:
   /// **'Start'**
   String get onboardStart;
-
-  /// Splash screen tagline
-  ///
-  /// In en, this message translates to:
-  /// **'Loading the other shore'**
-  String get onboardSplashTagline;
 
   /// Brand step title
   ///
@@ -6656,18 +6230,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A Telegram-style immersive AI chat app.'**
   String get onboardBrandTagline;
-
-  /// Brand step body
-  ///
-  /// In en, this message translates to:
-  /// **'Local first. Bring your own key. Give every assistant a workspace, a memory and a temper of its own.'**
-  String get onboardBrandBody;
-
-  /// Brand step license line
-  ///
-  /// In en, this message translates to:
-  /// **'Licensed AGPL v3. © 殘月'**
-  String get onboardBrandLicense;
 
   /// Permissions step title
   ///
@@ -6722,12 +6284,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sending pictures and saving stickers.'**
   String get onboardPermPhotosWhy;
-
-  /// Privacy step title
-  ///
-  /// In en, this message translates to:
-  /// **'Privacy'**
-  String get onboardPrivacyTitle;
 
   /// Privacy step intro
   ///
@@ -6951,12 +6507,6 @@ abstract class AppLocalizations {
   /// **'Immersive replies'**
   String get onboardHumanEnabled;
 
-  /// Humanize preset section header
-  ///
-  /// In en, this message translates to:
-  /// **'Temper'**
-  String get onboardHumanPresetHeader;
-
   /// No description provided for @onboardHumanPresetClingy.
   ///
   /// In en, this message translates to:
@@ -7016,30 +6566,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The default feel'**
   String get onboardHumanPresetBalancedSub;
-
-  /// Balanced preset subtitle when settings changed
-  ///
-  /// In en, this message translates to:
-  /// **'The defaults, in case you tuned them before'**
-  String get onboardHumanPresetBalancedSub2;
-
-  /// Humanize fine-tune section header
-  ///
-  /// In en, this message translates to:
-  /// **'Details'**
-  String get onboardHumanStickerHeader;
-
-  /// Typo switch row
-  ///
-  /// In en, this message translates to:
-  /// **'Typos and recalls'**
-  String get onboardHumanTypo;
-
-  /// Proactive switch row
-  ///
-  /// In en, this message translates to:
-  /// **'Messages first'**
-  String get onboardHumanProactive;
 
   /// Self persona step title
   ///
@@ -7106,12 +6632,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pick who is waiting for you on the other shore. Tap to add, tap again to remove. Everything is editable later.'**
   String get onboardPersonaBody;
-
-  /// Persona step create button
-  ///
-  /// In en, this message translates to:
-  /// **'Create {n} chats'**
-  String onboardPersonaCreate(int n);
 
   /// Boyfriend template persona name
   ///
@@ -7734,7 +7254,7 @@ abstract class AppLocalizations {
   /// No description provided for @autoBackupPickMessage.
   ///
   /// In en, this message translates to:
-  /// **'A backup was found in Download/Paradise, but a fresh install cannot read it directly — Android protects files left by the old install. Tap below and pick paradise_autobackup.json to restore everything.'**
+  /// **'A backup was found in Download/Paradise, but a fresh install cannot read it directly — Android protects files left by the old install. Tap below and pick paradise_autobackup.zip to restore everything.'**
   String get autoBackupPickMessage;
 
   /// No description provided for @autoBackupPickAction.
@@ -7869,12 +7389,6 @@ abstract class AppLocalizations {
   /// **'Voice id'**
   String get voiceImageVoice;
 
-  /// Row subtitle for the voice id override
-  ///
-  /// In en, this message translates to:
-  /// **'Empty uses the global default'**
-  String get voiceImageVoiceSub;
-
   /// Row title of the automatic read aloud switch
   ///
   /// In en, this message translates to:
@@ -7922,42 +7436,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Image size'**
   String get aiSettingsImageSize;
-
-  /// Row title of the default speech engine
-  ///
-  /// In en, this message translates to:
-  /// **'Speech engine'**
-  String get aiSettingsTtsEngine;
-
-  /// Row title of the default speech provider
-  ///
-  /// In en, this message translates to:
-  /// **'Speech endpoint'**
-  String get aiSettingsTtsProvider;
-
-  /// Row title of the default speech model
-  ///
-  /// In en, this message translates to:
-  /// **'Speech model'**
-  String get aiSettingsTtsModel;
-
-  /// Row title of the default voice
-  ///
-  /// In en, this message translates to:
-  /// **'Default voice'**
-  String get aiSettingsTtsVoice;
-
-  /// Row title of the default speech speed
-  ///
-  /// In en, this message translates to:
-  /// **'Speed'**
-  String get aiSettingsTtsSpeed;
-
-  /// Row subtitle of the default speech speed
-  ///
-  /// In en, this message translates to:
-  /// **'Playback rate for synthesized speech, 1.00x is the endpoint default'**
-  String get aiSettingsTtsSpeedSub;
 
   /// Menu action that clears a choice
   ///
@@ -9092,96 +8570,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enable this book'**
   String get worldBookEnabled;
-
-  /// Field of the character card
-  ///
-  /// In en, this message translates to:
-  /// **'Speaking style'**
-  String get humanChatSpeechStyle;
-
-  /// Field of the character card
-  ///
-  /// In en, this message translates to:
-  /// **'Catchphrases'**
-  String get humanChatCatchphrases;
-
-  /// Prompt title for the catchphrase list
-  ///
-  /// In en, this message translates to:
-  /// **'Catchphrases (comma separated)'**
-  String get humanChatCatchphrasesHint;
-
-  /// Field of the character card
-  ///
-  /// In en, this message translates to:
-  /// **'Values'**
-  String get humanChatValues;
-
-  /// Field of the character card
-  ///
-  /// In en, this message translates to:
-  /// **'Taboos'**
-  String get humanChatTaboos;
-
-  /// Field of the character card
-  ///
-  /// In en, this message translates to:
-  /// **'Address: stranger'**
-  String get humanChatAddressStranger;
-
-  /// Field of the character card
-  ///
-  /// In en, this message translates to:
-  /// **'Address: acquaintance'**
-  String get humanChatAddressAcquaintance;
-
-  /// Field of the character card
-  ///
-  /// In en, this message translates to:
-  /// **'Address: close'**
-  String get humanChatAddressClose;
-
-  /// Row that copies the card as json
-  ///
-  /// In en, this message translates to:
-  /// **'Export card (chara_card_v2)'**
-  String get humanChatExportCard;
-
-  /// Bulletin after copying the card
-  ///
-  /// In en, this message translates to:
-  /// **'Card copied to the clipboard'**
-  String get humanChatCardCopied;
-
-  /// Row that imports the card from the clipboard
-  ///
-  /// In en, this message translates to:
-  /// **'Import card from clipboard'**
-  String get humanChatImportCard;
-
-  /// Dialog title of the card import
-  ///
-  /// In en, this message translates to:
-  /// **'Import card'**
-  String get humanChatImportCardTitle;
-
-  /// Body of the card import mode picker
-  ///
-  /// In en, this message translates to:
-  /// **'Overwrite replaces the card, merge only fills empty fields.'**
-  String get humanChatImportCardFooter;
-
-  /// Bulletin when the card payload is broken
-  ///
-  /// In en, this message translates to:
-  /// **'Not a valid card'**
-  String get humanChatInvalidCard;
-
-  /// No description provided for @toolDescCharacterCard.
-  ///
-  /// In en, this message translates to:
-  /// **'Let it tune its own character sheet slowly'**
-  String get toolDescCharacterCard;
 }
 
 class _AppLocalizationsDelegate

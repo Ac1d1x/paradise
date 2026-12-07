@@ -163,8 +163,6 @@ class McpHub {
     }
   }
 
-  McpTool? byKey(String key) => tools.where((t) => t.key == key).firstOrNull;
-
   Future<String> call(McpTool t, Map<String, dynamic> args) {
     final c = _clients[t.serverId];
     if (c == null) throw McpException('server ${t.serverName} is not connected');

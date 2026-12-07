@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_dirs.dart';
@@ -135,6 +136,20 @@ class WorkspaceStore extends ChangeNotifier {
       return p;
     }
     return (await AppDirs.workspace(w.id)).path;
+  }
+
+  /// The assistant's writable PRoot bind must be the app-managed files directory.
+  Future<String> shellHostRootFor(Workspace workspace, WorkspacePaths paths) async {
+    if (workspace.kind != WorkspaceKind.managed || !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(workspace.id)) {
+      throw PathResolutionException('shell requires a managed workspace');
+    }
+    final docs = await (await AppDirs.root()).resolveSymbolicLinks();
+    final expected = p.join(docs, 'workspaces', workspace.id, 'files');
+    final directory = Directory(paths.workspaceHostRoot);
+    if (!await directory.exists() || !p.equals(await directory.resolveSymbolicLinks(), expected)) {
+      throw PathResolutionException('the shell workspace directory is missing or was redirected');
+    }
+    return expected;
   }
 
   /// The four roots the path layer needs, plus the cwd this chat asked for.

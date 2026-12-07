@@ -135,7 +135,7 @@ class WorkspaceTools {
     b.writeln('Cite a file you produced as [name](paradise://workspace/relative/path), one segment percent encoded at a time.');
     b.writeln('Default working directory: ${paths.cwd}');
     b.writeln('Enabled tools: ${enabled.join(", ")}.');
-    if (enabled.any((t) => needsEnvironment(t))) {
+    if (enabled.contains('shell')) {
       b.writeln('A Linux environment is installed, so shell works. Network is available from it.');
     }
     b.writeln('</workspace>');
@@ -202,6 +202,34 @@ class WorkspaceTools {
       return _err(ctx, tool, 'read_failed', e.message, path: path);
     } on PathResolutionException catch (e) {
       return _err(ctx, tool, 'path_error', e.message, path: path);
+    }
+  }
+
+  static Future<WsResult> _viewImage(WsContext ctx, Map<String, dynamic> args) async {
+    const tool = 'view_image';
+    final path = _str(args, 'path');
+    if (path.isEmpty) return _err(ctx, tool, 'missing_path', 'path is required');
+    try {
+      final resolved = await ctx.paths.resolveReal(path);
+      final type = await FileSystemEntity.type(resolved.hostPath);
+      if (type == FileSystemEntityType.notFound) {
+        return _err(ctx, tool, 'no_such_file', 'no such file: ${resolved.modelPath}', path: path);
+      }
+      if (type != FileSystemEntityType.file || !HostFileTools.looksLikeImage(resolved.hostPath)) {
+        return _err(ctx, tool, 'not_an_image', '${resolved.modelPath} is not a supported image file', path: path);
+      }
+      final link = FileLink.forPath(resolved.modelPath, ctx.paths);
+      if (link == null || FileLink.tryParse(link)?.modelPath != resolved.modelPath) {
+        return _err(ctx, tool, 'no_preview_link', 'the image has no in-app preview link', path: path);
+      }
+      return WsResult(
+        toolResultText({'ok': true, 'path': resolved.modelPath, 'link': link}),
+        WorkspaceToolMeta(tool: tool, path: resolved.modelPath, files: [WorkspaceToolFile(modelPath: resolved.modelPath)]),
+      );
+    } on PathResolutionException catch (error) {
+      return _err(ctx, tool, 'path_error', error.message, path: path);
+    } on FileSystemException {
+      return _err(ctx, tool, 'image_unavailable', 'the image could not be opened for preview', path: path);
     }
   }
 
@@ -490,9 +518,7 @@ class WorkspaceTools {
     return '... ${text.length - max} characters earlier\n${text.substring(text.length - max)}';
   }
 
-  /// Dispatches by name. [enabled] is the workspace's own per tool switch, which
-  /// is separate from the tool permission the user set on the tool page: this one
-  /// says the tool is not offered at all.
+  /// Dispatches by name, respecting the workspace's own tool switches.
   static Future<WsResult> call(WsContext ctx, String tool, Map<String, dynamic> a) async {
     if (!toolNames.contains(tool)) return ctx.denied(tool, 'unknown_tool', 'no such tool $tool');
     if (!ctx.allows(tool)) return ctx.denied(tool, 'tool_disabled', '$tool is switched off for this workspace');
@@ -503,6 +529,8 @@ class WorkspaceTools {
       'list_dir' => listDir(ctx, a),
       'glob' => glob(ctx, a),
       'grep' => grep(ctx, a),
+      'shell' => ctx.denied(tool, 'tool_unavailable', 'shell needs a workspace runtime'),
+      'view_image' => _viewImage(ctx, a),
       _ => ctx.denied(tool, 'unknown_tool', 'no such tool $tool'),
     };
   }
@@ -514,7 +542,6 @@ class WorkspaceTools {
   /// tested without a device.
   static Future<WsResult> callWithShell(WsContext ctx, String tool, Map<String, dynamic> a, Future<ShellOutcome> Function(ShellRequest) runner) async {
     if (tool != 'shell') return call(ctx, tool, a);
-    if (!toolNames.contains(tool)) return ctx.denied(tool, 'unknown_tool', 'no such tool $tool');
     if (!ctx.allows(tool)) return ctx.denied(tool, 'tool_disabled', '$tool is switched off for this workspace');
     return shell(ctx, a, runner);
   }
@@ -528,14 +555,14 @@ class WorkspaceTools {
             'timeout_seconds': _p('integer', 'Timeout in seconds, default 900, range 1 to 3600. Use a longer one for package installs and builds.'),
           },
         'view_image' => {
-            'path': _p('string', 'Path of an image file on disk, in model vocabulary.'),
+            'path': _p('string', 'Workspace image path to link to for in-app preview.'),
           },
         _ => const {},
       };
 
   static String summaryForEnv(String tool) => switch (tool) {
         'shell' => 'Run a shell command',
-        'view_image' => 'Look at an image file',
+        'view_image' => 'Return a preview link for an image file',
         _ => '',
       };
 

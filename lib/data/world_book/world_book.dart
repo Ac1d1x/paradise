@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 // The world book: named books of lore entries, bound per persona, injected
 // into the request only when their keywords fire.
 //
@@ -171,9 +169,6 @@ class WorldEntry {
 
   bool get hasKeys => keys.any((k) => k.trim().isNotEmpty);
 
-  /// Nothing can ever fire this entry, whatever its keys say.
-  bool get isDormant => !enabled || (!constant && !hasKeys);
-
   /// Rough size used against the injector budget.
   int get budgetCost => content.length + comment.length + 8;
 
@@ -274,8 +269,6 @@ class WorldBook {
 
   int createdAt;
   int updatedAt;
-
-  int get liveEntries => entries.where((e) => e.enabled).length;
 
   bool get isEmpty => entries.isEmpty;
 
@@ -438,9 +431,3 @@ String worldBlock(List<WorldHit> hits) {
   }
   return out.join('\n\n');
 }
-
-/// Character-sized budget estimate: roughly four characters per token, the
-/// usual english rule of thumb, rounded up on purpose. A budget is a guard
-/// against a runaway world, not a metering device, so one shared number is
-/// enough and a tokenizer call per request would be waste.
-int worldBudget(int tokens) => math.max(256, tokens * 4);

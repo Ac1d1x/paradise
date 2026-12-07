@@ -98,8 +98,6 @@ class ThinkSplitter {
   bool _thinking = false;
   String _hold = '';
 
-  bool get inThinking => _thinking;
-
   ({String reasoning, String text}) push(String delta) {
     var buffer = _hold + delta;
     _hold = '';

@@ -55,15 +55,11 @@ jobs:
 
       - run: flutter pub get
 
-      # packages/oii_bridge ships a native code asset built by a cargo hook.
-      # The runner image carries rustup but only the host target, and both
-      # release builds below produce all three Android ABIs, so the hook would
-      # fail on the first missing target. These are the exact triples
-      # hook/build.dart asks cargo for.
-      - name: Install the Rust Android targets
+      - name: Prepare Rust for legacy tags
         run: |
-          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
-          rustup target list --installed
+          if grep -q '^  oii_bridge:' pubspec.yaml; then
+            rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+          fi
 
       - name: Cache Gradle
         uses: actions/cache@v4

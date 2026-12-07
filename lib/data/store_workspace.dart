@@ -31,10 +31,11 @@ extension StoreWorkspace on Store {
   Future<WsContext?> wsContext(Chat c, {Workspace? w}) async {
     final ws = w ?? wsFor(c);
     if (!workspace.toolsEnabled || ws == null) return null;
+    final binding = c.ws;
     final ctx = WsContext(
-      paths: await workspace.pathsFor(ws, c.id, cwd: c.ws.cwd),
-      binding: c.ws,
-      disabledTools: ws.disabledTools,
+      paths: await workspace.pathsFor(ws, c.id, cwd: binding.cwd),
+      binding: binding,
+      disabledTools: _wsDisabledTools(ws),
       confirmWrite: workspace.confirmWrites ? (w) => _wsConfirm(c, w) : null,
     );
     // a cancel that lands mid write should stop the write, not the next tool
@@ -44,6 +45,9 @@ extension StoreWorkspace on Store {
     };
     return ctx;
   }
+
+  Set<String> _wsDisabledTools(Workspace ws) =>
+      ws.kind == WorkspaceKind.managed ? ws.disabledTools : {...ws.disabledTools, 'shell'};
 
   /// Local tools the workspace contributes. Empty when it contributes none, so
   /// the caller appends unconditionally.
@@ -79,9 +83,18 @@ extension StoreWorkspace on Store {
   /// and the byte counts go into the row, are persisted with the chat, and are
   /// never read back into a prompt.
   Future<String> _wsRun(Chat c, _Run? run, WsContext ctx, String name, Map<String, dynamic> a) async {
-    WsResult? out;
+    final ws = wsFor(c);
+    if (ws == null || !workspace.toolsEnabled || !identical(ctx.binding, c.ws)) {
+      return toolError('workspace_unavailable', 'the workspace binding is no longer active');
+    }
+    if (_wsDisabledTools(ws).contains(name)) {
+      return toolError('tool_disabled', '$name is switched off or unavailable for this workspace');
+    }
+    if (!wsAvailable(name)) return toolError('tool_unavailable', '$name is not available on this device');
+
+    WsResult out;
     try {
-      out = name == 'shell' ? await WorkspaceTools.shell(ctx, a, (r) => _runShell(ctx, r)) : await WorkspaceTools.call(ctx, name, a);
+      out = await WorkspaceTools.callWithShell(ctx, name, a, (request) => _runShell(ws, ctx, request));
     } catch (e) {
       out = WsResult('Error: $e', WorkspaceToolMeta(tool: name, status: 'error', code: 'exception'));
     }
@@ -95,7 +108,7 @@ extension StoreWorkspace on Store {
   /// The output is capped and spilled to a file past the cap, because a build
   /// that prints ten thousand lines would otherwise land in the transcript and
   /// blow the context on its own.
-  Future<ShellOutcome> _runShell(WsContext ctx, ShellRequest request) async {
+  Future<ShellOutcome> _runShell(Workspace ws, WsContext ctx, ShellRequest request) async {
     final stack = workspaceStack;
     final runtime = stack?.runtime();
     if (runtime == null) throw HostFileException('no workspace runtime is registered');
@@ -104,6 +117,13 @@ extension StoreWorkspace on Store {
     // resolves the guest path and refuses one that escapes, so a shell command
     // cannot be aimed at a directory the file tools would not open
     final cwd = ctx.paths.resolve(request.cwd).modelPath;
+    final workspaceHost = await workspace.shellHostRootFor(ws, ctx.paths);
+    if (cwd == ctx.paths.modelRoot || p.posix.isWithin(ctx.paths.modelRoot, cwd)) {
+      final resolved = await ctx.paths.resolveReal(cwd);
+      if (!p.equals(resolved.hostPath, workspaceHost) && !p.isWithin(workspaceHost, resolved.hostPath)) {
+        throw HostFileException('the working directory must stay inside the workspace');
+      }
+    }
 
     final id = 'ws-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
     final stream = runtime.execStream(
@@ -115,7 +135,7 @@ extension StoreWorkspace on Store {
         cwd: cwd,
         timeout: request.timeout,
         env: WorkspaceTools.guestEnv,
-        mounts: runtime.zoneMounts(),
+        mounts: runtime.zoneMounts(workspaceHost: workspaceHost),
       ),
     );
 
@@ -161,10 +181,8 @@ extension StoreWorkspace on Store {
   /// the model can read_file it and the user can open it.
   Future<String?> _spill(WsContext ctx, String id, String text) async {
     if (text.length <= _shellOutputCap) return null;
-    final file = File(p.join(ctx.paths.chatHostRoot, 'outputs', '$id.txt'));
-    await file.parent.create(recursive: true);
-    await file.writeAsString(text);
-    return ctx.paths.toModelPath(file.path);
+    final file = await ctx.files.writeFile('/chat/outputs/$id.txt', text);
+    return file.modelPath;
   }
 
   /// Merges [meta] into the row this run is writing into. Writing through
@@ -227,6 +245,8 @@ extension StoreWorkspace on Store {
         'list_dir' => 'List a directory in the workspace. Directories end with /, files show their size.',
         'glob' => 'Find files by name pattern, for example **/*.dart. Matches paths relative to the search directory.',
         'grep' => 'Search file contents with a regex across the workspace. An invalid regex is searched for literally.',
+        'shell' => 'Run a non-interactive command in the installed Linux environment with the managed workspace mounted at /workspace.',
+        'view_image' => 'Return an in-app preview link for a workspace image. This tool does not send the image contents to the assistant.',
         _ => '',
       };
 
@@ -237,6 +257,8 @@ extension StoreWorkspace on Store {
         'list_dir' => const [],
         'glob' => const ['pattern'],
         'grep' => const ['pattern'],
+        'shell' => const ['command'],
+        'view_image' => const ['path'],
         _ => const [],
       };
 
@@ -247,6 +269,7 @@ extension StoreWorkspace on Store {
   int wsLocalToolCount(Chat c) {
     final w = wsFor(c);
     if (w == null || !workspace.toolsEnabled) return 0;
-    return WorkspaceTools.toolNames.where((t) => !w.disabledTools.contains(t) && wsAvailable(t)).length;
+    final disabled = _wsDisabledTools(w);
+    return WorkspaceTools.toolNames.where((t) => !disabled.contains(t) && wsAvailable(t)).length;
   }
 }

@@ -159,37 +159,26 @@ class HostFileTools {
     }
 
     try {
-      var at = 0;
+      var previousWasCr = false;
       await for (final chunk in f.openRead()) {
-        for (var i = 0; i < chunk.length; i++) {
-          final b = chunk[i];
-          if (b == 10) {
-            // the LF of a CRLF, the line already ended on the CR
-            if (at == 0 || chunk[i - 1] != 13) {
-              final stop = flush();
-              if (stop != null) return stop;
-            }
+        for (final byte in chunk) {
+          if (byte == 10 && previousWasCr) {
+            previousWasCr = false;
             continue;
           }
-          if (b == 13 && i + 1 >= chunk.length && chunk.length < 1 << 16) {
-            // a CR at a chunk edge: hold it, the next chunk says whether an LF follows
-            pending.add(b);
-            continue;
-          }
-          if (b == 13) {
+          previousWasCr = byte == 13;
+          if (previousWasCr || byte == 10) {
             final stop = flush();
             if (stop != null) return stop;
-            if (chunk[i + 1] == 10) i++;
             continue;
           }
           if (pending.length < lineCapBytes) {
-            pending.add(b);
+            pending.add(byte);
           } else if (!cutLine) {
             // mark once and stop growing, the line is already over budget
             cutLine = true;
           }
         }
-        at += chunk.length;
       }
       if (pending.isNotEmpty) {
         final stop = flush();
@@ -401,9 +390,9 @@ class HostFileTools {
         int size = 0;
         DateTime? modified;
         try {
-          final stat = k.statSync();
-          size = stat.size;
-          modified = stat.modified;
+          final stat = k is Link ? null : k.statSync();
+          size = stat?.size ?? 0;
+          modified = stat?.modified;
         } catch (_) {
           // a dangling link still belongs in the listing, just without a size
         }
@@ -487,13 +476,13 @@ class HostFileTools {
             stack.add(k);
             continue;
           }
-          final f = File(k.path);
+          if (k is! File) continue;
           try {
-            if (await f.length() > maxFileBytes) continue;
-            final probe = await _probe(f);
+            if (await k.length() > maxFileBytes) continue;
+            final probe = await _probe(k);
             if (probe.indexOf(0) != -1) continue;
             final rel = p.relative(k.path, from: base.path);
-            final lines = await f.readAsLines();
+            final lines = await k.readAsLines();
             for (var i = 0; i < lines.length; i++) {
               if (!re.hasMatch(lines[i])) continue;
               matches.add(GrepMatch(modelPath: p.posix.join(r.modelPath, p.split(rel).join('/')), line: i + 1, text: lines[i].trim()));

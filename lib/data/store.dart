@@ -508,12 +508,6 @@ FullBackupSink? _debugFullSink;
     for (var i = 0; i < chats.length; i++) {
       _chatOrd.putIfAbsent(chats[i].id, () => i);
     }
-    // The starter chats moved into the onboarding: a fresh install now begins
-    // empty and the template picker on the last step creates the first ones.
-    // An explicit empty list or an empty database stays a user who deleted
-    // everything, not a missed first run. The marker is still written on every
-    // load so the migration bookkeeping keeps a single meaning.
-    _sp.setBool('chatsSeen', true);
     for (final c in chats) {
       _listen(c);
     }
@@ -1372,7 +1366,11 @@ _fullBackupRunning = false;
 
 Chat createChat(String name, String prompt, {String bio = '', String greeting = '', String emoji = '', String examples = '', String avatarPath = '', int? color, String modelProvider = '', String modelId = '', bool modelFallback = true, bool? thinking, bool? agent, bool clingy = false, int clingySilentMin = 90, bool clingyCap = false, int clingyMax = 3, bool clingyQuietOn = false, int clingyQuietStart = 1320, int clingyQuietEnd = 480, bool clingyUrgent = false, bool clingyUrgentCap = true, int clingyUrgentMax = 1, List<String>? skillIds, List<String>? worldBookIds, bool imageEnabled = false, String imageProvider = '', String imageModel = '', String imageSize = '', bool ttsEnabled = false, TtsEngine? ttsEngine, String ttsBaseUrl = '', String ttsModel = '', String ttsVoice = '', bool ttsAutoSpeak = false}) {
     final c = Chat(id: _id(), persona: Persona(name: name, prompt: prompt, color: color ?? name.hashCode.abs() % avatarColorCount, bio: bio, greeting: greeting, emoji: emoji, examples: examples, avatarPath: avatarPath, modelProvider: modelProvider, modelId: modelId, modelFallback: modelFallback, thinking: thinking, agent: agent, clingy: clingy, clingySilentMin: clingySilentMin, clingyCap: clingyCap, clingyMax: clingyMax, clingyQuietOn: clingyQuietOn, clingyQuietStart: clingyQuietStart, clingyQuietEnd: clingyQuietEnd, clingyUrgent: clingyUrgent, clingyUrgentCap: clingyUrgentCap, clingyUrgentMax: clingyUrgentMax, skillIds: skillIds, worldBookIds: worldBookIds, imageEnabled: imageEnabled, imageProvider: imageProvider, imageModel: imageModel, imageSize: imageSize, ttsEnabled: ttsEnabled, ttsEngine: ttsEngine, ttsBaseUrl: ttsBaseUrl, ttsModel: ttsModel, ttsVoice: ttsVoice, ttsAutoSpeak: ttsAutoSpeak));
-    if (greeting.trim().isNotEmpty) c.msgs.add(Msg(id: _id(), out: false, text: greeting.trim(), time: DateTime.now().millisecondsSinceEpoch));
+    final greetingText = greeting.trim();
+    if (greetingText.isNotEmpty) {
+      c.msgs.add(Msg(id: _id(), out: false, text: greetingText, time: DateTime.now().millisecondsSinceEpoch));
+      _dirtyIdsFallback.add(c.id);
+    }
     _listen(c);
     chats.add(c);
     _dirtyIds.add(c.id);
@@ -1418,13 +1416,6 @@ void editPersona(Chat c, String name, String prompt, {String? bio, String? greet
   /// Replaces the skill selection of one role. Null follows the global set.
   void setPersonaSkills(Chat c, List<String>? ids) {
     c.persona.skillIds = ids == null ? null : List<String>.from(ids);
-    c.touch();
-  }
-
-  /// Replaces the world book binding of one role. Null and empty both mean
-  /// "no world", the state every role written before the world book has.
-  void setPersonaWorldBooks(Chat c, List<String>? ids) {
-    c.persona.worldBookIds = ids == null ? null : List<String>.from(ids);
     c.touch();
   }
 
@@ -1517,17 +1508,6 @@ void editPersona(Chat c, String name, String prompt, {String? bio, String? greet
 
   void toggleMute(Chat c) {
     c.muted = !c.muted;
-    c.touch();
-  }
-
-  void markRead(Chat c) {
-    c.unread = 0;
-    c.markedUnread = false;
-    c.touch();
-  }
-
-  void markUnread(Chat c) {
-    c.markedUnread = true;
     c.touch();
   }
 

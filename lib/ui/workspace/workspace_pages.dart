@@ -29,8 +29,6 @@ void openWorkspaceSettings(BuildContext c) =>
 class WorkspaceSettingsPage extends StatefulWidget {
   const WorkspaceSettingsPage({super.key});
 
-  static void open(BuildContext c) => hOpen(c, const WorkspaceSettingsPage());
-
   @override
   State<WorkspaceSettingsPage> createState() => _WorkspaceSettingsState();
 }
@@ -422,25 +420,6 @@ Widget _pickRow(
         ]),
       ),
     );
-
-/// The chat menu row: shows the current workspace and opens the picker.
-class WorkspaceChatRow extends StatelessWidget {
-  const WorkspaceChatRow({super.key, required this.chat});
-  final Chat chat;
-
-  @override
-  Widget build(BuildContext context) {
-    final st = Store.of(context);
-    final w = st.wsFor(chat);
-    final l = context.l;
-    return TgTextCell(
-      title: w == null ? l.wsBind : w.name,
-      subtitle: w == null ? null : st.wsSummary(chat),
-      icon: w == null ? Ic.folder : Ic.folderOpen,
-      onTap: () => bindWorkspace(context, st, chat),
-    );
-  }
-}
 
 /// Opens the picker and applies the answer.
 ///

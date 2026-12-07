@@ -284,26 +284,6 @@ ModelMeta enrich(ModelMeta model, String providerId, {bool crossProvider = true}
   );
 }
 
-Future<ModelMeta?> lookupModel(String providerId, String modelId, [String? modelName]) async {
-  final remote = await _loadRemote();
-  final hit = _lookupIn(remote, providerId, modelId, modelName) ?? _lookupIn(modelCatalog, providerId, modelId, modelName);
-  final ModelMeta meta;
-  if (hit != null) {
-    meta = _toMeta(hit, modelId, null, ModelSource.catalog);
-  } else {
-    final base = emptyModel(modelId);
-    final g = guessFromModelId(modelId);
-    meta = base.copyWith(
-      vision: g.vision ?? false,
-      reasoning: g.reasoning ?? false,
-      textToImage: g.textToImage ?? false,
-      video: g.video ?? false,
-    );
-  }
-  // never let a guessed entry rename the model
-  return meta.copyWith(name: modelId);
-}
-
 // used when the provider exposes no model list endpoint
 Future<List<ModelMeta>> catalogModels(String providerId) async {
   final remote = await _loadRemote();

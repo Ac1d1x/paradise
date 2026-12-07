@@ -48,6 +48,7 @@ class FileSnapshot {
           stack.add(k);
           continue;
         }
+        if (k is! File) continue;
         try {
           out[k.path] = k.statSync().modified.millisecondsSinceEpoch;
         } catch (_) {

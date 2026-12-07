@@ -61,17 +61,3 @@ class ToolResultPart extends ContentPart {
 ContentPart textPart(String text) => TextPart(text);
 
 String partsToText(List<ContentPart> parts) => parts.whereType<TextPart>().map((p) => p.text).join('\n\n');
-
-int countImages(List<ContentPart> parts) => parts.whereType<ImagePart>().length;
-
-// keeps a small text block so an image only message is still meaningful
-List<ContentPart> partsFromAttachment({required String caption, required String? loadedBase64, required String mime, String name = '', String? text}) {
-  final parts = <ContentPart>[];
-  final lead = [
-    if (caption.trim().isNotEmpty) caption.trim(),
-    if (name.isNotEmpty) text != null && text.trim().isNotEmpty ? '[$name]\n${text.trim()}' : '[$name]',
-  ].join('\n\n');
-  if (lead.isNotEmpty) parts.add(TextPart(lead));
-  if (loadedBase64 != null && loadedBase64.isNotEmpty) parts.add(ImagePart(loadedBase64, mime));
-  return parts;
-}

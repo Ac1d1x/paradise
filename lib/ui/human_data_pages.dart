@@ -628,7 +628,7 @@ class MemoryPage extends StatelessWidget {
               TgTextCell(
                 title: m.content,
                 subtitle:
-                    '${m.type.name} · w ${m.weight.toStringAsFixed(2)}${m.done ? ' · done' : ''}${m.forgotten ? ' · ${l.memoryForgotten}' : ''}${m.dueAt > 0 ? ' · ${l.memoryDue} ${DateTime.fromMillisecondsSinceEpoch(m.dueAt).toIso8601String().substring(0, 16)}${m.dueAt <= now ? '' : ''}' : ''}',
+                    '${m.type.name} · w ${m.weight.toStringAsFixed(2)}${m.done ? ' · done' : ''}${m.forgotten ? ' · ${l.memoryForgotten}' : ''}${m.dueAt > 0 ? ' · ${l.memoryDue} ${DateTime.fromMillisecondsSinceEpoch(m.dueAt).toIso8601String().substring(0, 16)}' : ''}',
                 subtitleColor: m.forgotten || m.done ? p.hint : null,
                 onTap: () async {
                   final r = await showTgDialog<String>(c,
@@ -720,14 +720,14 @@ class _ToolsState extends State<ToolsPage> {
     };
   }
 
-  Future<void> _refresh(HumanHubRef h) async {
+  Future<void> _refresh(HumanHub hub) async {
     setState(() => _busy = true);
-    await h.hub.mcp.refresh(h.hub.mcpServers);
-    h.hub.changed();
+    await hub.mcp.refresh(hub.mcpServers);
+    hub.changed();
     if (mounted) setState(() => _busy = false);
   }
 
-  Future<void> _edit(BuildContext c, HumanHubRef h, McpServerConfig? s) async {
+  Future<void> _edit(BuildContext c, HumanHub hub, McpServerConfig? s) async {
     final l = c.l;
     final name = TextEditingController(text: s?.name ?? '');
     final url = TextEditingController(text: s?.url ?? '');
@@ -756,7 +756,7 @@ class _ToolsState extends State<ToolsPage> {
       x.dispose();
     }
     if (r == null) return;
-    final list = h.hub.settings.mcp;
+    final list = hub.settings.mcp;
     if (r == 'del' && s != null) {
       list.removeWhere((e) => e['id'] == s.id);
     } else if (r == 'save' && urlT.isNotEmpty) {
@@ -778,8 +778,8 @@ class _ToolsState extends State<ToolsPage> {
       list.removeWhere((e) => e['id'] == cfg.id);
       list.add(cfg.toJson());
     }
-    h.hub.changed();
-    await _refresh(h);
+    hub.changed();
+    await _refresh(hub);
   }
 
   @override
@@ -790,14 +790,12 @@ class _ToolsState extends State<ToolsPage> {
       actions: [
         Tap(
             scale: .88,
-            onTap: () =>
-                _edit(context, HumanHubRef(Store.read(context).human!), null),
+            onTap: () => _edit(context, Store.read(context).human!, null),
             child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: TgIcon(Ic.plus, color: context.p.title, size: 24)))
       ],
       body: (c, h, p) {
-        final ref = HumanHubRef(h);
         final on = Store.read(c).workspace.toolsEnabled;
         // a tool with no description falls back to its own name rather than to an
         // empty subtitle, which rendered as a blank line under the row
@@ -835,15 +833,15 @@ class _ToolsState extends State<ToolsPage> {
                               h.settings.mcp.indexWhere((e) => e['id'] == s.id);
                           if (i >= 0) h.settings.mcp[i]['enabled'] = v;
                           h.changed();
-                          _refresh(ref);
+                          _refresh(h);
                         }),
-                    onTap: () => _edit(c, ref, s),
+                    onTap: () => _edit(c, h, s),
                   ),
                 TgTextCell(
                     title: _busy ? l.toolConnecting : l.toolRefresh,
                     icon: Ic.regen,
                     divider: false,
-                    onTap: _busy ? null : () => _refresh(ref)),
+                     onTap: _busy ? null : () => _refresh(h)),
               ]),
           if (h.mcp.tools.isNotEmpty)
             TgSection(header: l.toolMcpHeader, children: [
@@ -864,12 +862,6 @@ class _ToolsState extends State<ToolsPage> {
       },
     );
   }
-}
-
-/// tiny holder so helper methods can take the hub without importing it twice
-class HumanHubRef {
-  HumanHubRef(this.hub);
-  final HumanHub hub;
 }
 
 // ------------------------------------------------------------------ wallet

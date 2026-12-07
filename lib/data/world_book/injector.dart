@@ -203,6 +203,3 @@ List<String> scanWindow(List<String> recentMessages, int depth) {
   if (depth <= 0 || depth >= recentMessages.length) return recentMessages;
   return recentMessages.sublist(recentMessages.length - depth);
 }
-
-/// Clamps a user facing budget, in kilo characters.
-int clampBudget(int kiloChars) => math.max(1, math.min(64, kiloChars));

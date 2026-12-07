@@ -31,7 +31,7 @@ jobs:
       - run: flutter pub get
 
       - name: Analyze
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
 
       - name: Test
         run: flutter test
@@ -49,6 +49,7 @@ jobs:
         working-directory: packages/oii_bridge
         run: |
           flutter pub get
+          flutter analyze --no-fatal-infos
           LD_LIBRARY_PATH=$PWD/build/native_assets/linux flutter test
 
       # A fixture that drifts is a silent lie: dart would keep passing its own
@@ -96,16 +97,6 @@ jobs:
         run: yes | flutter doctor --android-licenses > /dev/null 2>&1 || true
 
       - run: flutter pub get
-
-      # packages/oii_bridge ships a native code asset built by a cargo hook.
-      # The runner image carries rustup but only the host target, and a plain
-      # `flutter build apk` builds all three Android ABIs, so the hook would
-      # fail on the first missing target. These are the exact triples
-      # hook/build.dart asks cargo for.
-      - name: Install the Rust Android targets
-        run: |
-          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
-          rustup target list --installed
 
       - name: Cache Gradle
         uses: actions/cache@v4

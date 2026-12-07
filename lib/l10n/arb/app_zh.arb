@@ -140,10 +140,6 @@
   "@actionEdit": {
     "description": "Generic edit button"
   },
-  "actionSend": "发送",
-  "@actionSend": {
-    "description": "Generic send button"
-  },
   "actionRemoveShort": "移除",
   "@actionRemoveShort": {
     "description": "Menu entry that drops one row"
@@ -936,6 +932,7 @@
   "@aboutDepArchive": {
     "description": "What this app uses archive for"
   },
+  "aboutDepAsync": "合并工作区事件流",
   "aboutDepCharacters": "字形簇，用于正确计算文本宽度",
   "@aboutDepCharacters": {
     "description": "What this app uses characters for"
@@ -947,10 +944,6 @@
   "aboutDepFilePicker": "文件与音频选择",
   "@aboutDepFilePicker": {
     "description": "What this app uses file_picker for"
-  },
-  "aboutDepFlutterContacts": "分享联系人名片",
-  "@aboutDepFlutterContacts": {
-    "description": "What this app uses flutter_contacts for"
   },
   "aboutDepFlutterHighlight": "代码预览配色",
   "@aboutDepFlutterHighlight": {
@@ -967,10 +960,6 @@
   "aboutDepFlutterSvg": "服务商图标与矢量图标",
   "@aboutDepFlutterSvg": {
     "description": "What this app uses flutter_svg for"
-  },
-  "aboutDepGeolocator": "位置附件",
-  "@aboutDepGeolocator": {
-    "description": "What this app uses geolocator for"
   },
   "aboutDepGlob": "工作区查找工具",
   "@aboutDepGlob": {
@@ -1136,10 +1125,6 @@
   "@wallpaperColorFooter": {
     "description": "Note under the colour swatches"
   },
-  "wallpaperColorNone": "默认",
-  "@wallpaperColorNone": {
-    "description": "Swatch that clears the extracted accent"
-  },
   "wallpaperNoColors": "这张图没有可取的颜色",
   "@wallpaperNoColors": {
     "description": "Shown when extraction found nothing"
@@ -1163,10 +1148,6 @@
   "wallpaperBubbleGradSub": "控制你发出的气泡从上到下的深浅跨度。",
   "@wallpaperBubbleGradSub": {
     "description": "Note under the gradient picker"
-  },
-  "wallpaperRemoved": "已移除壁纸",
-  "@wallpaperRemoved": {
-    "description": "Bulletin after clearing a wallpaper"
   },
   "wallpaperChatTitle": "本会话壁纸",
   "@wallpaperChatTitle": {
@@ -1315,10 +1296,6 @@
   "dayYesterday": "昨天",
   "@dayYesterday": {
     "description": "Date separator for messages from yesterday"
-  },
-  "emojiSearchHint": "输入以搜索",
-  "@emojiSearchHint": {
-    "description": "Empty search results in the emoji panel"
   },
   "emojiNothingFound": "没有找到",
   "@emojiNothingFound": {
@@ -1812,29 +1789,13 @@
   "@errorStoppedEarly": {
     "description": "Service message when the chain fell back to another node"
   },
-  "pluralChats": "{count, plural, =1{1 个聊天} other{{count} 个聊天}}",
-  "@pluralChats": {
-    "description": "Count of chats"
-  },
   "pluralVotes": "{count, plural, =0{还没有投票} =1{1 票} other{{count} 票}}",
   "@pluralVotes": {
     "description": "Count of votes on a poll, also covers zero"
   },
-  "pluralSelected": "{count, plural, other{已选 {count} 个}}",
-  "@pluralSelected": {
-    "description": "Count of picked attachments"
-  },
-  "pluralModels": "{count, plural, =1{1 个模型} other{{count} 个模型}}",
-  "@pluralModels": {
-    "description": "Count of models known to a provider"
-  },
   "pluralRetries": "{count, plural, =1{重试 1 次} other{重试 {count} 次}}",
   "@pluralRetries": {
     "description": "Count of retries before the chain moves on"
-  },
-  "pluralOptions": "{count, plural, other{{count} 个选项}}",
-  "@pluralOptions": {
-    "description": "Count of poll options"
   },
   "pluralChars": "{count, plural, other{{count} 个字符}}",
   "@pluralChars": {
@@ -2016,10 +1977,6 @@
   "traceThoughtFor": "思考了 {seconds}",
   "@traceThoughtFor": {
     "description": "Reasoning block title once it is done, with the duration"
-  },
-  "traceRunning": "运行中",
-  "@traceRunning": {
-    "description": "Tag over a tool call that is still running"
   },
   "traceFailed": "失败",
   "@traceFailed": {
@@ -2268,10 +2225,6 @@
   },
   "stickerMyStickers": "我的表情",
   "@stickerMyStickers": {
-    "description": "Section header of the sticker tab in the panel"
-  },
-  "stickerTabAll": "表情",
-  "@stickerTabAll": {
     "description": "Section header of the sticker tab in the panel"
   },
   "stickerFavorites": "收藏",
@@ -3246,94 +3199,6 @@
   "@attachOpenSettings": {
     "description": "Button that jumps to the system settings"
   },
-  "attachBrowseAudio": "浏览音频",
-  "@attachBrowseAudio": {
-    "description": "Row title of the music picker"
-  },
-  "attachBrowseFiles": "浏览文件",
-  "@attachBrowseFiles": {
-    "description": "Row title of the file picker"
-  },
-  "attachPickSongs": "选择歌曲和语音记录",
-  "@attachPickSongs": {
-    "description": "Row subtitle of the music picker"
-  },
-  "attachPickDocs": "从设备中选择文档",
-  "@attachPickDocs": {
-    "description": "Row subtitle of the file picker"
-  },
-  "attachLocationOff": "位置服务已关闭",
-  "@attachLocationOff": {
-    "description": "Bulletin when location services are off"
-  },
-  "attachLocationDenied": "位置权限被拒绝",
-  "@attachLocationDenied": {
-    "description": "Bulletin when the permission was refused"
-  },
-  "attachSendLocation": "发送我的当前位置",
-  "@attachSendLocation": {
-    "description": "Sheet title of the location attachment"
-  },
-  "attachLocationUnavailable": "无法获取位置",
-  "@attachLocationUnavailable": {
-    "description": "Shown when no fix could be read"
-  },
-  "attachLocationAccuracy": "精确到 {meters} 米",
-  "@attachLocationAccuracy": {
-    "description": "Subtitle of the location sheet, with the accuracy"
-  },
-  "attachLocationWaiting": "正在等待 GPS",
-  "@attachLocationWaiting": {
-    "description": "Subtitle while the fix is still coming"
-  },
-  "attachContactsPermission": "请在系统设置中\n允许访问通讯录",
-  "@attachContactsPermission": {
-    "description": "Title of the contacts permission sheet"
-  },
-  "attachSearchContacts": "搜索通讯录",
-  "@attachSearchContacts": {
-    "description": "Placeholder of the contact search"
-  },
-  "attachNoContacts": "通讯录为空",
-  "@attachNoContacts": {
-    "description": "Empty state of the contact list"
-  },
-  "attachPollQuestion": "提出一个问题",
-  "@attachPollQuestion": {
-    "description": "Placeholder of the poll question"
-  },
-  "attachPollOption": "选项 {index}",
-  "@attachPollOption": {
-    "description": "Placeholder of a poll option"
-  },
-  "attachPollAddOption": "添加选项",
-  "@attachPollAddOption": {
-    "description": "Row that appends a poll option"
-  },
-  "attachPollAnonymous": "匿名投票",
-  "@attachPollAnonymous": {
-    "description": "Poll option toggle"
-  },
-  "attachPollMultiple": "多选",
-  "@attachPollMultiple": {
-    "description": "Poll option toggle"
-  },
-  "attachPollQuiz": "问答模式",
-  "@attachPollQuiz": {
-    "description": "Poll option toggle"
-  },
-  "attachPollQuizHint": "点击正确答案旁边的圆圈。",
-  "@attachPollQuizHint": {
-    "description": "Note under the quiz toggle"
-  },
-  "attachPollFooter": "投票会显示在聊天中，并以文本形式发送给 AI。",
-  "@attachPollFooter": {
-    "description": "Note at the bottom of the poll sheet"
-  },
-  "attachPollCreate": "创建投票",
-  "@attachPollCreate": {
-    "description": "Button that sends the poll"
-  },
   "attachSelected": "已选 {count} 项",
   "@attachSelected": {
     "description": "Sheet title while attachments are picked"
@@ -3392,10 +3257,6 @@
   },
   "attachLoading": "正在加载…",
   "@attachLoading": {
-    "description": ""
-  },
-  "attachLocating": "定位中…",
-  "@attachLocating": {
     "description": ""
   },
   "attachTabGallery": "相册",
@@ -3614,18 +3475,6 @@
   "@attachCamera": {
     "description": "相册网格顶部相机入口的文案"
   },
-  "attachPollQuestionLabel": "问题",
-  "@attachPollQuestionLabel": {
-    "description": ""
-  },
-  "attachPollOptionsLabel": "选项",
-  "@attachPollOptionsLabel": {
-    "description": ""
-  },
-  "attachPollSettingsLabel": "设置",
-  "@attachPollSettingsLabel": {
-    "description": ""
-  },
   "cardDepthLabel": "深度",
   "@cardDepthLabel": {
     "description": ""
@@ -3666,32 +3515,21 @@
   "wsToolsOn": "文件工具",
   "wsToolsFooter": "开启后，已绑定工作区的会话会获得六个文件工具。每次写入都会先把改动给你看。",
   "wsConfirmWrites": "每次写入都确认",
-  "wsConfirmWritesFooter": "关闭后 AI 会直接写入，不再逐次询问。改动仍会显示在步骤行里。",
   "wsNew": "新建工作区",
   "wsNewTitle": "名称",
-  "wsCreate": "创建",
   "wsRename": "重命名",
   "wsDelete": "删除",
   "wsDeleteConfirm": "删除「{name}」？",
-  "wsDeleteFiles": "同时删除其中的文件",
   "wsDeleteFilesFooter": "关闭则保留设备上的文件。你自己挑选的文件夹无论如何都不会被删除。",
-  "wsBoundTo": "{count} 个会话使用",
   "wsNeverUsed": "尚未使用",
   "wsFiles": "文件",
   "wsToolsTab": "工具",
   "wsToolShell": "Shell",
   "wsToolViewImage": "查看图片",
   "wsToolsTabFooter": "在这里关闭的工具不会提供给 AI。重新开启也不会覆盖你在工具页设置的权限。",
-  "wsBind": "绑定工作区",
   "wsBindTitle": "选择工作区",
-  "wsBindNone": "不绑定",
   "wsUnbind": "解除绑定",
   "wsUnbindConfirm": "AI 已经在本会话用过这个工作区，仍要解除绑定吗？",
-  "wsChange": "更换",
-  "wsCwd": "工作目录",
-  "wsCwdEmpty": "工作区根目录",
-  "wsCwdInvalid": "该路径不在工作区内",
-  "wsReveal": "查看文件",
   "wsEmpty": "这里还是空的",
   "wsEmptyHint": "让 AI 写一个文件，它就会出现在这个列表里。",
   "wsShowHidden": "显示隐藏文件",
@@ -3703,26 +3541,18 @@
   "wsNewFolder": "新建文件夹",
   "wsNewFile": "新建文件",
   "wsImport": "导入",
-  "wsExport": "导出",
   "wsExportZip": "打包为 zip",
-  "wsMove": "移动",
-  "wsMoveHere": "移动到这里",
   "wsCopyPath": "复制路径",
   "wsCopiedPath": "路径已复制",
-  "wsOpenWith": "用其他应用打开",
   "wsShare": "分享",
   "wsEmptyDir": "这个文件夹是空的",
-  "wsTruncated": "列表在 {count} 项处截断",
   "wsPreview": "预览",
   "wsPreviewMissing": "文件已不存在",
   "wsPreviewTooBig": "文件太大，无法预览",
   "wsPreviewBinary": "这不是文本文件",
-  "wsPreviewEmpty": "空文件",
   "wsWrap": "自动换行",
   "wsZoomIn": "放大",
   "wsZoomOut": "缩小",
-  "wsRendered": "渲染",
-  "wsSource": "源码",
   "wsWriteTitle": "允许这次改动吗",
   "wsWriteNew": "新建文件",
   "wsWriteReplace": "替换整个文件",
@@ -3732,19 +3562,12 @@
   "wsWriteAllow": "允许",
   "wsWriteAllowAll": "本会话全部允许",
   "wsWriteRefuse": "拒绝",
-  "wsWriteRefused": "你拒绝了这次改动",
-  "wsWriteNoUi": "本次未经确认",
   "wsToolRead": "读取",
   "wsToolWrite": "写入",
   "wsToolEdit": "编辑",
   "wsToolList": "列出",
   "wsToolGlob": "查找",
   "wsToolGrep": "搜索",
-  "wsToolDenied": "已拒绝",
-  "wsLines": "{count} 行",
-  "wsFilesCount": "{count} 个文件",
-  "wsBytesCount": "{size}",
-  "wsOpenFile": "打开",
   "wsNameEmpty": "给它起个名字",
   "wsNameSlash": "名称不能包含斜杠",
   "wsNameDot": "这个名称不可用",
@@ -3792,7 +3615,7 @@
   "toolBuiltinFooter": "开启文件工具并为会话绑定工作区后，会出现六个文件工具。",
   "wsSubOn": "每个已绑定工作区的会话获得六个文件工具",
   "wsToolDescShell": "在 Linux 环境里执行 shell 命令",
-  "wsToolDescViewImage": "让 AI 查看一张图片",
+  "wsToolDescViewImage": "在应用内预览工作区图片",
   "actionClose": "关闭",
   "termTitle": "终端",
   "termNoEnvironment": "尚未安装 Linux 环境",
@@ -3807,18 +3630,6 @@
   "@termCopied": {
     "description": "Toast after copying terminal text"
   },
-  "termSessionDead": "该 shell 已关闭",
-  "@termSessionDead": {
-    "description": "Toast when a closed shell was reopened"
-  },
-  "termLinkUnsupported": "无法从这里打开此链接",
-  "@termLinkUnsupported": {
-    "description": "Toast for a link the terminal emitted that the app cannot handle"
-  },
-  "termHint": "在下方输入命令。长按标签可重命名。",
-  "@termHint": {
-    "description": "Empty state hint under the terminal"
-  },
   "termSettings": "环境",
   "@termSettings": {
     "description": "Row that opens the environment settings"
@@ -3827,15 +3638,6 @@
   "@termInstallEnvironment": {
     "description": "Empty state action when no rootfs is installed"
   },
-  "termShellPath": "Shell 路径",
-  "@termShellPath": {
-    "description": "Row showing which shell the guest starts"
-  },
-  "termProotArgs": "PRoot 选项",
-  "@termProotArgs": {
-    "description": "Row opening the proot argument editor"
-  },
-  "actionPaste": "粘贴",
   "termCloseConfirm": "关闭这个 shell？正在运行的程序会停止。",
   "termOpenFailedShort": "无法打开 shell",
   "envTitle": "Linux 环境",
@@ -3870,13 +3672,9 @@
   "envErrorInvalid": "已安装的环境不完整",
   "onboardSkip": "跳过",
   "onboardNext": "下一步",
-  "onboardBack": "上一步",
   "onboardStart": "开始使用",
-  "onboardSplashTagline": "正在抵达彼岸",
   "onboardBrandTitle": "彼岸双生",
   "onboardBrandTagline": "一款 Telegram 风格的沉浸式 AI 聊天应用。",
-  "onboardBrandBody": "本地优先，自带 API Key。给每个助手一个工作区、一段记忆，和自己的脾气。",
-  "onboardBrandLicense": "以 AGPL v3 分发。© 殘月",
   "onboardPermTitle": "权限",
   "onboardPermBody": "以下权限全部可选。拒绝任何一项都不影响聊天，之后也可以随时在系统设置里更改。",
   "onboardPermAllow": "允许",
@@ -3886,7 +3684,6 @@
   "onboardPermNotifWhy": "主动发信和定时回复要靠通知才能及时提醒你。",
   "onboardPermPhotosName": "访问媒体",
   "onboardPermPhotosWhy": "发送图片、保存表情包。",
-  "onboardPrivacyTitle": "隐私协议",
   "onboardPrivacyIntro": "开始前请读一遍。我们故意写得很短。",
   "onboardPrivacy1Title": "本地优先",
   "onboardPrivacy1Body": "聊天记录、人设、记忆和工作区文件都保存在这台设备上。",
@@ -3924,7 +3721,6 @@
   "onboardHumanTitle": "沉浸聊天",
   "onboardHumanBody": "助手可以像真人一样打字：拆成多条消息、犹豫、打错字再撤回、主动找你。先选个脾气，之后随时细调。",
   "onboardHumanEnabled": "沉浸式回复",
-  "onboardHumanPresetHeader": "脾气",
   "onboardHumanPresetClingy": "黏人",
   "onboardHumanPresetClingySub": "会主动找你，打字很快，不放过任何话题",
   "onboardHumanPresetCold": "高冷",
@@ -3935,10 +3731,6 @@
   "onboardHumanPresetQuietSub": "从不主动，标点干净，没有错别字",
   "onboardHumanPresetBalanced": "平衡",
   "onboardHumanPresetBalancedSub": "默认的手感",
-  "onboardHumanPresetBalancedSub2": "恢复默认值，如果你之前调过",
-  "onboardHumanStickerHeader": "细节",
-  "onboardHumanTypo": "错别字与撤回",
-  "onboardHumanProactive": "主动发信",
   "onboardSelfTitle": "你自己",
   "onboardSelfBody": "助手们在和谁聊天。你的名片会进入每一段提示词，名字和头像也会出现在应用的各个角落。",
   "onboardSelfName": "你的名字",
@@ -3950,7 +3742,6 @@
   "onboardSelfRole": "注入角色",
   "onboardPersonaTitle": "人设",
   "onboardPersonaBody": "选好谁在彼岸等你。点一下添加，再点一下移除。之后都可以随意修改。",
-  "onboardPersonaCreate": "创建 {n} 个聊天",
   "personaBoyfriendName": "沈屿",
   "personaBoyfriendBio": "温柔又爱逗你的建筑师男友，记得你说过的每件小事。",
   "personaBoyfriendGreeting": "刚开完会，脑子还是糊的。你今天怎么样，吃饭了没",
@@ -4226,7 +4017,7 @@
     }
   },
   "autoBackupRestoreAction": "恢复",
-  "autoBackupPickMessage": "在 下载/Paradise 文件夹找到了备份，但新安装的应用无法直接读取——系统会保护旧安装留下的文件。点下方按钮手动选择 paradise_autobackup.json 即可恢复全部数据。",
+  "autoBackupPickMessage": "在 下载/Paradise 文件夹找到了备份，但新安装的应用无法直接读取——系统会保护旧安装留下的文件。点下方按钮手动选择 paradise_autobackup.zip 即可恢复全部数据。",
   "autoBackupPickAction": "选择备份文件",
   "autoBackupRestored": "备份已恢复",
   "autoBackupRestoreFailed": "备份读取失败",
@@ -4255,7 +4046,6 @@
   "voiceImageEngineApi": "语音接口",
   "voiceImageEngineApiSub": "任意 OpenAI 兼容的 audio/speech 接口，可以使用克隆音色。",
   "voiceImageVoice": "音色",
-  "voiceImageVoiceSub": "留空则使用全局默认",
   "voiceImageAutoSpeak": "自动朗读回复",
   "voiceImageAutoSpeakSub": "每条回复完成后自动朗读，无需模型调用工具",
   "voiceImageNotConfigured": "请先在 设置 > AI 回复 里配置默认的画图和语音接口。",
@@ -4264,12 +4054,6 @@
   "aiSettingsImageProvider": "画图接口",
   "aiSettingsImageModel": "画图模型",
   "aiSettingsImageSize": "图片尺寸",
-  "aiSettingsTtsEngine": "语音引擎",
-  "aiSettingsTtsProvider": "语音接口",
-  "aiSettingsTtsModel": "语音模型",
-  "aiSettingsTtsVoice": "默认音色",
-  "aiSettingsTtsSpeed": "语速",
-  "aiSettingsTtsSpeedSub": "合成语音的播放速度，1.00x 为接口默认值",
   "actionNone": "无",
   "voiceImageFollowGlobal": "跟随全局",
   "speechTitle": "语音",
@@ -4909,62 +4693,5 @@
   "worldBookEnabled": "启用这本书",
   "@worldBookEnabled": {
     "description": "Switch that disables a whole book"
-  },
-  "humanChatSpeechStyle": "说话风格",
-  "@humanChatSpeechStyle": {
-    "description": "Field of the character card"
-  },
-  "humanChatCatchphrases": "口头禅",
-  "@humanChatCatchphrases": {
-    "description": "Field of the character card"
-  },
-  "humanChatCatchphrasesHint": "口头禅（用逗号分隔）",
-  "@humanChatCatchphrasesHint": {
-    "description": "Prompt title for the catchphrase list"
-  },
-  "humanChatValues": "价值观",
-  "@humanChatValues": {
-    "description": "Field of the character card"
-  },
-  "humanChatTaboos": "禁忌",
-  "@humanChatTaboos": {
-    "description": "Field of the character card"
-  },
-  "humanChatAddressStranger": "称呼：陌生人",
-  "@humanChatAddressStranger": {
-    "description": "Field of the character card"
-  },
-  "humanChatAddressAcquaintance": "称呼：熟人",
-  "@humanChatAddressAcquaintance": {
-    "description": "Field of the character card"
-  },
-  "humanChatAddressClose": "称呼：亲近的人",
-  "@humanChatAddressClose": {
-    "description": "Field of the character card"
-  },
-  "humanChatExportCard": "导出角色卡（chara_card_v2）",
-  "@humanChatExportCard": {
-    "description": "Row that copies the card as json"
-  },
-  "humanChatCardCopied": "角色卡已复制到剪贴板",
-  "@humanChatCardCopied": {
-    "description": "Bulletin after copying the card"
-  },
-  "humanChatImportCard": "从剪贴板导入角色卡",
-  "@humanChatImportCard": {
-    "description": "Row that imports the card from the clipboard"
-  },
-  "humanChatImportCardTitle": "导入角色卡",
-  "@humanChatImportCardTitle": {
-    "description": "Dialog title of the card import"
-  },
-  "humanChatImportCardFooter": "覆盖会替换整张角色卡，合并只填补空白字段。",
-  "@humanChatImportCardFooter": {
-    "description": "Body of the card import mode picker"
-  },
-  "humanChatInvalidCard": "角色卡无效",
-  "@humanChatInvalidCard": {
-    "description": "Bulletin when the card payload is broken"
-  },
-  "toolDescCharacterCard": "让它缓慢微调自己的人设"
+  }
 }

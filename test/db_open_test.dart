@@ -151,10 +151,13 @@ void main() {
       databaseFactory = androidStrict();
       try {
         final db = await ChatDb.open(path: '${dir.path}/paradise.db');
-        addTearDown(db.close);
-        expect(await db.pragma('journal_mode'), 'wal');
-        expect(await db.pragma('synchronous'), 1);
-        expect(await db.pragma('foreign_keys'), 1);
+        try {
+          expect(await db.pragma('journal_mode'), 'wal');
+          expect(await db.pragma('synchronous'), 1);
+          expect(await db.pragma('foreign_keys'), 1);
+        } finally {
+          await db.close();
+        }
       } finally {
         databaseFactory = databaseFactoryFfi;
         await dir.delete(recursive: true);

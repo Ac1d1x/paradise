@@ -19,13 +19,6 @@ class ToolSpec {
   final Map<String, dynamic> parameters;
 }
 
-/// Tool names must survive every provider, so anything outside the safe set is
-/// replaced and the length capped.
-String safeToolName(String raw) {
-  final s = raw.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-  return s.length > 64 ? s.substring(0, 64) : s;
-}
-
 Map<String, dynamic> _args(String raw) {
   if (raw.trim().isEmpty) return {};
   try {

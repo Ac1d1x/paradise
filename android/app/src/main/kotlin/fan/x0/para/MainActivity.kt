@@ -22,6 +22,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        flutterEngine.plugins.add(OfflineHtmlPlugin())
         val plugin = WorkspacePlugin(applicationContext)
         workspacePlugin = plugin
         plugin.configure(flutterEngine.dartExecutor.binaryMessenger)
@@ -51,7 +52,13 @@ class MainActivity : FlutterActivity() {
                 // touches this process's heap twice
                 "writeFull" -> backupWriteFull(call.arguments as? Map<*, *>, result)
                 "readFull" -> backupReadFull(result)
-                "existsFull" -> result.success(rowFull() != null)
+                "existsFull" -> {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                        result.error("api", "MediaStore.Downloads needs api 29+", null)
+                    } else {
+                        result.success(rowFull() != null)
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
@@ -266,12 +273,12 @@ val rows = rows()
         workspacePlugin?.attachActivity(this)
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        workspacePlugin?.detachActivity(this)
-        workspacePlugin = null
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        backupChannel?.setMethodCallHandler(null)
         backupChannel = null
-        super.onDestroy()
+        workspacePlugin?.dispose()
+        workspacePlugin = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     companion object {

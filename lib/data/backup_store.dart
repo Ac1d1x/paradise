@@ -465,6 +465,7 @@ set debugFullBackupSink(FullBackupSink? sink) => _debugFullSink = sink;
         report.warnings.add('a persona card, could not be read');
       }
     }
+    if (report.personas > 0) _savePersonas();
 
     // The sticker and memory sections are the existing envelopes verbatim, so
     // they go back through the existing importers and a section that is not

@@ -112,25 +112,27 @@ void main() {
   });
 
   group('symlinks', () {
-    test('a link out of the workspace resolves back to outside', () async {
+    test('a link outside all zones is refused before it can be opened', () async {
       final link = Link('$wsRoot/escape');
       await link.create(outside);
       // lexically it looks like a workspace path
       expect(paths().resolve('/workspace/escape/secret.txt').zone, WorkspaceZone.workspace);
-      // after resolution it does not, which is what the write gate reads
-      final real = await paths().resolveReal('/workspace/escape/secret.txt');
-      expect(real.zone, WorkspaceZone.outside);
-      expect(real.hostPath, path_lib.join(outside, 'secret.txt'));
+      await expectLater(paths().resolveReal('/workspace/escape/secret.txt'), throwsA(isA<PathResolutionException>()));
     });
 
     test('a path that does not exist yet still resolves its parents', () async {
       // the tail below does not exist, the link above it does
-      final target = path_lib.join(tmp.path, 'real');
+      final target = path_lib.join(wsRoot, 'real');
       await Directory(target).create();
       await Link('$wsRoot/link').create(target);
       final real = await paths().resolveReal('/workspace/link/not/created/yet.txt');
       expect(real.hostPath, path_lib.join(target, 'not', 'created', 'yet.txt'));
     });
+
+    test('an unresolved symlink is not treated as a missing file', () async {
+      await Link(path_lib.join(wsRoot, 'link.txt')).create(path_lib.join(wsRoot, 'not-created.txt'));
+      await expectLater(paths().resolveReal('/workspace/link.txt'), throwsA(isA<PathResolutionException>()));
+    }, skip: Platform.isWindows);
 
     test('a symlinked root still matches itself', () async {
       await Link('${tmp.path}/alias').create(wsRoot);

@@ -158,11 +158,6 @@ class ChatDb {
     return {for (final r in rows) r['id']! as String: (r['ord']! as num).toInt()};
   }
 
-  Future<int> maxChatOrd() async {
-    final r = await _db.rawQuery('SELECT MAX(ord) AS m FROM chats');
-    return (r.first['m'] as num?)?.toInt() ?? -1;
-  }
-
   /// Loads every message of a chat, oldest first. The store holds a chat's
   /// whole history in memory, so this is the load path rather than a paging
   /// one; a row that does not parse is skipped, not fatal.
@@ -244,12 +239,6 @@ class ChatDb {
     });
   }
 
-  Future<void> saveChatOrder(Map<String, int> ords) async {
-    final batch = _db.batch();
-    ords.forEach((id, ord) => batch.update('chats', {'ord': ord}, where: 'id = ?', whereArgs: [id]));
-    await batch.commit(noResult: true);
-  }
-
   Future<void> deleteChat(String id) => _db.delete('chats', where: 'id = ?', whereArgs: [id]);
 
   // ---- messages ----------------------------------------------------------
@@ -310,11 +299,6 @@ class ChatDb {
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
-
-  Future<void> deleteMsg(String chatId, double ord) =>
-      _db.delete('messages', where: 'chat_id = ? AND ord = ?', whereArgs: [chatId, ord]);
-
-  Future<void> clearMsgs(String chatId) => _db.delete('messages', where: 'chat_id = ?', whereArgs: [chatId]);
 
   /// Rewrites every ordinal to a dense sequence, which is the answer to a gap
   /// that has been split too many times to split again.

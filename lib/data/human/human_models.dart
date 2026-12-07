@@ -188,11 +188,6 @@ class HumanSettings {
 /// it owns, so a hand tuned [quietStart] or an MCP server list survives.
 enum HumanTemper { balanced, clingy, cold, chatty, quiet }
 
-HumanTemper humanTemperOf(String raw) => HumanTemper.values.firstWhere(
-      (t) => t.name == raw,
-      orElse: () => HumanTemper.balanced,
-    );
-
 /// Reads the current settings back into a temper, so the picker can show
 /// which card is live. Exact matches only: a hand tuned setting is the user's
 /// own temper and matches nothing.

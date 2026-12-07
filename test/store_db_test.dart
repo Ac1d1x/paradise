@@ -153,6 +153,21 @@ void main() {
     expect(again.chats.single.persona.name, 'Later');
   });
 
+  test('a new chat greeting survives a SQLite restart without further edits', () async {
+    final store = await boot({});
+    final chat = store.createChat('Her', 'p', greeting: '  Welcome  ');
+    await flush();
+
+    final reloaded = await boot({});
+    final restored = reloaded.chats.single;
+    expect(restored.id, chat.id);
+    expect(restored.msgs, hasLength(1));
+    final greeting = restored.msgs.single;
+    expect(greeting.id, chat.msgs.single.id);
+    expect(greeting.text, 'Welcome');
+    expect(greeting.out, isFalse);
+  });
+
   test('a new chat lands after the migrated ones', () async {
     final s = await boot(legacy);
     await flush();

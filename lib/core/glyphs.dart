@@ -103,16 +103,6 @@ void paintGlyph(Canvas canvas, Ic ic, Paint sp, Paint fp) {
         ..moveTo(9, 16.2)
         ..lineTo(13, 16.2);
       canvas.drawPath(p, sp);
-    case Ic.pinLoc:
-      p
-        ..moveTo(12, 21)
-        ..cubicTo(12, 21, 5, 14.8, 5, 9.6)
-        ..arcToPoint(const Offset(19, 9.6),
-            radius: const Radius.circular(7), clockwise: true)
-        ..cubicTo(19, 14.8, 12, 21, 12, 21)
-        ..close();
-      canvas.drawPath(p, sp);
-      canvas.drawCircle(const Offset(12, 9.6), 2.4, sp);
     case Ic.music:
       p
         ..moveTo(9, 17.5)
@@ -124,15 +114,6 @@ void paintGlyph(Canvas canvas, Ic ic, Paint sp, Paint fp) {
       canvas.drawPath(p, sp);
       canvas.drawCircle(const Offset(6.6, 17.6), 2.4, sp);
       canvas.drawCircle(const Offset(16.6, 15.6), 2.4, sp);
-    case Ic.poll:
-      p
-        ..moveTo(4.5, 6.5)
-        ..lineTo(19.5, 6.5)
-        ..moveTo(4.5, 12)
-        ..lineTo(14.5, 12)
-        ..moveTo(4.5, 17.5)
-        ..lineTo(10.5, 17.5);
-      canvas.drawPath(p, sp..strokeWidth = sp.strokeWidth + 1.2);
     case Ic.user:
       canvas.drawCircle(const Offset(12, 8.2), 3.9, sp);
       p
@@ -220,18 +201,6 @@ void paintGlyph(Canvas canvas, Ic ic, Paint sp, Paint fp) {
             radius: const Radius.circular(5), clockwise: false)
         ..lineTo(12.24, 18.82);
       canvas.drawPath(p, sp);
-    case Ic.unread:
-      canvas.drawCircle(const Offset(12, 12), 8.5, sp);
-      canvas.drawCircle(const Offset(12, 12), 4.2, fp);
-    case Ic.readAll:
-      p
-        ..moveTo(2.5, 13)
-        ..lineTo(6.5, 17)
-        ..lineTo(14.2, 8.4)
-        ..moveTo(10.6, 15.6)
-        ..lineTo(12, 17)
-        ..lineTo(21, 7.2);
-      canvas.drawPath(p, sp);
     case Ic.storage:
       canvas.drawOval(const Rect.fromLTWH(4.5, 3.6, 15, 6), sp);
       p
@@ -290,15 +259,6 @@ void paintGlyph(Canvas canvas, Ic ic, Paint sp, Paint fp) {
       canvas.drawPath(p, sp);
     case Ic.minus:
       canvas.drawLine(const Offset(5, 12), const Offset(19, 12), sp);
-    case Ic.drag:
-      p
-        ..moveTo(5, 8)
-        ..lineTo(19, 8)
-        ..moveTo(5, 12)
-        ..lineTo(19, 12)
-        ..moveTo(5, 16)
-        ..lineTo(19, 16);
-      canvas.drawPath(p, sp..strokeWidth = sp.strokeWidth * .8);
     case Ic.list:
       for (final y in [7.0, 12.0, 17.0]) {
         canvas.drawCircle(Offset(5, y), 1.1, fp);

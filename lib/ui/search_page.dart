@@ -214,7 +214,7 @@ class _SearchPageState extends State<SearchPage> {
   Widget _results(Pal p, Store st, String q) {
     final low = q.toLowerCase();
     final chats = _filter <= 1 && q.isNotEmpty ? st.sorted.where((c) => c.persona.name.toLowerCase().contains(low) || c.persona.bio.toLowerCase().contains(low)).toList() : <Chat>[];
-    final msgs = (_filter == 1 || (_filter == 0 && false)) ? <(Chat, Msg)>[] : st.searchAll(q, where: _match);
+    final msgs = _filter == 1 ? <(Chat, Msg)>[] : st.searchAll(q, where: _match);
     if (chats.isEmpty && msgs.isEmpty) {
       return Center(
         child: Padding(

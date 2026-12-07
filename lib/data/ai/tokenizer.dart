@@ -19,14 +19,6 @@ int estimateTokens(String text) {
   return (cjk + other / 3.6).ceil();
 }
 
-int estimateMessages(List<({String role, String content})> messages, {int overheadPerMessage = 4}) {
-  var total = 0;
-  for (final m in messages) {
-    total += overheadPerMessage + estimateTokens(m.content);
-  }
-  return total;
-}
-
 // ── what a picture costs the window ─────────────────────────────────────
 // Vision models bill by pixels, not by characters: a picture is cut into
 // tiles of about 512 px and every tile turns into a fixed handful of tokens.

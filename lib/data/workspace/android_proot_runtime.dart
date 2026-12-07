@@ -347,6 +347,25 @@ class EnvironmentDirs {
       if (!await dir.exists()) await dir.create(recursive: true);
     }
   }
+
+  Future<void> _migrateLegacyLayout() async {
+    final legacy = p.join(root, 'environment');
+    Future<FileSystemEntityType> typeOf(String path) => FileSystemEntity.type(path, followLinks: false);
+
+    if (await typeOf(legacy) != FileSystemEntityType.directory) return;
+    for (final installed in [rootfs, previousRootfs, tmp]) {
+      if (await typeOf(installed) != FileSystemEntityType.notFound) return;
+    }
+
+    final live = p.join(legacy, 'rootfs');
+    final install = await typeOf(live) == FileSystemEntityType.directory ? rootfs : previousRootfs;
+    for (final target in [downloads, sessions, skills, p.join(root, 'staging'), install]) {
+      final source = p.join(legacy, p.basename(target));
+      if (await typeOf(source) == FileSystemEntityType.directory && await typeOf(target) == FileSystemEntityType.notFound) {
+        await Directory(source).rename(target);
+      }
+    }
+  }
 }
 
 /// Where the environment lives, and whether it is usable.
@@ -364,6 +383,9 @@ class WorkspaceEnvironment {
   /// Async because the documents dir is not known until path_provider answers.
   /// Making this synchronous would mean caching a path that a restore-from-
   /// backup can move.
-  static Future<WorkspaceEnvironment> create(WorkspaceChannel channel) async =>
-      WorkspaceEnvironment(dirs: EnvironmentDirs(p.join((await AppDirs.environment()).path, 'environment')), channel: channel);
+  static Future<WorkspaceEnvironment> create(WorkspaceChannel channel) async {
+    final dirs = EnvironmentDirs((await AppDirs.environment()).path);
+    await dirs._migrateLegacyLayout();
+    return WorkspaceEnvironment(dirs: dirs, channel: channel);
+  }
 }

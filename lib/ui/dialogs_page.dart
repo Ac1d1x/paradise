@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/widgets.dart';
 
@@ -483,6 +481,3 @@ class DialogRow extends StatelessWidget {
     );
   }
 }
-
-// keep math linked for callers that clamp badges
-double clampBadge(double v) => math.min(v, 999);

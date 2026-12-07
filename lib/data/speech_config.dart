@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -60,11 +59,6 @@ class SpeechConfig extends ChangeNotifier {
 
   /// True when the module can speak at all with the current settings.
   bool get ready => _engine == TtsEngine.system || apiReady;
-
-  static Future<SpeechConfig> load() async {
-    final sp = await SharedPreferences.getInstance();
-    return SpeechConfig._(sp);
-  }
 
   /// Builds against an already resolved [SharedPreferences]. [Store.load] holds
   /// one, and reusing it keeps the module on the same prefs instance the rest
@@ -201,6 +195,3 @@ class SpeechScope extends InheritedNotifier<SpeechConfig> {
     return scope!.notifier!;
   }
 }
-
-/// Encodes the module into the one json string a backup carries.
-String encodeSpeechConfig(SpeechConfig c) => jsonEncode(c.toJson());

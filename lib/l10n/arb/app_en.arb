@@ -140,10 +140,6 @@
   "@actionEdit": {
     "description": "Generic edit button"
   },
-  "actionSend": "Send",
-  "@actionSend": {
-    "description": "Generic send button"
-  },
   "actionRemoveShort": "Remove",
   "@actionRemoveShort": {
     "description": "Menu entry that drops one row"
@@ -957,6 +953,7 @@
   "@aboutDepArchive": {
     "description": "What this app uses archive for"
   },
+  "aboutDepAsync": "Combining workspace event streams",
   "aboutDepCharacters": "Grapheme clusters for text measurement",
   "@aboutDepCharacters": {
     "description": "What this app uses characters for"
@@ -968,10 +965,6 @@
   "aboutDepFilePicker": "Picking documents and audio files",
   "@aboutDepFilePicker": {
     "description": "What this app uses file_picker for"
-  },
-  "aboutDepFlutterContacts": "Sharing a contact card",
-  "@aboutDepFlutterContacts": {
-    "description": "What this app uses flutter_contacts for"
   },
   "aboutDepFlutterHighlight": "Colouring the code preview",
   "@aboutDepFlutterHighlight": {
@@ -988,10 +981,6 @@
   "aboutDepFlutterSvg": "Provider logos and vector icons",
   "@aboutDepFlutterSvg": {
     "description": "What this app uses flutter_svg for"
-  },
-  "aboutDepGeolocator": "Location attachments",
-  "@aboutDepGeolocator": {
-    "description": "What this app uses geolocator for"
   },
   "aboutDepGlob": "The workspace find tool",
   "@aboutDepGlob": {
@@ -1162,10 +1151,6 @@
   "@wallpaperColorFooter": {
     "description": "Note under the colour swatches"
   },
-  "wallpaperColorNone": "Default",
-  "@wallpaperColorNone": {
-    "description": "Swatch that clears the extracted accent"
-  },
   "wallpaperNoColors": "This photo has no colour to take",
   "@wallpaperNoColors": {
     "description": "Shown when extraction found nothing"
@@ -1189,10 +1174,6 @@
   "wallpaperBubbleGradSub": "How far your own bubbles fade from top to bottom.",
   "@wallpaperBubbleGradSub": {
     "description": "Note under the gradient picker"
-  },
-  "wallpaperRemoved": "Wallpaper removed",
-  "@wallpaperRemoved": {
-    "description": "Bulletin after clearing a wallpaper"
   },
   "wallpaperChatTitle": "Wallpaper of this chat",
   "@wallpaperChatTitle": {
@@ -1341,10 +1322,6 @@
   "dayYesterday": "Yesterday",
   "@dayYesterday": {
     "description": "Date separator for messages from yesterday"
-  },
-  "emojiSearchHint": "Type to search",
-  "@emojiSearchHint": {
-    "description": "Empty search results in the emoji panel"
   },
   "emojiNothingFound": "Nothing found",
   "@emojiNothingFound": {
@@ -1859,15 +1836,6 @@
       }
     }
   },
-  "pluralChats": "{count, plural, =1{1 chat} other{{count} chats}}",
-  "@pluralChats": {
-    "description": "Count of chats",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "pluralVotes": "{count, plural, =0{No votes yet} =1{1 vote} other{{count} votes}}",
   "@pluralVotes": {
     "description": "Count of votes on a poll, also covers zero",
@@ -1877,36 +1845,9 @@
       }
     }
   },
-  "pluralSelected": "{count, plural, other{{count} selected}}",
-  "@pluralSelected": {
-    "description": "Count of picked attachments",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "pluralModels": "{count, plural, =1{1 model} other{{count} models}}",
-  "@pluralModels": {
-    "description": "Count of models known to a provider",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "pluralRetries": "{count, plural, =1{1 retry} other{{count} retries}}",
   "@pluralRetries": {
     "description": "Count of retries before the chain moves on",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "pluralOptions": "{count, plural, other{{count} options}}",
-  "@pluralOptions": {
-    "description": "Count of poll options",
     "placeholders": {
       "count": {
         "type": "int"
@@ -2023,10 +1964,6 @@
         "type": "String"
       }
     }
-  },
-  "traceRunning": "Running",
-  "@traceRunning": {
-    "description": "Tag over a tool call that is still running"
   },
   "traceFailed": "Failed",
   "@traceFailed": {
@@ -2295,10 +2232,6 @@
   },
   "stickerMyStickers": "My stickers",
   "@stickerMyStickers": {
-    "description": "Section header of the sticker tab in the panel"
-  },
-  "stickerTabAll": "Stickers",
-  "@stickerTabAll": {
     "description": "Section header of the sticker tab in the panel"
   },
   "stickerFavorites": "Favorites",
@@ -3321,120 +3254,6 @@
   "@attachOpenSettings": {
     "description": "Button that jumps to the system settings"
   },
-  "attachBrowseAudio": "Browse audio",
-  "@attachBrowseAudio": {
-    "description": "Row title of the music picker"
-  },
-  "attachBrowseFiles": "Browse files",
-  "@attachBrowseFiles": {
-    "description": "Row title of the file picker"
-  },
-  "attachPickSongs": "Pick songs and voice recordings",
-  "@attachPickSongs": {
-    "description": "Row subtitle of the music picker"
-  },
-  "attachPickDocs": "Pick documents from your device",
-  "@attachPickDocs": {
-    "description": "Row subtitle of the file picker"
-  },
-  "attachLocating": "Locating...",
-  "@attachLocating": {
-    "description": "Row label while the GPS fix is being taken"
-  },
-  "attachLocationOff": "Location services are turned off",
-  "@attachLocationOff": {
-    "description": "Bulletin when location services are off"
-  },
-  "attachLocationDenied": "Location permission was denied",
-  "@attachLocationDenied": {
-    "description": "Bulletin when the permission was refused"
-  },
-  "attachSendLocation": "Send My Current Location",
-  "@attachSendLocation": {
-    "description": "Sheet title of the location attachment"
-  },
-  "attachLocationUnavailable": "Location unavailable",
-  "@attachLocationUnavailable": {
-    "description": "Shown when no fix could be read"
-  },
-  "attachLocationAccuracy": "Accurate to {meters} meters",
-  "@attachLocationAccuracy": {
-    "description": "Subtitle of the location sheet, with the accuracy",
-    "placeholders": {
-      "meters": {
-        "type": "int"
-      }
-    }
-  },
-  "attachLocationWaiting": "Waiting for GPS",
-  "@attachLocationWaiting": {
-    "description": "Subtitle while the fix is still coming"
-  },
-  "attachContactsPermission": "Allow access to your contacts\nin system settings",
-  "@attachContactsPermission": {
-    "description": "Title of the contacts permission sheet"
-  },
-  "attachSearchContacts": "Search contacts",
-  "@attachSearchContacts": {
-    "description": "Placeholder of the contact search"
-  },
-  "attachNoContacts": "No contacts",
-  "@attachNoContacts": {
-    "description": "Empty state of the contact list"
-  },
-  "attachPollQuestionLabel": "Question",
-  "@attachPollQuestionLabel": {
-    "description": "Section label above the poll question field"
-  },
-  "attachPollOptionsLabel": "Options",
-  "@attachPollOptionsLabel": {
-    "description": "Section label above the poll option fields"
-  },
-  "attachPollSettingsLabel": "Settings",
-  "@attachPollSettingsLabel": {
-    "description": "Section label above the poll option switches"
-  },
-  "attachPollQuestion": "Ask a question",
-  "@attachPollQuestion": {
-    "description": "Placeholder of the poll question"
-  },
-  "attachPollOption": "Option {index}",
-  "@attachPollOption": {
-    "description": "Placeholder of a poll option",
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
-  "attachPollAddOption": "Add an option",
-  "@attachPollAddOption": {
-    "description": "Row that appends a poll option"
-  },
-  "attachPollAnonymous": "Anonymous Voting",
-  "@attachPollAnonymous": {
-    "description": "Poll option toggle"
-  },
-  "attachPollMultiple": "Multiple Answers",
-  "@attachPollMultiple": {
-    "description": "Poll option toggle"
-  },
-  "attachPollQuiz": "Quiz Mode",
-  "@attachPollQuiz": {
-    "description": "Poll option toggle"
-  },
-  "attachPollQuizHint": "Tap the circle next to the correct answer.",
-  "@attachPollQuizHint": {
-    "description": "Note under the quiz toggle"
-  },
-  "attachPollFooter": "Polls are shown in the chat and sent to the assistant as text.",
-  "@attachPollFooter": {
-    "description": "Note at the bottom of the poll sheet"
-  },
-  "attachPollCreate": "Create Poll",
-  "@attachPollCreate": {
-    "description": "Button that sends the poll"
-  },
   "attachTabGallery": "Gallery",
   "@attachTabGallery": {
     "description": "Title of the attachment sheet tab"
@@ -3785,10 +3604,6 @@
   "@wsConfirmWrites": {
     "description": "Switch that asks before each write lands"
   },
-  "wsConfirmWritesFooter": "Off means the assistant writes without stopping to ask. The change is still shown on the step row afterwards.",
-  "@wsConfirmWritesFooter": {
-    "description": "Footer under the confirm writes switch"
-  },
   "wsNew": "New workspace",
   "@wsNew": {
     "description": "Button that creates a workspace"
@@ -3796,10 +3611,6 @@
   "wsNewTitle": "Name",
   "@wsNewTitle": {
     "description": "Field label for the new workspace name"
-  },
-  "wsCreate": "Create",
-  "@wsCreate": {
-    "description": "Confirms creating a workspace"
   },
   "wsRename": "Rename",
   "@wsRename": {
@@ -3818,22 +3629,9 @@
       }
     }
   },
-  "wsDeleteFiles": "Also delete its files",
-  "@wsDeleteFiles": {
-    "description": "Checkbox in the delete confirmation, managed workspaces only"
-  },
   "wsDeleteFilesFooter": "Off leaves the files on this device. A folder you picked yourself is never deleted either way.",
   "@wsDeleteFilesFooter": {
     "description": "Footer under the delete files checkbox"
-  },
-  "wsBoundTo": "Bound to {count} chat(s)",
-  "@wsBoundTo": {
-    "description": "How many chats point at this workspace",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
   },
   "wsNeverUsed": "never used",
   "@wsNeverUsed": {
@@ -3853,17 +3651,9 @@
   "@wsToolsTabFooter": {
     "description": "Footer under the per workspace tool switches"
   },
-  "wsBind": "Bind a workspace",
-  "@wsBind": {
-    "description": "Row in the chat menu that opens the workspace picker"
-  },
   "wsBindTitle": "Choose a workspace",
   "@wsBindTitle": {
     "description": "Title of the workspace picker sheet"
-  },
-  "wsBindNone": "No workspace",
-  "@wsBindNone": {
-    "description": "Picker entry that unbinds the chat"
   },
   "wsUnbind": "Unbind",
   "@wsUnbind": {
@@ -3872,26 +3662,6 @@
   "wsUnbindConfirm": "The assistant has already used this workspace in this chat. Unbind anyway?",
   "@wsUnbindConfirm": {
     "description": "Shown when unbinding a chat that already ran a workspace tool"
-  },
-  "wsChange": "Change",
-  "@wsChange": {
-    "description": "Picker entry that swaps the bound workspace"
-  },
-  "wsCwd": "Working directory",
-  "@wsCwd": {
-    "description": "Row showing the directory the tools start in"
-  },
-  "wsCwdEmpty": "Workspace root",
-  "@wsCwdEmpty": {
-    "description": "Value of the working directory row when it is the root"
-  },
-  "wsCwdInvalid": "That path is not inside the workspace",
-  "@wsCwdInvalid": {
-    "description": "Rejected when a typed working directory escapes the root"
-  },
-  "wsReveal": "Show files",
-  "@wsReveal": {
-    "description": "Opens the file browser at the workspace root"
   },
   "wsEmpty": "Nothing here yet",
   "@wsEmpty": {
@@ -3937,21 +3707,9 @@
   "@wsImport": {
     "description": "Copies picked files into the current directory"
   },
-  "wsExport": "Export",
-  "@wsExport": {
-    "description": "Saves the selection out of the app"
-  },
   "wsExportZip": "Export as zip",
   "@wsExportZip": {
     "description": "Zips the folder and offers to share it"
-  },
-  "wsMove": "Move",
-  "@wsMove": {
-    "description": "Item in the file row menu"
-  },
-  "wsMoveHere": "Move here",
-  "@wsMoveHere": {
-    "description": "Picker row that confirms a move"
   },
   "wsCopyPath": "Copy path",
   "@wsCopyPath": {
@@ -3961,10 +3719,6 @@
   "@wsCopiedPath": {
     "description": "Toast after copying a path"
   },
-  "wsOpenWith": "Open with",
-  "@wsOpenWith": {
-    "description": "Hands the file to another app"
-  },
   "wsShare": "Share",
   "@wsShare": {
     "description": "Opens the system share sheet"
@@ -3972,15 +3726,6 @@
   "wsEmptyDir": "This folder is empty",
   "@wsEmptyDir": {
     "description": "Empty state inside a subfolder"
-  },
-  "wsTruncated": "List cut short at {count} entries",
-  "@wsTruncated": {
-    "description": "Note under a capped file listing",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
   },
   "wsPreview": "Preview",
   "@wsPreview": {
@@ -3998,10 +3743,6 @@
   "@wsPreviewBinary": {
     "description": "Title of the binary file info card"
   },
-  "wsPreviewEmpty": "Empty file",
-  "@wsPreviewEmpty": {
-    "description": "Shown for a zero byte file"
-  },
   "wsWrap": "Wrap lines",
   "@wsWrap": {
     "description": "Toggle in the code preview header"
@@ -4013,14 +3754,6 @@
   "wsZoomOut": "Smaller text",
   "@wsZoomOut": {
     "description": "Decreases the code preview font size"
-  },
-  "wsRendered": "Rendered",
-  "@wsRendered": {
-    "description": "Preview tab that shows the formatted file"
-  },
-  "wsSource": "Source",
-  "@wsSource": {
-    "description": "Preview tab that shows the raw text"
   },
   "wsWriteTitle": "Allow this change?",
   "@wsWriteTitle": {
@@ -4071,14 +3804,6 @@
   "@wsWriteRefuse": {
     "description": "Declines the write"
   },
-  "wsWriteRefused": "You refused the change",
-  "@wsWriteRefused": {
-    "description": "Toast after refusing a write"
-  },
-  "wsWriteNoUi": "This ran without asking",
-  "@wsWriteNoUi": {
-    "description": "Shown on a row whose write had nobody to confirm it"
-  },
   "wsToolRead": "Read",
   "@wsToolRead": {
     "description": "Trace row title"
@@ -4102,41 +3827,6 @@
   "wsToolGrep": "Search",
   "@wsToolGrep": {
     "description": "Trace row title"
-  },
-  "wsToolDenied": "Refused",
-  "@wsToolDenied": {
-    "description": "Trace row status when the write was not allowed"
-  },
-  "wsLines": "{count} lines",
-  "@wsLines": {
-    "description": "Line count on a read trace row",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "wsFilesCount": "{count} files",
-  "@wsFilesCount": {
-    "description": "Result count on a list, glob or grep trace row",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "wsBytesCount": "{size}",
-  "@wsBytesCount": {
-    "description": "Size on a write trace row",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "wsOpenFile": "Open",
-  "@wsOpenFile": {
-    "description": "Opens the preview for a file on a trace row"
   },
   "wsNameEmpty": "Name it something",
   "@wsNameEmpty": {
@@ -4214,7 +3904,7 @@
   "@wsToolDescShell": {
     "description": "Tool row subtitle on the tools page"
   },
-  "wsToolDescViewImage": "Let the assistant look at an image file",
+  "wsToolDescViewImage": "Open a workspace image in the app",
   "@wsToolDescViewImage": {
     "description": "Tool row subtitle on the tools page"
   },
@@ -4262,18 +3952,6 @@
   "@termCopied": {
     "description": "Terminal workspace UI"
   },
-  "termSessionDead": "That shell has closed",
-  "@termSessionDead": {
-    "description": "Terminal workspace UI"
-  },
-  "termLinkUnsupported": "That link cannot be opened from here",
-  "@termLinkUnsupported": {
-    "description": "Terminal workspace UI"
-  },
-  "termHint": "Type a command below. Long press a tab to rename it.",
-  "@termHint": {
-    "description": "Terminal workspace UI"
-  },
   "termSettings": "Environment",
   "@termSettings": {
     "description": "Terminal workspace UI"
@@ -4281,18 +3959,6 @@
   "termInstallEnvironment": "Install a Linux environment to use the terminal",
   "@termInstallEnvironment": {
     "description": "Terminal workspace UI"
-  },
-  "termShellPath": "Shell path",
-  "@termShellPath": {
-    "description": "Terminal workspace UI"
-  },
-  "termProotArgs": "PRoot options",
-  "@termProotArgs": {
-    "description": "Terminal workspace UI"
-  },
-  "actionPaste": "Paste",
-  "@actionPaste": {
-    "description": "Terminal UI"
   },
   "termCloseConfirm": "Close this shell? Anything it is running will stop.",
   "@termCloseConfirm": {
@@ -4538,17 +4204,9 @@
   "@onboardNext": {
     "description": "Onboarding next step button"
   },
-  "onboardBack": "Back",
-  "@onboardBack": {
-    "description": "Onboarding previous step button"
-  },
   "onboardStart": "Start",
   "@onboardStart": {
     "description": "Onboarding final button, enters the app"
-  },
-  "onboardSplashTagline": "Loading the other shore",
-  "@onboardSplashTagline": {
-    "description": "Splash screen tagline"
   },
   "onboardBrandTitle": "Paradise",
   "@onboardBrandTitle": {
@@ -4557,14 +4215,6 @@
   "onboardBrandTagline": "A Telegram-style immersive AI chat app.",
   "@onboardBrandTagline": {
     "description": "Brand step tagline"
-  },
-  "onboardBrandBody": "Local first. Bring your own key. Give every assistant a workspace, a memory and a temper of its own.",
-  "@onboardBrandBody": {
-    "description": "Brand step body"
-  },
-  "onboardBrandLicense": "Licensed AGPL v3. © 殘月",
-  "@onboardBrandLicense": {
-    "description": "Brand step license line"
   },
   "onboardPermTitle": "Permissions",
   "@onboardPermTitle": {
@@ -4601,10 +4251,6 @@
   "onboardPermPhotosWhy": "Sending pictures and saving stickers.",
   "@onboardPermPhotosWhy": {
     "description": "Permission row reason"
-  },
-  "onboardPrivacyTitle": "Privacy",
-  "@onboardPrivacyTitle": {
-    "description": "Privacy step title"
   },
   "onboardPrivacyIntro": "Read this before you start. It is short on purpose.",
   "@onboardPrivacyIntro": {
@@ -4754,10 +4400,6 @@
   "@onboardHumanEnabled": {
     "description": "Humanize master switch"
   },
-  "onboardHumanPresetHeader": "Temper",
-  "@onboardHumanPresetHeader": {
-    "description": "Humanize preset section header"
-  },
   "onboardHumanPresetClingy": "Clingy",
   "onboardHumanPresetClingySub": "Messages first, types fast, never lets a topic drop",
   "@onboardHumanPresetClingySub": {
@@ -4782,22 +4424,6 @@
   "onboardHumanPresetBalancedSub": "The default feel",
   "@onboardHumanPresetBalancedSub": {
     "description": "Humanize preset subtitle"
-  },
-  "onboardHumanPresetBalancedSub2": "The defaults, in case you tuned them before",
-  "@onboardHumanPresetBalancedSub2": {
-    "description": "Balanced preset subtitle when settings changed"
-  },
-  "onboardHumanStickerHeader": "Details",
-  "@onboardHumanStickerHeader": {
-    "description": "Humanize fine-tune section header"
-  },
-  "onboardHumanTypo": "Typos and recalls",
-  "@onboardHumanTypo": {
-    "description": "Typo switch row"
-  },
-  "onboardHumanProactive": "Messages first",
-  "@onboardHumanProactive": {
-    "description": "Proactive switch row"
   },
   "onboardSelfTitle": "You",
   "@onboardSelfTitle": {
@@ -4842,15 +4468,6 @@
   "onboardPersonaBody": "Pick who is waiting for you on the other shore. Tap to add, tap again to remove. Everything is editable later.",
   "@onboardPersonaBody": {
     "description": "Persona templates step body"
-  },
-  "onboardPersonaCreate": "Create {n} chats",
-  "@onboardPersonaCreate": {
-    "description": "Persona step create button",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
   },
   "personaBoyfriendName": "Shen Yu",
   "@personaBoyfriendName": {
@@ -5200,7 +4817,7 @@
     }
   },
   "autoBackupRestoreAction": "Restore",
-  "autoBackupPickMessage": "A backup was found in Download/Paradise, but a fresh install cannot read it directly — Android protects files left by the old install. Tap below and pick paradise_autobackup.json to restore everything.",
+  "autoBackupPickMessage": "A backup was found in Download/Paradise, but a fresh install cannot read it directly — Android protects files left by the old install. Tap below and pick paradise_autobackup.zip to restore everything.",
   "autoBackupPickAction": "Choose backup file",
   "autoBackupRestored": "Backup restored",
   "autoBackupRestoreFailed": "The backup could not be read",
@@ -5271,10 +4888,6 @@
   "@voiceImageVoice": {
     "description": "Row title of the voice id override"
   },
-  "voiceImageVoiceSub": "Empty uses the global default",
-  "@voiceImageVoiceSub": {
-    "description": "Row subtitle for the voice id override"
-  },
   "voiceImageAutoSpeak": "Read replies aloud",
   "@voiceImageAutoSpeak": {
     "description": "Row title of the automatic read aloud switch"
@@ -5306,30 +4919,6 @@
   "aiSettingsImageSize": "Image size",
   "@aiSettingsImageSize": {
     "description": "Row title of the default image size"
-  },
-  "aiSettingsTtsEngine": "Speech engine",
-  "@aiSettingsTtsEngine": {
-    "description": "Row title of the default speech engine"
-  },
-  "aiSettingsTtsProvider": "Speech endpoint",
-  "@aiSettingsTtsProvider": {
-    "description": "Row title of the default speech provider"
-  },
-  "aiSettingsTtsModel": "Speech model",
-  "@aiSettingsTtsModel": {
-    "description": "Row title of the default speech model"
-  },
-  "aiSettingsTtsVoice": "Default voice",
-  "@aiSettingsTtsVoice": {
-    "description": "Row title of the default voice"
-  },
-  "aiSettingsTtsSpeed": "Speed",
-  "@aiSettingsTtsSpeed": {
-    "description": "Row title of the default speech speed"
-  },
-  "aiSettingsTtsSpeedSub": "Playback rate for synthesized speech, 1.00x is the endpoint default",
-  "@aiSettingsTtsSpeedSub": {
-    "description": "Row subtitle of the default speech speed"
   },
   "actionNone": "None",
   "@actionNone": {
@@ -6075,62 +5664,5 @@
   "worldBookEnabled": "Enable this book",
   "@worldBookEnabled": {
     "description": "Switch that disables a whole book"
-  },
-  "humanChatSpeechStyle": "Speaking style",
-  "@humanChatSpeechStyle": {
-    "description": "Field of the character card"
-  },
-  "humanChatCatchphrases": "Catchphrases",
-  "@humanChatCatchphrases": {
-    "description": "Field of the character card"
-  },
-  "humanChatCatchphrasesHint": "Catchphrases (comma separated)",
-  "@humanChatCatchphrasesHint": {
-    "description": "Prompt title for the catchphrase list"
-  },
-  "humanChatValues": "Values",
-  "@humanChatValues": {
-    "description": "Field of the character card"
-  },
-  "humanChatTaboos": "Taboos",
-  "@humanChatTaboos": {
-    "description": "Field of the character card"
-  },
-  "humanChatAddressStranger": "Address: stranger",
-  "@humanChatAddressStranger": {
-    "description": "Field of the character card"
-  },
-  "humanChatAddressAcquaintance": "Address: acquaintance",
-  "@humanChatAddressAcquaintance": {
-    "description": "Field of the character card"
-  },
-  "humanChatAddressClose": "Address: close",
-  "@humanChatAddressClose": {
-    "description": "Field of the character card"
-  },
-  "humanChatExportCard": "Export card (chara_card_v2)",
-  "@humanChatExportCard": {
-    "description": "Row that copies the card as json"
-  },
-  "humanChatCardCopied": "Card copied to the clipboard",
-  "@humanChatCardCopied": {
-    "description": "Bulletin after copying the card"
-  },
-  "humanChatImportCard": "Import card from clipboard",
-  "@humanChatImportCard": {
-    "description": "Row that imports the card from the clipboard"
-  },
-  "humanChatImportCardTitle": "Import card",
-  "@humanChatImportCardTitle": {
-    "description": "Dialog title of the card import"
-  },
-  "humanChatImportCardFooter": "Overwrite replaces the card, merge only fills empty fields.",
-  "@humanChatImportCardFooter": {
-    "description": "Body of the card import mode picker"
-  },
-  "humanChatInvalidCard": "Not a valid card",
-  "@humanChatInvalidCard": {
-    "description": "Bulletin when the card payload is broken"
-  },
-  "toolDescCharacterCard": "Let it tune its own character sheet slowly"
+  }
 }

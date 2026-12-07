@@ -81,11 +81,3 @@ String uniqueName(String wanted, Set<String> taken) {
   }
   return '${stem}_${DateTime.now().microsecondsSinceEpoch}$ext';
 }
-
-/// Timestamp prefix plus a cleaned name. The prefix keeps uploads of the same
-/// name from colliding, and sorting by name then sorts by upload time.
-Future<File> stampedFile(String dir, String name) async {
-  final d = Directory(dir);
-  if (!await d.exists()) await d.create(recursive: true);
-  return File(p.join(dir, '${DateTime.now().millisecondsSinceEpoch}_${safeFileName(name)}'));
-}

@@ -1,9 +1,8 @@
 /// Minimal oii value codec for backup documents.
 ///
-/// The app vendors `oii_bridge` (a script engine bridge) but backup files must
-/// not depend on a native library: they are written on every auto backup tick
-/// and must also decode in tests and on machines without cargo. So the backup
-/// layer speaks a small, fixed subset of oii with its own encoder and decoder:
+/// The backup layer speaks a small, fixed subset of oii so that reading and
+/// writing backups never requires the native bridge. The independent
+/// `oii_bridge` package checks the resulting documents against the real parser:
 ///
 /// * scalars: `null`, `true`/`false`, ints, doubles (`#inf`, `#-inf`, `#nan`
 ///   mirroring the rust formatter), quoted strings.

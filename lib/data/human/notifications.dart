@@ -11,13 +11,11 @@ import '../store.dart';
 
 // Local notifications and the background half of proactive messages.
 //
-// Three layers keep scheduled messages alive when the app is not in front:
+// Two layers keep scheduled messages alive when the app is not in front:
 //  1. a local notification is scheduled for every open task, so even a killed
 //     app nudges the user at the right moment (OS alarm, survives the process)
 //  2. a WorkManager periodic job wakes the app every ~15 minutes, runs the due
 //     tasks headless through the real engine and posts the actual message
-//  3. the server queue (see /api/schedule in the web backend) is polled by the
-//     same job as a last resort when the OS killed the alarms (aggressive OEMs)
 
 const _channel = AndroidNotificationDetails('lib3_messages', 'Messages', channelDescription: 'Messages from your assistants', importance: Importance.high, priority: Priority.high);
 const _details = NotificationDetails(android: _channel);

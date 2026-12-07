@@ -85,12 +85,12 @@ universal APK, which is why the workflow invokes the build twice.
 ## Before you open a pull request
 
 ```bash
-flutter analyze     # must be clean
+flutter analyze --no-fatal-infos  # errors and warnings must be clean
 flutter test        # must be green
 ```
 
-Both are non-negotiable. `analyze` is set to analyzer only, no lint pack, so
-whatever it reports is worth fixing rather than silencing.
+Both checks are required. Lint findings at info level are advisory while the
+existing lint debt is being reduced; errors and warnings still fail CI.
 
 If you touch anything under `lib/l10n/`, regenerate before you commit:
 

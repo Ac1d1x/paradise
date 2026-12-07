@@ -29,15 +29,14 @@ class AboutDep {
 /// an end user reading licences needs the code that actually shipped.
 const aboutDeps = <AboutDep>[
   AboutDep('archive', '4.3.0', 'MIT', 'https://github.com/brendan-duncan/archive'),
+  AboutDep('async', '2.13.1', 'BSD-3-Clause', 'https://github.com/dart-lang/core/tree/main/pkgs/async'),
   AboutDep('characters', '1.4.1', 'BSD-3-Clause', 'https://github.com/dart-lang/core/tree/main/pkgs/characters'),
   AboutDep('crypto', '3.0.7', 'BSD-3-Clause', 'https://github.com/dart-lang/core/tree/main/pkgs/crypto'),
   AboutDep('file_picker', '13.1.0', 'MIT', 'https://github.com/vicajilau/flutter_file_picker/tree/main/packages/file_picker'),
-  AboutDep('flutter_contacts', '2.5.0', 'MIT', 'https://github.com/QuisApp/flutter_contacts'),
   AboutDep('flutter_highlight', '0.7.0', 'MIT', 'https://github.com/git-touch/highlight'),
   AboutDep('flutter_local_notifications', '18.0.1', 'BSD-3-Clause', 'https://github.com/MaikuB/flutter_local_notifications'),
   AboutDep('flutter_math_fork', '0.7.4', 'Apache-2.0', 'https://github.com/simplezhli/flutter_math_fork'),
   AboutDep('flutter_svg', '2.3.0', 'MIT', 'https://github.com/flutter/packages/tree/main/third_party/packages/flutter_svg'),
-  AboutDep('geolocator', '13.0.4', 'MIT', 'https://github.com/baseflow/flutter-geolocator/tree/main/geolocator'),
   AboutDep('glob', '2.2.0', 'BSD-3-Clause', 'https://github.com/dart-lang/tools/tree/main/pkgs/glob'),
   AboutDep('highlight', '0.7.0', 'MIT', 'https://github.com/pd4d10/highlight'),
   AboutDep('http', '1.6.0', 'BSD-3-Clause', 'https://github.com/dart-lang/http/tree/master/pkgs/http'),
@@ -67,15 +66,14 @@ const aboutDeps = <AboutDep>[
 /// key nothing reads is dead weight in all three arb files.
 String aboutDepPurpose(AppLocalizations l, String name) => switch (name) {
       'archive' => l.aboutDepArchive,
+      'async' => l.aboutDepAsync,
       'characters' => l.aboutDepCharacters,
       'crypto' => l.aboutDepCrypto,
       'file_picker' => l.aboutDepFilePicker,
-      'flutter_contacts' => l.aboutDepFlutterContacts,
       'flutter_highlight' => l.aboutDepFlutterHighlight,
       'flutter_local_notifications' => l.aboutDepFlutterLocalNotifications,
       'flutter_math_fork' => l.aboutDepFlutterMathFork,
       'flutter_svg' => l.aboutDepFlutterSvg,
-      'geolocator' => l.aboutDepGeolocator,
       'glob' => l.aboutDepGlob,
       'highlight' => l.aboutDepHighlight,
       'http' => l.aboutDepHttp,

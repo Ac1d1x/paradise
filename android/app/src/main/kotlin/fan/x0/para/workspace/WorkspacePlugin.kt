@@ -25,14 +25,11 @@ import java.util.concurrent.Executors
  */
 class WorkspacePlugin(private val context: Context) {
     private var attachedActivity: Activity? = null
+    private var methodChannel: MethodChannel? = null
+    private var eventChannel: EventChannel? = null
 
     fun attachActivity(activity: Activity) {
         attachedActivity = activity
-    }
-
-    fun detachActivity(activity: Activity) {
-        if (attachedActivity !== activity) return
-        attachedActivity = null
     }
 
     companion object {
@@ -67,8 +64,10 @@ class WorkspacePlugin(private val context: Context) {
     private var environmentBusy = false
 
     fun configure(messenger: BinaryMessenger) {
-        EventChannel(messenger, EVENT_CHANNEL_NAME).setStreamHandler(events)
-        MethodChannel(messenger, CHANNEL_NAME).setMethodCallHandler { call, result ->
+        eventChannel = EventChannel(messenger, EVENT_CHANNEL_NAME).also { it.setStreamHandler(events) }
+        val channel = MethodChannel(messenger, CHANNEL_NAME)
+        methodChannel = channel
+        channel.setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
                     "probe" -> result.success(probe())
@@ -157,10 +156,17 @@ class WorkspacePlugin(private val context: Context) {
     }
 
     fun dispose() {
-        execRunner.cancelAll()
-        ptySessions.closeAll()
+        methodChannel?.setMethodCallHandler(null)
+        methodChannel = null
+        eventChannel?.setStreamHandler(null)
+        eventChannel = null
+        events.onCancel(null)
+        keepScreenOn(false)
+        attachedActivity = null
         executor.shutdownNow()
         ptyExecutor.shutdownNow()
+        execRunner.cancelAll()
+        ptySessions.closeAll()
     }
 
     private fun probe(): Map<String, Any?> {
@@ -208,19 +214,27 @@ class WorkspacePlugin(private val context: Context) {
         )
     }
 
-    private fun ptyOpen(args: Map<*, *>): Int = ptySessions.open(
-        sessionId = requiredString(args, "sessionId"),
-        nativeLibDir = File(context.applicationInfo.nativeLibraryDir),
-        rootfsDir = File(requiredString(args, "rootfsDir")),
-        tmpDir = File(requiredString(args, "tmpDir")),
-        binds = commandBinds(args),
-        cwd = ProotCommand.validateGuestCwd(requiredString(args, "cwd")),
-        env = parseEnv(args["env"]),
-        cols = number(args["cols"], 80L).toInt(),
-        rows = number(args["rows"], 24L).toInt(),
-        prootArguments = parseStringList(args["prootArguments"]),
-        shell = args["shell"]?.toString(),
-    )
+    private fun ptyOpen(args: Map<*, *>): Int {
+        val sessionId = requiredString(args, "sessionId")
+        val pid = ptySessions.open(
+            sessionId = sessionId,
+            nativeLibDir = File(context.applicationInfo.nativeLibraryDir),
+            rootfsDir = File(requiredString(args, "rootfsDir")),
+            tmpDir = File(requiredString(args, "tmpDir")),
+            binds = commandBinds(args),
+            cwd = ProotCommand.validateGuestCwd(requiredString(args, "cwd")),
+            env = parseEnv(args["env"]),
+            cols = number(args["cols"], 80L).toInt(),
+            rows = number(args["rows"], 24L).toInt(),
+            prootArguments = parseStringList(args["prootArguments"]),
+            shell = args["shell"]?.toString(),
+        )
+        if (ptyExecutor.isShutdown) {
+            ptySessions.close(sessionId)
+            error("workspace is disposed")
+        }
+        return pid
+    }
 
     private fun ptyWrite(args: Map<*, *>) {
         ptySessions.write(requiredString(args, "sessionId"), args["data"] as? ByteArray ?: ByteArray(0))

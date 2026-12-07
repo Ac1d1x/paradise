@@ -102,6 +102,17 @@ void main() {
       expect(r.lines, ['     1|one', '     2|two']);
     });
 
+    test('LF and CRLF at a read boundary preserve the rest of the file', () async {
+      final file = await wsFile('chunked.txt', 'x' * (128 * 1024));
+      final chunkSize = (await file.openRead().first).length;
+      for (final prefix in ['', '\r']) {
+        final firstLine = 'x' * (chunkSize - prefix.length);
+        await file.writeAsString('$firstLine$prefix\nsecond\nthird');
+        final result = await tools.readFile('/workspace/chunked.txt', offset: 2);
+        expect(result.lines, ['     2|second', '     3|third']);
+      }
+    });
+
     test('an image comes back as bytes', () async {
       final f = File('${tmp.path}/ws/p.png');
       await f.writeAsBytes([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -342,6 +353,16 @@ void main() {
       final r = await tools.grep('needle');
       expect(r.matches, hasLength(1));
     });
+
+    test('recursive search does not read symlink targets', () async {
+      final outside = File('${tmp.path}/not-in-workspace.txt');
+      await outside.writeAsString('needle');
+      await Link('${tmp.path}/ws/link.txt').create(outside.path);
+      await wsFile('text.txt', 'needle');
+
+      final result = await tools.grep('needle');
+      expect(result.matches.map((match) => match.modelPath), ['/workspace/text.txt']);
+    }, skip: Platform.isWindows);
 
     test('the limit is respected and reported', () async {
       await wsFile('many.txt', List.generate(50, (i) => 'hit $i').join('\n'));

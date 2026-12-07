@@ -62,6 +62,30 @@ void main() {
     expect(fresh.chats.single.draft, 'unsent');
   });
 
+  for (final overwrite in [false, true]) {
+    test('imported personas survive reloading the store (overwrite: $overwrite)', () async {
+      final (source, _) = await boot();
+      final shared = source.createPersonaCard(name: 'Ada', description: 'From backup');
+      final added = source.createPersonaCard(name: 'Grace', description: 'New card');
+      final raw = source.exportBackupString();
+
+      final local = shared.copyWith(description: 'Local edit');
+      final (target, _) = await boot({
+        'chats': '[]',
+        'userPersonas': jsonEncode([local.toJson()]),
+      });
+      final report = target.importBackupString(raw, overwrite: overwrite);
+      expect(report.personas, overwrite ? 2 : 1);
+
+      SharedPreferences.resetStatic();
+      final restored = await Store.load();
+      expect(restored.personas.map((card) => card.toJson()), [
+        (overwrite ? shared : local).toJson(),
+        added.toJson(),
+      ]);
+    });
+  }
+
   test('settings come across, including the wallpaper colour', () async {
     final (s, _) = await boot();
     s.setTextSize(21);

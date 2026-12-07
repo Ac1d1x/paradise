@@ -4,10 +4,14 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/store.dart';
+import 'package:paradise/data/workspace/android_proot_runtime.dart';
+import 'package:paradise/data/workspace/environment_installer.dart';
 import 'package:paradise/data/workspace/workspace.dart';
 import 'package:paradise/data/workspace/workspace_bootstrap.dart';
+import 'package:paradise/data/workspace/workspace_channel.dart';
 import 'package:paradise/data/workspace/workspace_runtime.dart';
 import 'package:paradise/data/workspace/workspace_tools.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_paths.dart';
@@ -24,8 +28,8 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    st = await Store.load();
     tmp = await useTempDocsDir('ws_shell');
+    st = await Store.load();
     final c = st.createChat('A', 'p');
     chat = c;
     final w = await st.workspace.create(name: 'notes');
@@ -188,12 +192,15 @@ void main() {
       expect((await st.wsTools(chat)).map((t) => t.name), isNot(contains('shell')));
     });
 
-    test('shell is offered once one is', () async {
+    test('shell and image preview declare required arguments once ready', () async {
       workspaceRuntimeProvider.debugSetStatus(const RuntimeStatus(ready: true, engine: 'proot'));
       addTearDown(() => workspaceRuntimeProvider.debugSetStatus(null));
-      final names = (await st.wsTools(chat)).map((t) => t.name);
-      expect(names, containsAll(['shell', 'view_image']));
-      expect(names, hasLength(WorkspaceTools.toolNames.length));
+      final tools = {for (final tool in await st.wsTools(chat)) tool.name: tool};
+      expect(tools.keys, unorderedEquals(WorkspaceTools.toolNames));
+      expect(tools['shell']!.spec.parameters['required'], ['command']);
+      expect(tools['shell']!.description, contains('/workspace'));
+      expect(tools['view_image']!.spec.parameters['required'], ['path']);
+      expect(tools['view_image']!.description, contains('preview link'));
     });
 
     test('the local tool count matches what is actually offered', () async {
@@ -208,6 +215,111 @@ void main() {
       st.workspace.byId(chat.ws.workspaceId)!.disabledTools.add('shell');
       expect((await st.wsTools(chat)).map((t) => t.name), isNot(contains('shell')));
     });
+
+    test('a linked workspace does not get a writable shell mount', () async {
+      workspaceRuntimeProvider.debugSetStatus(const RuntimeStatus(ready: true, engine: 'proot'));
+      addTearDown(() => workspaceRuntimeProvider.debugSetStatus(null));
+      final linkedDir = await Directory(p.join(tmp.path, 'linked')).create();
+      final linked = await st.workspace.create(name: 'linked', kind: WorkspaceKind.linked, hostPath: linkedDir.path);
+      chat.ws = WorkspaceBinding(workspaceId: linked.id);
+
+      final names = (await st.wsTools(chat)).map((tool) => tool.name);
+      expect(names, containsAll(['read_file', 'view_image']));
+      expect(names, isNot(contains('shell')));
+      expect(st.wsLocalToolCount(chat), names.length);
+      expect(await st.wsPrompt(chat), isNot(contains('shell')));
+    });
+  });
+
+  group('the store dispatch', () {
+    late _RecordingChannel channel;
+    late EnvironmentDirs dirs;
+
+    setUp(() async {
+      channel = _RecordingChannel();
+      final environment = await WorkspaceEnvironment.create(channel);
+      dirs = environment.dirs;
+      await dirs.ensure();
+      final guestShell = File(p.join(dirs.rootfs, 'bin', 'sh'));
+      await guestShell.parent.create(recursive: true);
+      await guestShell.writeAsString('test shell marker');
+      await File(EnvironmentDirs.versionMarker(dirs.rootfs)).writeAsString('ubuntu 24.04 arm64 noble');
+      final installer = EnvironmentInstaller(channel: channel, dirs: dirs);
+      st.workspaceStack = WorkspaceStack(channel: channel, installer: installer, dirs: dirs);
+      workspaceRuntimeProvider.debugSetStatus(await st.workspaceStack!.runtime().status());
+      addTearDown(installer.dispose);
+      addTearDown(() => workspaceRuntimeProvider.debugSetStatus(null));
+    });
+
+    test('file tools and shell share the bound workspace and cwd without extra mounts', () async {
+      chat.ws.cwd = 'sub';
+      final tools = {for (final tool in await st.wsTools(chat)) tool.name: tool};
+      final write = await tools['write_file']!.run({'path': 'input.txt', 'content': 'from file tool'});
+      expect(jsonDecode(write)['ok'], isTrue);
+      final workspaceRoot = await Directory(ctx.paths.workspaceHostRoot).resolveSymbolicLinks();
+
+      channel.onExec = (request) async {
+        expect(request.cwd, '/workspace/sub');
+        expect(request.rootfsDir, dirs.rootfs);
+        expect(request.mounts, [
+          Mount(host: workspaceRoot, guest: '/workspace'),
+          Mount(host: dirs.sessions, guest: '/chat'),
+          Mount(host: dirs.skills, guest: '/skills'),
+          Mount(host: dirs.tmp, guest: '/tmp'),
+        ]);
+        final mount = request.mounts.first.host!;
+        expect(await File(p.join(mount, 'sub', 'input.txt')).readAsString(), 'from file tool');
+        await File(p.join(mount, 'sub', 'output.txt')).writeAsString('from fake shell');
+      };
+
+      final result = await tools['shell']!.run({'command': 'printf hello'});
+      expect(jsonDecode(result)['changed_files'], ['/workspace/sub/output.txt']);
+      expect(await tools['read_file']!.run({'path': 'output.txt'}), contains('from fake shell'));
+    });
+
+    test('an unmapped working directory never reaches exec', () async {
+      final shell = (await st.wsTools(chat)).singleWhere((tool) => tool.name == 'shell');
+      final result = await shell.run({'command': 'printf hello', 'cwd': '/unmapped'});
+      expect(jsonDecode(result)['error'], 'path_error');
+      expect(channel.requests, isEmpty);
+    });
+
+    test('a tool switched off after the table was built never reaches exec', () async {
+      final shell = (await st.wsTools(chat)).singleWhere((tool) => tool.name == 'shell');
+      final workspace = st.wsFor(chat)!;
+      st.workspace.update(workspace.copyWith(disabledTools: {'shell'}));
+      final result = await shell.run({'command': 'printf hello'});
+      expect(jsonDecode(result)['error'], 'tool_disabled');
+      expect(channel.requests, isEmpty);
+    });
+
+    test('view_image returns an encoded in-app link instead of reading image bytes', () async {
+      final image = File(p.join(ctx.paths.workspaceHostRoot, 'sample image.png'));
+      await image.writeAsBytes([137, 80, 78, 71, 13, 10, 26, 10]);
+      final viewImage = (await st.wsTools(chat)).singleWhere((tool) => tool.name == 'view_image');
+
+      final result = await viewImage.run({'path': 'sample image.png'});
+      expect(jsonDecode(result), {
+        'ok': true,
+        'path': '/workspace/sample image.png',
+        'link': 'paradise://workspace/sample%20image.png',
+      });
+      expect(channel.requests, isEmpty);
+    });
+
+    test('view_image refuses unknown paths and files that are not images', () async {
+      await File(p.join(ctx.paths.workspaceHostRoot, 'notes.txt')).writeAsString('sample');
+      final viewImage = (await st.wsTools(chat)).singleWhere((tool) => tool.name == 'view_image');
+
+      for (final (path, error) in [
+        ('notes.txt', 'not_an_image'),
+        ('missing.png', 'no_such_file'),
+        ('/unmapped/image.png', 'path_error'),
+      ]) {
+        expect(jsonDecode(await viewImage.run({'path': path}))['error'], error);
+      }
+      expect(channel.requests, isEmpty);
+    });
   });
 
   group('the guest environment', () {
@@ -217,4 +329,23 @@ void main() {
       expect(WorkspaceTools.guestEnv['HOME'], '/root');
     });
   });
+}
+
+class _RecordingChannel extends WorkspaceChannel {
+  final requests = <CommandRequest>[];
+  Future<void> Function(CommandRequest request)? onExec;
+
+  @override
+  Future<RuntimeStatus> probe() async => const RuntimeStatus(ready: true, engine: 'proot', abi: 'arm64-v8a');
+
+  @override
+  ({Stream<CommandEvent> events, Stream<CommandOutput> output}) exec(CommandRequest request) {
+    requests.add(request);
+    return (events: _exitAfter(request), output: const Stream<CommandOutput>.empty());
+  }
+
+  Stream<CommandEvent> _exitAfter(CommandRequest request) async* {
+    await onExec?.call(request);
+    yield const CommandExited(exitCode: 0, timedOut: false, cancelled: false, duration: Duration.zero);
+  }
 }

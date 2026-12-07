@@ -8,10 +8,10 @@
 /// and the manifest's asset sizes and hashes are recomputed, so a truncated or
 /// tampered archive is caught before it is ever offered for import.
 ///
-/// Needs the bridge built for the host, because the test runner will not
-/// dlopen the bundled asset on its own:
+/// Run from `packages/oii_bridge` on Linux after `flutter pub get`:
 ///
-///     LD_LIBRARY_PATH=$PWD/build/native_assets/linux dart run tool/validate_backup_oii.dart <archive.zip>
+///     LD_LIBRARY_PATH=$PWD/build/native_assets/linux flutter test
+///     LD_LIBRARY_PATH=$PWD/build/native_assets/linux dart run bin/validate_backup_oii.dart <archive.zip>
 ///
 /// Exits 0 when every entry checked out, 1 otherwise, so it can gate a script.
 library;
@@ -32,7 +32,7 @@ void main(List<String> args) {
 
 int _run(List<String> args) {
   if (args.length != 1) {
-    stderr.writeln('usage: dart run tool/validate_backup_oii.dart <archive.zip>');
+    stderr.writeln('usage: dart run bin/validate_backup_oii.dart <archive.zip>');
     return 2;
   }
   final file = File(args.single);

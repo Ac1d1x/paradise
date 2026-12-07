@@ -35,7 +35,6 @@ class BackupReport {
   int stickers = 0;
   int memories = 0;
   int settings = 0;
-  int images = 0;
   bool human = false;
   int secrets = 0;
   bool ai = false;
@@ -51,7 +50,7 @@ class BackupReport {
 
   @override
   String toString() => 'chats=$chats messages=$messages personas=$personas '
-      'stickers=$stickers memories=$memories settings=$settings images=$images '
+      'stickers=$stickers memories=$memories settings=$settings images=0 '
       'human=$human secrets=$secrets ai=$ai files=$files '
       'warnings=${warnings.length}';
 }

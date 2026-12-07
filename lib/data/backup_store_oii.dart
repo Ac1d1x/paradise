@@ -189,7 +189,6 @@ extension OiiBackupStore on Store {
       if (archive.docs['ai.oii'] != null) 'ai': jsonDecode(jsonEncode(archive.docs['ai.oii'])),
       if (archive.docs['human.oii'] != null) 'human': jsonDecode(jsonEncode(archive.docs['human.oii'])),
     };
-    _visitAssetFields(doc, (path) => moved[path] ?? path);
     // Any `files/...` with no restored bytes must be visibly reported.
     void dangling(Map map, String key) {
       final v = map[key];
@@ -197,8 +196,6 @@ extension OiiBackupStore on Store {
         report.warnings.add('file $v, missing from the archive');
       }
     }
-    // The visitor intentionally restricts itself to rooted source paths;
-    // the same field paths above carry relative archive paths on import.
     _visitArchiveAssetFields(doc, (map, key) {
       final v = map[key];
       if (v is String && v.startsWith('files/')) {

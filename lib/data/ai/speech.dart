@@ -16,33 +16,6 @@ String speechPathFor(Provider provider) {
   return p.isEmpty ? '/audio/speech' : p;
 }
 
-/// The voices the OpenAI speech endpoint documents, plus the neutral default.
-///
-/// The list is a starting point for the picker, not a validation: a gateway
-/// with cloned voices accepts ids that are not here, so a value the user typed
-/// is passed through untouched and this list only decides what is suggested.
-const kOpenAiVoices = <String>[
-  'alloy',
-  'ash',
-  'ballad',
-  'coral',
-  'echo',
-  'fable',
-  'nova',
-  'onyx',
-  'sage',
-  'shimmer',
-  'verse',
-];
-
-/// The audio formats the endpoint can return. mp3 is the default because it is
-/// the one every player handles and the smallest of the set.
-const kSpeechFormats = <String>['mp3', 'opus', 'aac', 'flac', 'wav', 'pcm'];
-
-/// The speech models that are known to exist. An empty model lets the gateway
-/// pick its own default, which is what a relay usually wants.
-const kSpeechModels = <String>['tts-1', 'tts-1-hd', 'gpt-4o-mini-tts'];
-
 /// Asks an OpenAI compatible endpoint to speak [text].
 ///
 /// Returns the raw audio bytes plus the format they are in, so the player knows

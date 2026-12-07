@@ -121,6 +121,11 @@ AiSettings sanitizeAiSettings(Object? value) {
         if (e is Map && knownIds.contains(e['providerId']) && (e['modelId'] as String? ?? '').isNotEmpty) ChainNode.fromJson(e.cast<String, dynamic>()),
   ];
 
+  final imageProviderId = raw['imageProviderId'];
+  final imageModelId = raw['imageModelId'];
+  final imageSize = raw['imageSize'];
+  final historyImages = raw['historyImages'];
+
   return AiSettings(
     providers: providers,
     chain: chain,
@@ -134,6 +139,10 @@ AiSettings sanitizeAiSettings(Object? value) {
     compaction: raw['compaction'] is Map ? CompactionSettings.fromJson((raw['compaction'] as Map).cast<String, dynamic>()) : base.compaction,
     userAgent: raw['userAgent'] as String? ?? '',
     globalHeaders: [if (raw['globalHeaders'] is List) for (final e in raw['globalHeaders'] as List) if (e is Map) KeyValue.fromJson(e.cast<String, dynamic>())],
+    imageProviderId: imageProviderId is String ? imageProviderId : base.imageProviderId,
+    imageModelId: imageModelId is String ? imageModelId : base.imageModelId,
+    imageSize: imageSize is String ? imageSize : base.imageSize,
+    historyImages: historyImages is num && historyImages.isFinite ? historyImages.toInt().clamp(0, maxHistoryImages) : base.historyImages,
   );
 }
 
@@ -347,13 +356,6 @@ class AiConfig extends ChangeNotifier {
           ChainNode(id: 'node_relay_auto', providerId: relayProviderId, modelId: 'auto', retries: 1, enabled: true),
         ]));
     return result.warning ?? '';
-  }
-
-  /// Drops the relay key and every relay chain node, the off switch of the
-  /// onboarding card and the settings row.
-  void disableRelay() {
-    saveApiKey(relayProviderId, '');
-    update((s) => s.copyWith(chain: s.chain.where((n) => n.providerId != relayProviderId).toList()));
   }
 
   void addChainNode(String providerId, String modelId) {

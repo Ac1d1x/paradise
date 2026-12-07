@@ -5,8 +5,7 @@ import 'package:path/path.dart' as p;
 /// Which column the browser is sorted on.
 enum FileSort { name, modified, size }
 
-/// One row. [modified] is null for anything that could not be stat'ed, which is
-/// a dangling link rather than a file we failed to read.
+/// One row. [modified] is null when its metadata could not be read.
 class FileEntry {
   const FileEntry({required this.name, required this.hostPath, required this.isDirectory, required this.size, this.modified, this.isHidden = false});
   final String name;
@@ -92,6 +91,7 @@ class FsOps {
     }
     final out = <FileEntry>[];
     for (final k in kids) {
+      if (k is Link) continue;
       final name = p.basename(k.path);
       final hidden = name.startsWith('.');
       if (hidden && !showHidden) continue;
@@ -104,7 +104,7 @@ class FsOps {
         size = stat.size;
         modified = stat.modified;
       } catch (_) {
-        // a dangling link still belongs in the list, it just has no size
+        // the entry disappeared after the listing
       }
       out.add(FileEntry(name: name, hostPath: k.path, isDirectory: isDir, size: size, modified: modified, isHidden: hidden));
     }

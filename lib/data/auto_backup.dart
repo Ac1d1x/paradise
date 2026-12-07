@@ -90,7 +90,6 @@ const fullBackupName = 'paradise_full.zip';
 const autoBackupLegacyJson = 'paradise_autobackup.json';
 const autoBackupPrefix = 'paradise_autobackup-';
 const autoBackupExt = 'zip';
-const autoBackupMime = 'application/zip';
 
 /// Name produced by older builds; still accepted when reading old backups.
 String legacyAutoBackupFileName(DateTime at) {

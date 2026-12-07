@@ -114,9 +114,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get actionEdit => '编辑';
 
   @override
-  String get actionSend => '发送';
-
-  @override
   String get actionRemoveShort => '移除';
 
   @override
@@ -727,6 +724,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutDepArchive => '压缩工作区导出包';
 
   @override
+  String get aboutDepAsync => '合并工作区事件流';
+
+  @override
   String get aboutDepCharacters => '字形簇，用于正确计算文本宽度';
 
   @override
@@ -734,9 +734,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aboutDepFilePicker => '文件与音频选择';
-
-  @override
-  String get aboutDepFlutterContacts => '分享联系人名片';
 
   @override
   String get aboutDepFlutterHighlight => '代码预览配色';
@@ -749,9 +746,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aboutDepFlutterSvg => '服务商图标与矢量图标';
-
-  @override
-  String get aboutDepGeolocator => '位置附件';
 
   @override
   String get aboutDepGlob => '工作区查找工具';
@@ -879,9 +873,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get wallpaperColorFooter => '选一个颜色，用于强调色和你发出的气泡。';
 
   @override
-  String get wallpaperColorNone => '默认';
-
-  @override
   String get wallpaperNoColors => '这张图没有可取的颜色';
 
   @override
@@ -898,9 +889,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get wallpaperBubbleGradSub => '控制你发出的气泡从上到下的深浅跨度。';
-
-  @override
-  String get wallpaperRemoved => '已移除壁纸';
 
   @override
   String get wallpaperChatTitle => '本会话壁纸';
@@ -1008,9 +996,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get dayYesterday => '昨天';
-
-  @override
-  String get emojiSearchHint => '输入以搜索';
 
   @override
   String get emojiNothingFound => '没有找到';
@@ -1394,17 +1379,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String pluralChats(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count 个聊天',
-      one: '1 个聊天',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String pluralVotes(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -1417,43 +1391,12 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String pluralSelected(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '已选 $count 个',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String pluralModels(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count 个模型',
-      one: '1 个模型',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String pluralRetries(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
       other: '重试 $count 次',
       one: '重试 1 次',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String pluralOptions(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count 个选项',
     );
     return '$_temp0';
   }
@@ -1623,9 +1566,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String traceThoughtFor(String seconds) {
     return '思考了 $seconds';
   }
-
-  @override
-  String get traceRunning => '运行中';
 
   @override
   String get traceFailed => '失败';
@@ -1823,9 +1763,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get stickerMyStickers => '我的表情';
-
-  @override
-  String get stickerTabAll => '表情';
 
   @override
   String get stickerFavorites => '收藏';
@@ -2563,88 +2500,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get attachOpenSettings => '打开设置';
 
   @override
-  String get attachBrowseAudio => '浏览音频';
-
-  @override
-  String get attachBrowseFiles => '浏览文件';
-
-  @override
-  String get attachPickSongs => '选择歌曲和语音记录';
-
-  @override
-  String get attachPickDocs => '从设备中选择文档';
-
-  @override
-  String get attachLocating => '定位中…';
-
-  @override
-  String get attachLocationOff => '位置服务已关闭';
-
-  @override
-  String get attachLocationDenied => '位置权限被拒绝';
-
-  @override
-  String get attachSendLocation => '发送我的当前位置';
-
-  @override
-  String get attachLocationUnavailable => '无法获取位置';
-
-  @override
-  String attachLocationAccuracy(int meters) {
-    return '精确到 $meters 米';
-  }
-
-  @override
-  String get attachLocationWaiting => '正在等待 GPS';
-
-  @override
-  String get attachContactsPermission => '请在系统设置中\n允许访问通讯录';
-
-  @override
-  String get attachSearchContacts => '搜索通讯录';
-
-  @override
-  String get attachNoContacts => '通讯录为空';
-
-  @override
-  String get attachPollQuestionLabel => '问题';
-
-  @override
-  String get attachPollOptionsLabel => '选项';
-
-  @override
-  String get attachPollSettingsLabel => '设置';
-
-  @override
-  String get attachPollQuestion => '提出一个问题';
-
-  @override
-  String attachPollOption(int index) {
-    return '选项 $index';
-  }
-
-  @override
-  String get attachPollAddOption => '添加选项';
-
-  @override
-  String get attachPollAnonymous => '匿名投票';
-
-  @override
-  String get attachPollMultiple => '多选';
-
-  @override
-  String get attachPollQuiz => '问答模式';
-
-  @override
-  String get attachPollQuizHint => '点击正确答案旁边的圆圈。';
-
-  @override
-  String get attachPollFooter => '投票会显示在聊天中，并以文本形式发送给 AI。';
-
-  @override
-  String get attachPollCreate => '创建投票';
-
-  @override
   String get attachTabGallery => '相册';
 
   @override
@@ -2899,16 +2754,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get wsConfirmWrites => '每次写入都确认';
 
   @override
-  String get wsConfirmWritesFooter => '关闭后 AI 会直接写入，不再逐次询问。改动仍会显示在步骤行里。';
-
-  @override
   String get wsNew => '新建工作区';
 
   @override
   String get wsNewTitle => '名称';
-
-  @override
-  String get wsCreate => '创建';
 
   @override
   String get wsRename => '重命名';
@@ -2922,15 +2771,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get wsDeleteFiles => '同时删除其中的文件';
-
-  @override
   String get wsDeleteFilesFooter => '关闭则保留设备上的文件。你自己挑选的文件夹无论如何都不会被删除。';
-
-  @override
-  String wsBoundTo(int count) {
-    return '$count 个会话使用';
-  }
 
   @override
   String get wsNeverUsed => '尚未使用';
@@ -2951,34 +2792,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get wsToolsTabFooter => '在这里关闭的工具不会提供给 AI。重新开启也不会覆盖你在工具页设置的权限。';
 
   @override
-  String get wsBind => '绑定工作区';
-
-  @override
   String get wsBindTitle => '选择工作区';
-
-  @override
-  String get wsBindNone => '不绑定';
 
   @override
   String get wsUnbind => '解除绑定';
 
   @override
   String get wsUnbindConfirm => 'AI 已经在本会话用过这个工作区，仍要解除绑定吗？';
-
-  @override
-  String get wsChange => '更换';
-
-  @override
-  String get wsCwd => '工作目录';
-
-  @override
-  String get wsCwdEmpty => '工作区根目录';
-
-  @override
-  String get wsCwdInvalid => '该路径不在工作区内';
-
-  @override
-  String get wsReveal => '查看文件';
 
   @override
   String get wsEmpty => '这里还是空的';
@@ -3014,16 +2834,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get wsImport => '导入';
 
   @override
-  String get wsExport => '导出';
-
-  @override
   String get wsExportZip => '打包为 zip';
-
-  @override
-  String get wsMove => '移动';
-
-  @override
-  String get wsMoveHere => '移动到这里';
 
   @override
   String get wsCopyPath => '复制路径';
@@ -3032,18 +2843,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get wsCopiedPath => '路径已复制';
 
   @override
-  String get wsOpenWith => '用其他应用打开';
-
-  @override
   String get wsShare => '分享';
 
   @override
   String get wsEmptyDir => '这个文件夹是空的';
-
-  @override
-  String wsTruncated(int count) {
-    return '列表在 $count 项处截断';
-  }
 
   @override
   String get wsPreview => '预览';
@@ -3058,9 +2861,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get wsPreviewBinary => '这不是文本文件';
 
   @override
-  String get wsPreviewEmpty => '空文件';
-
-  @override
   String get wsWrap => '自动换行';
 
   @override
@@ -3068,12 +2868,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get wsZoomOut => '缩小';
-
-  @override
-  String get wsRendered => '渲染';
-
-  @override
-  String get wsSource => '源码';
 
   @override
   String get wsWriteTitle => '允许这次改动吗';
@@ -3107,12 +2901,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get wsWriteRefuse => '拒绝';
 
   @override
-  String get wsWriteRefused => '你拒绝了这次改动';
-
-  @override
-  String get wsWriteNoUi => '本次未经确认';
-
-  @override
   String get wsToolRead => '读取';
 
   @override
@@ -3129,27 +2917,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get wsToolGrep => '搜索';
-
-  @override
-  String get wsToolDenied => '已拒绝';
-
-  @override
-  String wsLines(int count) {
-    return '$count 行';
-  }
-
-  @override
-  String wsFilesCount(int count) {
-    return '$count 个文件';
-  }
-
-  @override
-  String wsBytesCount(String size) {
-    return '$size';
-  }
-
-  @override
-  String get wsOpenFile => '打开';
 
   @override
   String get wsNameEmpty => '给它起个名字';
@@ -3283,7 +3050,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get wsToolDescShell => '在 Linux 环境里执行 shell 命令';
 
   @override
-  String get wsToolDescViewImage => '让 AI 查看一张图片';
+  String get wsToolDescViewImage => '在应用内预览工作区图片';
 
   @override
   String get actionClose => '关闭';
@@ -3319,28 +3086,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get termCopied => '已复制';
 
   @override
-  String get termSessionDead => '该 shell 已关闭';
-
-  @override
-  String get termLinkUnsupported => '无法从这里打开此链接';
-
-  @override
-  String get termHint => '在下方输入命令。长按标签可重命名。';
-
-  @override
   String get termSettings => '环境';
 
   @override
   String get termInstallEnvironment => '安装 Linux 环境后即可使用终端';
-
-  @override
-  String get termShellPath => 'Shell 路径';
-
-  @override
-  String get termProotArgs => 'PRoot 选项';
-
-  @override
-  String get actionPaste => '粘贴';
 
   @override
   String get termCloseConfirm => '关闭这个 shell？正在运行的程序会停止。';
@@ -3533,25 +3282,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onboardNext => '下一步';
 
   @override
-  String get onboardBack => '上一步';
-
-  @override
   String get onboardStart => '开始使用';
-
-  @override
-  String get onboardSplashTagline => '正在抵达彼岸';
 
   @override
   String get onboardBrandTitle => '彼岸双生';
 
   @override
   String get onboardBrandTagline => '一款 Telegram 风格的沉浸式 AI 聊天应用。';
-
-  @override
-  String get onboardBrandBody => '本地优先，自带 API Key。给每个助手一个工作区、一段记忆，和自己的脾气。';
-
-  @override
-  String get onboardBrandLicense => '以 AGPL v3 分发。© 殘月';
 
   @override
   String get onboardPermTitle => '权限';
@@ -3579,9 +3316,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get onboardPermPhotosWhy => '发送图片、保存表情包。';
-
-  @override
-  String get onboardPrivacyTitle => '隐私协议';
 
   @override
   String get onboardPrivacyIntro => '开始前请读一遍。我们故意写得很短。';
@@ -3699,9 +3433,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onboardHumanEnabled => '沉浸式回复';
 
   @override
-  String get onboardHumanPresetHeader => '脾气';
-
-  @override
   String get onboardHumanPresetClingy => '黏人';
 
   @override
@@ -3730,18 +3461,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get onboardHumanPresetBalancedSub => '默认的手感';
-
-  @override
-  String get onboardHumanPresetBalancedSub2 => '恢复默认值，如果你之前调过';
-
-  @override
-  String get onboardHumanStickerHeader => '细节';
-
-  @override
-  String get onboardHumanTypo => '错别字与撤回';
-
-  @override
-  String get onboardHumanProactive => '主动发信';
 
   @override
   String get onboardSelfTitle => '你自己';
@@ -3775,11 +3494,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get onboardPersonaBody => '选好谁在彼岸等你。点一下添加，再点一下移除。之后都可以随意修改。';
-
-  @override
-  String onboardPersonaCreate(int n) {
-    return '创建 $n 个聊天';
-  }
 
   @override
   String get personaBoyfriendName => '沈屿';
@@ -4113,7 +3827,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get autoBackupPickMessage =>
-      '在 下载/Paradise 文件夹找到了备份，但新安装的应用无法直接读取——系统会保护旧安装留下的文件。点下方按钮手动选择 paradise_autobackup.json 即可恢复全部数据。';
+      '在 下载/Paradise 文件夹找到了备份，但新安装的应用无法直接读取——系统会保护旧安装留下的文件。点下方按钮手动选择 paradise_autobackup.zip 即可恢复全部数据。';
 
   @override
   String get autoBackupPickAction => '选择备份文件';
@@ -4185,9 +3899,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get voiceImageVoice => '音色';
 
   @override
-  String get voiceImageVoiceSub => '留空则使用全局默认';
-
-  @override
   String get voiceImageAutoSpeak => '自动朗读回复';
 
   @override
@@ -4210,24 +3921,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiSettingsImageSize => '图片尺寸';
-
-  @override
-  String get aiSettingsTtsEngine => '语音引擎';
-
-  @override
-  String get aiSettingsTtsProvider => '语音接口';
-
-  @override
-  String get aiSettingsTtsModel => '语音模型';
-
-  @override
-  String get aiSettingsTtsVoice => '默认音色';
-
-  @override
-  String get aiSettingsTtsSpeed => '语速';
-
-  @override
-  String get aiSettingsTtsSpeedSub => '合成语音的播放速度，1.00x 为接口默认值';
 
   @override
   String get actionNone => '无';
@@ -4816,51 +4509,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get worldBookEnabled => '启用这本书';
-
-  @override
-  String get humanChatSpeechStyle => '说话风格';
-
-  @override
-  String get humanChatCatchphrases => '口头禅';
-
-  @override
-  String get humanChatCatchphrasesHint => '口头禅（用逗号分隔）';
-
-  @override
-  String get humanChatValues => '价值观';
-
-  @override
-  String get humanChatTaboos => '禁忌';
-
-  @override
-  String get humanChatAddressStranger => '称呼：陌生人';
-
-  @override
-  String get humanChatAddressAcquaintance => '称呼：熟人';
-
-  @override
-  String get humanChatAddressClose => '称呼：亲近的人';
-
-  @override
-  String get humanChatExportCard => '导出角色卡（chara_card_v2）';
-
-  @override
-  String get humanChatCardCopied => '角色卡已复制到剪贴板';
-
-  @override
-  String get humanChatImportCard => '从剪贴板导入角色卡';
-
-  @override
-  String get humanChatImportCardTitle => '导入角色卡';
-
-  @override
-  String get humanChatImportCardFooter => '覆盖会替换整张角色卡，合并只填补空白字段。';
-
-  @override
-  String get humanChatInvalidCard => '角色卡无效';
-
-  @override
-  String get toolDescCharacterCard => '让它缓慢微调自己的人设';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -4971,9 +4619,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get actionEdit => '編輯';
-
-  @override
-  String get actionSend => '傳送';
 
   @override
   String get actionRemoveShort => '移除';
@@ -5586,6 +5231,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get aboutDepArchive => '壓縮工作區匯出包';
 
   @override
+  String get aboutDepAsync => '合併工作區事件流';
+
+  @override
   String get aboutDepCharacters => '字形叢集，用於正確計算文字寬度';
 
   @override
@@ -5593,9 +5241,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get aboutDepFilePicker => '檔案與音訊選擇';
-
-  @override
-  String get aboutDepFlutterContacts => '分享聯絡人名片';
 
   @override
   String get aboutDepFlutterHighlight => '程式碼預覽配色';
@@ -5608,9 +5253,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get aboutDepFlutterSvg => '服務商圖示與向量圖示';
-
-  @override
-  String get aboutDepGeolocator => '位置附件';
 
   @override
   String get aboutDepGlob => '工作區尋找工具';
@@ -5738,9 +5380,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get wallpaperColorFooter => '選一個顏色，用於強調色和你發出的氣泡。';
 
   @override
-  String get wallpaperColorNone => '預設';
-
-  @override
   String get wallpaperNoColors => '這張圖沒有可取的顏色';
 
   @override
@@ -5757,9 +5396,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get wallpaperBubbleGradSub => '控制你發出的氣泡從上到下的深淺跨度。';
-
-  @override
-  String get wallpaperRemoved => '已移除壁紙';
 
   @override
   String get wallpaperChatTitle => '本對話壁紙';
@@ -5867,9 +5503,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get dayYesterday => '昨天';
-
-  @override
-  String get emojiSearchHint => '輸入以搜尋';
 
   @override
   String get emojiNothingFound => '找不到';
@@ -6253,17 +5886,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String pluralChats(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count 個對話',
-      one: '1 個對話',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String pluralVotes(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -6276,43 +5898,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String pluralSelected(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '已選 $count 個',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String pluralModels(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count 個模型',
-      one: '1 個模型',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String pluralRetries(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
       other: '重試 $count 次',
       one: '重試 1 次',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String pluralOptions(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count 個選項',
     );
     return '$_temp0';
   }
@@ -6482,9 +6073,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String traceThoughtFor(String seconds) {
     return '思考了 $seconds';
   }
-
-  @override
-  String get traceRunning => '執行中';
 
   @override
   String get traceFailed => '失敗';
@@ -6682,9 +6270,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get stickerMyStickers => '我的表情';
-
-  @override
-  String get stickerTabAll => '表情';
 
   @override
   String get stickerFavorites => '收藏';
@@ -7422,88 +7007,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get attachOpenSettings => '開啟設定';
 
   @override
-  String get attachBrowseAudio => '瀏覽音訊';
-
-  @override
-  String get attachBrowseFiles => '瀏覽檔案';
-
-  @override
-  String get attachPickSongs => '選擇歌曲和語音錄音';
-
-  @override
-  String get attachPickDocs => '從裝置中選擇文件';
-
-  @override
-  String get attachLocating => '定位中…';
-
-  @override
-  String get attachLocationOff => '定位服務已關閉';
-
-  @override
-  String get attachLocationDenied => '定位權限遭拒';
-
-  @override
-  String get attachSendLocation => '傳送我目前的位置';
-
-  @override
-  String get attachLocationUnavailable => '無法取得位置';
-
-  @override
-  String attachLocationAccuracy(int meters) {
-    return '精確度 $meters 公尺';
-  }
-
-  @override
-  String get attachLocationWaiting => '正在等待 GPS';
-
-  @override
-  String get attachContactsPermission => '請在系統設定中\n允許存取通訊錄';
-
-  @override
-  String get attachSearchContacts => '搜尋通訊錄';
-
-  @override
-  String get attachNoContacts => '通訊錄為空';
-
-  @override
-  String get attachPollQuestionLabel => '問題';
-
-  @override
-  String get attachPollOptionsLabel => '選項';
-
-  @override
-  String get attachPollSettingsLabel => '設定';
-
-  @override
-  String get attachPollQuestion => '提出一個問題';
-
-  @override
-  String attachPollOption(int index) {
-    return '選項 $index';
-  }
-
-  @override
-  String get attachPollAddOption => '新增選項';
-
-  @override
-  String get attachPollAnonymous => '匿名投票';
-
-  @override
-  String get attachPollMultiple => '多選';
-
-  @override
-  String get attachPollQuiz => '問答模式';
-
-  @override
-  String get attachPollQuizHint => '點選正確答案旁邊的圓圈。';
-
-  @override
-  String get attachPollFooter => '投票會顯示在聊天中，並以文字形式傳送給 AI。';
-
-  @override
-  String get attachPollCreate => '建立投票';
-
-  @override
   String get attachTabGallery => '相簿';
 
   @override
@@ -7758,16 +7261,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get wsConfirmWrites => '每次寫入都確認';
 
   @override
-  String get wsConfirmWritesFooter => '關閉後 AI 會直接寫入，不再逐次詢問。改動仍會顯示在步驟列裡。';
-
-  @override
   String get wsNew => '新增工作區';
 
   @override
   String get wsNewTitle => '名稱';
-
-  @override
-  String get wsCreate => '建立';
 
   @override
   String get wsRename => '重新命名';
@@ -7781,15 +7278,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get wsDeleteFiles => '同時刪除其中的檔案';
-
-  @override
   String get wsDeleteFilesFooter => '關閉則保留裝置上的檔案。你自己挑選的資料夾無論如何都不會被刪除。';
-
-  @override
-  String wsBoundTo(int count) {
-    return '$count 個對話使用';
-  }
 
   @override
   String get wsNeverUsed => '尚未使用';
@@ -7810,34 +7299,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get wsToolsTabFooter => '在這裡關閉的工具不會提供給 AI。重新開啟也不會覆蓋你在工具頁設定的權限。';
 
   @override
-  String get wsBind => '綁定工作區';
-
-  @override
   String get wsBindTitle => '選擇工作區';
-
-  @override
-  String get wsBindNone => '不綁定';
 
   @override
   String get wsUnbind => '解除綁定';
 
   @override
   String get wsUnbindConfirm => 'AI 已經在本對話用過這個工作區，仍要解除綁定嗎？';
-
-  @override
-  String get wsChange => '更換';
-
-  @override
-  String get wsCwd => '工作目錄';
-
-  @override
-  String get wsCwdEmpty => '工作區根目錄';
-
-  @override
-  String get wsCwdInvalid => '該路徑不在工作區內';
-
-  @override
-  String get wsReveal => '檢視檔案';
 
   @override
   String get wsEmpty => '這裡還是空的';
@@ -7873,16 +7341,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get wsImport => '匯入';
 
   @override
-  String get wsExport => '匯出';
-
-  @override
   String get wsExportZip => '打包為 zip';
-
-  @override
-  String get wsMove => '移動';
-
-  @override
-  String get wsMoveHere => '移動到這裡';
 
   @override
   String get wsCopyPath => '複製路徑';
@@ -7891,18 +7350,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get wsCopiedPath => '路徑已複製';
 
   @override
-  String get wsOpenWith => '用其他應用程式開啟';
-
-  @override
   String get wsShare => '分享';
 
   @override
   String get wsEmptyDir => '這個資料夾是空的';
-
-  @override
-  String wsTruncated(int count) {
-    return '清單在 $count 項處截斷';
-  }
 
   @override
   String get wsPreview => '預覽';
@@ -7917,9 +7368,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get wsPreviewBinary => '這不是文字檔';
 
   @override
-  String get wsPreviewEmpty => '空檔案';
-
-  @override
   String get wsWrap => '自動換行';
 
   @override
@@ -7927,12 +7375,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get wsZoomOut => '縮小';
-
-  @override
-  String get wsRendered => '渲染';
-
-  @override
-  String get wsSource => '原始碼';
 
   @override
   String get wsWriteTitle => '允許這次改動嗎';
@@ -7966,12 +7408,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get wsWriteRefuse => '拒絕';
 
   @override
-  String get wsWriteRefused => '你拒絕了這次改動';
-
-  @override
-  String get wsWriteNoUi => '本次未經確認';
-
-  @override
   String get wsToolRead => '讀取';
 
   @override
@@ -7988,27 +7424,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get wsToolGrep => '搜尋';
-
-  @override
-  String get wsToolDenied => '已拒絕';
-
-  @override
-  String wsLines(int count) {
-    return '$count 行';
-  }
-
-  @override
-  String wsFilesCount(int count) {
-    return '$count 個檔案';
-  }
-
-  @override
-  String wsBytesCount(String size) {
-    return '$size';
-  }
-
-  @override
-  String get wsOpenFile => '開啟';
 
   @override
   String get wsNameEmpty => '給它取個名字';
@@ -8142,7 +7557,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get wsToolDescShell => '在 Linux 環境裡執行 shell 命令';
 
   @override
-  String get wsToolDescViewImage => '讓 AI 檢視一張圖片';
+  String get wsToolDescViewImage => '在應用程式內預覽工作區圖片';
 
   @override
   String get actionClose => '關閉';
@@ -8178,28 +7593,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get termCopied => '已複製';
 
   @override
-  String get termSessionDead => '該 shell 已關閉';
-
-  @override
-  String get termLinkUnsupported => '無法從這裡開啟此連結';
-
-  @override
-  String get termHint => '在下方輸入命令。長按標籤可重新命名。';
-
-  @override
   String get termSettings => '環境';
 
   @override
   String get termInstallEnvironment => '安裝 Linux 環境後即可使用終端機';
-
-  @override
-  String get termShellPath => 'Shell 路徑';
-
-  @override
-  String get termProotArgs => 'PRoot 選項';
-
-  @override
-  String get actionPaste => '貼上';
 
   @override
   String get termCloseConfirm => '關閉這個 shell？正在執行的程式會停止。';
@@ -8392,25 +7789,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get onboardNext => '下一步';
 
   @override
-  String get onboardBack => '上一步';
-
-  @override
   String get onboardStart => '開始使用';
-
-  @override
-  String get onboardSplashTagline => '正在抵達彼岸';
 
   @override
   String get onboardBrandTitle => '彼岸雙生';
 
   @override
   String get onboardBrandTagline => '一款 Telegram 風格的沉浸式 AI 聊天應用。';
-
-  @override
-  String get onboardBrandBody => '本地優先，自帶 API Key。給每個助手一個工作區、一段記憶，和自己的脾氣。';
-
-  @override
-  String get onboardBrandLicense => '以 AGPL v3 授權散布。© 殘月';
 
   @override
   String get onboardPermTitle => '權限';
@@ -8438,9 +7823,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get onboardPermPhotosWhy => '傳送圖片、儲存貼圖。';
-
-  @override
-  String get onboardPrivacyTitle => '隱私協議';
 
   @override
   String get onboardPrivacyIntro => '開始前請讀一遍。我們故意寫得很短。';
@@ -8558,9 +7940,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get onboardHumanEnabled => '沉浸式回覆';
 
   @override
-  String get onboardHumanPresetHeader => '脾氣';
-
-  @override
   String get onboardHumanPresetClingy => '黏人';
 
   @override
@@ -8589,18 +7968,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get onboardHumanPresetBalancedSub => '預設的手感';
-
-  @override
-  String get onboardHumanPresetBalancedSub2 => '恢復預設值，如果你之前調過';
-
-  @override
-  String get onboardHumanStickerHeader => '細節';
-
-  @override
-  String get onboardHumanTypo => '錯別字與收回';
-
-  @override
-  String get onboardHumanProactive => '主動傳訊';
 
   @override
   String get onboardSelfTitle => '你自己';
@@ -8634,11 +8001,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get onboardPersonaBody => '選好誰在彼岸等你。點一下加入，再點一下移除。之後都可以隨意修改。';
-
-  @override
-  String onboardPersonaCreate(int n) {
-    return '建立 $n 個聊天';
-  }
 
   @override
   String get personaBoyfriendName => '沈嶼';
@@ -8972,7 +8334,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get autoBackupPickMessage =>
-      '在 下載/Paradise 資料夾找到了備份，但新安裝的應用無法直接讀取——系統會保護舊安裝留下的檔案。點下方按鈕手動選擇 paradise_autobackup.json 即可恢復全部資料。';
+      '在 下載/Paradise 資料夾找到了備份，但新安裝的應用無法直接讀取——系統會保護舊安裝留下的檔案。點下方按鈕手動選擇 paradise_autobackup.zip 即可恢復全部資料。';
 
   @override
   String get autoBackupPickAction => '選擇備份檔案';
@@ -9044,9 +8406,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get voiceImageVoice => '音色';
 
   @override
-  String get voiceImageVoiceSub => '留空則使用全域預設';
-
-  @override
   String get voiceImageAutoSpeak => '自動朗讀回覆';
 
   @override
@@ -9069,24 +8428,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get aiSettingsImageSize => '圖片尺寸';
-
-  @override
-  String get aiSettingsTtsEngine => '語音引擎';
-
-  @override
-  String get aiSettingsTtsProvider => '語音介面';
-
-  @override
-  String get aiSettingsTtsModel => '語音模型';
-
-  @override
-  String get aiSettingsTtsVoice => '預設音色';
-
-  @override
-  String get aiSettingsTtsSpeed => '語速';
-
-  @override
-  String get aiSettingsTtsSpeedSub => '合成語音的播放速度，1.00x 為介面預設值';
 
   @override
   String get actionNone => '無';
@@ -9674,49 +9015,4 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get worldBookEnabled => '啟用這本書';
-
-  @override
-  String get humanChatSpeechStyle => '說話風格';
-
-  @override
-  String get humanChatCatchphrases => '口頭禪';
-
-  @override
-  String get humanChatCatchphrasesHint => '口頭禪（以逗號分隔）';
-
-  @override
-  String get humanChatValues => '價值觀';
-
-  @override
-  String get humanChatTaboos => '禁忌';
-
-  @override
-  String get humanChatAddressStranger => '稱呼：陌生人';
-
-  @override
-  String get humanChatAddressAcquaintance => '稱呼：熟人';
-
-  @override
-  String get humanChatAddressClose => '稱呼：親近的人';
-
-  @override
-  String get humanChatExportCard => '匯出角色卡（chara_card_v2）';
-
-  @override
-  String get humanChatCardCopied => '角色卡已複製到剪貼簿';
-
-  @override
-  String get humanChatImportCard => '從剪貼簿匯入角色卡';
-
-  @override
-  String get humanChatImportCardTitle => '匯入角色卡';
-
-  @override
-  String get humanChatImportCardFooter => '覆蓋會取代整張角色卡，合併只填補空白欄位。';
-
-  @override
-  String get humanChatInvalidCard => '角色卡無效';
-
-  @override
-  String get toolDescCharacterCard => '讓它緩慢微調自己的人設';
 }
