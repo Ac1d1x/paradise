@@ -8,6 +8,7 @@ import '../core/ui_kit.dart';
 import '../data/ai/provider_model.dart';
 import '../data/speech_config.dart';
 import '../l10n/x.dart';
+import 'ai_model_picker.dart' show AiScope;
 import 'ai_widgets.dart';
 import 'tg_cells.dart';
 
@@ -257,13 +258,14 @@ class SpeechPage extends StatelessWidget {
   Future<void> _test(BuildContext context, SpeechConfig cfg) async {
     final l = context.l;
     final v = await showTgInput(context, title: l.speechTest, initial: l.speechTestLine, hint: l.speechTestLine);
-    if (v == null || v.trim().isEmpty) return;
+    if (!context.mounted || v == null || v.trim().isEmpty) return;
     try {
       await SpeechService.instance.speak(
         v.trim(),
         engine: cfg.engine,
         endpoint: cfg.engine == TtsEngine.api && cfg.baseUrl.isNotEmpty
-            ? TtsEndpoint(provider: cfg.asProvider, apiKey: cfg.apiKey)
+            ? TtsEndpoint(provider: cfg.asProvider, apiKey: cfg.apiKey,
+                gateway: context.getInheritedWidgetOfExactType<AiScope>()?.notifier?.gateway)
             : null,
         voice: cfg.voice,
         model: cfg.model,

@@ -507,17 +507,12 @@ extension StoreHuman on Store {
     final cfg = _ai;
     final hh = human!;
     final hs = hh.settings;
-    final nodes = chainFor(c);
-    if (cfg == null || nodes.isEmpty) {
+    final initialPlan = cfg?.gateway.plan(nodes: chainFor(c));
+    if (cfg == null || initialPlan?.runnable != true) {
       _advance(c, St.sending, St.failed);
-      if (task == null) _service(c, 'No model is on the chain yet. Open Settings > AI and add one.');
-      task?.note = 'no model configured';
-      return false;
-    }
-    if (!nodes.every((n) => cfg.keyOf(n.providerId).trim().isNotEmpty)) {
-      _advance(c, St.sending, St.failed);
-      if (task == null) _service(c, 'No API key. Open Settings > AI and add one to chat.');
-      task?.note = 'no api key';
+      final reason = cfg?.gateway.unavailableMessage(initialPlan) ?? L10n.current.aiSummaryNoNodes;
+      if (task == null) _service(c, reason);
+      task?.note = reason;
       return false;
     }
 
@@ -625,21 +620,20 @@ extension StoreHuman on Store {
       ].join('\n\n');
       // a proactive turn adds its note after the history is built, so it is
       // never part of what the window check looks at
-      var turns = await _preparedHistory(c, system, cancel: run.token);
-      if (proactive) {
-        turns.add(ChatTurn('user', [TextPart('[system event: proactive turn] ${templateFor(task.type)}\nYour own note: ${task.prompt}')]));
-      }
+      final turns = await _preparedHistory(c, system, cancel: run.token);
+      final event = task == null ? null : ChatTurn('user', [TextPart('[system event: proactive turn] ${templateFor(task.type)}\nYour own note: ${task.prompt}')]);
+      if (event != null) turns.add(event);
 
       // the same cap the agent loop uses, read live so a change in the
       // settings lands on the next reply without a restart
       final maxPass = agentMaxPass;
       for (var pass = 0; (maxPass <= 0 || pass < maxPass) && !run.cancelled; pass++) {
-        final outcome = await runChain(
-          settings: cfg.settings,
-          apiKeys: cfg.apiKeys,
+        final plan = cfg.gateway.plan(nodes: chainFor(c));
+        ChainNode? attemptNode = plan.targets.firstOrNull?.node;
+        final outcome = await cfg.gateway.run(
+          plan: plan,
           system: system,
           messages: turns,
-          nodes: nodes,
           tools: specs,
           options: ChainOptions(
             cancel: run.token,
@@ -652,11 +646,14 @@ extension StoreHuman on Store {
               }
             },
             onCompact: () async {
-              final rebuilt = await _compact(c, nodes.firstOrNull, cancel: run.token);
-              if (rebuilt != null) turns = rebuilt;
+              final rebuilt = await _compact(c, attemptNode, cancel: run.token);
+              if (rebuilt != null) turns..clear()..addAll([...rebuilt, if (event != null) event]);
             },
             onEvent: (e) {
-              if (e.kind == ChainEventKind.node && e.node != null) lastServedBy = e.node!.modelId;
+              if (e.kind == ChainEventKind.node && e.node != null) {
+                attemptNode = e.node;
+                lastServedBy = e.node!.modelId;
+              }
             },
           ),
         );
@@ -676,10 +673,10 @@ extension StoreHuman on Store {
         // the model stopped talking for this pass, whatever is left is a bubble
         enqueue(parser.finish());
         if (outcome.error != null && outcome.text.isEmpty && outcome.toolCalls.isEmpty) {
-          failure = describeErrorL10n(outcome.error!);
+          failure = plan.runnable ? describeErrorL10n(outcome.error!) : cfg.gateway.unavailableMessage(plan);
           if (!proactive) {
             _advance(c, St.sending, St.failed);
-            _service(c, '$failure (${outcome.error!.message})');
+            _service(c, failure);
           }
           break;
         }
@@ -941,8 +938,8 @@ _runs[c.id]?.row = row;
     // the config check comes first: marking the chat as spoken before knowing
     // we can actually speak would silently swallow a whole silence period
     final cfg = _ai;
-    final nodes = chainFor(c);
-    if (cfg == null || nodes.isEmpty || !nodes.every((n) => cfg.keyOf(n.providerId).trim().isNotEmpty)) return;
+    final plan = cfg?.gateway.plan(nodes: chainFor(c));
+    if (cfg == null || plan == null || !plan.runnable) return;
     // mark before the request so a slow model cannot retrigger on the next tick
     c.human.noteAi(_nowMs, proactive: true);
     c.touch();
@@ -958,12 +955,10 @@ _runs[c.id]?.row = row;
           TextPart('[The user has been quiet for about ${p.clingySilentMin} minutes. You miss them. Send one short, natural message to check in, in your own tone. Do not nag and do not mention this note.]'),
         ]),
       ];
-      await runChain(
-        settings: cfg.settings,
-        apiKeys: cfg.apiKeys,
+      await cfg.gateway.run(
+        plan: plan,
         system: _systemPrompt(c),
         messages: turns,
-        nodes: nodes,
         tools: const [],
         options: ChainOptions(
           cancel: run.token,

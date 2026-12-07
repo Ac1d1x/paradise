@@ -1,6 +1,43 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/ai/provider_model.dart';
+import 'package:paradise/data/ai_config.dart';
+import 'package:paradise/l10n/x.dart';
 import 'package:paradise/ui/ai_model_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Future<void> _openPicker(
+  WidgetTester tester,
+  AiConfig cfg, {
+  required ModelPurpose purpose,
+  required ValueChanged<AiModelPick?> onPick,
+  bool allowFollowChain = false,
+  String? followTitle,
+}) async {
+  await tester.pumpWidget(MaterialApp(
+    locale: const Locale('en'),
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: Builder(builder: (context) {
+      return Center(
+        child: GestureDetector(
+          onTap: () async => onPick(await showAiModelPicker(
+            context,
+            cfg: cfg,
+            title: 'Pick an endpoint',
+            purpose: purpose,
+            allowFollowChain: allowFollowChain,
+            followTitle: followTitle,
+          )),
+          child: const Text('Open picker'),
+        ),
+      );
+    }),
+  ));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Open picker'));
+  await tester.pumpAndSettle();
+}
 
 // The picker used to list every model a provider serves for every caller, so
 // picking a model to chat with offered the image endpoints too. These pin the
@@ -49,5 +86,55 @@ void main() {
     // a vision model reads pictures, it does not draw them
     expect(modelFitsTab(mk('gpt-4o', vision: true), chat, 0), isTrue);
     expect(modelFitsTab(mk('gpt-4o', vision: true), image, 0), isFalse);
+  });
+
+  testWidgets('a chat picker excludes disabled providers even on All', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final cfg = await AiConfig.load();
+    addTearDown(cfg.dispose);
+    cfg.patchProvider('openai', (provider) => provider.models = [mk('usable-chat')]);
+    cfg.patchProvider('deepseek', (provider) {
+      provider.enabled = false;
+      provider.models = [mk('disabled-chat'), mk('disabled-image', t2i: true)];
+    });
+    AiModelPick? pick;
+    await _openPicker(tester, cfg, purpose: chat, onPick: (value) => pick = value);
+
+    expect(find.text('usable-chat'), findsOneWidget);
+    expect(find.text('disabled-chat'), findsNothing);
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
+    expect(find.text('disabled-chat'), findsNothing);
+    expect(find.text('disabled-image'), findsNothing);
+    await tester.tap(find.text('usable-chat'));
+    await tester.pumpAndSettle();
+    expect(pick, (providerId: 'openai', modelId: 'usable-chat'));
+  });
+
+  testWidgets('the image half opens first and the global default survives an empty picker', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final cfg = await AiConfig.load();
+    addTearDown(cfg.dispose);
+    cfg.patchProvider('openai', (provider) => provider.models = [mk('usable-chat'), mk('usable-image', t2i: true)]);
+    cfg.patchProvider('deepseek', (provider) {
+      provider.enabled = false;
+      provider.models = [mk('disabled-image', t2i: true)];
+    });
+    AiModelPick? pick;
+    await _openPicker(tester, cfg,
+        purpose: image, onPick: (value) => pick = value, allowFollowChain: true, followTitle: 'Global default');
+
+    expect(find.text('usable-image'), findsOneWidget);
+    expect(find.text('usable-chat'), findsNothing);
+    expect(find.text('disabled-image'), findsNothing);
+    expect(find.text('Global default'), findsOneWidget);
+
+    cfg.patchProvider('openai', (provider) => provider.enabled = false);
+    await tester.pumpAndSettle();
+    expect(find.text('usable-image'), findsNothing);
+    expect(find.textContaining('No models loaded yet'), findsOneWidget);
+    await tester.tap(find.text('Global default'));
+    await tester.pumpAndSettle();
+    expect(pick, (providerId: '', modelId: ''));
   });
 }

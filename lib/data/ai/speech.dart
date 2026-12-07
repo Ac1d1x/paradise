@@ -1,11 +1,9 @@
-import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'errors.dart';
 import 'fetcher.dart';
 import 'provider_model.dart';
-import 'sse.dart';
+import 'sse.dart' show safeParse;
 
 /// Where a speech request goes for this provider.
 ///
@@ -33,6 +31,8 @@ Future<SpeechAudio> synthesize({
   String instructions = '',
   AiSettings? settings,
   AiCancel? cancel,
+  NetPolicy? net,
+  Iterable<String> secrets = const [],
 }) async {
   final payload = <String, dynamic>{
     'model': model.trim().isEmpty ? 'tts-1' : model.trim(),
@@ -45,27 +45,26 @@ Future<SpeechAudio> synthesize({
     if (instructions.trim().isNotEmpty) 'instructions': instructions.trim(),
   };
 
-  final live = await postJson(
-    joinUrl(provider.baseUrl, speechPathFor(provider)),
-    headers: authHeaders(provider, apiKey, settings: settings),
+  final bytes = await postProviderBytes(
+    provider,
+    speechPathFor(provider),
+    apiKey,
     body: payload,
     timeout: const Duration(seconds: 120),
+    settings: settings,
     cancel: cancel,
+    net: net,
+    secrets: secrets,
   );
-  try {
-    final bytes = await _readBytes(live);
-    if (bytes.isEmpty) {
-      throw AiError(AiErrorKind.empty, 'The speech endpoint returned no audio.', 0);
-    }
-    // a json body under a 200 means the gateway explained a failure instead of
-    // synthesising, and playing that json would be silence with no clue why
-    if (_looksLikeJson(bytes)) {
-      throw AiError(AiErrorKind.badRequest, _jsonMessage(bytes), 0);
-    }
-    return SpeechAudio(bytes: bytes, format: format);
-  } finally {
-    live.close();
+  if (bytes.isEmpty) {
+    throw AiError(AiErrorKind.empty, 'The speech endpoint returned no audio.', 0);
   }
+  // a json body under a 200 means the gateway explained a failure instead of
+  // synthesising, and playing that json would be silence with no clue why
+  if (_looksLikeJson(bytes)) {
+    throw _jsonError(bytes, [apiKey, ...secrets]);
+  }
+  return SpeechAudio(bytes: bytes, format: format);
 }
 
 /// Audio bytes and the container they are in.
@@ -89,14 +88,6 @@ class SpeechAudio {
       };
 }
 
-Future<List<int>> _readBytes(Live live) async {
-  final builder = BytesBuilder(copy: false);
-  await for (final chunk in live.response.stream) {
-    builder.add(chunk);
-  }
-  return builder.takeBytes();
-}
-
 bool _looksLikeJson(List<int> bytes) {
   for (final b in bytes) {
     // skip leading whitespace before deciding
@@ -106,14 +97,15 @@ bool _looksLikeJson(List<int> bytes) {
   return false;
 }
 
-String _jsonMessage(List<int> bytes) {
-  try {
-    final decoded = jsonDecode(utf8.decode(bytes));
-    if (decoded is Map) {
-      final err = decoded['error'];
-      if (err is Map && err['message'] is String) return '${err['message']}';
-      if (decoded['message'] is String) return '${decoded['message']}';
+AiError _jsonError(List<int> bytes, Iterable<String> secrets) {
+  final decoded = safeParse(utf8.decode(bytes, allowMalformed: true));
+  if (decoded != null) {
+    final error = streamErrorOf(decoded, secrets: secrets);
+    if (error != null) return error;
+    final message = decoded['message'];
+    if (message is String && message.trim().isNotEmpty) {
+      return streamErrorOf({'error': message}, secrets: secrets)!;
     }
-  } catch (_) {}
-  return 'The speech endpoint answered with json instead of audio.';
+  }
+  return const AiError(AiErrorKind.badRequest, 'The speech endpoint answered with json instead of audio.');
 }

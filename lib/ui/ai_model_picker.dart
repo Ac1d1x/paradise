@@ -208,7 +208,7 @@ class _PickerPageState extends State<_PickerPage> {
   /// 0 the caller's own half, 1 the other half, 2 everything. Opens on the
   /// caller's half so the common case is one tap, and All is one more tap away
   /// for a model the capability feed does not know about.
-  late int _tab = widget.purpose == ModelPurpose.image ? 1 : 0;
+  int _tab = 0;
 
   List<String> _labels(AppLocalizations l) => widget.purpose == ModelPurpose.image
       ? [l.aiModelTabImage, l.aiModelTabChat, l.aiModelTabAll]
@@ -217,17 +217,27 @@ class _PickerPageState extends State<_PickerPage> {
   bool _keep(ModelMeta m) => modelFitsTab(m, widget.purpose, _tab);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: widget.cfg,
+        builder: (context, _) => _buildPicker(context),
+      );
+
+  Widget _buildPicker(BuildContext context) {
     final p = context.p;
     final q = _query.trim().toLowerCase();
 
     final l = context.l;
-    final followTitle = widget.followTitle ?? l.aiFollowChain;
-    final followSubtitle = widget.followSubtitle ?? l.aiFollowChainSub;
+    final followRow = AiPickRow(
+      icon: Ic.ai,
+      title: widget.followTitle ?? l.aiFollowChain,
+      subtitle: widget.followSubtitle ?? l.aiFollowChainSub,
+      onTap: () => Navigator.of(context).pop((providerId: '', modelId: '')),
+    );
     final options = <AiModelOption>[
       for (final provider in widget.cfg.settings.providers)
-        for (final model in provider.models)
-          if (_keep(model) && (q.isEmpty || model.id.toLowerCase().contains(q) || model.name.toLowerCase().contains(q) || provider.name.toLowerCase().contains(q))) AiModelOption(providerId: provider.id, providerName: provider.name, baseUrl: provider.baseUrl, model: model),
+        if (provider.enabled)
+          for (final model in provider.models)
+            if (_keep(model) && (q.isEmpty || model.id.toLowerCase().contains(q) || model.name.toLowerCase().contains(q) || provider.name.toLowerCase().contains(q))) AiModelOption(providerId: provider.id, providerName: provider.name, baseUrl: provider.baseUrl, model: model),
     ]..sort((a, b) {
         final byProvider = a.providerName.compareTo(b.providerName);
         if (byProvider != 0) return byProvider;
@@ -270,45 +280,21 @@ class _PickerPageState extends State<_PickerPage> {
                 padding: const EdgeInsets.only(bottom: 24),
                 itemCount: options.length + (widget.allowFollowChain ? 1 : 0),
                 itemBuilder: (context, i) {
-                  if (widget.allowFollowChain && i == 0) {
-                    return AiPickRow(
-                      icon: Ic.ai,
-                      title: followTitle,
-                      subtitle: followSubtitle,
-                      onTap: () => Navigator.of(context).pop((providerId: '', modelId: '')),
-                    );
-                  }
+                  if (widget.allowFollowChain && i == 0) return followRow;
                   final o = options[i - (widget.allowFollowChain ? 1 : 0)];
                   return AiPickRow(
                     icon: Ic.ai,
-                    title: modelDisplayLabel(widget.cfg.settings, o.providerId, o.model.id, () => l.relayAutoModel),                    subtitle: [o.providerName, o.model.reasoning ? 'reasoning' : null, o.model.vision ? 'vision' : null]
+                    title: modelDisplayLabel(widget.cfg.settings, o.providerId, o.model.id, () => l.relayAutoModel),
+                    subtitle: [o.providerName, o.model.reasoning ? l.aiCapsReasoning : null, o.model.vision ? l.aiCapsVision : null]
                         .whereType<String>()
                         .join(' · '),
-                    avatar: ProviderAvatar(name: o.providerName, baseUrl: o.baseUrl, color: p.aiIcon(ready: context.ai.ready), size: 30, radius: 9),
+                    avatar: ProviderAvatar(name: o.providerName, baseUrl: o.baseUrl, color: p.aiIcon(ready: widget.cfg.ready), size: 30, radius: 9),
                     onTap: () => Navigator.of(context).pop((providerId: o.providerId, modelId: o.model.id)),
                   );
                 },
               ),
             ),
-          if (options.isEmpty && widget.allowFollowChain)
-            Tap(
-              highlight: true,
-              onTap: () => Navigator.of(context).pop((providerId: '', modelId: '')),
-              child: Container(
-                color: p.bg,
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                child: Row(children: [
-                  TgIcon(Ic.ai, color: p.subtitle, size: 19),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(followTitle, style: TextStyle(color: p.title, fontSize: 15, decoration: TextDecoration.none, fontWeight: FontWeight.w500)),
-                      Text(followSubtitle, style: TextStyle(color: p.subtitle, fontSize: 12.5, decoration: TextDecoration.none)),
-                    ]),
-                  ),
-                ]),
-              ),
-            ),
+          if (options.isEmpty && widget.allowFollowChain) followRow,
         ]),
       ),
     );

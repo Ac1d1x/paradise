@@ -230,7 +230,215 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiChainFooter =>
-      'Requests walk the chain top to bottom. Tap a model to reorder it, change its retries or remove it. Auth and billing failures never retry, they move straight to the next model.';
+      'Cooling targets are tried after available targets.';
+
+  @override
+  String get aiHealthOk => 'Healthy';
+
+  @override
+  String get aiHealthUnknown => 'No recent result';
+
+  @override
+  String get aiHealthCoolingLabel => 'Cooling down';
+
+  @override
+  String aiHealthCooling(int seconds) {
+    return 'Cooling down ($seconds s)';
+  }
+
+  @override
+  String get aiHealthNoKey => 'Missing API key';
+
+  @override
+  String get aiHealthInvalid => 'Invalid key';
+
+  @override
+  String get aiHealthQuota => 'Quota exhausted';
+
+  @override
+  String get aiHealthDisabled => 'Disabled';
+
+  @override
+  String aiHealthTtft(int ms) {
+    return 'TTFT: $ms ms';
+  }
+
+  @override
+  String get aiHealthReset => 'Clear all cooldowns';
+
+  @override
+  String get aiNodeMore => 'Node actions';
+
+  @override
+  String get aiNodeTest => 'Test this node';
+
+  @override
+  String get aiNodeTesting => 'Testing…';
+
+  @override
+  String aiNodeTestOk(int ms) {
+    return 'Node responded in $ms ms';
+  }
+
+  @override
+  String get aiNodeEditParams => 'Edit parameters';
+
+  @override
+  String get aiNodeDuplicate => 'Duplicate node';
+
+  @override
+  String aiNodeInherited(String value) {
+    return 'Inherited: $value';
+  }
+
+  @override
+  String get aiNodeTopP => 'Top-P';
+
+  @override
+  String get aiNodeTopPUnset => 'Not sent';
+
+  @override
+  String get aiNodeReasoning => 'Reasoning effort';
+
+  @override
+  String get aiNodeReasoningAuto => 'Automatic';
+
+  @override
+  String get aiNodeReasoningOff => 'Off';
+
+  @override
+  String get aiNodeReasoningLow => 'Low';
+
+  @override
+  String get aiNodeReasoningMedium => 'Medium';
+
+  @override
+  String get aiNodeReasoningHigh => 'High';
+
+  @override
+  String get aiRouteTitle => 'Route preview';
+
+  @override
+  String aiRouteNext(String route) {
+    return 'Next message will try: $route';
+  }
+
+  @override
+  String get aiRouteNone => 'No runnable targets';
+
+  @override
+  String aiRouteCoolingTarget(String target, int seconds) {
+    return '$target (cooling down: $seconds s)';
+  }
+
+  @override
+  String aiRouteSkipped(String target, String reason) {
+    return 'Skipped: $target · $reason';
+  }
+
+  @override
+  String get aiRouteProviderDisabled => 'Provider disabled';
+
+  @override
+  String get aiRouteProviderMissing => 'Provider missing';
+
+  @override
+  String get aiNetTimeouts => 'Timeouts (ms)';
+
+  @override
+  String get aiNetConnect => 'Connection';
+
+  @override
+  String get aiNetFirstEvent => 'First event';
+
+  @override
+  String get aiNetIdle => 'Idle';
+
+  @override
+  String get aiNetTotal => 'Total';
+
+  @override
+  String get aiNetCooldownEnabled => 'Enable failure cooldowns';
+
+  @override
+  String get aiNetUnlimited => 'Unlimited';
+
+  @override
+  String get aiNetUnlimitedHint => 'Total timeout: 0 = unlimited';
+
+  @override
+  String aiNetRange(String field, String min, String max) {
+    return '$field: enter a value from $min to $max.';
+  }
+
+  @override
+  String get aiDiagTitle => 'Request log';
+
+  @override
+  String get aiDiagRecord => 'Record requests';
+
+  @override
+  String aiDiagMemoryOnly(int count) {
+    return 'Last $count requests · In memory only';
+  }
+
+  @override
+  String get aiDiagEmpty => 'No requests recorded';
+
+  @override
+  String get aiDiagCopyAll => 'Copy all';
+
+  @override
+  String get aiDiagCopied => 'Request log copied';
+
+  @override
+  String get aiDiagKindChat => 'Chat';
+
+  @override
+  String get aiDiagKindCompact => 'Compaction';
+
+  @override
+  String get aiDiagKindProbe => 'Probe';
+
+  @override
+  String get aiDiagKindImage => 'Image';
+
+  @override
+  String get aiDiagKindSpeech => 'Speech';
+
+  @override
+  String get aiDiagOutcomeOk => 'Succeeded';
+
+  @override
+  String get aiDiagOutcomeError => 'Failed';
+
+  @override
+  String get aiDiagOutcomeStopped => 'Stopped';
+
+  @override
+  String aiDiagKey(String label) {
+    return 'Key: $label';
+  }
+
+  @override
+  String aiDiagTotal(int ms) {
+    return 'Total: $ms ms';
+  }
+
+  @override
+  String aiDiagAttempts(int count) {
+    return 'Attempts: $count';
+  }
+
+  @override
+  String aiDiagErrorType(String kind) {
+    return 'Error: $kind';
+  }
+
+  @override
+  String aiDiagHttpStatus(int status) {
+    return 'HTTP $status';
+  }
 
   @override
   String get aiAddModel => 'Add Model';
@@ -1421,6 +1629,43 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorEmpty => 'The model returned nothing';
 
   @override
+  String get aiErrBadRequest => 'The provider rejected the request';
+
+  @override
+  String get aiErrNotFound => 'The model or endpoint was not found';
+
+  @override
+  String get aiErrTimeout => 'The request timed out';
+
+  @override
+  String get aiErrProbeInFlight => 'A recovery probe is already in progress';
+
+  @override
+  String aiErrHtml(int status) {
+    return 'The gateway returned an HTML page (HTTP $status)';
+  }
+
+  @override
+  String aiErrRouteProviderMissing(String target) {
+    return '$target: provider not found';
+  }
+
+  @override
+  String aiErrRouteProviderDisabled(String target) {
+    return '$target: provider is disabled';
+  }
+
+  @override
+  String aiErrRouteNoKey(String target) {
+    return '$target: no usable API key';
+  }
+
+  @override
+  String aiErrRouteCooling(String target) {
+    return '$target: cooling down';
+  }
+
+  @override
   String get errorUnknown => 'Request failed';
 
   @override
@@ -2420,9 +2665,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get provChatPath => 'Chat path';
 
   @override
-  String get provChatPathFixed => 'Decided by the protocol';
-
-  @override
   String get provModels => 'Models';
 
   @override
@@ -2510,6 +2752,142 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get provConnectionWorks => 'Connection works';
+
+  @override
+  String get aiWizOpenAiChat => 'OpenAI compatible (Chat Completions)';
+
+  @override
+  String get aiWizPreset => 'Provider preset';
+
+  @override
+  String get aiWizCustom => 'Custom';
+
+  @override
+  String get aiWizDetect => 'Detect and add';
+
+  @override
+  String get aiWizInvalidAddress => 'Enter a valid HTTP or HTTPS address.';
+
+  @override
+  String get aiWizConnection => 'Connectivity';
+
+  @override
+  String get aiWizReply => 'Reply test';
+
+  @override
+  String get aiWizChecking => 'Checking…';
+
+  @override
+  String get aiWizWaiting => 'Waiting';
+
+  @override
+  String aiWizLatency(int latencyMs) {
+    return 'Reply received in $latencyMs ms';
+  }
+
+  @override
+  String get aiWizMissingV1 => 'The base URL may be missing /v1.';
+
+  @override
+  String get aiWizAddAnyway => 'Add anyway';
+
+  @override
+  String get aiWizSeedChain => 'Start the model chain?';
+
+  @override
+  String aiWizSeedModel(String model) {
+    return 'Add $model as the first model in the chain?';
+  }
+
+  @override
+  String get aiKeyPool => 'Key pool';
+
+  @override
+  String get aiKeyEmpty => 'No API keys yet';
+
+  @override
+  String aiKeyCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count keys',
+      one: '1 key',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiKeyAdd => 'Add API key';
+
+  @override
+  String get aiKeyEdit => 'Edit API key';
+
+  @override
+  String get aiKeyLabel => 'Label';
+
+  @override
+  String get aiKeyDefault => 'Default';
+
+  @override
+  String get aiKeyKeepSecret => 'Leave blank to keep the current key';
+
+  @override
+  String get aiKeyDeleteTitle => 'Delete this API key?';
+
+  @override
+  String get aiKeyTest => 'Test this key';
+
+  @override
+  String get aiKeyRunTest => 'Run test';
+
+  @override
+  String get aiKeyAutomatic => 'Automatic';
+
+  @override
+  String get aiKeyDisabled => 'Disabled';
+
+  @override
+  String get aiKeyUnknown => 'Not tested';
+
+  @override
+  String get aiKeyHealthy => 'Healthy';
+
+  @override
+  String get aiKeyInvalid => 'Invalid key';
+
+  @override
+  String get aiKeyQuota => 'Out of quota';
+
+  @override
+  String aiKeyCooling(int seconds) {
+    return 'Cooling down: ${seconds}s';
+  }
+
+  @override
+  String get provEnabledTitle => 'Enabled';
+
+  @override
+  String get provEnabledDuplicate => 'Duplicate this provider';
+
+  @override
+  String provEnabledCopyName(String name) {
+    return '$name (copy)';
+  }
+
+  @override
+  String get provEnabledExport => 'Export config (no keys)';
+
+  @override
+  String get provEnabledModelsPath => 'Model list path';
+
+  @override
+  String get provEnabledImagesPath => 'Image path';
+
+  @override
+  String get provEnabledSpeechPath => 'Speech path';
+
+  @override
+  String get provEnabledExtraBody => 'Extra request body';
 
   @override
   String provDeleteTitle(String name) {

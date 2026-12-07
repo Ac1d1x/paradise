@@ -54,21 +54,28 @@ extension StoreGen on Store {
           final prompt = _str(a, 'prompt').trim();
           if (prompt.isEmpty) return 'Error: prompt is required.';
           final provider = prefs.imageProvider(cfg.settings);
-          if (provider == null) return 'Error: the configured image provider no longer exists.';
+          final key = provider == null ? null : cfg.usableKeys(provider.id).firstOrNull;
+          if (provider == null || !provider.enabled) return 'Error: the configured image provider is unavailable.';
 
           final size = _str(a, 'size').trim();
           try {
-            final drawn = await generateImage(
-              provider: provider,
-              apiKey: cfg.keyOf(provider.id),
-              model: prefs.imageModelId,
-              prompt: prompt,
-              size: size.isEmpty ? prefs.imageSize : size,
-              settings: cfg.settings,
-              cancel: cancel,
+            final (drawn, bytes) = await cfg.gateway.trackRequest(
+              kind: 'image', provider: provider, model: prefs.imageModelId, keyLabel: key?.label ?? '', secret: key?.secret ?? '', cancel: cancel,
+              request: () async {
+                final image = await generateImage(
+                  provider: provider,
+                  apiKey: key?.secret ?? '',
+                  model: prefs.imageModelId,
+                  prompt: prompt,
+                  size: size.isEmpty ? prefs.imageSize : size,
+                  settings: cfg.settings,
+                  cancel: cancel,
+                );
+                final data = image.bytes ?? await downloadImage(image.url!, cancel: cancel);
+                if (data.isEmpty) throw AiError(AiErrorKind.empty, L10n.current.errorEmpty);
+                return (image, data);
+              },
             );
-            final bytes = drawn.bytes ?? await downloadImage(drawn.url!, cancel: cancel);
-            if (bytes.isEmpty) return 'Error: the image endpoint returned an empty picture.';
 
             // the bytes are kept on disk because a message has to survive a
             // restart, and a url from the endpoint is short lived by design
@@ -83,8 +90,8 @@ extension StoreGen on Store {
               if (revised.isNotEmpty) 'prompt': revised,
             });
             return m == null ? 'Interrupted.' : 'Picture sent to the user.';
-          } catch (e) {
-            return 'Error: $e';
+          } catch (cause) {
+            return 'Error: ${describeErrorL10n(toAiError(cause))}';
           }
         },
         required: ['prompt'],
@@ -119,6 +126,7 @@ extension StoreGen on Store {
               provider: prefs.ttsProvider,
               apiKey: prefs.ttsApiKey,
               settings: cfg.settings,
+              gateway: cfg.gateway,
             );
           }
 
@@ -127,15 +135,12 @@ extension StoreGen on Store {
           Msg? card;
           if (a['attach'] == true && useApi) {
             try {
-              final audio = await synthesize(
-                provider: endpoint!.provider,
-                apiKey: endpoint.apiKey,
+              final audio = await endpoint!.requestAudio(
                 model: prefs.ttsModel,
                 voice: wantVoice,
                 text: text,
                 speed: prefs.ttsSpeed,
                 instructions: prefs.ttsInstructions,
-                settings: cfg.settings,
                 cancel: cancel,
               );
               final f = await _docFile('ai_voice', 'voice.${audio.extension}');
@@ -162,6 +167,7 @@ extension StoreGen on Store {
               model: prefs.ttsModel,
               speed: prefs.ttsSpeed,
               instructions: prefs.ttsInstructions,
+              cancel: cancel,
             );
           } catch (e) {
             return 'Error: could not speak ($e).';

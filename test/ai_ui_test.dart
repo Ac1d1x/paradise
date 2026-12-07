@@ -5,6 +5,7 @@ import 'package:paradise/app_info.dart';
 import 'package:paradise/data/ai/provider_model.dart';
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/store.dart';
+import 'package:paradise/l10n/x.dart';
 import 'package:paradise/main.dart';
 import 'package:paradise/ui/ai_model_picker.dart';
 import 'package:paradise/ui/ai_settings_page.dart';
@@ -13,6 +14,7 @@ import 'package:paradise/ui/compaction_page.dart';
 import 'package:paradise/ui/dialogs_page.dart';
 import 'package:paradise/ui/nav.dart';
 import 'package:paradise/ui/provider_detail_page.dart';
+import 'package:paradise/ui/tg_cells.dart';
 
 Future<void> settle(WidgetTester t, [int ms = 600]) async {
   for (var i = 0; i < ms ~/ 50; i++) {
@@ -37,6 +39,23 @@ Future<(Store, AiConfig)> boot(WidgetTester t) async {
   await settle(t);
   return (store, ai);
 }
+
+Finder _providerText(String text) => find.descendant(of: find.byType(ProviderDetailPage), matching: find.text(text));
+
+Future<void> _revealProviderRow(WidgetTester tester, Finder row) async {
+  final scrollable = find.descendant(of: find.byType(ProviderDetailPage), matching: find.byType(Scrollable)).first;
+  if (row.evaluate().isEmpty) {
+    final position = tester.state<ScrollableState>(scrollable).position;
+    position.jumpTo(position.minScrollExtent);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(row, 200, scrollable: scrollable);
+  }
+  await Scrollable.ensureVisible(tester.element(row), alignment: .5);
+  await tester.pumpAndSettle();
+  expect(row.hitTestable(), findsOneWidget);
+}
+
+Finder _editorFor(String label) => find.descendant(of: find.widgetWithText(TgEditCell, label), matching: find.byType(EditableText));
 
 /// stateful stand-in pane: counts taps so a remount shows up as a reset
 class _CounterPane extends StatefulWidget {
@@ -211,13 +230,18 @@ void main() {
     await t.tap(find.text('OpenAI'));
     await settle(t, 800);
 
-    expect(find.text('Auth style'), findsOneWidget);
-    expect(find.text('Session header'), findsOneWidget);
-    expect(find.text('User-Agent'), findsOneWidget);
-    expect(find.text('Custom request headers'), findsOneWidget);
+    expect(_providerText('Auth style'), findsOneWidget);
+    expect(_providerText('Session header'), findsNothing);
+    await t.tap(_providerText('Advanced'));
+    await settle(t);
+    await _revealProviderRow(t, _providerText('Custom request headers'));
+    expect(_providerText('Session header'), findsOneWidget);
+    expect(_providerText('User-Agent'), findsOneWidget);
+    expect(_providerText('Custom request headers'), findsOneWidget);
 
     // the provider user agent writes through
-    await t.tap(find.text('User-Agent'));
+    await _revealProviderRow(t, _providerText('User-Agent'));
+    await t.tap(_providerText('User-Agent'));
     await settle(t, 700);
     await t.enterText(find.byType(EditableText).last, 'ProviderAgent/5');
     await settle(t, 300);
@@ -227,7 +251,8 @@ void main() {
     expect(ai.settings.providers.firstWhere((p) => p.id == 'openai').userAgent, 'ProviderAgent/5');
 
     // the provider session header writes through
-    await t.tap(find.text('Session header'));
+    await _revealProviderRow(t, _providerText('Session header'));
+    await t.tap(_providerText('Session header'));
     await settle(t, 700);
     await t.enterText(find.byType(EditableText).last, 'x-my-session');
     await settle(t, 300);
@@ -239,21 +264,17 @@ void main() {
 
   testWidgets('picking an auth style writes through to the provider', (t) async {
     final (_, ai) = await boot(t);
+    ai.addProvider(Provider.defaults(id: 'custom_auth', name: 'My Relay'));
     await t.tap(find.text('Settings').last);
     await settle(t, 700);
     await t.tap(find.text('AI'));
     await settle(t, 700);
-    // seven provider cells push the add row below the fold; scroll to it
-    await t.scrollUntilVisible(find.text('Add Provider'), 200, scrollable: find.byType(Scrollable).last);
+    await t.scrollUntilVisible(find.text('My Relay'), 200, scrollable: find.byType(Scrollable).last);
     await settle(t, 300);
-    await t.tap(find.text('Add Provider'));
+    await t.tap(find.text('My Relay'));
     await settle(t, 700);
-    await t.enterText(find.byType(EditableText).last, 'My Relay');
-    await settle(t, 300);
-    await t.tap(find.text('OK'));
-    await drainBulletin(t);
 
-    await t.tap(find.text('Auth style'));
+    await t.tap(_providerText('Auth style'));
     await settle(t, 700);
     await t.tap(find.text('x-api-key'));
     await settle(t, 700);
@@ -358,13 +379,20 @@ void main() {
     await settle(t, 800);
 
     expect(find.byType(ProviderDetailPage), findsOneWidget);
-    expect(find.text('Connection'), findsOneWidget);
-    expect(find.text('API key'), findsOneWidget);
-    expect(find.text('Base URL'), findsOneWidget);
-    // openai responses fixes its own path so the row is not editable
-    expect(find.text('Decided by the protocol'), findsOneWidget);
-    expect(find.text('Fetch models'), findsOneWidget);
-    expect(find.text('Test connection'), findsOneWidget);
+    expect(_providerText('Connection'), findsOneWidget);
+    expect(_providerText(L10n.current.aiKeyPool), findsOneWidget);
+    expect(_providerText('Base URL'), findsOneWidget);
+    await _revealProviderRow(t, _providerText('Advanced'));
+    await t.tap(_providerText('Advanced'));
+    await settle(t);
+    await _revealProviderRow(t, _providerText('/responses'));
+    expect(_providerText('/responses'), findsOneWidget);
+    await _revealProviderRow(t, _providerText('Advanced'));
+    await t.tap(_providerText('Advanced'));
+    await settle(t);
+    await _revealProviderRow(t, _providerText('Test connection'));
+    expect(_providerText('Fetch models'), findsOneWidget);
+    expect(_providerText('Test connection'), findsOneWidget);
     expect(ai.settings.providers.firstWhere((p) => p.id == 'openai').baseUrl, 'https://api.openai.com/v1');
   });
 
@@ -379,9 +407,9 @@ void main() {
     await t.tap(find.text('OpenAI'));
     await settle(t, 800);
 
-    await t.tap(find.text('Protocol'));
+    await t.tap(_providerText('Protocol'));
     await settle(t, 700);
-    await t.tap(find.text('OpenAI Chat Completions'));
+    await t.tap(find.text(providerKindLabel(ProviderKind.openaiChat)).last);
     await settle(t, 700);
 
     final after = ai.settings.providers.firstWhere((p) => p.id == 'openai');
@@ -402,7 +430,10 @@ void main() {
     await settle(t, 800);
 
     expect(deepseek.kind, ProviderKind.openaiChat);
-    expect(find.text('/chat/completions'), findsOneWidget);
+    await t.tap(_providerText('Advanced'));
+    await settle(t);
+    await _revealProviderRow(t, _providerText('/chat/completions'));
+    expect(_providerText('/chat/completions'), findsOneWidget);
   });
 
   testWidgets('testing without a key reports it instead of calling out', (t) async {
@@ -414,16 +445,15 @@ void main() {
     await t.tap(find.text('OpenAI'));
     await settle(t, 800);
 
-    await t.scrollUntilVisible(find.text('Test connection'), 300, scrollable: find.byType(Scrollable).first);
-    await settle(t, 300);
-    await t.tap(find.text('Test connection'));
+    await _revealProviderRow(t, _providerText('Test connection'));
+    await t.tap(_providerText('Test connection'));
     await drainBulletin(t);
 
     expect(find.textContaining('Add an API key first'), findsOneWidget);
     expect(ai.settings.chain, isEmpty);
   });
 
-  testWidgets('a key round trips through secure storage per provider', (t) async {
+  testWidgets('a key round trips through the provider key pool', (t) async {
     final (_, ai) = await boot(t);
 
     await t.tap(find.text('Settings').last);
@@ -433,16 +463,24 @@ void main() {
     await t.tap(find.text('OpenAI'));
     await settle(t, 800);
 
-    await t.tap(find.text('API key'));
+    final l = L10n.current;
+    await t.tap(_providerText(l.aiKeyPool));
     await settle(t, 700);
-    await t.enterText(find.byType(EditableText).last, 'sk-test-123456');
+    await t.tap(find.text(l.aiKeyAdd));
+    await settle(t, 700);
+    const secret = 'sk-test-123456';
+    await t.enterText(_editorFor(l.provApiKey), secret);
     await settle(t, 300);
-    await t.tap(find.text('OK'));
+    await t.tap(find.text(l.actionSave));
     await drainBulletin(t);
 
-    expect(ai.keyOf('openai'), 'sk-test-123456');
+    expect(ai.keyOf('openai'), secret);
+    final reloaded = await AiConfig.load();
+    expect(reloaded.keyOf('openai'), secret);
+    reloaded.dispose();
     // the row masks it but reflects that a key is now set
-    expect(find.text('sk-tes****'), findsOneWidget);
+    expect(find.textContaining('****3456'), findsOneWidget);
+    expect(find.textContaining(secret), findsNothing);
     expect(find.text('Not set'), findsNothing);
   });
 
@@ -459,13 +497,20 @@ void main() {
     await settle(t, 300);
     await t.tap(find.text('Add Provider'));
     await settle(t, 700);
-    await t.enterText(find.byType(EditableText).last, 'My Relay');
+    final l = L10n.current;
+    const host = 'my-relay.invalid';
+    await t.enterText(_editorFor(l.provBaseUrl), 'https://$host/v1');
+    await t.enterText(_editorFor(l.provApiKey), 'sk-wizard-test');
     await settle(t, 300);
-    await t.tap(find.text('OK'));
-    await drainBulletin(t);
+    await t.tap(find.text(l.aiWizDetect));
+    await settle(t, 1000);
+    await t.tap(find.text(l.aiWizAddAnyway));
+    await settle(t, 700);
+    await t.tap(find.text(l.actionDone));
+    await settle(t, 700);
 
     expect(ai.settings.providers.length, before + 1);
-    expect(ai.settings.providers.any((p) => p.name == 'My Relay'), isTrue);
+    expect(ai.settings.providers.any((p) => p.name == host && p.baseUrl == 'https://$host/v1'), isTrue);
     expect(find.byType(ProviderDetailPage), findsOneWidget);
   });
 
@@ -724,18 +769,19 @@ void main() {
   });
 
   testWidgets('a key on a later provider is not reported as missing', (t) async {
-    final (store, ai) = await boot(t);
+    final (_, ai) = await boot(t);
     // openai is first in the list but carries no key, anthropic does
     ai.saveApiKey('anthropic', 'sk-ant-test');
     ai.addChainNode('anthropic', 'claude-sonnet-4-5');
 
     expect(ai.hasAnyKey(), isTrue);
-    expect(ai.chainHasKeys, isTrue);
-    expect(ai.runnableNode?.providerId, 'anthropic');
-    // the flat view must follow the chain instead of reading providers.first
-    expect(store.apiKey, 'sk-ant-test');
-    expect(store.baseUrl, 'https://api.anthropic.com/v1');
-    expect(store.model, 'claude-sonnet-4-5');
+    final plan = ai.gateway.plan();
+    expect(plan.runnable, isTrue);
+    final target = plan.targets.first;
+    expect(target.node.providerId, 'anthropic');
+    expect(target.keys.first.secret, 'sk-ant-test');
+    expect(target.provider.baseUrl, 'https://api.anthropic.com/v1');
+    expect(target.node.modelId, 'claude-sonnet-4-5');
   });
 
   testWidgets('a key on an unrelated provider does not make the chain ready', (t) async {
@@ -745,8 +791,9 @@ void main() {
 
     // there is a key somewhere, but not on the node that would be called
     expect(ai.hasAnyKey(), isTrue);
-    expect(ai.chainHasKeys, isFalse);
-    expect(ai.runnableNode, isNull);
+    final plan = ai.gateway.plan();
+    expect(plan.runnable, isFalse);
+    expect(plan.targets.firstOrNull, isNull);
   });
 
   testWidgets('built in providers cannot be deleted', (t) async {

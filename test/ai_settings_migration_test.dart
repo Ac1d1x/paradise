@@ -11,8 +11,12 @@ void main() {
   test('pre-schema settings and legacy key migrate idempotently', () async {
     SharedPreferences.setMockInitialValues({
       'ai.settings': jsonEncode({
-        'providers': [{'id': 'custom', 'kind': 'openai-compatible'}],
-        'chain': [{'id': 'node', 'providerId': 'custom', 'modelId': 'old-model'}],
+        'providers': [
+          {'id': 'custom', 'kind': 'openai-compatible'}
+        ],
+        'chain': [
+          {'id': 'node', 'providerId': 'custom', 'modelId': 'old-model'}
+        ],
       }),
       'paradise.key.custom': 'legacy-secret',
     });
@@ -25,7 +29,14 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('paradise.key.custom'), isNull);
     final pool = prefs.getString('paradise.keys.custom')!;
-    expect(jsonDecode(pool), [{'id': 'k1', 'label': '\u9ed8\u8ba4', 'secret': 'legacy-secret', 'enabled': true}]);
+    expect(jsonDecode(pool), [
+      {
+        'id': 'k1',
+        'label': '\u9ed8\u8ba4',
+        'secret': 'legacy-secret',
+        'enabled': true
+      }
+    ]);
 
     await prefs.setString('paradise.key.custom', 'legacy-secret');
     SharedPreferences.resetStatic();
@@ -33,6 +44,9 @@ void main() {
     addTearDown(restored.dispose);
     expect(restored.keysOf('custom').single.id, 'k1');
     expect(restored.keyOf('custom'), 'legacy-secret');
-    expect((await SharedPreferences.getInstance()).getString('paradise.keys.custom'), pool);
+    expect(
+        (await SharedPreferences.getInstance())
+            .getString('paradise.keys.custom'),
+        pool);
   });
 }

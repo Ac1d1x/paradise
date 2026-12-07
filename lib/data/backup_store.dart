@@ -436,9 +436,10 @@ extension BackupStore on Store {
         tasks: human?.scheduler.toJson(),
         settings: exportSettings(),
         ai: _ai?.settings.toJson(),
-        secrets: _ai?.apiKeys.isEmpty == false
-            ? Map<String, dynamic>.of(_ai!.apiKeys)
-            : null,
+        secrets: {
+          for (final provider in _ai?.settings.providers ?? const <Provider>[])
+            if (_ai!.usableKeys(provider.id).firstOrNull case final key?) provider.id: key.secret,
+        },
         secretPool: {
           for (final provider in _ai?.settings.providers ?? const <Provider>[])
             if (_ai!.keysOf(provider.id).length > 1)

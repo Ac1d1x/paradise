@@ -8,7 +8,9 @@ import 'package:http/http.dart' as http;
 import 'package:paradise/data/ai/adapter.dart';
 import 'package:paradise/data/ai/chain.dart';
 import 'package:paradise/data/ai/errors.dart';
+import 'package:paradise/data/ai/health.dart';
 import 'package:paradise/data/ai/provider_model.dart';
+import 'package:paradise/data/ai/router.dart';
 import 'package:paradise/data/ai/sse.dart';
 
 // A stop used to be a flag nobody looked at while the provider was silent: the
@@ -181,12 +183,16 @@ void main() {
 
     final cancel = AiCancel();
     var texts = 0;
+    final settings = _settings('http://127.0.0.1:${server.port}/v1');
+    final health = HealthBook();
+    addTearDown(health.dispose);
+    final plan = Router(health).plan(settings: settings, keysOf: (_) => const [ResolvedKey(id: 'key', label: 'Primary', secret: 'k')]);
     final outcome = await runChain(
-      settings: _settings('http://127.0.0.1:${server.port}/v1'),
-      apiKeys: {'p': 'k'},
+      settings: settings,
+      health: health,
       system: 'sys',
       messages: const [ChatTurn('user', [])],
-      nodes: const [ChainNode(id: 'n', providerId: 'p', modelId: 'm')],
+      targets: plan.targets,
       options: ChainOptions(
         cancel: cancel,
         onChunk: (chunk) {

@@ -2,10 +2,16 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:paradise/data/ai/adapter.dart';
 import 'package:paradise/data/ai/adapters.dart';
 import 'package:paradise/data/ai/content.dart';
+import 'package:paradise/data/ai/errors.dart';
+import 'package:paradise/data/ai/image_gen.dart';
 import 'package:paradise/data/ai/provider_model.dart';
+import 'package:paradise/data/ai/router.dart';
+import 'package:paradise/data/ai/speech.dart';
 import 'package:paradise/data/ai/tool_wire.dart';
 
 Map<String, dynamic> _chatDelta(Map<String, dynamic> delta) => {
@@ -14,15 +20,24 @@ Map<String, dynamic> _chatDelta(Map<String, dynamic> delta) => {
       ],
     };
 
-Future<({Map<String, dynamic> requestBody, List<StreamChunk> chunks})> _roundTrip(
+const _key = ResolvedKey(id: 'fixture', label: 'Fixture', secret: 'test-key-echoed-by-provider');
+
+Future<({Map<String, dynamic> requestBody, Uri uri, Map<String, List<String>> headers, List<StreamChunk> chunks})> _roundTrip(
   ProviderKind kind,
   List<Map<String, dynamic>> events, {
   List<ChatTurn> messages = const [],
+  AuthStyle authStyle = AuthStyle.bearer,
+  String model = 'demo',
+  String? chatPath,
 }) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   addTearDown(() => server.close(force: true));
   late Map<String, dynamic> requestBody;
+  late Uri uri;
+  final headers = <String, List<String>>{};
   server.listen((request) async {
+    uri = request.uri;
+    request.headers.forEach((name, values) => headers[name] = values);
     requestBody = jsonDecode(await utf8.decoder.bind(request).join()) as Map<String, dynamic>;
     request.response.headers.contentType = ContentType('text', 'event-stream');
     for (final event in events) {
@@ -31,20 +46,22 @@ Future<({Map<String, dynamic> requestBody, List<StreamChunk> chunks})> _roundTri
     await request.response.close();
   });
 
-  final provider =
-      Provider.defaults(id: 'fixture', name: 'Fixture', kind: kind, baseUrl: 'http://127.0.0.1:${server.port}/v1');
+  final provider = Provider.defaults(
+    id: 'fixture', name: 'Fixture', kind: kind, baseUrl: 'http://127.0.0.1:${server.port}/v1',
+    authStyle: authStyle, chatPath: chatPath,
+  );
   final chunks = await adapterFor(kind)
       .stream(StreamRequest(
         provider: provider,
-        apiKey: 'test-key',
-        model: 'demo',
+        key: _key,
+        model: model,
         system: 'System prompt',
         messages: messages,
         temperature: 0,
         maxOutput: 256,
       ))
       .toList();
-  return (requestBody: requestBody, chunks: chunks);
+  return (requestBody: requestBody, uri: uri, headers: headers, chunks: chunks);
 }
 
 void main() {
@@ -126,6 +143,82 @@ void main() {
     ]);
 
     expect(result.chunks.map((chunk) => chunk.toString()), ['t:first', 'r:reconsider', 't:last']);
+  });
+
+  test('Gemini uses header auth and a resource name resolves inside the overridden model path', () async {
+    final result = await _roundTrip(
+      ProviderKind.gemini, [], authStyle: AuthStyle.googHeader, model: 'models/gemini-3-flash-preview',
+      chatPath: '/gateway/models?tenant=oak#ignore',
+    );
+    expect(result.uri.path, '/v1/gateway/models/gemini-3-flash-preview:streamGenerateContent');
+    expect(result.uri.queryParameters, {'tenant': 'oak', 'alt': 'sse'});
+    expect(result.headers['x-goog-api-key'], [_key.secret]);
+    expect(result.headers, isNot(contains('authorization')));
+  });
+
+  test('legacy Gemini and custom Chat still support explicit query auth', () async {
+    for (final kind in [ProviderKind.gemini, ProviderKind.openaiChat]) {
+      final result = await _roundTrip(kind, [], authStyle: AuthStyle.queryKey, chatPath: '/bridge?tenant=oak&key=stale');
+      expect(result.uri.queryParametersAll['key'], [_key.secret]);
+      expect(result.uri.queryParameters['tenant'], 'oak');
+      expect(result.headers, isNot(contains('authorization')));
+      expect(result.headers, isNot(contains('x-goog-api-key')));
+    }
+  });
+
+  for (final kind in ProviderKind.values) {
+    test('${kind.name} surfaces and redacts a 200 SSE error before shortening it', () async {
+      final detail = '${'a' * 392} ${_key.secret}';
+      await expectLater(
+        _roundTrip(kind, [{'error': {'code': 429, 'message': detail}}]),
+        throwsA(isA<AiError>()
+            .having((error) => error.kind, 'kind', AiErrorKind.rate)
+            .having((error) => error.message, 'message', allOf(contains('[redac'), isNot(contains('test-key'))))),
+      );
+    });
+  }
+
+  test('Responses reports the nested response.failed error', () async {
+    await expectLater(
+      _roundTrip(ProviderKind.openaiResponses, [
+        {
+          'type': 'response.failed',
+          'response': {'error': {'type': 'invalid_api_key', 'message': 'Rejected ${_key.secret}'}},
+        },
+      ]),
+      throwsA(isA<AiError>()
+          .having((error) => error.kind, 'kind', AiErrorKind.auth)
+          .having((error) => error.message, 'message', 'Rejected [redacted]')),
+    );
+  });
+
+  test('media requests share query auth and redact structured errors returned under HTTP 200', () async {
+    const otherKey = 'retired-fixture-secret';
+    final provider = Provider.defaults(
+      id: 'fixture', name: 'Fixture', baseUrl: 'https://relay.example/v1?tenant=base#base-fragment',
+      authStyle: AuthStyle.queryKey, imagesPath: '/draw?tenant=image', speechPath: '/speak#override-fragment',
+    );
+    final urls = <Uri>[];
+    await http.runWithClient(() async {
+      final image = await generateImage(provider: provider, apiKey: _key.secret, model: 'demo', prompt: 'Tree');
+      expect(image.bytes, [1, 2, 3]);
+      await expectLater(
+        synthesize(provider: provider, apiKey: _key.secret, model: 'demo', voice: '', text: 'Hello', secrets: [otherKey]),
+        throwsA(isA<AiError>()
+            .having((error) => error.kind, 'kind', AiErrorKind.auth)
+            .having((error) => error.message, 'message', 'Rejected [redacted] and [redacted]')),
+      );
+    }, () => MockClient((request) async {
+      urls.add(request.url);
+      if (request.url.path.endsWith('/draw')) return http.Response('{"data":[{"b64_json":"AQID"}]}', 200);
+      return http.Response(jsonEncode({
+        'error': {'code': 401, 'message': 'Rejected ${_key.secret} and $otherKey'},
+      }), 200);
+    }));
+    expect(urls.map((url) => url.path), ['/v1/draw', '/v1/speak']);
+    expect(urls.map((url) => url.queryParameters['tenant']), ['image', 'base']);
+    expect(urls.map((url) => url.queryParameters['key']), [_key.secret, _key.secret]);
+    expect(urls.every((url) => !url.hasFragment), isTrue);
   });
 
   test('Anthropic still streams text and drains tools', () async {

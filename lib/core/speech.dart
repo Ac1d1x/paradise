@@ -6,6 +6,8 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../data/ai/errors.dart';
+import '../data/ai/gateway.dart';
 import '../data/ai/provider_model.dart';
 import '../data/ai/speech.dart';
 
@@ -149,20 +151,19 @@ class SpeechService {
     String instructions = '',
     String cacheKey = '',
     String language = '',
+    AiCancel? cancel,
   }) async {
     final clean = text.trim();
-    if (clean.isEmpty) return;
+    if (clean.isEmpty || (cancel?.cancelled ?? false)) return;
     if (engine == TtsEngine.api && endpoint != null) {
       try {
-        final audio = await synthesize(
-          provider: endpoint.provider,
-          apiKey: endpoint.apiKey,
+        final audio = await endpoint.requestAudio(
           model: model,
           voice: voice,
           text: clean,
           speed: speed,
           instructions: instructions,
-          settings: endpoint.settings,
+          cancel: cancel,
         );
         await speakBytes(audio, cacheKey: cacheKey);
         return;
@@ -170,6 +171,7 @@ class SpeechService {
         // fall through to the offline engine rather than going silent
       }
     }
+    if (cancel?.cancelled ?? false) return;
     await speakSystem(clean, voice: engine == TtsEngine.system ? voice : '', speed: speed, language: language);
   }
 
@@ -203,9 +205,24 @@ class TtsEndpoint {
     required this.provider,
     required this.apiKey,
     this.settings,
+    this.gateway,
   });
 
   final Provider provider;
   final String apiKey;
   final AiSettings? settings;
+  final AiGateway? gateway;
+
+  Future<SpeechAudio> requestAudio({
+    required String model,
+    required String voice,
+    required String text,
+    required double speed,
+    required String instructions,
+    AiCancel? cancel,
+  }) {
+    Future<SpeechAudio> request() => synthesize(provider: provider, apiKey: apiKey, model: model, voice: voice,
+      text: text, speed: speed, instructions: instructions, settings: settings, cancel: cancel);
+    return gateway?.trackRequest(kind: 'speech', provider: provider, model: model, secret: apiKey, cancel: cancel, request: request) ?? request();
+  }
 }

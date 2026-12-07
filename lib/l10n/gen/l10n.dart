@@ -474,8 +474,368 @@ abstract class AppLocalizations {
   /// Note explaining how the chain is walked
   ///
   /// In en, this message translates to:
-  /// **'Requests walk the chain top to bottom. Tap a model to reorder it, change its retries or remove it. Auth and billing failures never retry, they move straight to the next model.'**
+  /// **'Cooling targets are tried after available targets.'**
   String get aiChainFooter;
+
+  /// No description provided for @aiHealthOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Healthy'**
+  String get aiHealthOk;
+
+  /// No description provided for @aiHealthUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'No recent result'**
+  String get aiHealthUnknown;
+
+  /// No description provided for @aiHealthCoolingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooling down'**
+  String get aiHealthCoolingLabel;
+
+  /// No description provided for @aiHealthCooling.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooling down ({seconds} s)'**
+  String aiHealthCooling(int seconds);
+
+  /// No description provided for @aiHealthNoKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing API key'**
+  String get aiHealthNoKey;
+
+  /// No description provided for @aiHealthInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid key'**
+  String get aiHealthInvalid;
+
+  /// No description provided for @aiHealthQuota.
+  ///
+  /// In en, this message translates to:
+  /// **'Quota exhausted'**
+  String get aiHealthQuota;
+
+  /// No description provided for @aiHealthDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get aiHealthDisabled;
+
+  /// No description provided for @aiHealthTtft.
+  ///
+  /// In en, this message translates to:
+  /// **'TTFT: {ms} ms'**
+  String aiHealthTtft(int ms);
+
+  /// No description provided for @aiHealthReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all cooldowns'**
+  String get aiHealthReset;
+
+  /// No description provided for @aiNodeMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Node actions'**
+  String get aiNodeMore;
+
+  /// No description provided for @aiNodeTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test this node'**
+  String get aiNodeTest;
+
+  /// No description provided for @aiNodeTesting.
+  ///
+  /// In en, this message translates to:
+  /// **'Testing…'**
+  String get aiNodeTesting;
+
+  /// No description provided for @aiNodeTestOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Node responded in {ms} ms'**
+  String aiNodeTestOk(int ms);
+
+  /// No description provided for @aiNodeEditParams.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit parameters'**
+  String get aiNodeEditParams;
+
+  /// No description provided for @aiNodeDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate node'**
+  String get aiNodeDuplicate;
+
+  /// No description provided for @aiNodeInherited.
+  ///
+  /// In en, this message translates to:
+  /// **'Inherited: {value}'**
+  String aiNodeInherited(String value);
+
+  /// No description provided for @aiNodeTopP.
+  ///
+  /// In en, this message translates to:
+  /// **'Top-P'**
+  String get aiNodeTopP;
+
+  /// No description provided for @aiNodeTopPUnset.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent'**
+  String get aiNodeTopPUnset;
+
+  /// No description provided for @aiNodeReasoning.
+  ///
+  /// In en, this message translates to:
+  /// **'Reasoning effort'**
+  String get aiNodeReasoning;
+
+  /// No description provided for @aiNodeReasoningAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get aiNodeReasoningAuto;
+
+  /// No description provided for @aiNodeReasoningOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get aiNodeReasoningOff;
+
+  /// No description provided for @aiNodeReasoningLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get aiNodeReasoningLow;
+
+  /// No description provided for @aiNodeReasoningMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get aiNodeReasoningMedium;
+
+  /// No description provided for @aiNodeReasoningHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get aiNodeReasoningHigh;
+
+  /// No description provided for @aiRouteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Route preview'**
+  String get aiRouteTitle;
+
+  /// No description provided for @aiRouteNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next message will try: {route}'**
+  String aiRouteNext(String route);
+
+  /// No description provided for @aiRouteNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No runnable targets'**
+  String get aiRouteNone;
+
+  /// No description provided for @aiRouteCoolingTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'{target} (cooling down: {seconds} s)'**
+  String aiRouteCoolingTarget(String target, int seconds);
+
+  /// No description provided for @aiRouteSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped: {target} · {reason}'**
+  String aiRouteSkipped(String target, String reason);
+
+  /// No description provided for @aiRouteProviderDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider disabled'**
+  String get aiRouteProviderDisabled;
+
+  /// No description provided for @aiRouteProviderMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider missing'**
+  String get aiRouteProviderMissing;
+
+  /// No description provided for @aiNetTimeouts.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeouts (ms)'**
+  String get aiNetTimeouts;
+
+  /// No description provided for @aiNetConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection'**
+  String get aiNetConnect;
+
+  /// No description provided for @aiNetFirstEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'First event'**
+  String get aiNetFirstEvent;
+
+  /// No description provided for @aiNetIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Idle'**
+  String get aiNetIdle;
+
+  /// No description provided for @aiNetTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get aiNetTotal;
+
+  /// No description provided for @aiNetCooldownEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable failure cooldowns'**
+  String get aiNetCooldownEnabled;
+
+  /// No description provided for @aiNetUnlimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlimited'**
+  String get aiNetUnlimited;
+
+  /// No description provided for @aiNetUnlimitedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Total timeout: 0 = unlimited'**
+  String get aiNetUnlimitedHint;
+
+  /// No description provided for @aiNetRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{field}: enter a value from {min} to {max}.'**
+  String aiNetRange(String field, String min, String max);
+
+  /// No description provided for @aiDiagTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Request log'**
+  String get aiDiagTitle;
+
+  /// No description provided for @aiDiagRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Record requests'**
+  String get aiDiagRecord;
+
+  /// No description provided for @aiDiagMemoryOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Last {count} requests · In memory only'**
+  String aiDiagMemoryOnly(int count);
+
+  /// No description provided for @aiDiagEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No requests recorded'**
+  String get aiDiagEmpty;
+
+  /// No description provided for @aiDiagCopyAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy all'**
+  String get aiDiagCopyAll;
+
+  /// No description provided for @aiDiagCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Request log copied'**
+  String get aiDiagCopied;
+
+  /// No description provided for @aiDiagKindChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat'**
+  String get aiDiagKindChat;
+
+  /// No description provided for @aiDiagKindCompact.
+  ///
+  /// In en, this message translates to:
+  /// **'Compaction'**
+  String get aiDiagKindCompact;
+
+  /// No description provided for @aiDiagKindProbe.
+  ///
+  /// In en, this message translates to:
+  /// **'Probe'**
+  String get aiDiagKindProbe;
+
+  /// No description provided for @aiDiagKindImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Image'**
+  String get aiDiagKindImage;
+
+  /// No description provided for @aiDiagKindSpeech.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech'**
+  String get aiDiagKindSpeech;
+
+  /// No description provided for @aiDiagOutcomeOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Succeeded'**
+  String get aiDiagOutcomeOk;
+
+  /// No description provided for @aiDiagOutcomeError.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get aiDiagOutcomeError;
+
+  /// No description provided for @aiDiagOutcomeStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get aiDiagOutcomeStopped;
+
+  /// No description provided for @aiDiagKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Key: {label}'**
+  String aiDiagKey(String label);
+
+  /// No description provided for @aiDiagTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total: {ms} ms'**
+  String aiDiagTotal(int ms);
+
+  /// No description provided for @aiDiagAttempts.
+  ///
+  /// In en, this message translates to:
+  /// **'Attempts: {count}'**
+  String aiDiagAttempts(int count);
+
+  /// No description provided for @aiDiagErrorType.
+  ///
+  /// In en, this message translates to:
+  /// **'Error: {kind}'**
+  String aiDiagErrorType(String kind);
+
+  /// No description provided for @aiDiagHttpStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTP {status}'**
+  String aiDiagHttpStatus(int status);
 
   /// Row that appends a model to the chain
   ///
@@ -2655,6 +3015,60 @@ abstract class AppLocalizations {
   /// **'The model returned nothing'**
   String get errorEmpty;
 
+  /// No description provided for @aiErrBadRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'The provider rejected the request'**
+  String get aiErrBadRequest;
+
+  /// No description provided for @aiErrNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'The model or endpoint was not found'**
+  String get aiErrNotFound;
+
+  /// No description provided for @aiErrTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'The request timed out'**
+  String get aiErrTimeout;
+
+  /// No description provided for @aiErrProbeInFlight.
+  ///
+  /// In en, this message translates to:
+  /// **'A recovery probe is already in progress'**
+  String get aiErrProbeInFlight;
+
+  /// Shown instead of an error response containing an HTML page
+  ///
+  /// In en, this message translates to:
+  /// **'The gateway returned an HTML page (HTTP {status})'**
+  String aiErrHtml(int status);
+
+  /// No description provided for @aiErrRouteProviderMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'{target}: provider not found'**
+  String aiErrRouteProviderMissing(String target);
+
+  /// No description provided for @aiErrRouteProviderDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'{target}: provider is disabled'**
+  String aiErrRouteProviderDisabled(String target);
+
+  /// No description provided for @aiErrRouteNoKey.
+  ///
+  /// In en, this message translates to:
+  /// **'{target}: no usable API key'**
+  String aiErrRouteNoKey(String target);
+
+  /// No description provided for @aiErrRouteCooling.
+  ///
+  /// In en, this message translates to:
+  /// **'{target}: cooling down'**
+  String aiErrRouteCooling(String target);
+
   /// Fallback for an unclassified failure
   ///
   /// In en, this message translates to:
@@ -4431,12 +4845,6 @@ abstract class AppLocalizations {
   /// **'Chat path'**
   String get provChatPath;
 
-  /// Subtitle when the protocol owns the path
-  ///
-  /// In en, this message translates to:
-  /// **'Decided by the protocol'**
-  String get provChatPathFixed;
-
   /// Group header of the model rows
   ///
   /// In en, this message translates to:
@@ -4592,6 +5000,246 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connection works'**
   String get provConnectionWorks;
+
+  /// No description provided for @aiWizOpenAiChat.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenAI compatible (Chat Completions)'**
+  String get aiWizOpenAiChat;
+
+  /// No description provided for @aiWizPreset.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider preset'**
+  String get aiWizPreset;
+
+  /// No description provided for @aiWizCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get aiWizCustom;
+
+  /// No description provided for @aiWizDetect.
+  ///
+  /// In en, this message translates to:
+  /// **'Detect and add'**
+  String get aiWizDetect;
+
+  /// No description provided for @aiWizInvalidAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid HTTP or HTTPS address.'**
+  String get aiWizInvalidAddress;
+
+  /// No description provided for @aiWizConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Connectivity'**
+  String get aiWizConnection;
+
+  /// No description provided for @aiWizReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply test'**
+  String get aiWizReply;
+
+  /// No description provided for @aiWizChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get aiWizChecking;
+
+  /// No description provided for @aiWizWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get aiWizWaiting;
+
+  /// No description provided for @aiWizLatency.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply received in {latencyMs} ms'**
+  String aiWizLatency(int latencyMs);
+
+  /// No description provided for @aiWizMissingV1.
+  ///
+  /// In en, this message translates to:
+  /// **'The base URL may be missing /v1.'**
+  String get aiWizMissingV1;
+
+  /// No description provided for @aiWizAddAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Add anyway'**
+  String get aiWizAddAnyway;
+
+  /// No description provided for @aiWizSeedChain.
+  ///
+  /// In en, this message translates to:
+  /// **'Start the model chain?'**
+  String get aiWizSeedChain;
+
+  /// No description provided for @aiWizSeedModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {model} as the first model in the chain?'**
+  String aiWizSeedModel(String model);
+
+  /// No description provided for @aiKeyPool.
+  ///
+  /// In en, this message translates to:
+  /// **'Key pool'**
+  String get aiKeyPool;
+
+  /// No description provided for @aiKeyEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No API keys yet'**
+  String get aiKeyEmpty;
+
+  /// No description provided for @aiKeyCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one {1 key} other {{count} keys}}'**
+  String aiKeyCount(int count);
+
+  /// No description provided for @aiKeyAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add API key'**
+  String get aiKeyAdd;
+
+  /// No description provided for @aiKeyEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit API key'**
+  String get aiKeyEdit;
+
+  /// No description provided for @aiKeyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Label'**
+  String get aiKeyLabel;
+
+  /// No description provided for @aiKeyDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get aiKeyDefault;
+
+  /// No description provided for @aiKeyKeepSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave blank to keep the current key'**
+  String get aiKeyKeepSecret;
+
+  /// No description provided for @aiKeyDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this API key?'**
+  String get aiKeyDeleteTitle;
+
+  /// No description provided for @aiKeyTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test this key'**
+  String get aiKeyTest;
+
+  /// No description provided for @aiKeyRunTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Run test'**
+  String get aiKeyRunTest;
+
+  /// No description provided for @aiKeyAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get aiKeyAutomatic;
+
+  /// No description provided for @aiKeyDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get aiKeyDisabled;
+
+  /// No description provided for @aiKeyUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Not tested'**
+  String get aiKeyUnknown;
+
+  /// No description provided for @aiKeyHealthy.
+  ///
+  /// In en, this message translates to:
+  /// **'Healthy'**
+  String get aiKeyHealthy;
+
+  /// No description provided for @aiKeyInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid key'**
+  String get aiKeyInvalid;
+
+  /// No description provided for @aiKeyQuota.
+  ///
+  /// In en, this message translates to:
+  /// **'Out of quota'**
+  String get aiKeyQuota;
+
+  /// No description provided for @aiKeyCooling.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooling down: {seconds}s'**
+  String aiKeyCooling(int seconds);
+
+  /// No description provided for @provEnabledTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled'**
+  String get provEnabledTitle;
+
+  /// No description provided for @provEnabledDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate this provider'**
+  String get provEnabledDuplicate;
+
+  /// No description provided for @provEnabledCopyName.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} (copy)'**
+  String provEnabledCopyName(String name);
+
+  /// No description provided for @provEnabledExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export config (no keys)'**
+  String get provEnabledExport;
+
+  /// No description provided for @provEnabledModelsPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Model list path'**
+  String get provEnabledModelsPath;
+
+  /// No description provided for @provEnabledImagesPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Image path'**
+  String get provEnabledImagesPath;
+
+  /// No description provided for @provEnabledSpeechPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech path'**
+  String get provEnabledSpeechPath;
+
+  /// No description provided for @provEnabledExtraBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra request body'**
+  String get provEnabledExtraBody;
 
   /// Confirmation title
   ///

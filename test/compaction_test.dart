@@ -7,6 +7,8 @@ import 'package:paradise/data/ai/compaction.dart';
 import 'package:paradise/data/ai/content.dart';
 import 'package:paradise/data/ai/errors.dart';
 import 'package:paradise/data/ai/provider_model.dart';
+import 'package:paradise/data/ai_config.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// The summary length setting used to be read by nothing: the prompts never
 /// mentioned a budget and nothing capped the answer, so a "1200 char" summary
@@ -55,9 +57,13 @@ List<HistoryItem> _history(int n, {String body = 'a line of conversation that ha
 
 Future<Compaction> _compact(_Summarizer fake, {List<HistoryItem>? history, int targetChars = 1200, CompactionSettings compaction = const CompactionSettings(), AiSettings? settings}) async {
   adapterOverride = (kind) => fake;
+  SharedPreferences.setMockInitialValues({});
+  final config = await AiConfig.load();
+  addTearDown(config.dispose);
+  config.update((_) => settings ?? _settings(compaction: compaction));
+  config.saveApiKey('p1', 'k1');
   return compactHistory(
-    settings: settings ?? _settings(compaction: compaction),
-    apiKeys: {'p1': 'k1'},
+    gateway: config.gateway,
     system: 'sys',
     history: history ?? _history(20),
     previous: null,
@@ -67,6 +73,7 @@ Future<Compaction> _compact(_Summarizer fake, {List<HistoryItem>? history, int t
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   tearDown(() => adapterOverride = null);
 
   group('summary budget', () {

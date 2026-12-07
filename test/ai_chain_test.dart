@@ -4,6 +4,8 @@ import 'package:paradise/data/ai/adapters.dart';
 import 'package:paradise/data/ai/chain.dart';
 import 'package:paradise/data/ai/errors.dart';
 import 'package:paradise/data/ai/provider_model.dart';
+import 'package:paradise/data/ai/router.dart';
+import 'package:paradise/l10n/x.dart';
 
 /// Fake adapter so chain behaviour can be exercised without a network.
 class _FakeAdapter implements ProviderAdapter {
@@ -42,6 +44,17 @@ AiSettings _settings(List<ChainNode> chain) => AiSettings(
       compaction: const CompactionSettings(),
     );
 
+List<ResolvedTarget> _targets(AiSettings settings, List<ChainNode> nodes, {bool hasKey = true}) => [
+  for (final node in nodes)
+    ResolvedTarget(
+      node: node,
+      provider: findProvider(settings, node.providerId)!,
+      keys: [if (hasKey) ResolvedKey(id: 'key', label: 'Primary', secret: 'key-${node.providerId}')],
+      params: node.params,
+      net: settings.net,
+    ),
+];
+
 Future<ChainOutcome> _run(
   AiSettings settings,
   List<ChainNode> nodes, {
@@ -52,11 +65,10 @@ Future<ChainOutcome> _run(
 }) =>
     runChain(
       settings: settings,
-      apiKeys: {'p1': 'k1', 'p2': 'k2'},
       system: 'sys',
       messages: const [ChatTurn('user', [])],
-      nodes: nodes,
-      options: ChainOptions(onChunk: onChunk, backoffMs: backoff, cancel: cancel, onCompact: onCompact),
+      targets: _targets(settings, nodes),
+      options: ChainOptions(onChunk: onChunk, retryPolicy: RetryPolicy(backoffMs: backoff ?? const [1], jitter: false), cancel: cancel, onCompact: onCompact),
     );
 
 void main() {
@@ -109,12 +121,13 @@ void main() {
     });
 
     test('a missing key fails the node without any network call', () async {
+      const nodes = [ChainNode(id: 'a', providerId: 'p1', modelId: 'm')];
+      final settings = _settings(nodes);
       final outcome = await runChain(
-        settings: _settings(const [ChainNode(id: 'a', providerId: 'p1', modelId: 'm')]),
-        apiKeys: const {},
+        settings: settings,
         system: 'sys',
         messages: const [ChatTurn('user', [])],
-        nodes: const [ChainNode(id: 'a', providerId: 'p1', modelId: 'm')],
+        targets: _targets(settings, nodes, hasKey: false),
         options: ChainOptions(onChunk: (_) {}),
       );
 
@@ -141,15 +154,15 @@ void main() {
     test('an empty chain reports an auth error', () async {
       final outcome = await _run(_settings(const []), const [], onChunk: (_) {});
       expect(outcome.error?.kind, AiErrorKind.auth);
-      expect(outcome.error?.message, contains('no usable node'));
+      expect(outcome.error?.message, L10n.current.aiSummaryNoNodes);
     });
   });
 
   group('chain retries', () {
     test('a retryable failure is retried up to the configured count', () async {
       currentFake = _FakeAdapter([
-        AiError(AiErrorKind.rate, 'slow down'),
-        AiError(AiErrorKind.rate, 'slow down'),
+        const AiError(AiErrorKind.rate, 'slow down', 429, Duration(milliseconds: 1)),
+        const AiError(AiErrorKind.rate, 'slow down', 429, Duration(milliseconds: 1)),
         [const StreamChunk.text('third time lucky')],
       ]);
 
@@ -206,13 +219,13 @@ void main() {
         ChainNode(id: 'a', providerId: 'p1', modelId: 'm'),
         ChainNode(id: 'b', providerId: 'p2', modelId: 'm'),
       ];
+      final settings = _settings(nodes);
       await runChain(
-        settings: _settings(nodes),
-        apiKeys: {'p1': 'k1', 'p2': 'k2'},
+        settings: settings,
         system: 'sys',
         messages: const [ChatTurn('user', [])],
-        nodes: nodes,
-        options: ChainOptions(onChunk: (_) {}, onEvent: events.add, backoffMs: const []),
+        targets: _targets(settings, nodes),
+        options: ChainOptions(onChunk: (_) {}, onEvent: events.add, retryPolicy: const RetryPolicy(backoffMs: [], jitter: false)),
       );
 
       expect(events.any((e) => e.kind == ChainEventKind.node && e.node?.id == 'a'), isTrue);

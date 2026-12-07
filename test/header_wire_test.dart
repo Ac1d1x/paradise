@@ -7,6 +7,7 @@ import 'package:paradise/data/ai/adapter.dart';
 import 'package:paradise/data/ai/chain.dart';
 import 'package:paradise/data/ai/fetcher.dart';
 import 'package:paradise/data/ai/provider_model.dart';
+import 'package:paradise/data/ai/router.dart';
 
 // Header assembly is where every gateway specific requirement lands: a relay
 // may demand a user agent it recognises, extra headers, or a per conversation
@@ -68,15 +69,18 @@ Future<Map<String, String>> _chatHeaders(_EchoServer server, AiSettings settings
   var text = '';
   final outcome = await runChain(
     settings: settings,
-    apiKeys: const {'p': 'k'},
+    targets: [ResolvedTarget(
+      node: settings.chain.single, provider: settings.providers.single,
+      keys: const [ResolvedKey(id: 'first', label: 'Primary', secret: 'k')],
+      params: settings.chain.single.params, net: settings.net,
+    )],
     system: 'sys',
     messages: const [ChatTurn('user', [])],
-    nodes: const [ChainNode(id: 'n', providerId: 'p', modelId: 'm')],
     options: ChainOptions(
       onChunk: (chunk) {
         if (chunk.isText) text += chunk.delta;
       },
-      backoffMs: const [],
+      retryPolicy: const RetryPolicy(backoffMs: [], jitter: false),
       sessionId: sessionId,
     ),
   );

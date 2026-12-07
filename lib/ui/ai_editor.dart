@@ -4,8 +4,11 @@ import '../core/anim.dart';
 import '../core/overlays.dart';
 import '../core/theme.dart';
 import '../core/ui_kit.dart';
-import '../data/ai_client.dart';
+import '../data/ai/adapter.dart';
+import '../data/ai/content.dart';
+import '../data/ai/errors.dart';
 import '../data/store.dart';
+import '../l10n/errors.dart';
 import '../l10n/x.dart';
 
 const _langs = ['English', '中文', '日本語', 'Español', 'Français', 'Deutsch', 'Русский', '한국어'];
@@ -29,6 +32,7 @@ class _AiEditorSheetState extends State<AiEditorSheet> {
   String? _error;
   final Map<String, String> _cache = {};
   int _gen = 0;
+  AiCancel? _cancel;
 
   String get _key => '$_tab:${_tab == 0 ? _lang : _style}';
   String? get _result => _cache[_key];
@@ -50,21 +54,30 @@ class _AiEditorSheetState extends State<AiEditorSheet> {
     }
   }
 
+  @override
+  void dispose() {
+    _cancel?.cancel();
+    super.dispose();
+  }
+
   Future<void> _run() async {
-    if (!mounted || _cache.containsKey(_key)) {
+    if (!mounted) return;
+    _cancel?.cancel();
+    final gen = ++_gen;
+    final key = _key;
+    if (_cache.containsKey(key)) {
       setState(() {
         _loading = false;
         _error = null;
       });
       return;
     }
-    final store = Store.read(context);
-    final gen = ++_gen;
-    final key = _key;
-    if (store.apiKey.isEmpty) {
+    final gateway = Store.read(context).aiConfig.gateway;
+    final plan = gateway.planForEditor();
+    if (!plan.runnable) {
       setState(() {
         _loading = false;
-        _error = L10n.current.aiEditorNoKey;
+        _error = plan.skipped.isEmpty ? L10n.current.aiEditorNoKey : gateway.unavailableMessage(plan);
       });
       return;
     }
@@ -72,19 +85,20 @@ class _AiEditorSheetState extends State<AiEditorSheet> {
       _loading = true;
       _error = null;
     });
+    final cancel = _cancel = AiCancel();
     try {
-      final r = await store.ai.complete(baseUrl: store.baseUrl, key: store.apiKey, model: store.model, messages: [
-        {'role': 'system', 'content': _system()},
-        {'role': 'user', 'content': widget.text},
-      ], base: store.endpointProvider, settings: store.aiConfig.settings);
-      if (!mounted) return;
-      _cache[key] = r;
-      if (gen == _gen) setState(() => _loading = false);
+      final result = await gateway.complete(plan: plan, system: _system(), cancel: cancel,
+        messages: [ChatTurn('user', [TextPart(widget.text)])]);
+      if (!mounted || gen != _gen) return;
+      setState(() {
+        _cache[key] = result;
+        _loading = false;
+      });
     } on AiError catch (e) {
       if (mounted && gen == _gen) {
         setState(() {
           _loading = false;
-          _error = e.message;
+          _error = describeErrorL10n(e);
         });
       }
     }

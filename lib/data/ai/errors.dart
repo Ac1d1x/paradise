@@ -1,16 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'request_log.dart' show redactSecrets;
+
 // failures are classified so the chain knows what is worth retrying and what
 // has to fall through to the next node right away
-enum AiErrorKind { auth, badRequest, quota, rate, server, network, contextOverflow, aborted, empty, unknown }
+enum AiErrorKind { auth, badRequest, notFound, quota, rate, server, network, timeout, contextOverflow, aborted, empty, unknown }
 
 const _retryable = {
   AiErrorKind.rate,
   AiErrorKind.server,
   AiErrorKind.network,
+  AiErrorKind.timeout,
   AiErrorKind.contextOverflow,
-  AiErrorKind.unknown,
   // A model that streams its whole answer into the reasoning block and never
   // closes it leaves nothing visible, which looks like a failure but is a
   // glitch a second attempt does not repeat. Without this the chain treated it
@@ -19,13 +21,19 @@ const _retryable = {
 };
 
 class AiError implements Exception {
-  AiError(this.kind, this.message, [this.status = 0]);
+  const AiError(AiErrorKind kind, String message, [int status = 0, Duration? retryAfter]) : this._(kind, message, status, retryAfter);
+
+  const AiError._(this.kind, this.message, this.status, this.retryAfter, {this.isHtml = false});
 
   final AiErrorKind kind;
   final String message;
   final int status;
+  final Duration? retryAfter;
+  final bool isHtml;
 
-  bool get retryable => _retryable.contains(kind);
+  bool get retryable => kind == AiErrorKind.unknown ? status == 0 : _retryable.contains(kind);
+
+  AiError redacted(Iterable<String> secrets) => AiError._(kind, redactSecrets(message, secrets), status, retryAfter, isHtml: isHtml);
 
   @override
   String toString() => message;
@@ -88,58 +96,96 @@ const _quotaHints = [
 AiErrorKind classifyMessage(String message) {
   final lower = message.toLowerCase();
   if (_overflowHints.any(lower.contains)) return AiErrorKind.contextOverflow;
+  if (const ['rate limit', 'rate_limit', 'too many requests', 'resource_exhausted'].any(lower.contains)) return AiErrorKind.rate;
   if (_quotaHints.any(lower.contains)) return AiErrorKind.quota;
+  if (const ['authentication', 'unauthenticated', 'unauthorized', 'forbidden', 'permission_denied', 'permission_error', 'invalid_api_key', 'invalid api key', 'incorrect api key'].any(lower.contains)) return AiErrorKind.auth;
+  if (const ['not found', 'not_found'].any(lower.contains)) return AiErrorKind.notFound;
+  if (const ['timeout', 'timed out', 'deadline_exceeded'].any(lower.contains)) return AiErrorKind.timeout;
+  if (const ['overloaded', 'server_error', 'api_error', 'internal error', 'internal_server_error', 'unavailable'].any(lower.contains)) return AiErrorKind.server;
+  if (const ['invalid_request', 'invalid_argument', 'bad request'].any(lower.contains)) return AiErrorKind.badRequest;
   return AiErrorKind.unknown;
 }
 
-AiError classify(int status, String body) {
-  final message = extractMessage(body);
-  if (status == 401 || status == 403) return AiError(AiErrorKind.auth, _or(message, 'Authentication failed ($status)'), status);
-  if (status == 402) return AiError(AiErrorKind.quota, _or(message, 'Out of credit'), status);
-  if (status == 429) return AiError(AiErrorKind.rate, _or(message, 'Rate limited'), status);
-  if (status == 400) {
-    // a 400 can still be an overflow or a billing problem behind a gateway
-    final kind = classifyMessage(message);
-    return AiError(kind == AiErrorKind.unknown ? AiErrorKind.badRequest : kind, _or(message, 'Request rejected ($status)'), status);
-  }
-  if (status >= 500) return AiError(AiErrorKind.server, _or(message, 'Provider error ($status)'), status);
-  return AiError(classifyMessage(message), _or(message, 'Request failed ($status)'), status);
+final _htmlStart = RegExp(r'^\s*(?:<!doctype|<html\b)', caseSensitive: false);
+
+AiError classify(int status, String body, {Duration? retryAfter, Iterable<String> secrets = const []}) {
+  final html = _htmlStart.hasMatch(body);
+  final message = html ? '' : _extractMessage(body);
+  final kind = _classifyStatus(status, message);
+  final detail = html ? 'The gateway returned an HTML page (HTTP $status)' : _or(message, 'Request failed ($status)');
+  return AiError._(kind, _short(redactSecrets(detail, secrets)), status, retryAfter, isHtml: html);
+}
+
+AiErrorKind _classifyStatus(int status, String message) => switch (status) {
+  400 => _classifyBadRequest(message),
+  401 || 403 => AiErrorKind.auth,
+  402 => AiErrorKind.quota,
+  404 || 405 || 410 || 422 => AiErrorKind.notFound,
+  408 => AiErrorKind.timeout,
+  413 => AiErrorKind.contextOverflow,
+  429 => AiErrorKind.rate,
+  >= 500 => AiErrorKind.server,
+  _ => classifyMessage(message),
+};
+
+AiErrorKind _classifyBadRequest(String message) {
+  final kind = classifyMessage(message);
+  return kind == AiErrorKind.contextOverflow || kind == AiErrorKind.quota ? kind : AiErrorKind.badRequest;
+}
+
+AiError? streamErrorOf(Map<String, dynamic> payload, {Iterable<String> secrets = const []}) {
+  final raw = payload['error'];
+  if (raw is! Map && raw is! String) return null;
+  final error = raw is Map ? raw : const {};
+  final codes = [error['code'], error['type'], error['status'], payload['code'], payload['status']];
+  final statuses = [error['statusCode'], error['status_code'], payload['statusCode'], payload['status_code'], ...codes];
+  final status = statuses.map((value) => int.tryParse('$value')).whereType<int>().firstWhere(
+    (value) => value >= 400 && value <= 599,
+    orElse: () => 0,
+  );
+  final message = _errorMessage(raw, payload) ?? 'The provider returned an error event';
+  final kind = _classifyStatus(status, '${codes.whereType<String>().join(' ')} $message');
+  return AiError(kind, _short(redactSecrets(message, secrets)), status);
 }
 
 String _or(String value, String fallback) => value.trim().isEmpty ? fallback : value;
 
-String extractMessage(String body) {
+String _short(String value) => value.length > 400 ? String.fromCharCodes(value.runes.take(400)) : value;
+
+String extractMessage(String body) => _short(_extractMessage(body));
+
+String _extractMessage(String body) {
   try {
     final parsed = jsonDecode(body);
     if (parsed is Map) {
-      final error = parsed['error'];
-      final parts = <String?>[
-        if (error is Map && error['message'] is String) error['message'] as String,
-        if (parsed['message'] is String) parsed['message'] as String,
-      ];
-      final found = parts.firstWhere((p) => p != null && p.trim().isNotEmpty, orElse: () => null);
-      if (found != null) return found.trim();
-      if (error is Map && error['type'] is String && (error['type'] as String).isNotEmpty) {
-        return error['type'] as String;
-      }
+      final message = _errorMessage(parsed['error'], parsed);
+      if (message != null) return message;
     }
   } catch (_) {
     // not json, fall through to the raw body
   }
-  final trimmed = body.trim();
-  return trimmed.length > 400 ? trimmed.substring(0, 400) : trimmed;
+  return body.trim();
+}
+
+String? _errorMessage(Object? raw, Map payload) {
+  final error = raw is Map ? raw : const {};
+  for (final field in [raw, error['message'], payload['message'], error['type'], error['code'], error['status']]) {
+    if (field is String && field.trim().isNotEmpty) return field.trim();
+  }
+  return null;
 }
 
 AiError toAiError(Object cause) {
   if (cause is AiError) return cause;
-  if (cause is AiCancel) return AiError(AiErrorKind.aborted, 'Stopped', 0);
-  if (cause is TimeoutException) return AiError(AiErrorKind.network, 'Request timed out', 0);
+  if (cause is AiCancel) return const AiError(AiErrorKind.aborted, 'Stopped');
+  if (cause is TimeoutException) return const AiError(AiErrorKind.timeout, 'Request timed out');
   final text = cause is Exception ? _describe(cause) : cause.toString();
   final lower = text.toLowerCase();
-  if (lower.contains('network') || lower.contains('socket') || lower.contains('fetch') || lower.contains('timeout') || lower.contains('connection')) {
-    return AiError(AiErrorKind.network, text, 0);
+  if (const ['timeout', 'timed out'].any(lower.contains)) return AiError(AiErrorKind.timeout, text);
+  if (const ['network', 'socket', 'fetch', 'connection'].any(cause.toString().toLowerCase().contains)) {
+    return AiError(AiErrorKind.network, text);
   }
-  return AiError(classifyMessage(text), text, 0);
+  return AiError(classifyMessage(text), text);
 }
 
 // socketexception prefixes its type name onto the message, the chain shows it verbatim
@@ -148,15 +194,3 @@ String _describe(Exception e) {
   final prefix = '${e.runtimeType}: ';
   return t.startsWith(prefix) ? t.substring(prefix.length) : t;
 }
-
-String describeError(AiError error) => switch (error.kind) {
-      AiErrorKind.auth => 'API key is invalid or has no access',
-      AiErrorKind.quota => 'Provider is out of credit',
-      AiErrorKind.rate => 'Rate limited by the provider',
-      AiErrorKind.contextOverflow => 'Context is longer than the model window',
-      AiErrorKind.server => 'Provider returned an error',
-      AiErrorKind.network => 'Network connection failed',
-      AiErrorKind.aborted => 'Generation stopped',
-      AiErrorKind.empty => 'The model returned nothing',
-      _ => error.message.isEmpty ? 'Request failed' : error.message,
-    };

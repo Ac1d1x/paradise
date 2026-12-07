@@ -25,7 +25,7 @@ We have essentially finished the main requirements of this project and it has be
 - An affection system. You have to build up to a new character over time.
 - Persistent memory. The built-in memory system lets the AI create and edit long-term memories.
 - Workspace. Give the AI a directory of its own to read and write files in, with a file browser and a terminal to match; you see the change before it lands.
-- A fallback chain, so your conversation is never interrupted. (Can be turned off.)
+- A fallback chain that can try a backup model if a request fails before a reply starts.
 - Agent mode, which shows the AI's tool calls and its reasoning.
 - Export persona cards and memories. Session export and similar are planned.
 - Supports the OpenAI compatible format, OpenAI Responses, Anthropic Messages and Gemini Beta. Multimodal input is supported; output is not, and will not be.
@@ -46,6 +46,22 @@ For a better sense of immersion, this project offers:
 - Quick adjustment. You can adjust the AI's output style quickly. Short, standard or casual.
 - Presence status. The AI can change its own presence, to show read-but-not-replied, away, or do not disturb.
 - Ratings. During a conversation the AI picks up your attitude towards the current turn and adjusts its style and its sending frequency on its own.
+
+## AI Setup
+
+1. Open **Settings → AI → Providers → Add Provider**. Choose a preset or enter a custom address, then enter your API key. The wizard checks reachability, fetches the model list and tries a test reply. You can save even if a check fails.
+2. In **Chain → Add Model**, put your primary model first, followed by backups. If the list is unavailable, you can enter the model ID by hand on the provider details page.
+
+- **Fallback chain:** Skips missing or disabled providers and those without a usable key. Once output starts, a failure leaves the partial reply in place rather than switching models mid-reply.
+- **Timeouts and cooldown:** The **Advanced** defaults are 20 s to response headers, 45 s to the first stream event and 60 s idle between events, with no total limit. Reasoning events count as activity. Cooldown temporarily moves repeatedly failing nodes to the end; it can be cleared or turned off.
+- **Multiple keys:** Keep multiple labelled keys per provider. Chat can try another enabled key on authentication, quota or rate-limit errors before moving to the next node.
+- **Request logs:** In **Advanced**, you can toggle logging, copy or clear up to 100 recent redacted entries kept in memory. Review copied logs before sharing.
+
+### Keys and backups
+
+Use the dedicated API key field rather than putting keys in URLs, custom headers or request bodies. Keys are stored on the device without app-level encryption.
+
+Legacy JSON backups, older ZIPs containing `backup.json`, and full local snapshots can contain plaintext keys. v2 archives (including WebDAV/S3 uploads) omit the saved provider keys and remote backup credentials; re-enter them after restoring on a fresh install. v2 can still include custom headers and chat data, so treat the archives as private.
 
 ## Contributing
 

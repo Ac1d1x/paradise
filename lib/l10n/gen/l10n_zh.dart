@@ -221,8 +221,215 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiChainEmptyHint => '兜底链是空的。加一个模型后，请求会优先发给它。';
 
   @override
-  String get aiChainFooter =>
-      '请求会按顺序逐个尝试。点模型可调整顺序、修改重试次数或移除。鉴权与计费失败不会重试，直接转到下一个模型。';
+  String get aiChainFooter => '冷却中的节点会排在可用节点之后。';
+
+  @override
+  String get aiHealthOk => '正常';
+
+  @override
+  String get aiHealthUnknown => '暂无近期结果';
+
+  @override
+  String get aiHealthCoolingLabel => '冷却中';
+
+  @override
+  String aiHealthCooling(int seconds) {
+    return '冷却中（$seconds 秒）';
+  }
+
+  @override
+  String get aiHealthNoKey => '缺少 API 密钥';
+
+  @override
+  String get aiHealthInvalid => '密钥无效';
+
+  @override
+  String get aiHealthQuota => '额度不足';
+
+  @override
+  String get aiHealthDisabled => '已停用';
+
+  @override
+  String aiHealthTtft(int ms) {
+    return '首字延迟：$ms 毫秒';
+  }
+
+  @override
+  String get aiHealthReset => '清除所有冷却';
+
+  @override
+  String get aiNodeMore => '节点操作';
+
+  @override
+  String get aiNodeTest => '测试此节点';
+
+  @override
+  String get aiNodeTesting => '测试中…';
+
+  @override
+  String aiNodeTestOk(int ms) {
+    return '节点已响应，用时 $ms 毫秒';
+  }
+
+  @override
+  String get aiNodeEditParams => '编辑参数';
+
+  @override
+  String get aiNodeDuplicate => '复制节点';
+
+  @override
+  String aiNodeInherited(String value) {
+    return '继承：$value';
+  }
+
+  @override
+  String get aiNodeTopP => 'Top-P';
+
+  @override
+  String get aiNodeTopPUnset => '不发送';
+
+  @override
+  String get aiNodeReasoning => '推理强度';
+
+  @override
+  String get aiNodeReasoningAuto => '自动';
+
+  @override
+  String get aiNodeReasoningOff => '关闭';
+
+  @override
+  String get aiNodeReasoningLow => '低';
+
+  @override
+  String get aiNodeReasoningMedium => '中';
+
+  @override
+  String get aiNodeReasoningHigh => '高';
+
+  @override
+  String get aiRouteTitle => '路线预演';
+
+  @override
+  String aiRouteNext(String route) {
+    return '下一条消息将依次尝试：$route';
+  }
+
+  @override
+  String get aiRouteNone => '没有可运行的节点';
+
+  @override
+  String aiRouteCoolingTarget(String target, int seconds) {
+    return '$target（冷却中：$seconds 秒）';
+  }
+
+  @override
+  String aiRouteSkipped(String target, String reason) {
+    return '已跳过：$target · $reason';
+  }
+
+  @override
+  String get aiRouteProviderDisabled => '提供商已停用';
+
+  @override
+  String get aiRouteProviderMissing => '提供商不存在';
+
+  @override
+  String get aiNetTimeouts => '超时（毫秒）';
+
+  @override
+  String get aiNetConnect => '连接';
+
+  @override
+  String get aiNetFirstEvent => '首包';
+
+  @override
+  String get aiNetIdle => '空闲';
+
+  @override
+  String get aiNetTotal => '总时长';
+
+  @override
+  String get aiNetCooldownEnabled => '启用故障冷却';
+
+  @override
+  String get aiNetUnlimited => '不限';
+
+  @override
+  String get aiNetUnlimitedHint => '总时长：0 表示不限';
+
+  @override
+  String aiNetRange(String field, String min, String max) {
+    return '$field：请输入 $min 至 $max 之间的值。';
+  }
+
+  @override
+  String get aiDiagTitle => '请求日志';
+
+  @override
+  String get aiDiagRecord => '记录请求日志';
+
+  @override
+  String aiDiagMemoryOnly(int count) {
+    return '最近 $count 条请求 · 仅保存在内存中';
+  }
+
+  @override
+  String get aiDiagEmpty => '暂无请求日志';
+
+  @override
+  String get aiDiagCopyAll => '复制全部';
+
+  @override
+  String get aiDiagCopied => '请求日志已复制';
+
+  @override
+  String get aiDiagKindChat => '聊天';
+
+  @override
+  String get aiDiagKindCompact => '上下文压缩';
+
+  @override
+  String get aiDiagKindProbe => '连接测试';
+
+  @override
+  String get aiDiagKindImage => '图像生成';
+
+  @override
+  String get aiDiagKindSpeech => '语音生成';
+
+  @override
+  String get aiDiagOutcomeOk => '成功';
+
+  @override
+  String get aiDiagOutcomeError => '失败';
+
+  @override
+  String get aiDiagOutcomeStopped => '已停止';
+
+  @override
+  String aiDiagKey(String label) {
+    return '密钥：$label';
+  }
+
+  @override
+  String aiDiagTotal(int ms) {
+    return '总耗时：$ms 毫秒';
+  }
+
+  @override
+  String aiDiagAttempts(int count) {
+    return '尝试次数：$count';
+  }
+
+  @override
+  String aiDiagErrorType(String kind) {
+    return '错误类型：$kind';
+  }
+
+  @override
+  String aiDiagHttpStatus(int status) {
+    return 'HTTP $status';
+  }
 
   @override
   String get aiAddModel => '添加模型';
@@ -1368,6 +1575,43 @@ class AppLocalizationsZh extends AppLocalizations {
   String get errorEmpty => '模型没有返回内容';
 
   @override
+  String get aiErrBadRequest => '提供商拒绝了该请求';
+
+  @override
+  String get aiErrNotFound => '找不到模型或端点';
+
+  @override
+  String get aiErrTimeout => '请求超时';
+
+  @override
+  String get aiErrProbeInFlight => '正在尝试恢复连接';
+
+  @override
+  String aiErrHtml(int status) {
+    return '网关返回了 HTML 页面（状态码 $status）';
+  }
+
+  @override
+  String aiErrRouteProviderMissing(String target) {
+    return '$target：服务商已不存在';
+  }
+
+  @override
+  String aiErrRouteProviderDisabled(String target) {
+    return '$target：服务商已停用';
+  }
+
+  @override
+  String aiErrRouteNoKey(String target) {
+    return '$target：缺少可用的 API Key';
+  }
+
+  @override
+  String aiErrRouteCooling(String target) {
+    return '$target：冷却中';
+  }
+
+  @override
   String get errorUnknown => '请求失败';
 
   @override
@@ -2345,9 +2589,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get provChatPath => '对话路径';
 
   @override
-  String get provChatPathFixed => '由协议决定';
-
-  @override
   String get provModels => '模型';
 
   @override
@@ -2434,6 +2675,136 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get provConnectionWorks => '连接正常';
+
+  @override
+  String get aiWizOpenAiChat => 'OpenAI 兼容（Chat Completions）';
+
+  @override
+  String get aiWizPreset => '提供商预设';
+
+  @override
+  String get aiWizCustom => '自定义';
+
+  @override
+  String get aiWizDetect => '检测并添加';
+
+  @override
+  String get aiWizInvalidAddress => '请输入有效的 HTTP 或 HTTPS 地址。';
+
+  @override
+  String get aiWizConnection => '连通性';
+
+  @override
+  String get aiWizReply => '回复测试';
+
+  @override
+  String get aiWizChecking => '正在检测…';
+
+  @override
+  String get aiWizWaiting => '等待检测';
+
+  @override
+  String aiWizLatency(int latencyMs) {
+    return '收到回复，耗时 $latencyMs 毫秒';
+  }
+
+  @override
+  String get aiWizMissingV1 => '地址可能缺少 /v1。';
+
+  @override
+  String get aiWizAddAnyway => '仍然添加';
+
+  @override
+  String get aiWizSeedChain => '创建模型链？';
+
+  @override
+  String aiWizSeedModel(String model) {
+    return '要将 $model 添加为链中的第一个模型吗？';
+  }
+
+  @override
+  String get aiKeyPool => '密钥池';
+
+  @override
+  String get aiKeyEmpty => '尚无 API 密钥';
+
+  @override
+  String aiKeyCount(int count) {
+    return '$count 个密钥';
+  }
+
+  @override
+  String get aiKeyAdd => '添加 API 密钥';
+
+  @override
+  String get aiKeyEdit => '编辑 API 密钥';
+
+  @override
+  String get aiKeyLabel => '标签';
+
+  @override
+  String get aiKeyDefault => '默认';
+
+  @override
+  String get aiKeyKeepSecret => '留空以保留当前密钥';
+
+  @override
+  String get aiKeyDeleteTitle => '删除此 API 密钥？';
+
+  @override
+  String get aiKeyTest => '测试此密钥';
+
+  @override
+  String get aiKeyRunTest => '开始测试';
+
+  @override
+  String get aiKeyAutomatic => '自动选择';
+
+  @override
+  String get aiKeyDisabled => '已停用';
+
+  @override
+  String get aiKeyUnknown => '未测试';
+
+  @override
+  String get aiKeyHealthy => '正常';
+
+  @override
+  String get aiKeyInvalid => '密钥无效';
+
+  @override
+  String get aiKeyQuota => '额度不足';
+
+  @override
+  String aiKeyCooling(int seconds) {
+    return '冷却中：$seconds 秒';
+  }
+
+  @override
+  String get provEnabledTitle => '启用';
+
+  @override
+  String get provEnabledDuplicate => '复制此提供商';
+
+  @override
+  String provEnabledCopyName(String name) {
+    return '$name（副本）';
+  }
+
+  @override
+  String get provEnabledExport => '导出配置（不含密钥）';
+
+  @override
+  String get provEnabledModelsPath => '模型列表路径';
+
+  @override
+  String get provEnabledImagesPath => '图片路径';
+
+  @override
+  String get provEnabledSpeechPath => '语音路径';
+
+  @override
+  String get provEnabledExtraBody => '额外请求体';
 
   @override
   String provDeleteTitle(String name) {
@@ -4689,8 +5060,215 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get aiChainEmptyHint => '兜底鏈是空的。加一個模型後，請求會優先傳給它。';
 
   @override
-  String get aiChainFooter =>
-      '請求會依序逐一嘗試。點模型可調整順序、修改重試次數或移除。驗證與計費失敗不會重試，直接跳到下一個模型。';
+  String get aiChainFooter => '冷卻中的節點會排在可用節點之後。';
+
+  @override
+  String get aiHealthOk => '正常';
+
+  @override
+  String get aiHealthUnknown => '暫無近期結果';
+
+  @override
+  String get aiHealthCoolingLabel => '冷卻中';
+
+  @override
+  String aiHealthCooling(int seconds) {
+    return '冷卻中（$seconds 秒）';
+  }
+
+  @override
+  String get aiHealthNoKey => '缺少 API 金鑰';
+
+  @override
+  String get aiHealthInvalid => '金鑰無效';
+
+  @override
+  String get aiHealthQuota => '額度不足';
+
+  @override
+  String get aiHealthDisabled => '已停用';
+
+  @override
+  String aiHealthTtft(int ms) {
+    return '首字延遲：$ms 毫秒';
+  }
+
+  @override
+  String get aiHealthReset => '清除所有冷卻';
+
+  @override
+  String get aiNodeMore => '節點操作';
+
+  @override
+  String get aiNodeTest => '測試此節點';
+
+  @override
+  String get aiNodeTesting => '測試中…';
+
+  @override
+  String aiNodeTestOk(int ms) {
+    return '節點已回應，耗時 $ms 毫秒';
+  }
+
+  @override
+  String get aiNodeEditParams => '編輯參數';
+
+  @override
+  String get aiNodeDuplicate => '複製節點';
+
+  @override
+  String aiNodeInherited(String value) {
+    return '繼承：$value';
+  }
+
+  @override
+  String get aiNodeTopP => 'Top-P';
+
+  @override
+  String get aiNodeTopPUnset => '不傳送';
+
+  @override
+  String get aiNodeReasoning => '推理強度';
+
+  @override
+  String get aiNodeReasoningAuto => '自動';
+
+  @override
+  String get aiNodeReasoningOff => '關閉';
+
+  @override
+  String get aiNodeReasoningLow => '低';
+
+  @override
+  String get aiNodeReasoningMedium => '中';
+
+  @override
+  String get aiNodeReasoningHigh => '高';
+
+  @override
+  String get aiRouteTitle => '路線預演';
+
+  @override
+  String aiRouteNext(String route) {
+    return '下一則訊息將依序嘗試：$route';
+  }
+
+  @override
+  String get aiRouteNone => '沒有可執行的節點';
+
+  @override
+  String aiRouteCoolingTarget(String target, int seconds) {
+    return '$target（冷卻中：$seconds 秒）';
+  }
+
+  @override
+  String aiRouteSkipped(String target, String reason) {
+    return '已略過：$target · $reason';
+  }
+
+  @override
+  String get aiRouteProviderDisabled => '服務商已停用';
+
+  @override
+  String get aiRouteProviderMissing => '服務商不存在';
+
+  @override
+  String get aiNetTimeouts => '逾時（毫秒）';
+
+  @override
+  String get aiNetConnect => '連線';
+
+  @override
+  String get aiNetFirstEvent => '首個事件';
+
+  @override
+  String get aiNetIdle => '閒置';
+
+  @override
+  String get aiNetTotal => '總時長';
+
+  @override
+  String get aiNetCooldownEnabled => '啟用故障冷卻';
+
+  @override
+  String get aiNetUnlimited => '不限';
+
+  @override
+  String get aiNetUnlimitedHint => '總時長：0 代表不限';
+
+  @override
+  String aiNetRange(String field, String min, String max) {
+    return '$field：請輸入介於 $min 與 $max 之間的值。';
+  }
+
+  @override
+  String get aiDiagTitle => '請求記錄';
+
+  @override
+  String get aiDiagRecord => '記錄請求';
+
+  @override
+  String aiDiagMemoryOnly(int count) {
+    return '最近 $count 筆請求 · 僅保留於記憶體';
+  }
+
+  @override
+  String get aiDiagEmpty => '暫無請求記錄';
+
+  @override
+  String get aiDiagCopyAll => '複製全部';
+
+  @override
+  String get aiDiagCopied => '已複製請求記錄';
+
+  @override
+  String get aiDiagKindChat => '聊天';
+
+  @override
+  String get aiDiagKindCompact => '上下文壓縮';
+
+  @override
+  String get aiDiagKindProbe => '連線測試';
+
+  @override
+  String get aiDiagKindImage => '圖像生成';
+
+  @override
+  String get aiDiagKindSpeech => '語音生成';
+
+  @override
+  String get aiDiagOutcomeOk => '成功';
+
+  @override
+  String get aiDiagOutcomeError => '失敗';
+
+  @override
+  String get aiDiagOutcomeStopped => '已停止';
+
+  @override
+  String aiDiagKey(String label) {
+    return '金鑰：$label';
+  }
+
+  @override
+  String aiDiagTotal(int ms) {
+    return '總耗時：$ms 毫秒';
+  }
+
+  @override
+  String aiDiagAttempts(int count) {
+    return '嘗試次數：$count';
+  }
+
+  @override
+  String aiDiagErrorType(String kind) {
+    return '錯誤類型：$kind';
+  }
+
+  @override
+  String aiDiagHttpStatus(int status) {
+    return 'HTTP $status';
+  }
 
   @override
   String get aiAddModel => '新增模型';
@@ -5836,6 +6414,43 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get errorEmpty => '模型沒有回傳內容';
 
   @override
+  String get aiErrBadRequest => '供應商拒絕了該請求';
+
+  @override
+  String get aiErrNotFound => '找不到模型或端點';
+
+  @override
+  String get aiErrTimeout => '請求逾時';
+
+  @override
+  String get aiErrProbeInFlight => '正在嘗試恢復連線';
+
+  @override
+  String aiErrHtml(int status) {
+    return '閘道回傳了 HTML 頁面（狀態碼 $status）';
+  }
+
+  @override
+  String aiErrRouteProviderMissing(String target) {
+    return '$target：服務商已不存在';
+  }
+
+  @override
+  String aiErrRouteProviderDisabled(String target) {
+    return '$target：服務商已停用';
+  }
+
+  @override
+  String aiErrRouteNoKey(String target) {
+    return '$target：缺少可用的 API Key';
+  }
+
+  @override
+  String aiErrRouteCooling(String target) {
+    return '$target：冷卻中';
+  }
+
+  @override
   String get errorUnknown => '請求失敗';
 
   @override
@@ -6813,9 +7428,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get provChatPath => '對話路徑';
 
   @override
-  String get provChatPathFixed => '由協定決定';
-
-  @override
   String get provModels => '模型';
 
   @override
@@ -6902,6 +7514,136 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get provConnectionWorks => '連線正常';
+
+  @override
+  String get aiWizOpenAiChat => 'OpenAI 相容（Chat Completions）';
+
+  @override
+  String get aiWizPreset => '供應商預設';
+
+  @override
+  String get aiWizCustom => '自訂';
+
+  @override
+  String get aiWizDetect => '偵測並新增';
+
+  @override
+  String get aiWizInvalidAddress => '請輸入有效的 HTTP 或 HTTPS 網址。';
+
+  @override
+  String get aiWizConnection => '連線狀態';
+
+  @override
+  String get aiWizReply => '回覆測試';
+
+  @override
+  String get aiWizChecking => '正在偵測…';
+
+  @override
+  String get aiWizWaiting => '等待偵測';
+
+  @override
+  String aiWizLatency(int latencyMs) {
+    return '收到回覆，耗時 $latencyMs 毫秒';
+  }
+
+  @override
+  String get aiWizMissingV1 => '網址可能缺少 /v1。';
+
+  @override
+  String get aiWizAddAnyway => '仍然新增';
+
+  @override
+  String get aiWizSeedChain => '建立模型鏈？';
+
+  @override
+  String aiWizSeedModel(String model) {
+    return '要將 $model 新增為鏈中的第一個模型嗎？';
+  }
+
+  @override
+  String get aiKeyPool => '金鑰池';
+
+  @override
+  String get aiKeyEmpty => '尚無 API 金鑰';
+
+  @override
+  String aiKeyCount(int count) {
+    return '$count 個金鑰';
+  }
+
+  @override
+  String get aiKeyAdd => '新增 API 金鑰';
+
+  @override
+  String get aiKeyEdit => '編輯 API 金鑰';
+
+  @override
+  String get aiKeyLabel => '標籤';
+
+  @override
+  String get aiKeyDefault => '預設';
+
+  @override
+  String get aiKeyKeepSecret => '留空以保留目前的金鑰';
+
+  @override
+  String get aiKeyDeleteTitle => '刪除此 API 金鑰？';
+
+  @override
+  String get aiKeyTest => '測試此金鑰';
+
+  @override
+  String get aiKeyRunTest => '開始測試';
+
+  @override
+  String get aiKeyAutomatic => '自動選擇';
+
+  @override
+  String get aiKeyDisabled => '已停用';
+
+  @override
+  String get aiKeyUnknown => '未測試';
+
+  @override
+  String get aiKeyHealthy => '正常';
+
+  @override
+  String get aiKeyInvalid => '金鑰無效';
+
+  @override
+  String get aiKeyQuota => '額度不足';
+
+  @override
+  String aiKeyCooling(int seconds) {
+    return '冷卻中：$seconds 秒';
+  }
+
+  @override
+  String get provEnabledTitle => '啟用';
+
+  @override
+  String get provEnabledDuplicate => '複製此供應商';
+
+  @override
+  String provEnabledCopyName(String name) {
+    return '$name（副本）';
+  }
+
+  @override
+  String get provEnabledExport => '匯出設定（不含金鑰）';
+
+  @override
+  String get provEnabledModelsPath => '模型清單路徑';
+
+  @override
+  String get provEnabledImagesPath => '圖片路徑';
+
+  @override
+  String get provEnabledSpeechPath => '語音路徑';
+
+  @override
+  String get provEnabledExtraBody => '額外請求內容';
 
   @override
   String provDeleteTitle(String name) {

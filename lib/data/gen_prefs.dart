@@ -90,7 +90,7 @@ GenPrefs genPrefsFor(Chat c, AiSettings settings, SpeechConfig speech) {
   final voice = p.ttsVoice.trim().isNotEmpty ? p.ttsVoice.trim() : speech.voice;
 
   return GenPrefs(
-    imageOn: p.imageEnabled,
+    imageOn: p.imageEnabled && findProvider(settings, imgProvider)?.enabled == true,
     imageProviderId: imgProvider,
     imageModelId: imgModel,
     imageSize: imgSize.trim().isEmpty ? '1024x1024' : imgSize.trim(),

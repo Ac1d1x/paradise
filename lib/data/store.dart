@@ -24,12 +24,10 @@ import 'ai/errors.dart';
 import 'ai/image_gen.dart';
 import 'ai/media_probe.dart';
 import 'ai/prompt.dart';
-import 'ai/speech.dart';
 import 'ai/provider_model.dart';
 import 'ai/segmenter.dart' show Segmenter, humanDelay, jitterMs, typingMs;
 import 'ai/tokenizer.dart';
 import 'ai/adapter.dart';
-import 'ai_client.dart';
 import 'ai/tool_wire.dart';
 import 'ai_config.dart';
 import 'auto_backup.dart';
@@ -144,7 +142,6 @@ const _maxVideoBytes = 15 * 1024 * 1024;
 class Store extends ChangeNotifier {
   Store._(this._sp);
   final SharedPreferences _sp;
-  final AiClient ai = AiClient();
   final List<Chat> chats = [];
   final Map<String, _Run> _runs = {};
 
@@ -277,15 +274,20 @@ class Store extends ChangeNotifier {
   List<ChainNode> chainFor(Chat c) {
     final cfg = _ai;
     if (cfg == null) return const [];
-    final global = activeChain(cfg.settings);
+    final global = cfg.settings.chain.where((node) => node.enabled).toList();
     final persona = c.persona;
     if (!persona.hasModelOverride) return global;
+    final providerId = persona.modelProvider.trim();
+    final modelId = persona.modelId.trim();
+    final defaults = global.where((node) => node.providerId == providerId && node.modelId == modelId).firstOrNull;
     final node = ChainNode(
       id: 'persona_${c.id}',
-      providerId: persona.modelProvider.trim(),
-      modelId: persona.modelId.trim(),
+      providerId: providerId,
+      modelId: modelId,
       retries: 1,
       enabled: true,
+      params: defaults?.params ?? ModelParams.none,
+      net: defaults?.net,
     );
     if (!persona.modelFallback) return [node];
     // the very same pair already sits on the chain, trying it twice only
@@ -293,42 +295,6 @@ class Store extends ChangeNotifier {
     final rest = global.where((n) => n.providerId != node.providerId || n.modelId != node.modelId);
     return [node, ...rest];
   }
-
-  /// The endpoint the ai editor probes and the profile card shows: the first
-  /// chain node that actually has a key behind it. Keys are per provider, so
-  /// reading `providers.first` used to report an empty key even when the user
-  /// had configured one on any other provider.
-  ({Provider provider, String baseUrl, String key, String model})? get _endpoint {
-    final cfg = _ai;
-    if (cfg == null) return null;
-    for (final node in activeChain(cfg.settings)) {
-      final provider = findProvider(cfg.settings, node.providerId);
-      if (provider == null) continue;
-      final key = cfg.keyOf(provider.id);
-      if (key.isEmpty) continue;
-      return (provider: provider, baseUrl: provider.baseUrl, key: key, model: node.modelId);
-    }
-    // no chain entry can run yet, so settle for any provider holding a key
-    for (final provider in cfg.settings.providers) {
-      final key = cfg.keyOf(provider.id);
-      if (key.isEmpty) continue;
-      return (provider: provider, baseUrl: provider.baseUrl, key: key, model: provider.models.firstOrNull?.id ?? '');
-    }
-    return null;
-  }
-
-  /// The provider behind [baseUrl], for callers that must ride the same wire.
-  Provider? get endpointProvider => _endpoint?.provider;
-
-  String get baseUrl => _endpoint?.baseUrl ?? 'https://api.openai.com/v1';
-
-  String get model {
-    final model = _endpoint?.model ?? '';
-    return model.isEmpty ? 'gpt-4o-mini' : model;
-  }
-
-  /// Legacy single key view, kept for the ai editor which does one off calls.
-  String get apiKey => _endpoint?.key ?? '';
 
   /// My own persona cards, the SillyTavern persona side of the app
   final List<UserPersona> personas = [];
@@ -2264,12 +2230,11 @@ void editPersona(Chat c, String name, String prompt, {String? bio, String? greet
     _injectDepth(c, turns);
 
     // a last resort when compaction is off or has not run yet
-    final active = cfg?.settings;
-    if (active != null) {
+    if (cfg != null) {
       // the persona override may be the node in front, and it is the one whose
       // context window the transcript has to fit
-      final node = chainFor(c).firstOrNull;
-      if (node != null) turns = truncateHistory(turns, contextWindowOf(active, node));
+      final node = cfg.gateway.plan(nodes: chainFor(c)).targets.firstOrNull?.node;
+      if (node != null) turns = truncateHistory(turns, contextWindowOf(cfg.settings, node));
     }
     return turns;
   }
@@ -2327,7 +2292,7 @@ void editPersona(Chat c, String name, String prompt, {String? bio, String? greet
   Future<List<ChatTurn>> _preparedHistory(Chat c, String system, {AiCancel? cancel}) async {
     final turns = await _history(c);
     final cfg = _ai;
-    final node = cfg == null ? null : chainFor(c).firstOrNull;
+    final node = cfg?.gateway.plan(nodes: chainFor(c)).targets.firstOrNull?.node;
     if (cfg == null || node == null) return turns;
     if (!cfg.planFor(turns: turns, system: system, node: node).needsCompaction) return turns;
     return await _compact(c, node, cancel: cancel) ?? turns;
@@ -2342,8 +2307,7 @@ void editPersona(Chat c, String name, String prompt, {String? bio, String? greet
     if (cfg == null || node == null) return null;
     try {
       final result = await compactHistory(
-        settings: cfg.settings,
-        apiKeys: cfg.apiKeys,
+        gateway: cfg.gateway,
         system: _systemPrompt(c),
         history: _historyItems(c),
         previous: cfg.compactionOf(c.id),
@@ -2373,7 +2337,7 @@ void editPersona(Chat c, String name, String prompt, {String? bio, String? greet
     final system = _systemPrompt(c);
     final items = _historyItems(c);
     final before = await _history(c);
-    final node = cfg?.summaryNode(chainFor(c).firstOrNull);
+    final node = cfg?.summaryNode(cfg.gateway.plan(nodes: chainFor(c)).targets.firstOrNull?.node);
     final window = cfg == null || node == null ? unknownContext : contextWindowOf(cfg.settings, node);
     final beforeTokens = estimateRequestTokens(before, system: system);
     int ms() => DateTime.now().difference(started).inMilliseconds;
@@ -2382,7 +2346,7 @@ void editPersona(Chat c, String name, String prompt, {String? bio, String? greet
       return CompactionReport(
         chatId: c.id,
         ok: false,
-        error: StateError('No model is on the chain to write a summary with'),
+        error: AiError(AiErrorKind.badRequest, L10n.current.aiSummaryNoNodes),
         beforeTokens: beforeTokens,
         afterTokens: beforeTokens,
         beforeChars: _transcriptChars(before),
@@ -2420,8 +2384,7 @@ void editPersona(Chat c, String name, String prompt, {String? bio, String? greet
 
     try {
       final result = await compactHistory(
-        settings: cfg.settings,
-        apiKeys: cfg.apiKeys,
+        gateway: cfg.gateway,
         system: system,
         history: items,
         previous: cfg.compactionOf(c.id),
@@ -2478,16 +2441,10 @@ void editPersona(Chat c, String name, String prompt, {String? bio, String? greet
     final cfg = _ai;
     // a persona override can carry a chat on its own, the global chain does not
     // have to hold anything
-    final nodes = chainFor(c);
-    if (cfg == null || nodes.isEmpty) {
+    final initialPlan = cfg?.gateway.plan(nodes: chainFor(c));
+    if (cfg == null || initialPlan?.runnable != true) {
       _advance(c, St.sending, St.failed);
-      _service(c, 'No model is on the chain yet. Open Settings > AI and add one.');
-      return;
-    }
-    // a key on any provider is not enough, every node that will run needs its own
-    if (!nodes.every((n) => cfg.keyOf(n.providerId).trim().isNotEmpty)) {
-      _advance(c, St.sending, St.failed);
-      _service(c, 'No API key. Open Settings > AI and add one to chat.');
+      _service(c, cfg?.gateway.unavailableMessage(initialPlan) ?? L10n.current.aiSummaryNoNodes);
       return;
     }
 
@@ -2697,18 +2654,18 @@ void editPersona(Chat c, String name, String prompt, {String? bio, String? greet
 
     try {
       final system = agent ? await agentSystem(c) : _systemPrompt(c);
-      var turns = await _preparedHistory(c, system, cancel: run.token);
+      final turns = await _preparedHistory(c, system, cancel: run.token);
       // a plain reply is one pass, an agent reply keeps going while the model
       // asks for tools. The cap is the agentMaxPass setting: a confused model
       // cannot spin forever unless the user opened the cap to none.
       final maxPass = agent ? agentMaxPass : 1;
       for (var pass = 0; maxPass <= 0 || pass < maxPass; pass++) {
-        final outcome = await runChain(
-          settings: cfg.settings,
-          apiKeys: cfg.apiKeys,
+        final plan = cfg.gateway.plan(nodes: chainFor(c));
+        ChainNode? attemptNode = plan.targets.firstOrNull?.node;
+        final outcome = await cfg.gateway.run(
+          plan: plan,
           system: system,
           messages: turns,
-          nodes: nodes,
           tools: specs,
           options: ChainOptions(
             cancel: run.token,
@@ -2726,12 +2683,15 @@ void editPersona(Chat c, String name, String prompt, {String? bio, String? greet
               // the overflow path lands here too: a summary is written by the
               // model the user picked for it, or by whatever is answering when
               // they picked none
-              final rebuilt = await _compact(c, nodes.firstOrNull, cancel: run.token);
-              if (rebuilt != null) turns = rebuilt;
+              final rebuilt = await _compact(c, attemptNode, cancel: run.token);
+              if (rebuilt != null) turns..clear()..addAll(rebuilt);
             },
             onEvent: (e) {
               // a node gave up, note which one answered instead
-              if (e.kind == ChainEventKind.node && e.node != null) lastServedBy = e.node!.modelId;
+              if (e.kind == ChainEventKind.node && e.node != null) {
+                attemptNode = e.node;
+                lastServedBy = e.node!.modelId;
+              }
             },
           ),
         );
@@ -2763,7 +2723,7 @@ void editPersona(Chat c, String name, String prompt, {String? bio, String? greet
           // the reason is already in the active language, the provider's own
           // wording rides along untranslated because it is not ours to rewrite
           reported = true;
-          _service(c, '${describeErrorL10n(outcome.error!)} (${outcome.error!.message})');
+          _service(c, plan.runnable ? describeErrorL10n(outcome.error!) : cfg.gateway.unavailableMessage(plan));
           break;
         } else if (live == null && !segAny && outcome.toolCalls.isEmpty) {
           // text came back but character mode stripped all of it, same as an

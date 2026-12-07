@@ -248,10 +248,70 @@
   "@aiChainEmptyHint": {
     "description": "Hint under an empty chain"
   },
-  "aiChainFooter": "請求會依序逐一嘗試。點模型可調整順序、修改重試次數或移除。驗證與計費失敗不會重試，直接跳到下一個模型。",
+  "aiChainFooter": "冷卻中的節點會排在可用節點之後。",
   "@aiChainFooter": {
     "description": "Note explaining how the chain is walked"
   },
+  "aiHealthOk": "正常",
+  "aiHealthUnknown": "暫無近期結果",
+  "aiHealthCoolingLabel": "冷卻中",
+  "aiHealthCooling": "冷卻中（{seconds} 秒）",
+  "aiHealthNoKey": "缺少 API 金鑰",
+  "aiHealthInvalid": "金鑰無效",
+  "aiHealthQuota": "額度不足",
+  "aiHealthDisabled": "已停用",
+  "aiHealthTtft": "首字延遲：{ms} 毫秒",
+  "aiHealthReset": "清除所有冷卻",
+  "aiNodeMore": "節點操作",
+  "aiNodeTest": "測試此節點",
+  "aiNodeTesting": "測試中…",
+  "aiNodeTestOk": "節點已回應，耗時 {ms} 毫秒",
+  "aiNodeEditParams": "編輯參數",
+  "aiNodeDuplicate": "複製節點",
+  "aiNodeInherited": "繼承：{value}",
+  "aiNodeTopP": "Top-P",
+  "aiNodeTopPUnset": "不傳送",
+  "aiNodeReasoning": "推理強度",
+  "aiNodeReasoningAuto": "自動",
+  "aiNodeReasoningOff": "關閉",
+  "aiNodeReasoningLow": "低",
+  "aiNodeReasoningMedium": "中",
+  "aiNodeReasoningHigh": "高",
+  "aiRouteTitle": "路線預演",
+  "aiRouteNext": "下一則訊息將依序嘗試：{route}",
+  "aiRouteNone": "沒有可執行的節點",
+  "aiRouteCoolingTarget": "{target}（冷卻中：{seconds} 秒）",
+  "aiRouteSkipped": "已略過：{target} · {reason}",
+  "aiRouteProviderDisabled": "服務商已停用",
+  "aiRouteProviderMissing": "服務商不存在",
+  "aiNetTimeouts": "逾時（毫秒）",
+  "aiNetConnect": "連線",
+  "aiNetFirstEvent": "首個事件",
+  "aiNetIdle": "閒置",
+  "aiNetTotal": "總時長",
+  "aiNetCooldownEnabled": "啟用故障冷卻",
+  "aiNetUnlimited": "不限",
+  "aiNetUnlimitedHint": "總時長：0 代表不限",
+  "aiNetRange": "{field}：請輸入介於 {min} 與 {max} 之間的值。",
+  "aiDiagTitle": "請求記錄",
+  "aiDiagRecord": "記錄請求",
+  "aiDiagMemoryOnly": "最近 {count} 筆請求 · 僅保留於記憶體",
+  "aiDiagEmpty": "暫無請求記錄",
+  "aiDiagCopyAll": "複製全部",
+  "aiDiagCopied": "已複製請求記錄",
+  "aiDiagKindChat": "聊天",
+  "aiDiagKindCompact": "上下文壓縮",
+  "aiDiagKindProbe": "連線測試",
+  "aiDiagKindImage": "圖像生成",
+  "aiDiagKindSpeech": "語音生成",
+  "aiDiagOutcomeOk": "成功",
+  "aiDiagOutcomeError": "失敗",
+  "aiDiagOutcomeStopped": "已停止",
+  "aiDiagKey": "金鑰：{label}",
+  "aiDiagTotal": "總耗時：{ms} 毫秒",
+  "aiDiagAttempts": "嘗試次數：{count}",
+  "aiDiagErrorType": "錯誤類型：{kind}",
+  "aiDiagHttpStatus": "HTTP {status}",
   "aiAddModel": "新增模型",
   "@aiAddModel": {
     "description": "Row that appends a model to the chain"
@@ -1777,6 +1837,15 @@
   "@errorEmpty": {
     "description": "Shown when the reply body was empty"
   },
+  "aiErrBadRequest": "供應商拒絕了該請求",
+  "aiErrNotFound": "找不到模型或端點",
+  "aiErrTimeout": "請求逾時",
+  "aiErrProbeInFlight": "正在嘗試恢復連線",
+  "aiErrHtml": "閘道回傳了 HTML 頁面（狀態碼 {status}）",
+  "aiErrRouteProviderMissing": "{target}：服務商已不存在",
+  "aiErrRouteProviderDisabled": "{target}：服務商已停用",
+  "aiErrRouteNoKey": "{target}：缺少可用的 API Key",
+  "aiErrRouteCooling": "{target}：冷卻中",
   "errorUnknown": "請求失敗",
   "@errorUnknown": {
     "description": "Fallback for an unclassified failure"
@@ -2971,10 +3040,6 @@
   "@provChatPath": {
     "description": "Row that edits the request path"
   },
-  "provChatPathFixed": "由協定決定",
-  "@provChatPathFixed": {
-    "description": "Subtitle when the protocol owns the path"
-  },
   "provAuthStyle": "認證方式",
   "@provAuthStyle": {
     "description": "Row that picks how the API key is sent"
@@ -3127,6 +3192,81 @@
   "@provConnectionWorks": {
     "description": "Probe success when the model answered nothing"
   },
+  "aiWizOpenAiChat": "OpenAI 相容（Chat Completions）",
+  "aiWizPreset": "供應商預設",
+  "aiWizCustom": "自訂",
+  "aiWizDetect": "偵測並新增",
+  "aiWizInvalidAddress": "請輸入有效的 HTTP 或 HTTPS 網址。",
+  "aiWizConnection": "連線狀態",
+  "aiWizReply": "回覆測試",
+  "aiWizChecking": "正在偵測…",
+  "aiWizWaiting": "等待偵測",
+  "aiWizLatency": "收到回覆，耗時 {latencyMs} 毫秒",
+  "@aiWizLatency": {
+    "placeholders": {
+      "latencyMs": {
+        "type": "int"
+      }
+    }
+  },
+  "aiWizMissingV1": "網址可能缺少 /v1。",
+  "aiWizAddAnyway": "仍然新增",
+  "aiWizSeedChain": "建立模型鏈？",
+  "aiWizSeedModel": "要將 {model} 新增為鏈中的第一個模型嗎？",
+  "@aiWizSeedModel": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "aiKeyPool": "金鑰池",
+  "aiKeyEmpty": "尚無 API 金鑰",
+  "aiKeyCount": "{count} 個金鑰",
+  "@aiKeyCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiKeyAdd": "新增 API 金鑰",
+  "aiKeyEdit": "編輯 API 金鑰",
+  "aiKeyLabel": "標籤",
+  "aiKeyDefault": "預設",
+  "aiKeyKeepSecret": "留空以保留目前的金鑰",
+  "aiKeyDeleteTitle": "刪除此 API 金鑰？",
+  "aiKeyTest": "測試此金鑰",
+  "aiKeyRunTest": "開始測試",
+  "aiKeyAutomatic": "自動選擇",
+  "aiKeyDisabled": "已停用",
+  "aiKeyUnknown": "未測試",
+  "aiKeyHealthy": "正常",
+  "aiKeyInvalid": "金鑰無效",
+  "aiKeyQuota": "額度不足",
+  "aiKeyCooling": "冷卻中：{seconds} 秒",
+  "@aiKeyCooling": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "provEnabledTitle": "啟用",
+  "provEnabledDuplicate": "複製此供應商",
+  "provEnabledCopyName": "{name}（副本）",
+  "@provEnabledCopyName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "provEnabledExport": "匯出設定（不含金鑰）",
+  "provEnabledModelsPath": "模型清單路徑",
+  "provEnabledImagesPath": "圖片路徑",
+  "provEnabledSpeechPath": "語音路徑",
+  "provEnabledExtraBody": "額外請求內容",
   "provDeleteTitle": "刪除{name}？",
   "@provDeleteTitle": {
     "description": "Confirmation title"

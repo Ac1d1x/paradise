@@ -6,7 +6,6 @@ import 'package:http/http.dart' as http;
 import 'errors.dart';
 import 'fetcher.dart';
 import 'provider_model.dart';
-import 'sse.dart';
 
 /// One picture back from an OpenAI compatible image endpoint.
 ///
@@ -56,6 +55,8 @@ Future<GeneratedImage> generateImage({
   String outputFormat = '',
   AiSettings? settings,
   AiCancel? cancel,
+  NetPolicy? net,
+  Iterable<String> secrets = const [],
 }) async {
   final payload = <String, dynamic>{
     'model': model,
@@ -69,78 +70,77 @@ Future<GeneratedImage> generateImage({
 
   // the same transport the chat path uses, so auth styles, the global headers
   // and the abort token all behave identically here
-  final live = await postJson(
-    joinUrl(provider.baseUrl, imagePathFor(provider)),
-    headers: authHeaders(provider, apiKey, settings: settings),
+  final bytes = await postProviderBytes(
+    provider,
+    imagePathFor(provider),
+    apiKey,
     body: payload,
     timeout: const Duration(seconds: 180),
+    settings: settings,
     cancel: cancel,
+    net: net,
+    secrets: secrets,
   );
-  final text = await _drain(live);
-  return _parse(text);
+  return _parse(bytes, [apiKey, ...secrets]);
 }
 
-/// Reads a whole non streaming json body off a live response.
-Future<String> _drain(Live live) async {
-  try {
-    return (await live.response.stream.bytesToString()).trim();
-  } finally {
-    live.close();
-  }
-}
-
-GeneratedImage _parse(String text) {
+GeneratedImage _parse(List<int> bytes, Iterable<String> secrets) {
   Object? decoded;
   try {
-    decoded = jsonDecode(text);
+    decoded = jsonDecode(utf8.decode(bytes));
   } catch (_) {
     throw AiError(AiErrorKind.server, 'The image endpoint did not answer with json.', 0);
   }
-  if (decoded is! Map) {
+  if (decoded is! Map<String, dynamic>) {
     throw AiError(AiErrorKind.server, 'The image endpoint did not answer with a json object.', 0);
   }
+  final error = streamErrorOf(decoded, secrets: secrets);
+  if (error != null) throw error;
   final data = decoded['data'];
   if (data is! List || data.isEmpty) {
-    // an error object delivered under a 200 is a real thing gateways do
-    final err = decoded['error'];
-    if (err is Map && err['message'] is String) {
-      throw AiError(AiErrorKind.badRequest, '${err['message']}', 0);
-    }
     throw AiError(AiErrorKind.empty, 'The image endpoint returned no image.', 0);
   }
   final first = data.first;
   if (first is! Map) {
     throw AiError(AiErrorKind.server, 'The image endpoint returned a malformed entry.', 0);
   }
+  final revised = first['revised_prompt'];
+  final revisedPrompt = revised is String ? revised : null;
   final b64 = first['b64_json'];
   if (b64 is String && b64.isNotEmpty) {
-    return GeneratedImage(
-      bytes: base64Decode(b64),
-      revisedPrompt: first['revised_prompt'] as String?,
-    );
+    try {
+      return GeneratedImage(bytes: base64Decode(b64), revisedPrompt: revisedPrompt);
+    } on FormatException {
+      throw const AiError(AiErrorKind.server, 'The image endpoint returned invalid base64.');
+    }
   }
   final url = first['url'];
   if (url is String && url.isNotEmpty) {
-    return GeneratedImage(url: url, revisedPrompt: first['revised_prompt'] as String?);
+    return GeneratedImage(url: url, revisedPrompt: revisedPrompt);
   }
   throw AiError(AiErrorKind.empty, 'The image endpoint returned neither b64_json nor url.', 0);
 }
 
 /// Downloads the bytes of a picture the endpoint handed out as a url.
-Future<List<int>> downloadImage(String url, {AiCancel? cancel}) async {
+Future<List<int>> downloadImage(String url, {AiCancel? cancel, Iterable<String> secrets = const []}) async {
+  const stopped = AiError(AiErrorKind.aborted, 'Stopped');
   final client = http.Client();
+  final uri = Uri.tryParse(url)?.removeFragment();
   cancel?.addListener(client.close);
   try {
-    final res = await client.get(Uri.parse(url)).timeout(const Duration(seconds: 60));
+    if (cancel?.cancelled == true) throw stopped;
+    if (uri == null || !uri.hasAuthority) {
+      throw const AiError(AiErrorKind.network, 'The image endpoint returned an invalid download URL.');
+    }
+    final res = await client.get(uri).timeout(const Duration(seconds: 60));
+    if (cancel?.cancelled == true) throw stopped;
     if (res.statusCode != 200 || res.bodyBytes.isEmpty) {
       throw AiError(AiErrorKind.network, 'Could not download the picture (${res.statusCode}).', res.statusCode);
     }
     return res.bodyBytes;
-  } on AiError {
-    rethrow;
-  } catch (e) {
-    if (cancel?.cancelled ?? false) throw AiError(AiErrorKind.aborted, 'Stopped', 0);
-    throw toAiError(e);
+  } catch (cause) {
+    if (cancel?.cancelled == true) throw stopped;
+    throw toAiError(cause).redacted([url, if (uri != null) uri.toString(), ...secrets]);
   } finally {
     cancel?.removeListener(client.close);
     client.close();

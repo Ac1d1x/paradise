@@ -442,6 +442,8 @@ const int defaultHistoryImages = 3;
 const int maxHistoryImages = 12;
 
 class AiSettings {
+  static const schemaVersion = 2;
+
   const AiSettings({
     required this.providers,
     required this.chain,
@@ -552,7 +554,7 @@ class AiSettings {
       );
 
   Map<String, dynamic> toJson() => {
-        'schema': 2,
+        'schema': schemaVersion,
         'providers': providers.map((e) => e.toJson()).toList(),
         'chain': chain.map((e) => e.toJson()).toList(),
         'replyMode': replyWire(replyMode),

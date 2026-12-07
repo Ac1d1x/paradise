@@ -6,7 +6,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/x.dart';
 import 'ai/adapter.dart';
 import 'ai/compaction.dart';
-import 'ai/fetcher.dart';
 import 'ai/gateway.dart';
 import 'ai/health.dart';
 import 'ai/provider_model.dart';
@@ -200,10 +199,6 @@ class AiConfig extends ChangeNotifier {
   int _seq = 0;
 
   AiSettings get settings => _settings;
-  Map<String, String> get apiKeys => Map.unmodifiable({
-    for (final id in _keys.keys)
-      if (usableKeys(id).firstOrNull case final entry?) id: entry.secret,
-  });
   Map<String, Compaction> get compactions => Map.unmodifiable(_compactions);
 
   List<KeyEntry> keysOf(String providerId) => List.unmodifiable(_keys[providerId] ?? const <KeyEntry>[]);
@@ -222,21 +217,6 @@ class AiConfig extends ChangeNotifier {
   bool get ready => chainReady(_settings);
 
   bool hasAnyKey() => _settings.providers.any((p) => hasUsableKey(p.id));
-
-  /// True when every enabled chain node points at a provider that holds a key.
-  /// A key on an unrelated provider does not make the chain runnable.
-  bool get chainHasKeys {
-    final nodes = activeChain(_settings);
-    return nodes.isNotEmpty && nodes.every((n) => keyOf(n.providerId).trim().isNotEmpty);
-  }
-
-  /// The first enabled chain node that can actually be called.
-  ChainNode? get runnableNode {
-    for (final node in activeChain(_settings)) {
-      if (keyOf(node.providerId).trim().isNotEmpty) return node;
-    }
-    return null;
-  }
 
   String get chainSummary {
     final nodes = activeChain(_settings);
@@ -260,12 +240,16 @@ class AiConfig extends ChangeNotifier {
       c._settings = defaultAiSettings();
       await c._migrateLegacy();
     } else {
+      var olderSchema = false;
       try {
-        c._settings = sanitizeAiSettings(jsonDecode(raw));
+        final decoded = jsonDecode(raw);
+        c._settings = sanitizeAiSettings(decoded);
+        olderSchema = decoded is Map && (decoded['schema'] == null ||
+          (decoded['schema'] is int && (decoded['schema'] as int) < AiSettings.schemaVersion));
       } catch (_) {
         c._settings = defaultAiSettings();
       }
-      c._ensureBuiltIns();
+      if (c._ensureBuiltIns() || olderSchema) c._save().ignore();
     }
 
     for (final provider in c._settings.providers) {
@@ -278,11 +262,11 @@ class AiConfig extends ChangeNotifier {
   /// A stored provider list predates the built-in relay on upgrades. Re-add
   /// any missing built-in seed, keeping the stored copy when it is there (the
   /// user may have edited its name or list, and their copy wins).
-  void _ensureBuiltIns() {
+  bool _ensureBuiltIns() {
     final missing = _seedProviders().where((seed) => !_settings.providers.any((p) => p.id == seed.id)).toList();
-    if (missing.isEmpty) return;
+    if (missing.isEmpty) return false;
     _settings = _settings.copyWith(providers: [..._settings.providers, ...missing]);
-    _save();
+    return true;
   }
 
   /// The pre chain build stored one flat base/key/model triple.
@@ -365,12 +349,6 @@ class AiConfig extends ChangeNotifier {
 
   Future<bool> _save() => _sp.setString(_settingsKey, jsonEncode(_settings.toJson()));
 
-  void _commit(AiSettings next) {
-    _settings = next;
-    _save();
-    notifyListeners();
-  }
-
   void _drop(Iterable<String> previousProviders) {
     // a provider gone from the list must not keep its secret around
     final live = _settings.providers.map((p) => p.id).toSet();
@@ -386,8 +364,10 @@ class AiConfig extends ChangeNotifier {
 
   void update(AiSettings Function(AiSettings) patch) {
     final previousProviders = _settings.providers.map((provider) => provider.id).toList();
-    _commit(patch(_settings));
+    _settings = patch(_settings);
     _drop(previousProviders);
+    _save();
+    notifyListeners();
   }
 
   void saveApiKey(String providerId, String value) {
@@ -476,7 +456,7 @@ class AiConfig extends ChangeNotifier {
 
   /// Whether the built-in relay is usable: the provider exists and its key is
   /// set. The onboarding step and the settings row both read this.
-  bool get relayEnabled => keyOf(relayProviderId).trim().isNotEmpty && providerOf(relayProviderId) != null;
+  bool get relayEnabled => hasUsableKey(relayProviderId) && providerOf(relayProviderId)?.enabled == true;
 
   /// Turns the free relay on: stores the shared key and builds the default
   /// chain of just `auto`. Returns the warning text from the fetch, empty
@@ -486,11 +466,15 @@ class AiConfig extends ChangeNotifier {
   /// their own provider stays untouched because this is only called before
   /// one exists (first run) or from the relay card itself.
   Future<String> enableRelay() async {
-    final provider = providerOf(relayProviderId);
-    if (provider == null) return 'The relay provider is missing';
+    var provider = providerOf(relayProviderId);
+    if (provider == null) return L10n.current.errorUnknown;
+    if (!provider.enabled) {
+      patchProvider(relayProviderId, (current) => current.enabled = true);
+      provider = providerOf(relayProviderId)!;
+    }
     saveApiKey(relayProviderId, relayPublicKey);
 
-    final result = await fetchProviderModels(provider, relayPublicKey, settings: _settings);
+    final result = await gateway.listModels(provider);
     if (result.ok) {
       patchProvider(relayProviderId, (p) {
         p.models = result.models;
@@ -570,9 +554,10 @@ class AiConfig extends ChangeNotifier {
   ChainNode? summaryNode(ChainNode? fallback) {
     final cp = _settings.compaction;
     if (cp.providerId.isEmpty || cp.modelId.isEmpty) return fallback;
-    if (keyOf(cp.providerId).trim().isEmpty) return fallback;
+    if (providerOf(cp.providerId)?.enabled != true || !hasUsableKey(cp.providerId)) return fallback;
     if (findModel(_settings, cp.providerId, cp.modelId) == null) return fallback;
-    return ChainNode(id: 'compaction', providerId: cp.providerId, modelId: cp.modelId, retries: 1, enabled: true);
+    final selected = ChainNode(id: 'compaction', providerId: cp.providerId, modelId: cp.modelId, retries: 1);
+    return gateway.plan(nodes: [selected]).runnable ? selected : fallback;
   }
 
   /// Everything one reply needs, assembled in a single place.

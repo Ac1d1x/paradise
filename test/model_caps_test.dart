@@ -1,6 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:paradise/data/ai/errors.dart';
+import 'package:paradise/data/ai/fetcher.dart';
 import 'package:paradise/data/ai/model_id.dart';
 import 'package:paradise/data/ai/provider_model.dart';
 import 'package:paradise/data/ai/registry.dart';
@@ -190,5 +194,101 @@ void main() {
     expect(flash.video, isTrue, reason: 'deepseek v4.1 flash takes native video input');
     final viaRouter = enrich(emptyModel('deepseek/deepseek-v4.1-flash'), 'openrouter');
     expect(viaRouter.video, isTrue);
+  });
+
+  group('model list reachability', () {
+    const key = 'private-active-key';
+    const otherKey = 'private-retired-key';
+    final cached = [emptyModel('cached').copyWith(source: ModelSource.api)];
+    Provider provider({String? modelsPath}) => Provider.defaults(
+      id: 'fixture', name: 'Fixture', baseUrl: 'https://relay.example/v1?tenant=oak', modelsPath: modelsPath,
+      models: cached,
+    )..modelsSource = ModelSource.api;
+
+    test('the legacy result constructor still accepts API and catalog results', () {
+      const api = ModelListResult(models: [], source: ModelSource.api, fetchedAt: 0, warning: 'legacy');
+      const catalog = ModelListResult(models: [], source: ModelSource.catalog, fetchedAt: 0);
+      expect(api.ok, isTrue);
+      expect(api.error, isNull);
+      expect(catalog.ok, isFalse);
+    });
+
+    test('HTTP failure is connected but cached API models are not a successful fetch', () async {
+      final response = jsonEncode({'error': {'message': '$otherKey ${'a' * 370} $key'}});
+      final result = await http.runWithClient(
+        () => fetchProviderModels(provider(), key, secrets: [otherKey]),
+        () => MockClient((_) async => http.Response(response, 429, headers: {'retry-after': '2'})),
+      );
+      expect(result.connected, isTrue);
+      expect(result.ok, isFalse);
+      expect(result.models, cached);
+      expect(result.source, ModelSource.api);
+      expect(result.error?.kind, AiErrorKind.rate);
+      expect(result.error?.status, 429);
+      expect(result.error?.retryAfter, const Duration(seconds: 2));
+      expect(result.warning, allOf(contains('[redacted]'), isNot(contains('private-'))));
+    });
+
+    test('empty and invalid JSON replies both count as HTTP responses', () async {
+      for (final entry in const {'{"data":[]}': AiErrorKind.empty, 'not JSON': AiErrorKind.server}.entries) {
+        final result = await http.runWithClient(
+          () => fetchProviderModels(provider(), key),
+          () => MockClient((_) async => http.Response(entry.key, 200)),
+        );
+        expect(result.connected, isTrue);
+        expect(result.ok, isFalse);
+        expect(result.models, cached);
+        expect(result.error?.kind, entry.value);
+      }
+    });
+
+    test('no endpoint, no key or a pre-cancelled request never sends HTTP', () async {
+      var requestCount = 0;
+      await http.runWithClient(() async {
+        final results = [
+          await fetchProviderModels(provider(modelsPath: ''), key),
+          await fetchProviderModels(provider(), ''),
+          await fetchProviderModels(provider(), key, cancel: AiCancel()..cancel()),
+        ];
+        expect(results.map((result) => result.connected), [false, false, false]);
+        expect(results.map((result) => result.ok), [false, false, false]);
+        expect(results.last.error?.kind, AiErrorKind.aborted);
+      }, () => MockClient((_) async {
+        requestCount++;
+        return http.Response('{"data":[]}', 200);
+      }));
+      expect(requestCount, 0);
+    });
+
+    test('a configured Anthropic list uses version and auth headers and refreshes the cache', () async {
+      resetCatalog();
+      AiRegistryCache.reader = () => jsonEncode({
+        'v': 2, 'at': DateTime.now().millisecondsSinceEpoch,
+        'data': {'fixture': {'name': 'Fixture', 'models': {}}},
+      });
+      AiRegistryCache.writer = (_) {};
+      addTearDown(() {
+        AiRegistryCache.reader = null;
+        AiRegistryCache.writer = null;
+        resetCatalog();
+      });
+
+      final anthropic = provider()
+        ..kind = ProviderKind.anthropic
+        ..authStyle = AuthStyle.xApiKey;
+      final result = await http.runWithClient(
+        () => fetchProviderModels(anthropic, key),
+        () => MockClient((request) async {
+          expect(request.url.toString(), 'https://relay.example/v1/models?tenant=oak');
+          expect(request.headers['anthropic-version'], '2023-06-01');
+          expect(request.headers['x-api-key'], key);
+          return http.Response('{"data":[{"id":"new-model","display_name":"New Model"}]}', 200);
+        }),
+      );
+      expect(result.connected, isTrue);
+      expect(result.ok, isTrue);
+      expect(result.models.single.id, 'new-model');
+      expect(result.error, isNull);
+    });
   });
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'errors.dart';
 import 'provider_model.dart';
 import 'registry.dart';
@@ -5,25 +7,54 @@ import 'sse.dart';
 
 import '../../app_info.dart' show defaultUserAgent;
 
-const _listTimeout = Duration(seconds: 10);
-
 class ModelListResult {
-  const ModelListResult({required this.models, required this.source, required this.fetchedAt, this.warning});
+  const ModelListResult({
+    required this.models,
+    required this.source,
+    required this.fetchedAt,
+    this.warning,
+    bool? connected,
+    this.error,
+  }) : connected = connected ?? (source == ModelSource.api);
 
   final List<ModelMeta> models;
   final ModelSource source;
   final int fetchedAt;
   final String? warning;
 
-  bool get ok => source == ModelSource.api;
+  /// Whether this fetch received an HTTP response, even if it failed.
+  final bool connected;
+  final AiError? error;
+
+  /// Whether the models came from this fetch rather than a stored list.
+  bool get ok => connected && source == ModelSource.api && error == null;
 }
 
+final _leadingSlashes = RegExp(r'^/+');
+final _trailingSlashes = RegExp(r'/+$');
+
 String joinUrl(String base, String path) {
-  final cleanBase = base.trim().replaceAll(RegExp(r'/+$'), '');
+  final cleanBase = base.trim();
   final cleanPath = path.trim();
-  if (cleanPath.isEmpty) return cleanBase;
-  if (RegExp(r'^https?://', caseSensitive: false).hasMatch(cleanPath)) return cleanPath;
-  return '$cleanBase/${cleanPath.replaceFirst(RegExp(r'^/+'), '')}';
+  final root = Uri.tryParse(cleanBase);
+  final endpoint = Uri.tryParse(cleanPath.replaceFirst(_leadingSlashes, '/'));
+  if (endpoint == null) return cleanPath;
+  final absolute = endpoint.hasAuthority && (endpoint.scheme == 'https' || endpoint.scheme == 'http');
+  final Uri target;
+  if (absolute) {
+    target = endpoint;
+  } else {
+    if (root == null) return cleanBase;
+    final basePath = root.path.replaceFirst(_trailingSlashes, '');
+    final endpointPath = endpoint.path.replaceFirst(_leadingSlashes, '');
+    target = root.replace(path: endpoint.path.isEmpty ? basePath : '$basePath/$endpointPath');
+  }
+  final url = target.removeFragment();
+  if (root == null || root.query.isEmpty) {
+    return endpoint.hasQuery ? url.replace(query: endpoint.query).toString() : url.toString();
+  }
+  if (endpoint.query.isEmpty) return url.replace(query: root.query).toString();
+  return url.replace(queryParameters: {...root.queryParametersAll, ...endpoint.queryParametersAll}).toString();
 }
 
 // header assembly, one place so every request shape stays consistent:
@@ -37,6 +68,7 @@ Map<String, String> authHeaders(Provider provider, String apiKey, {AiSettings? s
     headers[key] = value;
   }
 
+  if (provider.kind == ProviderKind.anthropic) put('anthropic-version', '2023-06-01');
   for (final h in settings?.globalHeaders ?? const <KeyValue>[]) {
     if (h.key.trim().isNotEmpty) put(h.key.trim(), h.value);
   }
@@ -83,9 +115,59 @@ Map<String, String> authHeaders(Provider provider, String apiKey, {AiSettings? s
   return headers;
 }
 
-String _withKey(Provider provider, String url, String apiKey) {
+String withKeyInUrl(Provider provider, String url, String apiKey) {
   if (apiKey.isEmpty || provider.authStyle != AuthStyle.queryKey) return url;
-  return '$url${url.contains('?') ? '&' : '?'}key=${Uri.encodeComponent(apiKey)}';
+  final uri = Uri.tryParse(url);
+  if (uri == null) return url;
+  return uri.replace(queryParameters: {...uri.queryParametersAll, 'key': apiKey}).toString();
+}
+
+Future<List<int>> postProviderBytes(
+  Provider provider,
+  String path,
+  String apiKey, {
+  required Object body,
+  required Duration timeout,
+  AiSettings? settings,
+  AiCancel? cancel,
+  NetPolicy? net,
+  Iterable<String> secrets = const [],
+}) async {
+  const stopped = AiError(AiErrorKind.aborted, 'Stopped');
+  final requestSecrets = [apiKey, ...secrets];
+  final policy = net ?? provider.net;
+  final connect = Duration(milliseconds: policy?.connectMs ?? 0);
+  final total = Duration(milliseconds: policy?.totalMs ?? 0);
+  final connectLimit = connect > Duration.zero ? connect : timeout;
+  final clock = Stopwatch()..start();
+  final live = await postJson(
+    withKeyInUrl(provider, joinUrl(provider.baseUrl, path), apiKey),
+    headers: authHeaders(provider, apiKey, settings: settings),
+    body: body,
+    timeout: total > Duration.zero && total < connectLimit ? total : connectLimit,
+    cancel: cancel,
+    secrets: requestSecrets,
+  );
+  final aborted = Completer<Never>();
+  void onAbort() => aborted.completeError(stopped);
+  try {
+    if (cancel?.cancelled == true) throw stopped;
+    final remaining = total > Duration.zero ? total - clock.elapsed : timeout;
+    if (remaining <= Duration.zero) throw const AiError(AiErrorKind.timeout, 'Request timed out');
+    final pending = live.response.stream.toBytes().timeout(remaining);
+    if (cancel == null) return await pending;
+    final result = Future.any<List<int>>([pending, aborted.future]);
+    cancel.addListener(onAbort);
+    final bytes = await result;
+    if (cancel.cancelled) throw stopped;
+    return bytes;
+  } catch (cause) {
+    if (cancel?.cancelled == true) throw stopped;
+    throw toAiError(cause).redacted(requestSecrets);
+  } finally {
+    cancel?.removeListener(onAbort);
+    live.close();
+  }
 }
 
 // a dotted key writes into a nested object so gateways that need
@@ -110,32 +192,64 @@ Map<String, dynamic> applyExtraBody(Provider provider, Map<String, dynamic> body
   return body;
 }
 
-// anthropic has no list endpoint so we always fall back to the catalog
-Future<ModelListResult> fetchProviderModels(Provider provider, String apiKey, {AiSettings? settings}) async {
+Future<ModelListResult> fetchProviderModels(
+  Provider provider,
+  String apiKey, {
+  AiSettings? settings,
+  AiCancel? cancel,
+  NetPolicy? net,
+  Iterable<String> secrets = const [],
+}) async {
   final now = DateTime.now().millisecondsSinceEpoch;
-  if (provider.kind == ProviderKind.anthropic || provider.modelsPath.trim().isEmpty) {
-    return ModelListResult(models: provider.models, source: provider.modelsSource, fetchedAt: now, warning: 'This provider has no model list endpoint');
+  var connected = false;
+  ModelListResult fallback(AiError error) => ModelListResult(
+        models: provider.models,
+        source: provider.modelsSource,
+        fetchedAt: now,
+        connected: connected,
+        warning: error.message,
+        error: error,
+      );
+
+  if (provider.modelsPath.trim().isEmpty) {
+    return fallback(const AiError(AiErrorKind.notFound, 'This provider has no model list endpoint'));
   }
   if (apiKey.trim().isEmpty) {
-    return ModelListResult(models: provider.models, source: provider.modelsSource, fetchedAt: now, warning: 'Add an API key first');
+    return fallback(const AiError(AiErrorKind.auth, 'Add an API key first'));
   }
-  final url = _withKey(provider, joinUrl(provider.baseUrl, provider.modelsPath), apiKey);
+  final requestSecrets = [apiKey, ...secrets];
+  final policy = net ?? (settings?.net ?? const NetPolicy(connectMs: 10000)).merge(provider.net);
   try {
-    // most vendor list endpoints return bare ids, so pull models.dev in
-    // before parsing and let it fill the missing windows and capabilities
-    final catalog = warmCatalog();
-    final data = await getJson(url, headers: authHeaders(provider, apiKey, settings: settings), timeout: _listTimeout);
+    final data = await getJson(
+      withKeyInUrl(provider, joinUrl(provider.baseUrl, provider.modelsPath), apiKey),
+      headers: authHeaders(provider, apiKey, settings: settings),
+      timeout: Duration(milliseconds: policy.connectMs),
+      cancel: cancel,
+      secrets: requestSecrets,
+    );
+    connected = true;
+    if (data is Map<String, dynamic>) {
+      final error = streamErrorOf(data, secrets: requestSecrets);
+      if (error != null) return fallback(error);
+    }
     final raw = _pickModelArray(data);
     if (raw.isEmpty) {
-      return ModelListResult(models: provider.models, source: provider.modelsSource, fetchedAt: now, warning: 'The provider returned an empty model list');
+      return fallback(const AiError(AiErrorKind.empty, 'The provider returned an empty model list'));
     }
-    await catalog;
-    final models = [for (final e in raw) _toModelMeta(e, provider.id, crossProvider: !provider.relay)];
-    return ModelListResult(models: mergeModels(provider, models), source: ModelSource.api, fetchedAt: now);
-  } on AiError catch (e) {
-    return ModelListResult(models: provider.models, source: provider.modelsSource, fetchedAt: now, warning: e.message);
-  } catch (e) {
-    return ModelListResult(models: provider.models, source: provider.modelsSource, fetchedAt: now, warning: e.toString());
+    await warmCatalog();
+    if (cancel?.cancelled ?? false) return fallback(const AiError(AiErrorKind.aborted, 'Stopped'));
+    final models = raw
+        .map((entry) => _toModelMeta(entry, provider.id, crossProvider: !provider.relay))
+        .where((model) => model.id.trim().isNotEmpty)
+        .toList();
+    if (models.isEmpty) {
+      return fallback(const AiError(AiErrorKind.empty, 'The provider returned an empty model list'));
+    }
+    return ModelListResult(models: mergeModels(provider, models), source: ModelSource.api, fetchedAt: now, connected: true);
+  } catch (cause) {
+    final error = toAiError(cause).redacted(requestSecrets);
+    connected = connected || error.status >= 100;
+    return fallback(error);
   }
 }
 

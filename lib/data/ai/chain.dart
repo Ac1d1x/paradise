@@ -1,251 +1,359 @@
 import 'dart:async';
+import 'dart:math';
 
 import '../../l10n/errors.dart';
-import 'adapters.dart';
+import '../../l10n/x.dart';
 import 'adapter.dart';
-import 'errors.dart';
-import 'provider_model.dart';
+import 'adapters.dart';
 import 'content.dart';
+import 'errors.dart';
+import 'health.dart';
+import 'provider_model.dart';
+import 'request_log.dart';
+import 'router.dart';
 import 'tool_wire.dart';
 
 class AttemptReport {
-  const AttemptReport({required this.node, required this.ok, required this.attempts, this.error});
+  const AttemptReport({required this.node, required this.ok, required this.attempts, this.error, this.keyLabel, this.ttftMs, this.totalMs = 0});
+
   final ChainNode node;
   final bool ok;
   final int attempts;
   final AiError? error;
+  final String? keyLabel;
+  final int? ttftMs;
+  final int totalMs;
 }
 
-enum ChainEventKind { node, degraded, failed }
+enum ChainEventKind { node, degraded, failed, skipped, keyRotated, cooling }
 
 class ChainEvent {
-  const ChainEvent(this.kind, {this.node, this.message});
+  const ChainEvent(this.kind, {this.node, this.message, this.skipReason, this.coolingLeft, this.keyLabel, this.probeInFlight = false});
+
   final ChainEventKind kind;
   final ChainNode? node;
   final String? message;
+  final SkipReason? skipReason;
+  final Duration? coolingLeft;
+  final String? keyLabel;
+  final bool probeInFlight;
 }
 
 class ChainOutcome {
-  const ChainOutcome({required this.text, required this.reasoningBlocks, required this.servedBy, required this.reports, this.error, this.toolCalls = const []});
+  const ChainOutcome({required this.text, required this.reasoningBlocks, required this.servedBy, required this.reports,
+    List<AttemptReport>? attemptDetails, this.error, this.toolCalls = const []}) : attemptDetails = attemptDetails ?? reports;
 
-  /// Tools the model asked for during this single pass, empty for a plain answer
   final List<ToolCallPart> toolCalls;
-
   final String text;
   final List<({String text, int ms})> reasoningBlocks;
   final ChainNode? servedBy;
   final List<AttemptReport> reports;
+
+  /// Includes overflows handled by compaction, which legacy reports omit.
+  final List<AttemptReport> attemptDetails;
   final AiError? error;
 }
 
 class ChainOptions {
-  const ChainOptions({required this.onChunk, this.onEvent, this.onCompact, this.cancel, this.backoffMs, this.sessionId});
+  const ChainOptions({required this.onChunk, this.onEvent, this.onCompact, this.cancel, this.retryPolicy = const RetryPolicy(), this.sessionId});
 
   final void Function(StreamChunk chunk) onChunk;
   final void Function(ChainEvent event)? onEvent;
-
-  // asked right before a node is retried after a context overflow
   final Future<void> Function()? onCompact;
   final AiCancel? cancel;
-  final List<int>? backoffMs;
+  final RetryPolicy retryPolicy;
 
   /// Stable id of the conversation this run belongs to, sent as the provider
-  /// session header when one is configured. Keep it constant per chat so
-  /// gateways that route on it keep a conversation on one backend.
+  /// session header when one is configured.
   final String? sessionId;
 }
 
-const _defaultBackoff = [1000, 2000, 4000];
+class RetryPolicy {
+  const RetryPolicy({this.backoffMs = const [1000, 2000, 4000], this.jitter = true});
 
-Future<void> _delay(int ms, AiCancel? cancel) async {
-  if (cancel?.cancelled ?? false) throw AiError(AiErrorKind.aborted, 'Stopped', 0);
-  final c = Completer<void>();
-  final timer = Timer(Duration(milliseconds: ms), c.complete);
+  final List<int> backoffMs;
+  final bool jitter;
+
+  Duration _wait(int retry, Duration? retryAfter) {
+    if (retryAfter != null) {
+      return Duration(microseconds: retryAfter.inMicroseconds.clamp(0, 30 * Duration.microsecondsPerSecond));
+    }
+    if (backoffMs.isEmpty) return Duration.zero;
+    final base = backoffMs[min(retry, backoffMs.length - 1)].clamp(0, 40000);
+    final delay = jitter ? (base * (0.75 + 0.5 * _random.nextDouble())).round() : base;
+    return Duration(milliseconds: min(delay, 30000));
+  }
+}
+
+const _maxAttempts = 12;
+const _maxRateWait = Duration(seconds: 5);
+const _stopped = AiError(AiErrorKind.aborted, '');
+final _random = Random();
+
+Future<bool> _delay(Duration wait, AiCancel? cancel) async {
+  if (cancel?.cancelled == true || wait <= Duration.zero) return cancel?.cancelled != true;
+  final done = Completer<void>();
+  final timer = Timer(wait, done.complete);
   void onAbort() {
     timer.cancel();
-    if (!c.isCompleted) c.completeError(AiError(AiErrorKind.aborted, 'Stopped', 0));
+    if (!done.isCompleted) done.complete();
   }
 
   cancel?.addListener(onAbort);
   try {
-    await c.future;
+    await done.future;
+    return cancel?.cancelled != true;
   } finally {
     cancel?.removeListener(onAbort);
   }
 }
 
 class _RunState {
-  _RunState() : blocks = [];
-  final List<({String text, int ms})> blocks;
+  final blocks = <({String text, int ms})>[];
+  final text = StringBuffer();
+  final calls = <ToolCallPart>[];
   ChainNode? servedBy;
-  String text = '';
-  final List<ToolCallPart> calls = [];
 }
 
-// Once a node produces text or a tool call, keep it instead of switching
-// providers halfway through the answer.
 Future<ChainOutcome> runChain({
-  required AiSettings settings,
-  required Map<String, String> apiKeys,
-  required String system,
+  required List<ResolvedTarget> targets,
   required List<ChatTurn> messages,
-  required List<ChainNode> nodes,
-  required ChainOptions options,
+  required String system,
   List<ToolSpec> tools = const [],
+  required ChainOptions options,
+  required AiSettings settings,
+  HealthBook? health,
+  RequestLog? log,
+  String kind = 'chat',
+  bool bypassCooldown = false,
 }) async {
   final reports = <AttemptReport>[];
+  final details = <AttemptReport>[];
   final run = _RunState();
+  final cooldowns = settings.cooldownEnabled && !bypassCooldown ? health : null;
+  final secrets = [for (final target in targets) for (final key in target.keys) key.secret];
+  final failedProbes = <(String, String)>{};
+  AiError? lastError;
 
-  ChainOutcome bail(AiError error) => ChainOutcome(toolCalls: run.calls, text: run.text, reasoningBlocks: run.blocks, servedBy: run.servedBy, reports: reports, error: error);
+  ChainOutcome outcome([AiError? error]) => ChainOutcome(
+    text: run.text.toString(), reasoningBlocks: List.unmodifiable(run.blocks), toolCalls: List.unmodifiable(run.calls),
+    servedBy: run.servedBy, reports: List.unmodifiable(reports), attemptDetails: List.unmodifiable(details), error: error,
+  );
 
-  if (nodes.isEmpty) return bail(AiError(AiErrorKind.auth, 'The chain has no usable node yet', 0));
+  if (options.cancel?.cancelled == true) return outcome(_stopped);
+  if (targets.isEmpty) return outcome(AiError(AiErrorKind.auth, L10n.current.aiSummaryNoNodes));
 
-  for (final node in nodes) {
-    final total = (node.retries < 0 ? 0 : node.retries) + 1;
-    options.onEvent?.call(ChainEvent(ChainEventKind.node, node: node));
-    String? degradedFrom;
+  for (final target in targets) {
+    if (options.cancel?.cancelled == true) return outcome(_stopped);
+    if (details.length >= _maxAttempts) break;
+    final node = target.node;
+    final provider = target.provider;
+    final targetId = (provider.id, node.modelId);
+    if (failedProbes.contains(targetId)) {
+      options.onEvent?.call(ChainEvent(ChainEventKind.skipped, node: node, skipReason: SkipReason.cooling,
+        coolingLeft: cooldowns?.targetCooling(provider.id, node.modelId)));
+      continue;
+    }
 
-    for (var attempt = 0; attempt < total; attempt++) {
-      if (options.cancel?.cancelled ?? false) return bail(AiError(AiErrorKind.aborted, 'Stopped', 0));
-      var visible = false;
-      final pending = StringBuffer();
-      final reasoningTime = Stopwatch();
-      var compacted = false;
+    final pool = target.keys.where((key) => key.secret.trim().isNotEmpty).toList();
+    if (pool.isEmpty) {
+      options.onEvent?.call(ChainEvent(ChainEventKind.skipped, node: node, skipReason: SkipReason.noKey));
+      lastError ??= AiError(AiErrorKind.auth, L10n.current.aiErrRouteNoKey(provider.name)).redacted(secrets);
+      continue;
+    }
 
-      void finishReasoning() {
-        if (pending.isEmpty) return;
-        reasoningTime.stop();
-        run.blocks.add((text: pending.toString(), ms: reasoningTime.elapsedMilliseconds));
-        pending.clear();
-        reasoningTime.reset();
-      }
+    final start = bypassCooldown ? 0 : health?.nextKeyStart(provider.id, pool.length) ?? 0;
+    final keys = [...pool.skip(start), ...pool.take(start)];
+    var nodeAttempts = 0;
+    String? previousKey;
+    AiError? nodeError;
+    Duration? nextKeyReadyIn;
+    var probeInFlight = false;
 
-      try {
-        await for (final chunk in _streamNode(
-          settings: settings,
-          apiKeys: apiKeys,
-          node: node,
-          system: system,
-          messages: messages,
-          tools: tools,
-          cancel: options.cancel,
-          sessionId: options.sessionId,
-        )) {
-          if (options.cancel?.cancelled ?? false) throw AiError(AiErrorKind.aborted, 'Stopped', 0);
-          if (chunk.isReasoning) {
-            if (chunk.delta.isEmpty) continue;
-            reasoningTime.start();
-            pending.write(chunk.delta);
-            options.onChunk(chunk);
-            continue;
+    keyLoop:
+    for (var keyIndex = 0; keyIndex < keys.length; keyIndex++) {
+      final key = keys[keyIndex];
+      final keyLabel = redactSecrets(key.label, secrets);
+      var retries = 0;
+      var rateRetry = false;
+      while (details.length < _maxAttempts) {
+        if (options.cancel?.cancelled == true) return outcome(_stopped);
+        final lease = cooldowns?.tryStartAttempt(providerId: provider.id, keyId: key.id, modelId: node.modelId);
+        if (cooldowns != null && lease == null) {
+          final left = cooldowns.keyCooling(provider.id, key.id);
+          if (left == null) {
+            probeInFlight = true;
+          } else if (nextKeyReadyIn == null || left < nextKeyReadyIn) {
+            nextKeyReadyIn = left;
           }
-          if (chunk.delta.isEmpty && chunk.call == null) continue;
-          finishReasoning();
-          if (!visible) {
-            visible = true;
-            run.servedBy = node;
+          options.onEvent?.call(ChainEvent(ChainEventKind.cooling, node: node, keyLabel: keyLabel, coolingLeft: left,
+            skipReason: SkipReason.cooling, probeInFlight: left == null, message: left == null ? describeProbeInFlightL10n() : null));
+          break;
+        }
+
+        late final ({AiError? error, int? ttftMs}) result;
+        late final Stopwatch clock;
+        try {
+          if (previousKey == null) {
+            options.onEvent?.call(ChainEvent(ChainEventKind.node, node: node, keyLabel: keyLabel));
+          } else if (previousKey != key.id) {
+            options.onEvent?.call(ChainEvent(ChainEventKind.keyRotated, node: node, keyLabel: keyLabel));
           }
-          run.text += chunk.delta;
-          if (chunk.call != null) run.calls.add(chunk.call!);
-          options.onChunk(chunk);
+          if (options.cancel?.cancelled == true) return outcome(_stopped);
+          previousKey = key.id;
+          nodeAttempts++;
+          clock = Stopwatch()..start();
+          result = await _attempt(target, key, system, messages, tools, settings, options, run, clock, secrets);
+          clock.stop();
+        } finally {
+          lease?.release();
         }
-        if (visible) finishReasoning();
-        if (options.cancel?.cancelled ?? false) return bail(AiError(AiErrorKind.aborted, 'Stopped', 0));
-        if (!visible) throw AiError(AiErrorKind.empty, 'The model returned nothing', 0);
-        reports.add(AttemptReport(node: node, ok: true, attempts: attempt + 1));
-        if (degradedFrom != null) options.onEvent?.call(ChainEvent(ChainEventKind.degraded, node: node, message: degradedFrom));
-        return ChainOutcome(toolCalls: run.calls, text: run.text, reasoningBlocks: run.blocks, servedBy: run.servedBy, reports: reports);
-      } catch (cause) {
-        if (visible) finishReasoning();
-        final error = toAiError(cause);
-        // a stop tears the socket down mid stream, so the raw cause can be a
-        // connection error; whatever it looks like, once the token is cancelled
-        // the run is over and is reported as the stop it was, never retried
-        final stopped = error.kind == AiErrorKind.aborted || (options.cancel?.cancelled ?? false);
-        if (stopped) {
-          final abort = error.kind == AiErrorKind.aborted ? error : AiError(AiErrorKind.aborted, 'Stopped', 0);
-          reports.add(AttemptReport(node: node, ok: false, attempts: attempt + 1, error: abort));
-          return bail(abort);
+
+        final error = options.cancel?.cancelled == true ? _stopped : result.error;
+        final report = AttemptReport(node: node, ok: error == null, attempts: nodeAttempts, error: error,
+          keyLabel: keyLabel, ttftMs: result.ttftMs, totalMs: clock.elapsedMilliseconds);
+        details.add(report);
+        final affectsKey = error?.kind.affectsKeyHealth ?? false;
+        final affectsTarget = error?.kind.affectsTargetHealth ?? false;
+        if (error == null) {
+          health?.onSuccess(providerId: provider.id, keyId: key.id, modelId: node.modelId, ttftMs: result.ttftMs!);
+        } else if (affectsKey || affectsTarget) {
+          health?.onFailure(providerId: provider.id, keyId: key.id, modelId: node.modelId, error: error);
         }
-        if (visible) {
-          // already on screen so keep the partial and do not switch provider
-          reports.add(AttemptReport(node: node, ok: false, attempts: attempt + 1, error: error));
-          options.onEvent?.call(ChainEvent(ChainEventKind.failed, node: node, message: describeErrorL10n(error)));
-          return ChainOutcome(text: run.text, reasoningBlocks: run.blocks, servedBy: run.servedBy, reports: reports, error: error);
+        if (settings.requestLogEnabled) {
+          log?.add(RequestLogEntry(at: DateTime.now(), kind: kind, providerName: provider.name, model: node.modelId,
+            keyLabel: key.label, protocol: kindWire(provider.kind), outcome: error == null ? 'ok' : error.kind == AiErrorKind.aborted ? 'stopped' : 'error',
+            status: error?.status ?? 0, errorKind: error?.kind, message: error?.message ?? '', ttftMs: result.ttftMs ?? 0,
+            totalMs: report.totalMs, attempts: nodeAttempts), secrets: secrets);
         }
-        if (error.kind == AiErrorKind.contextOverflow && !compacted && options.onCompact != null) {
-          compacted = true;
+
+        if (error == null) {
+          reports.add(report);
+          if (nodeError != null) options.onEvent?.call(ChainEvent(ChainEventKind.degraded, node: node, message: describeErrorL10n(nodeError)));
+          return outcome();
+        }
+        if (error.kind == AiErrorKind.aborted) {
+          reports.add(report);
+          return outcome(error);
+        }
+
+        if (affectsKey || affectsTarget) {
+          final left = affectsKey ? cooldowns?.keyCooling(provider.id, key.id) : cooldowns?.targetCooling(provider.id, node.modelId);
+          if (left != null) {
+            options.onEvent?.call(ChainEvent(ChainEventKind.cooling, node: node, coolingLeft: left,
+              skipReason: SkipReason.cooling, keyLabel: affectsKey ? keyLabel : null));
+          }
+        }
+        if (run.servedBy != null) {
+          reports.add(report);
+          options.onEvent?.call(ChainEvent(ChainEventKind.failed, node: node, message: describeErrorL10n(error), keyLabel: keyLabel));
+          return outcome(error);
+        }
+
+        final canRetry = retries < node.retries && details.length < _maxAttempts;
+        if (error.kind == AiErrorKind.contextOverflow && options.onCompact != null) {
+          var compacted = false;
           try {
             await options.onCompact!();
+            compacted = true;
+          } catch (cause) {
+            if (toAiError(cause).kind == AiErrorKind.aborted) return outcome(_stopped);
+          }
+          if (options.cancel?.cancelled == true) return outcome(_stopped);
+          if (compacted) {
+            if (!canRetry) break keyLoop;
+            retries++;
             continue;
-          } catch (_) {
-            // fall through to the normal retry rules
           }
         }
-        reports.add(AttemptReport(node: node, ok: false, attempts: attempt + 1, error: error));
-        degradedFrom = describeErrorL10n(error);
-        if (!error.retryable) break;
-        if (attempt < total - 1) {
-          final table = options.backoffMs ?? _defaultBackoff;
-          final idx = attempt < table.length ? attempt : table.length - 1;
-          try {
-            await _delay(table[idx], options.cancel);
-          } catch (e) {
-            final err = toAiError(e);
-            reports.add(AttemptReport(node: node, ok: false, attempts: attempt + 1, error: err));
-            return bail(err);
-          }
-          continue;
+
+        reports.add(report);
+        lastError = nodeError = error;
+        if (lease?.targetProbe == true && affectsTarget) {
+          failedProbes.add(targetId);
+          break keyLoop;
         }
-        break;
+        if (error.kind == AiErrorKind.auth || error.kind == AiErrorKind.quota) break;
+        if (error.kind == AiErrorKind.rate) {
+          final spare = keys.skip(keyIndex + 1).any((other) => cooldowns?.canTryKey(provider.id, other.id) ?? true);
+          if (spare) break;
+          final after = error.retryAfter;
+          if (!canRetry || after == null || after.isNegative || after > _maxRateWait || (lease?.keyProbe == true && !rateRetry)) break keyLoop;
+          rateRetry = true;
+        } else if (!canRetry || !error.retryable || (lease?.keyProbe == true && !rateRetry)) {
+          break keyLoop;
+        }
+
+        if (!await _delay(options.retryPolicy._wait(retries, error.retryAfter), options.cancel)) return outcome(_stopped);
+        retries++;
       }
     }
-    options.onEvent?.call(ChainEvent(ChainEventKind.degraded, node: node, message: degradedFrom));
+
+    if (nodeAttempts == 0) {
+      options.onEvent?.call(ChainEvent(ChainEventKind.skipped, node: node, skipReason: SkipReason.cooling,
+        coolingLeft: nextKeyReadyIn, probeInFlight: probeInFlight, message: probeInFlight ? describeProbeInFlightL10n() : null));
+    } else {
+      options.onEvent?.call(ChainEvent(ChainEventKind.degraded, node: node, message: nodeError == null ? null : describeErrorL10n(nodeError)));
+    }
   }
 
-  final lastError = reports.reversed.firstWhere((r) => r.error != null, orElse: () => AttemptReport(node: nodes.first, ok: false, attempts: 0)).error;
-  return ChainOutcome(
-    text: run.text,
-    reasoningBlocks: run.blocks,
-    servedBy: null,
-    reports: reports,
-    error: lastError ?? AiError(AiErrorKind.unknown, 'Every node on the chain failed', 0),
-  );
+  if (options.cancel?.cancelled == true) return outcome(_stopped);
+  return outcome(lastError ?? const AiError(AiErrorKind.unknown, ''));
 }
 
-// single node single attempt no retries
-Stream<StreamChunk> _streamNode({
-  required AiSettings settings,
-  required Map<String, String> apiKeys,
-  required ChainNode node,
-  required String system,
-  required List<ChatTurn> messages,
-  List<ToolSpec> tools = const [],
-  AiCancel? cancel,
-  String? sessionId,
-}) async* {
-  final provider = findProvider(settings, node.providerId);
-  if (provider == null) throw AiError(AiErrorKind.auth, 'Provider ${node.providerId} no longer exists', 0);
-  final apiKey = (apiKeys[provider.id] ?? '').trim();
-  if (apiKey.isEmpty) throw AiError(AiErrorKind.auth, 'Add an API key for ${provider.name} first', 0);
-  final adapter = adapterFor(provider.kind);
-  var produced = false;
-  final stream = adapter.stream(StreamRequest(
-    provider: provider,
-    apiKey: apiKey,
-    model: node.modelId,
-    system: system,
-    messages: messages,
-    temperature: settings.temperature,
-    maxOutput: settings.maxOutput,
-    tools: tools,
-    cancel: cancel,
-    settings: settings,
-    sessionId: sessionId,
-  ));
-  await for (final chunk in stream) {
-    if (chunk.delta.isNotEmpty || chunk.call != null) produced = true;
-    yield chunk;
+Future<({AiError? error, int? ttftMs})> _attempt(
+  ResolvedTarget target,
+  ResolvedKey key,
+  String system,
+  List<ChatTurn> messages,
+  List<ToolSpec> tools,
+  AiSettings settings,
+  ChainOptions options,
+  _RunState run,
+  Stopwatch clock,
+  Iterable<String> secrets,
+) async {
+  final pending = StringBuffer();
+  final reasoningTime = Stopwatch();
+  int? ttftMs;
+  AiError? error;
+
+  void finishReasoning() {
+    if (pending.isEmpty) return;
+    reasoningTime.stop();
+    run.blocks.add((text: pending.toString(), ms: reasoningTime.elapsedMilliseconds));
+    pending.clear();
+    reasoningTime.reset();
   }
-  if (!produced) throw AiError(AiErrorKind.empty, 'The model returned nothing', 0);
+
+  try {
+    final adapter = adapterFor(target.provider.kind);
+    final request = StreamRequest(
+      provider: target.provider, key: key, model: target.node.modelId, system: system, messages: messages,
+      temperature: settings.temperature, maxOutput: settings.maxOutput, params: target.params, net: target.net,
+      tools: tools, cancel: options.cancel, settings: settings, sessionId: options.sessionId,
+    );
+    await for (final chunk in adapter.stream(request)) {
+      if (options.cancel?.cancelled == true) throw _stopped;
+      if (chunk.isReasoning) {
+        if (chunk.delta.isEmpty) continue;
+        reasoningTime.start();
+        pending.write(chunk.delta);
+      } else {
+        if (chunk.delta.isEmpty && chunk.call == null) continue;
+        finishReasoning();
+        ttftMs ??= clock.elapsedMilliseconds;
+        run.servedBy = target.node;
+        run.text.write(chunk.delta);
+        if (chunk.call != null) run.calls.add(chunk.call!);
+      }
+      options.onChunk(chunk);
+      if (options.cancel?.cancelled == true) throw _stopped;
+    }
+    if (ttftMs == null) error = AiError(AiErrorKind.empty, L10n.current.errorEmpty);
+  } catch (cause) {
+    error = toAiError(cause).redacted(secrets);
+  }
+  if (ttftMs != null) finishReasoning();
+  return (error: error, ttftMs: ttftMs);
 }

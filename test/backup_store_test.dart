@@ -135,6 +135,8 @@ void main() {
     // them and is what _uploadRemote sends.
     final (s, ai) = await boot();
     ai.saveApiKey(ai.settings.providers.first.id, 'sk-secret-value-1234');
+    ai.addKey('anthropic', label: 'Active', secret: 'anthropic-primary');
+    ai.addKey('anthropic', label: 'Paused', secret: 'anthropic-secondary', enabled: false);
     s.setSetting(base: 'https://api.example.com/v1');
 
     final raw = s.exportBackupString();
@@ -144,8 +146,11 @@ void main() {
     final (fresh, freshAi) = await boot();
     final report = await fresh.importBackupString(raw, overwrite: true);
     expect(report.ai, isTrue);
-    expect(freshAi.apiKeys.values, contains('sk-secret-value-1234'),
+    expect(freshAi.keyOf(ai.settings.providers.first.id), 'sk-secret-value-1234',
         reason: 'the whole point of the secrets section');
+    expect(freshAi.keysOf('anthropic').map((key) => key.label), ['Active', 'Paused']);
+    expect(freshAi.keysOf('anthropic').last.secret, 'anthropic-secondary');
+    expect(freshAi.keysOf('anthropic').last.enabled, isFalse);
     expect(freshAi.settings.providers.map((p) => p.id),
         ai.settings.providers.map((p) => p.id));
     expect(freshAi.settings.chain.length, ai.settings.chain.length);

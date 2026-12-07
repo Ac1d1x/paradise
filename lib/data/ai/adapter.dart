@@ -1,6 +1,7 @@
 import 'content.dart';
 import 'errors.dart';
 import 'provider_model.dart';
+import 'router.dart';
 import 'tool_wire.dart';
 
 // a stream produces either visible text or a reasoning trace, they are kept apart
@@ -41,27 +42,36 @@ class ChatTurn implements ChatTurnLike {
 class StreamRequest {
   const StreamRequest({
     required this.provider,
-    required this.apiKey,
+    required this.key,
     required this.model,
     required this.system,
     required this.messages,
-    required this.temperature,
-    required this.maxOutput,
+    required double temperature,
+    required int maxOutput,
+    this.params = ModelParams.none,
+    this.net = const NetPolicy(),
     this.cancel,
     this.tools = const [],
     this.settings,
     this.sessionId,
-  });
+  })  : _defaultTemperature = temperature,
+        _defaultMaxOutput = maxOutput;
 
   final List<ToolSpec> tools;
   final Provider provider;
-  final String apiKey;
+  final ResolvedKey key;
   final String model;
   final String system;
   final List<ChatTurn> messages;
-  final double temperature;
-  final int maxOutput;
+  final ModelParams params;
+  final NetPolicy net;
   final AiCancel? cancel;
+
+  final double _defaultTemperature;
+  final int _defaultMaxOutput;
+
+  double get temperature => params.temperature ?? _defaultTemperature;
+  int get maxOutput => params.maxOutput ?? _defaultMaxOutput;
 
   /// Carries the global user agent and global headers down to the wire.
   final AiSettings? settings;
@@ -152,25 +162,15 @@ List<ChatTurn> makeTurns(List<ChatTurn> messages) => messages
         }))
     .toList();
 
-// every protocol but the openai compatible family has exactly one path so it is
-// derived from the kind and the field is hidden instead of asked for
+/// Resolves blank paths and the legacy generic default to the protocol default.
 String chatPathFor(Provider provider) {
-  if (provider.kind == ProviderKind.openaiChat) {
-    final p = provider.chatPath.trim();
-    return p.isEmpty ? '/chat/completions' : p;
-  }
-  return switch (provider.kind) {
-    ProviderKind.openaiResponses => '/responses',
-    ProviderKind.anthropic => '/messages',
-    ProviderKind.gemini => '/models',
-    _ => '/chat/completions',
-  };
+  final path = provider.chatPath.trim();
+  return path.isEmpty || path == defaultChatPath(ProviderKind.openaiChat) ? defaultChatPath(provider.kind) : path;
 }
 
-// only the openai compatible family has a path worth overriding by hand
-bool pathIsEditable(ProviderKind kind) => kind == ProviderKind.openaiChat;
-
-String withKeyInUrl(String url, String apiKey) {
-  if (apiKey.isEmpty) return url;
-  return '$url${url.contains('?') ? '&' : '?'}key=${Uri.encodeComponent(apiKey)}';
-}
+String defaultChatPath(ProviderKind kind) => switch (kind) {
+      ProviderKind.openaiChat => '/chat/completions',
+      ProviderKind.openaiResponses => '/responses',
+      ProviderKind.anthropic => '/messages',
+      ProviderKind.gemini => '/models',
+    };

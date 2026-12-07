@@ -271,9 +271,179 @@
   "@aiChainEmptyHint": {
     "description": "Hint under an empty chain"
   },
-  "aiChainFooter": "Requests walk the chain top to bottom. Tap a model to reorder it, change its retries or remove it. Auth and billing failures never retry, they move straight to the next model.",
+  "aiChainFooter": "Cooling targets are tried after available targets.",
   "@aiChainFooter": {
     "description": "Note explaining how the chain is walked"
+  },
+  "aiHealthOk": "Healthy",
+  "aiHealthUnknown": "No recent result",
+  "aiHealthCoolingLabel": "Cooling down",
+  "aiHealthCooling": "Cooling down ({seconds} s)",
+  "@aiHealthCooling": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "aiHealthNoKey": "Missing API key",
+  "aiHealthInvalid": "Invalid key",
+  "aiHealthQuota": "Quota exhausted",
+  "aiHealthDisabled": "Disabled",
+  "aiHealthTtft": "TTFT: {ms} ms",
+  "@aiHealthTtft": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "aiHealthReset": "Clear all cooldowns",
+  "aiNodeMore": "Node actions",
+  "aiNodeTest": "Test this node",
+  "aiNodeTesting": "Testing…",
+  "aiNodeTestOk": "Node responded in {ms} ms",
+  "@aiNodeTestOk": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "aiNodeEditParams": "Edit parameters",
+  "aiNodeDuplicate": "Duplicate node",
+  "aiNodeInherited": "Inherited: {value}",
+  "@aiNodeInherited": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "aiNodeTopP": "Top-P",
+  "aiNodeTopPUnset": "Not sent",
+  "aiNodeReasoning": "Reasoning effort",
+  "aiNodeReasoningAuto": "Automatic",
+  "aiNodeReasoningOff": "Off",
+  "aiNodeReasoningLow": "Low",
+  "aiNodeReasoningMedium": "Medium",
+  "aiNodeReasoningHigh": "High",
+  "aiRouteTitle": "Route preview",
+  "aiRouteNext": "Next message will try: {route}",
+  "@aiRouteNext": {
+    "placeholders": {
+      "route": {
+        "type": "String"
+      }
+    }
+  },
+  "aiRouteNone": "No runnable targets",
+  "aiRouteCoolingTarget": "{target} (cooling down: {seconds} s)",
+  "@aiRouteCoolingTarget": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "aiRouteSkipped": "Skipped: {target} · {reason}",
+  "@aiRouteSkipped": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "aiRouteProviderDisabled": "Provider disabled",
+  "aiRouteProviderMissing": "Provider missing",
+  "aiNetTimeouts": "Timeouts (ms)",
+  "aiNetConnect": "Connection",
+  "aiNetFirstEvent": "First event",
+  "aiNetIdle": "Idle",
+  "aiNetTotal": "Total",
+  "aiNetCooldownEnabled": "Enable failure cooldowns",
+  "aiNetUnlimited": "Unlimited",
+  "aiNetUnlimitedHint": "Total timeout: 0 = unlimited",
+  "aiNetRange": "{field}: enter a value from {min} to {max}.",
+  "@aiNetRange": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "aiDiagTitle": "Request log",
+  "aiDiagRecord": "Record requests",
+  "aiDiagMemoryOnly": "Last {count} requests · In memory only",
+  "@aiDiagMemoryOnly": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiDiagEmpty": "No requests recorded",
+  "aiDiagCopyAll": "Copy all",
+  "aiDiagCopied": "Request log copied",
+  "aiDiagKindChat": "Chat",
+  "aiDiagKindCompact": "Compaction",
+  "aiDiagKindProbe": "Probe",
+  "aiDiagKindImage": "Image",
+  "aiDiagKindSpeech": "Speech",
+  "aiDiagOutcomeOk": "Succeeded",
+  "aiDiagOutcomeError": "Failed",
+  "aiDiagOutcomeStopped": "Stopped",
+  "aiDiagKey": "Key: {label}",
+  "@aiDiagKey": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "aiDiagTotal": "Total: {ms} ms",
+  "@aiDiagTotal": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "aiDiagAttempts": "Attempts: {count}",
+  "@aiDiagAttempts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiDiagErrorType": "Error: {kind}",
+  "@aiDiagErrorType": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "aiDiagHttpStatus": "HTTP {status}",
+  "@aiDiagHttpStatus": {
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
   },
   "aiAddModel": "Add Model",
   "@aiAddModel": {
@@ -1819,6 +1989,51 @@
   "@errorEmpty": {
     "description": "Shown when the reply body was empty"
   },
+  "aiErrBadRequest": "The provider rejected the request",
+  "aiErrNotFound": "The model or endpoint was not found",
+  "aiErrTimeout": "The request timed out",
+  "aiErrProbeInFlight": "A recovery probe is already in progress",
+  "aiErrHtml": "The gateway returned an HTML page (HTTP {status})",
+  "@aiErrHtml": {
+    "description": "Shown instead of an error response containing an HTML page",
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "aiErrRouteProviderMissing": "{target}: provider not found",
+  "@aiErrRouteProviderMissing": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "aiErrRouteProviderDisabled": "{target}: provider is disabled",
+  "@aiErrRouteProviderDisabled": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "aiErrRouteNoKey": "{target}: no usable API key",
+  "@aiErrRouteNoKey": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "aiErrRouteCooling": "{target}: cooling down",
+  "@aiErrRouteCooling": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
   "errorUnknown": "Request failed",
   "@errorUnknown": {
     "description": "Fallback for an unclassified failure"
@@ -3021,10 +3236,6 @@
   "@provChatPath": {
     "description": "Row that edits the request path"
   },
-  "provChatPathFixed": "Decided by the protocol",
-  "@provChatPathFixed": {
-    "description": "Subtitle when the protocol owns the path"
-  },
   "provModels": "Models",
   "@provModels": {
     "description": "Group header of the model rows"
@@ -3157,6 +3368,81 @@
   "@provConnectionWorks": {
     "description": "Probe success when the model answered nothing"
   },
+  "aiWizOpenAiChat": "OpenAI compatible (Chat Completions)",
+  "aiWizPreset": "Provider preset",
+  "aiWizCustom": "Custom",
+  "aiWizDetect": "Detect and add",
+  "aiWizInvalidAddress": "Enter a valid HTTP or HTTPS address.",
+  "aiWizConnection": "Connectivity",
+  "aiWizReply": "Reply test",
+  "aiWizChecking": "Checking…",
+  "aiWizWaiting": "Waiting",
+  "aiWizLatency": "Reply received in {latencyMs} ms",
+  "@aiWizLatency": {
+    "placeholders": {
+      "latencyMs": {
+        "type": "int"
+      }
+    }
+  },
+  "aiWizMissingV1": "The base URL may be missing /v1.",
+  "aiWizAddAnyway": "Add anyway",
+  "aiWizSeedChain": "Start the model chain?",
+  "aiWizSeedModel": "Add {model} as the first model in the chain?",
+  "@aiWizSeedModel": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "aiKeyPool": "Key pool",
+  "aiKeyEmpty": "No API keys yet",
+  "aiKeyCount": "{count, plural, one {1 key} other {{count} keys}}",
+  "@aiKeyCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiKeyAdd": "Add API key",
+  "aiKeyEdit": "Edit API key",
+  "aiKeyLabel": "Label",
+  "aiKeyDefault": "Default",
+  "aiKeyKeepSecret": "Leave blank to keep the current key",
+  "aiKeyDeleteTitle": "Delete this API key?",
+  "aiKeyTest": "Test this key",
+  "aiKeyRunTest": "Run test",
+  "aiKeyAutomatic": "Automatic",
+  "aiKeyDisabled": "Disabled",
+  "aiKeyUnknown": "Not tested",
+  "aiKeyHealthy": "Healthy",
+  "aiKeyInvalid": "Invalid key",
+  "aiKeyQuota": "Out of quota",
+  "aiKeyCooling": "Cooling down: {seconds}s",
+  "@aiKeyCooling": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "provEnabledTitle": "Enabled",
+  "provEnabledDuplicate": "Duplicate this provider",
+  "provEnabledCopyName": "{name} (copy)",
+  "@provEnabledCopyName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "provEnabledExport": "Export config (no keys)",
+  "provEnabledModelsPath": "Model list path",
+  "provEnabledImagesPath": "Image path",
+  "provEnabledSpeechPath": "Speech path",
+  "provEnabledExtraBody": "Extra request body",
   "provDeleteTitle": "Delete {name}?",
   "@provDeleteTitle": {
     "description": "Confirmation title",

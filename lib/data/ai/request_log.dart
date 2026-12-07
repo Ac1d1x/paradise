@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'errors.dart';
 
 final _credentials = RegExp(
-  r'''(\b(?:api[_-]?key|key|secret|x-(?:goog-)?api-key)["']?\s*[:=]\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s&,;"'<>}\]]+)|(\bBearer\s+)[^\s,;"'<>}\]]+''',
+  r'''(\b(?:(?:api[_-]?key|key|secret|x-(?:goog-)?api-key)["']?\s*[:=]\s*|Bearer\s+))(?:\[redacted\]|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s&,;"'<>}\]]+)''',
   caseSensitive: false,
 );
 
@@ -13,12 +13,34 @@ String redactSecrets(String text, Iterable<String> secrets) {
   final variants = <String>{};
   for (final secret in secrets) {
     if (secret.trim().isEmpty) continue;
-    variants.addAll({secret, Uri.encodeComponent(secret), Uri.encodeQueryComponent(secret), jsonEncode(secret).substring(1, jsonEncode(secret).length - 1)});
+    final encoded = jsonEncode(secret);
+    variants.addAll({
+      secret,
+      Uri.encodeComponent(secret),
+      Uri.encodeQueryComponent(secret),
+      encoded.substring(1, encoded.length - 1),
+    });
   }
-  final ordered = variants.toList()..sort((left, right) => right.length.compareTo(left.length));
-  final scrubbed = text.replaceAllMapped(_credentials, (match) => '${match[1] ?? match[3]}[redacted]');
-  if (ordered.isEmpty) return scrubbed;
-  return scrubbed.replaceAll(RegExp(ordered.map(RegExp.escape).join('|')), '[redacted]');
+  final ordered = variants.toList()
+    ..sort((left, right) => right.length.compareTo(left.length));
+  final known = ordered.isEmpty
+      ? null
+      : RegExp([r'\[redacted\]', ...ordered.map(RegExp.escape)].join('|'));
+  String scrub(String value) => known == null ? value : value.replaceAll(known, '[redacted]');
+  final result = StringBuffer();
+  var offset = 0;
+  for (final match in _credentials.allMatches(text)) {
+    if (match.start < offset) continue;
+    final prefix = match[1]!;
+    final knownEnd = known?.matchAsPrefix(text, match.start + prefix.length)?.end;
+    result
+      ..write(scrub(text.substring(offset, match.start)))
+      ..write(prefix)
+      ..write('[redacted]');
+    offset = knownEnd != null && knownEnd > match.end ? knownEnd : match.end;
+  }
+  result.write(scrub(text.substring(offset)));
+  return result.toString();
 }
 
 class RequestLogEntry {
@@ -53,7 +75,8 @@ class RequestLogEntry {
   final int attempts;
 
   RequestLogEntry redacted(Iterable<String> secrets) {
-    String safe(String value) => redactSecrets(value, secrets).split(RegExp(r'[\r\n\t]+')).join(' ');
+    String safe(String value) =>
+        redactSecrets(value, secrets).split(RegExp(r'[\r\n\t]+')).join(' ');
     final detail = safe(message);
     return RequestLogEntry(
       at: at,
@@ -65,7 +88,9 @@ class RequestLogEntry {
       outcome: safe(outcome),
       status: status,
       errorKind: errorKind,
-      message: detail.runes.length > 200 ? String.fromCharCodes(detail.runes.take(200)) : detail,
+      message: detail.runes.length > 200
+          ? String.fromCharCodes(detail.runes.take(200))
+          : detail,
       ttftMs: ttftMs,
       totalMs: totalMs,
       attempts: attempts,
@@ -94,10 +119,21 @@ class RequestLog extends ChangeNotifier {
     notifyListeners();
   }
 
-  String export() => _entries.map((entry) => [
-    entry.at.toIso8601String(), entry.kind, entry.providerName, entry.model, entry.keyLabel,
-    entry.protocol, entry.outcome, if (entry.status != 0) 'HTTP ${entry.status}',
-    if (entry.errorKind != null) entry.errorKind!.name, 'TTFT=${entry.ttftMs}ms',
-    'total=${entry.totalMs}ms', 'attempts=${entry.attempts}', if (entry.message.isNotEmpty) entry.message,
-  ].join('\t')).join('\n');
+  String export() => _entries
+      .map((entry) => [
+            entry.at.toIso8601String(),
+            entry.kind,
+            entry.providerName,
+            entry.model,
+            entry.keyLabel,
+            entry.protocol,
+            entry.outcome,
+            if (entry.status != 0) 'HTTP ${entry.status}',
+            if (entry.errorKind != null) entry.errorKind!.name,
+            'TTFT=${entry.ttftMs}ms',
+            'total=${entry.totalMs}ms',
+            'attempts=${entry.attempts}',
+            if (entry.message.isNotEmpty) entry.message,
+          ].join('\t'))
+      .join('\n');
 }

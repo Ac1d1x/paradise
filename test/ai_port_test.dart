@@ -12,6 +12,7 @@ import 'package:paradise/data/ai/provider_model.dart';
 import 'package:paradise/data/ai/registry.dart';
 import 'package:paradise/data/ai/segmenter.dart';
 import 'package:paradise/data/ai/tokenizer.dart';
+import 'package:paradise/l10n/errors.dart';
 
 /// Serves a models.dev shaped feed through the cache seam so the remote
 /// lookup path can be exercised without the network.
@@ -128,10 +129,10 @@ void main() {
       expect(extractMessage('not json'), 'not json');
     });
 
-    test('describeError covers the user facing cases', () {
-      expect(describeError(AiError(AiErrorKind.auth, 'x')), contains('API key'));
-      expect(describeError(AiError(AiErrorKind.quota, 'x')), contains('credit'));
-      expect(describeError(AiError(AiErrorKind.aborted, 'x')), contains('stopped'));
+    test('describeErrorL10n covers the user facing cases', () {
+      expect(describeErrorL10n(AiError(AiErrorKind.auth, 'x')), contains('API key'));
+      expect(describeErrorL10n(AiError(AiErrorKind.quota, 'x')), contains('credit'));
+      expect(describeErrorL10n(AiError(AiErrorKind.aborted, 'x')), contains('stopped'));
     });
   });
 
