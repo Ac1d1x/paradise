@@ -178,6 +178,9 @@ void main() {
       final prompt = await st.wsPrompt(chat);
       expect(prompt, contains('shell'));
       expect(prompt, contains('Linux environment'));
+      expect(prompt, contains('Alpine Linux'));
+      expect(prompt, contains('apk add --no-cache'));
+      expect(prompt, contains('BusyBox'));
     });
 
     test('the citation syntax is in the fragment either way', () async {
@@ -199,6 +202,9 @@ void main() {
       expect(tools.keys, unorderedEquals(WorkspaceTools.toolNames));
       expect(tools['shell']!.spec.parameters['required'], ['command']);
       expect(tools['shell']!.description, contains('/workspace'));
+      expect(tools['shell']!.description, contains('Alpine Linux'));
+      expect(tools['shell']!.description, contains('apk add --no-cache'));
+      expect(tools['shell']!.description, contains('not apt'));
       expect(tools['view_image']!.spec.parameters['required'], ['path']);
       expect(tools['view_image']!.description, contains('preview link'));
     });

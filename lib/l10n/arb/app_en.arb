@@ -4150,7 +4150,7 @@
   "toolNoUrl": "(no address)",
   "toolBuiltinFooter": "The six file tools appear once you turn file tools on and bind a chat to a workspace.",
   "wsSubOn": "Six file tools for every chat bound to a workspace",
-  "wsToolDescShell": "Run a shell command inside the Linux environment",
+  "wsToolDescShell": "Run a shell command in Alpine Linux",
   "@wsToolDescShell": {
     "description": "Tool row subtitle on the tools page"
   },

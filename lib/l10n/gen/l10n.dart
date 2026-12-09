@@ -6348,7 +6348,7 @@ abstract class AppLocalizations {
   /// Tool row subtitle on the tools page
   ///
   /// In en, this message translates to:
-  /// **'Run a shell command inside the Linux environment'**
+  /// **'Run a shell command in Alpine Linux'**
   String get wsToolDescShell;
 
   /// Tool row subtitle on the tools page

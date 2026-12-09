@@ -3720,7 +3720,7 @@
   "toolNoUrl": "（未填写地址）",
   "toolBuiltinFooter": "开启文件工具并为会话绑定工作区后，会出现六个文件工具。",
   "wsSubOn": "每个已绑定工作区的会话获得六个文件工具",
-  "wsToolDescShell": "在 Linux 环境里执行 shell 命令",
+  "wsToolDescShell": "在 Alpine Linux 里执行 shell 命令",
   "wsToolDescViewImage": "在应用内预览工作区图片",
   "actionClose": "关闭",
   "termTitle": "终端",

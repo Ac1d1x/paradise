@@ -136,7 +136,9 @@ class WorkspaceTools {
     b.writeln('Default working directory: ${paths.cwd}');
     b.writeln('Enabled tools: ${enabled.join(", ")}.');
     if (enabled.contains('shell')) {
-      b.writeln('A Linux environment is installed, so shell works. Network is available from it.');
+      b.writeln('A Linux environment is installed, so shell works. It is Alpine Linux with musl libc and BusyBox.');
+      b.writeln('Use apk, not apt; install a missing tool with `apk add --no-cache <package>`. BusyBox flags differ from GNU, and bash is not preinstalled.');
+      b.writeln('Network is available from it.');
     }
     b.writeln('</workspace>');
     return b.toString();

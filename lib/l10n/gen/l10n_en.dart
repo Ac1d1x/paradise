@@ -3505,8 +3505,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wsSubOn => 'Six file tools for every chat bound to a workspace';
 
   @override
-  String get wsToolDescShell =>
-      'Run a shell command inside the Linux environment';
+  String get wsToolDescShell => 'Run a shell command in Alpine Linux';
 
   @override
   String get wsToolDescViewImage => 'Open a workspace image in the app';

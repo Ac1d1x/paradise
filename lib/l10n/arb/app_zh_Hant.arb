@@ -3720,7 +3720,7 @@
   "toolNoUrl": "（未填寫位址）",
   "toolBuiltinFooter": "開啟檔案工具並為對話綁定工作區後，會出現六個檔案工具。",
   "wsSubOn": "每個已綁定工作區的對話獲得六個檔案工具",
-  "wsToolDescShell": "在 Linux 環境裡執行 shell 命令",
+  "wsToolDescShell": "在 Alpine Linux 裡執行 shell 命令",
   "wsToolDescViewImage": "在應用程式內預覽工作區圖片",
   "actionClose": "關閉",
   "termTitle": "終端機",

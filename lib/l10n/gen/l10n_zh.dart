@@ -3391,7 +3391,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get wsSubOn => '每个已绑定工作区的会话获得六个文件工具';
 
   @override
-  String get wsToolDescShell => '在 Linux 环境里执行 shell 命令';
+  String get wsToolDescShell => '在 Alpine Linux 里执行 shell 命令';
 
   @override
   String get wsToolDescViewImage => '在应用内预览工作区图片';
@@ -8258,7 +8258,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get wsSubOn => '每個已綁定工作區的對話獲得六個檔案工具';
 
   @override
-  String get wsToolDescShell => '在 Linux 環境裡執行 shell 命令';
+  String get wsToolDescShell => '在 Alpine Linux 裡執行 shell 命令';
 
   @override
   String get wsToolDescViewImage => '在應用程式內預覽工作區圖片';

@@ -124,6 +124,9 @@ Implemented and verified on 2026-12-09; see "Phase 3 device verification".
 - Mention BusyBox/GNU flag differences and bash availability.
 - Update the shell tool description and all three ARB files.
 
+Implemented and covered by automated tests on 2026-12-09; see
+"Phase 4 verification".
+
 ## Verification
 
 Run after each phase:
@@ -293,6 +296,28 @@ Verified 2026-12-09 on the same `DCO-AL00`, serial `BLT0222A26018552`.
   files surviving such an upgrade, and a full backup made after the migration.
   The full-backup exclusion is covered by `test/full_backup_test.dart` only.
 
+## Phase 4 verification
+
+Implemented 2026-12-09.
+
+- `WorkspaceTools.promptFragment` now tells the model the shell is Alpine
+  Linux with musl libc and BusyBox, to use `apk` rather than `apt`, to install
+  missing tools with `apk add --no-cache <package>`, that BusyBox flags differ
+  from GNU, and that bash is not preinstalled.
+- The `shell` tool description carries the same facts alongside the
+  `/workspace` mount, so the guidance reaches the model even when it reads the
+  tool spec rather than the prompt fragment.
+- `wsToolDescShell` now names Alpine in all three ARB files, and the generated
+  localizations were regenerated.
+- Automated checks: `flutter analyze --no-pub --no-fatal-infos` reported no
+  errors or warnings (156 pre-existing info lints), and the full-backup,
+  environment, and shell suites passed 54/54. `test/workspace_shell_test.dart`
+  asserts the prompt and tool description contain Alpine, `apk add --no-cache`,
+  BusyBox, and "not apt".
+- Not verified on device: the rendered tools-page subtitle and the prompt as
+  read by a live model. The test device has no AI provider configured, and the
+  changed text is deterministic and covered by the tests. 未验证.
+
 ## Rollback
 
 - Phase 1 can be reverted without touching the legacy Ubuntu tree.
@@ -350,3 +375,11 @@ Updated 2026-12-09.
   `/etc/os-release`, the pinned repositories, and the legacy keep/remove flow
   (using a synthetic legacy tree). A real upgrade from Ubuntu, workspace-file
   survival across an upgrade, and a device-side full backup remain 未验证.
+- Phase 4 is implemented: the prompt fragment and shell tool description name
+  Alpine/musl/BusyBox, prefer `apk` over `apt`, recommend
+  `apk add --no-cache <package>`, warn about BusyBox/GNU flags, and note that
+  bash is not preinstalled. The tools-page subtitle names Alpine in all three
+  locales.
+- Phase 4 automated verification passed (54/54 tests, analysis clean). The
+  on-device rendered subtitle and live-model prompt remain 未验证 because no AI
+  provider is configured on the test device.

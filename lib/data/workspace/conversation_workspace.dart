@@ -285,7 +285,7 @@ class ConversationWorkspace {
         'grep' =>
           'Search file contents with a regex across the workspace. An invalid regex is searched for literally.',
         'shell' =>
-          'Run a non-interactive command in the installed Linux environment with the managed workspace mounted at /workspace.',
+          'Run a non-interactive command in the bundled Alpine Linux environment (musl libc, BusyBox ash) with the managed workspace mounted at /workspace. Use apk, not apt; install a missing tool with `apk add --no-cache <package>`. BusyBox flags differ from GNU, and bash is not preinstalled.',
         'view_image' =>
           'Return an in-app preview link for a workspace image. This tool does not send the image contents to the assistant.',
         _ => '',
