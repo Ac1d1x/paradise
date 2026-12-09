@@ -3536,6 +3536,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get envErrorInvalid => '已安装的环境不完整';
 
   @override
+  String get envErrorBundled => '此版本未包含内置的 Linux 环境包';
+
+  @override
   String get aiNetworkHeader => '网络';
 
   @override
@@ -8374,6 +8377,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get envErrorInvalid => '已安裝的環境不完整';
+
+  @override
+  String get envErrorBundled => '此版本未包含內建的 Linux 環境包';
 
   @override
   String get aiNetworkHeader => '網路';

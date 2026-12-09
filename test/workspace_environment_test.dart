@@ -168,6 +168,68 @@ void main() {
       ]);
     });
   }
+
+  test('install unpacks the bundled archive and keeps it', () async {
+    final archive = File(p.join(docs.path, 'libalpine_rootfs.so'));
+    await archive.writeAsBytes([1, 2, 3, 4]);
+    final channel = _BundledChannel(archive: archive);
+    final installer = EnvironmentInstaller(channel: channel, dirs: canonical);
+    addTearDown(installer.dispose);
+
+    await installer.install(rootfsCatalog.single, 'arm64');
+
+    expect(installer.state.phase, EnvPhase.ready);
+    expect(installer.state.distro, 'alpine');
+    expect(installer.state.version, '3.23.8');
+    expect(channel.extracts, 1);
+    expect(channel.extractFormat, 'tar.gz');
+    expect(channel.patches, 1);
+    expect(
+        await File(EnvironmentDirs.versionMarker(canonical.rootfs))
+            .readAsString(),
+        'alpine 3.23.8 arm64 v3.23\n');
+    // The archive is installed by the package manager, not owned by us. A
+    // successful install must not delete it.
+    expect(await archive.exists(), isTrue);
+  });
+
+  test('install fails when the build has no bundled archive', () async {
+    final channel = _BundledChannel(archive: null);
+    final installer = EnvironmentInstaller(channel: channel, dirs: canonical);
+    addTearDown(installer.dispose);
+
+    await expectLater(
+        installer.install(rootfsCatalog.single, 'arm64'), throwsStateError);
+
+    expect(installer.state.error, EnvError.bundledArchiveMissing);
+    expect(channel.extracts, 0);
+  });
+
+  test('install rejects a bundled archive with the wrong checksum', () async {
+    final archive = File(p.join(docs.path, 'libalpine_rootfs.so'));
+    await archive.writeAsBytes([1, 2, 3, 4]);
+    final channel = _BundledChannel(archive: archive, sha256: 'a' * 64);
+    final installer = EnvironmentInstaller(channel: channel, dirs: canonical);
+    addTearDown(installer.dispose);
+
+    await expectLater(
+        installer.install(rootfsCatalog.single, 'arm64'), throwsStateError);
+
+    expect(installer.state.error, EnvError.checksumMismatch);
+    expect(channel.extracts, 0);
+  });
+
+  test('ensureBundled does not reinstall a matching environment', () async {
+    await putMarker(canonical.rootfs, 'alpine 3.23.8 arm64 v3.23');
+    final channel = _BundledChannel(archive: null);
+    final installer = EnvironmentInstaller(channel: channel, dirs: canonical);
+    addTearDown(installer.dispose);
+
+    await installer.ensureBundled();
+
+    expect(installer.state.phase, EnvPhase.ready);
+    expect(channel.extracts, 0);
+  });
 }
 
 class _PtyCloseChannel extends WorkspaceChannel {
@@ -217,5 +279,76 @@ class _RepairChannel extends WorkspaceChannel {
     if (fails)
       throw WorkspaceChannelException(
           EnvError.patchFailed, 'test patch failure');
+  }
+}
+
+class _BundledChannel extends WorkspaceChannel {
+  _BundledChannel({required this.archive, this.sha256});
+
+  /// Null models a build that did not package the archive.
+  final File? archive;
+  final String? sha256;
+
+  int extracts = 0;
+  int patches = 0;
+  String extractFormat = '';
+
+  @override
+  Future<RuntimeStatus> probe() async => RuntimeStatus(
+        ready: true,
+        abi: 'arm64-v8a',
+        bundledRootfs: archive?.path ?? '',
+      );
+
+  @override
+  Future<void> setEnvironmentBusy(bool busy) async {}
+
+  @override
+  Future<void> keepScreenOn(bool enabled) async {}
+
+  @override
+  Future<String> sha256File(String path) async =>
+      sha256 ?? rootfsCatalog.single.sha256['arm64']!;
+
+  @override
+  Future<({int free, int total})> freeSpace(String path) async =>
+      (free: 512 * 1024 * 1024, total: 4 * 1024 * 1024 * 1024);
+
+  @override
+  Future<void> extractRootfs({
+    required String archivePath,
+    required String destDir,
+    required String format,
+  }) async {
+    extracts++;
+    extractFormat = format;
+    await Directory(p.join(destDir, 'bin')).create(recursive: true);
+    await File(p.join(destDir, 'bin', 'sh')).writeAsString('busybox');
+    await Directory(p.join(destDir, 'etc')).create(recursive: true);
+    await File(p.join(destDir, 'etc', 'os-release'))
+        .writeAsString('ID=alpine\n');
+  }
+
+  @override
+  Future<Map<String, dynamic>> inspectRootfs(String rootfsDir, String arch) async =>
+      {'distro': 'alpine', 'version': '3.23.8'};
+
+  @override
+  Future<void> patchRootfs({
+    required String rootfsDir,
+    required String arch,
+    required String distro,
+    String codename = '',
+    String? packageMirrorBaseUrl,
+    List<String> dnsServers = const [],
+    String hostname = '',
+  }) async {
+    patches++;
+  }
+
+  @override
+  Future<void> removeRootfs(String path) async {
+    final dir = Directory(path);
+    if (await dir.exists()) await dir.delete(recursive: true);
   }
 }

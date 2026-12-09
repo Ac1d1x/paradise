@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Download Termux PRoot (and its shared-library deps) for Android jniLibs.
+# Download Termux PRoot (and its shared-library deps) plus the pinned Alpine
+# minirootfs for Android jniLibs.
 #
 # The Termux build links dynamically against libtalloc and libandroid-shmem.
 #
@@ -8,10 +9,24 @@
 #   android/app/src/main/jniLibs/<abi>/libproot_loader.so
 #   android/app/src/main/jniLibs/<abi>/libtalloc.so
 #   android/app/src/main/jniLibs/<abi>/libandroid-shmem.so
+#   android/app/src/main/jniLibs/<abi>/libalpine_rootfs.so
+#
+# The last one is not an ELF. It is the Alpine minirootfs tarball under a .so
+# name because jniLibs is the one directory AGP always installs as real files
+# in nativeLibraryDir; assets are compressed and would have to be copied out
+# before the extractor could read them.
 #
 # Usage: ./tool/fetch_proot.sh
 
 set -euo pipefail
+
+# Git Bash defaults to not creating real symlinks, and the Termux debs carry
+# them (share/doc/proot/copyright is one), which makes tar abort. nativestrict
+# asks the MSYS runtime for a real symlink and fails loudly if the account
+# cannot create one instead of silently writing a copy.
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) export MSYS="${MSYS:-winsymlinks:nativestrict}" ;;
+esac
 
 for need in python3 curl tar; do
   if ! command -v "$need" >/dev/null 2>&1; then
@@ -32,12 +47,38 @@ PROOT_VERSION="${PROOT_VERSION:-5.1.107.104}"
 TALLOC_VERSION="${TALLOC_VERSION:-2.5.0}"
 SHMEM_VERSION="${SHMEM_VERSION:-0.7}"
 
+# Alpine minirootfs. Version, URL and hash move together: bumping the version
+# without the hash fails the download check rather than packaging an archive
+# nobody verified. The release URL is the official one even though the guest
+# apk repositories point at a domestic mirror.
+ALPINE_VERSION="3.23.8"
+ALPINE_CODENAME="v3.23"
+ALPINE_BASE="${ALPINE_BASE:-https://dl-cdn.alpinelinux.org/alpine}"
+
 # termux-arch:android-abi
 ABIS=(
   "arm:armeabi-v7a"
   "aarch64:arm64-v8a"
   "x86_64:x86_64"
 )
+
+alpine_arch_for() {
+  case "$1" in
+    armeabi-v7a) echo armv7 ;;
+    arm64-v8a) echo aarch64 ;;
+    x86_64) echo x86_64 ;;
+    *) echo "error: no Alpine build for ABI $1" >&2; return 1 ;;
+  esac
+}
+
+alpine_sha_for() {
+  case "$1" in
+    armeabi-v7a) echo ef53a3a88f1a4d1ff7c3487b2d388ad55b192e3d59cb250e2e24731422a58c5c ;;
+    arm64-v8a) echo 3f1bd6811370264cc363bb991ff15ac67621b239ea6e25ff2eb22af3d0641473 ;;
+    x86_64) echo 56e2810205c17a5dff78cdd7b2c2af4ccdef16f18d765d5bb0f527438b136676 ;;
+    *) echo "error: no Alpine checksum for ABI $1" >&2; return 1 ;;
+  esac
+}
 
 sha256_of() {
   if command -v sha256sum >/dev/null 2>&1; then
@@ -145,9 +186,10 @@ write_checksums() {
     echo "# Regenerate with: tool/fetch_proot.sh --write-checksums"
     echo "#"
     echo "# Termux proot ${PROOT_VERSION}, libtalloc ${TALLOC_VERSION}, libandroid-shmem ${SHMEM_VERSION}"
+    echo "# Alpine minirootfs ${ALPINE_VERSION} (${ALPINE_CODENAME}), packaged as libalpine_rootfs.so"
     for pair in "${ABIS[@]}"; do
       android_abi="${pair##*:}"
-      for so in libproot_exec.so libproot_loader.so libtalloc.so libandroid-shmem.so; do
+      for so in libproot_exec.so libproot_loader.so libtalloc.so libandroid-shmem.so libalpine_rootfs.so; do
         path="android/app/src/main/jniLibs/$android_abi/$so"
         echo "$(sha256_of "$REPO_ROOT/$path")  $path"
       done
@@ -165,6 +207,9 @@ verify_checksums() {
   echo "Verifying $CHECKSUMS_FILE"
   local hash path actual
   while read -r hash path; do
+    # a Windows checkout turns the file into CRLF; the trailing CR would make
+    # every path look missing
+    path="${path%$'\r'}"
     [[ -z "${hash:-}" || "$hash" == \#* ]] && continue
     if [[ ! -f "$REPO_ROOT/$path" ]]; then
       echo "error: checksum path missing: $path" >&2
@@ -250,10 +295,36 @@ for pair in "${ABIS[@]}"; do
 done
 
 echo ""
+echo "Fetching Alpine minirootfs ${ALPINE_VERSION} (${ALPINE_CODENAME})"
+for pair in "${ABIS[@]}"; do
+  android_abi="${pair##*:}"
+  alpine_arch="$(alpine_arch_for "$android_abi")"
+  expected="$(alpine_sha_for "$android_abi")"
+  tarball="$TMPDIR_FETCH/alpine-${alpine_arch}.tar.gz"
+  url="${ALPINE_BASE}/${ALPINE_CODENAME}/releases/${alpine_arch}/alpine-minirootfs-${ALPINE_VERSION}-${alpine_arch}.tar.gz"
+  echo "  ${android_abi} <- ${url}"
+  curl -fSL --retry 5 --retry-delay 2 --retry-all-errors -o "$tarball" "$url"
+  if [[ ! -s "$tarball" ]]; then
+    echo "error: downloaded Alpine archive is empty: $url" >&2
+    exit 1
+  fi
+  actual="$(sha256_of "$tarball")"
+  if [[ "$actual" != "$expected" ]]; then
+    echo "error: Alpine checksum mismatch for ${android_abi}" >&2
+    echo "  expected: $expected" >&2
+    echo "  actual:   $actual" >&2
+    echo "  The pinned version and hash no longer describe the same bytes." >&2
+    exit 1
+  fi
+  cp -f "$tarball" "$JNI_LIBS/$android_abi/libalpine_rootfs.so"
+  echo "  sha256 $actual  ${android_abi}/libalpine_rootfs.so"
+done
+
+echo ""
 echo "Checking required binaries exist"
 for pair in "${ABIS[@]}"; do
   android_abi="${pair##*:}"
-  for so in libproot_exec.so libproot_loader.so libtalloc.so libandroid-shmem.so; do
+  for so in libproot_exec.so libproot_loader.so libtalloc.so libandroid-shmem.so libalpine_rootfs.so; do
     path="$JNI_LIBS/$android_abi/$so"
     if [[ ! -f "$path" || ! -s "$path" ]]; then
       echo "error: required binary missing: $path" >&2

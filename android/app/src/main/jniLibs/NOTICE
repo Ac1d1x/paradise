@@ -37,6 +37,20 @@ Termux libandroid-shmem 0.7, BSD-3-Clause
 https://github.com/termux-archive/packages
 
 
+libalpine_rootfs.so
+-------------------
+Alpine minirootfs 3.23.8 (v3.23), armv7 / aarch64 / x86_64
+https://alpinelinux.org/
+https://gitlab.alpinelinux.org/alpine/aports
+
+Not an ELF and never linked into the app. It is the official Alpine minirootfs
+tarball under a .so name, because jniLibs is the directory AGP installs as real
+files in nativeLibraryDir. The installer verifies its sha256 and unpacks it on
+first run. The archive contains BusyBox (GPL-2.0), musl (MIT), apk-tools
+(GPL-2.0) and the Alpine base package set; the licenses for those packages ship
+inside the extracted rootfs.
+
+
 termux_pty.so
 -------------
 Built from source in android/app/src/main/cpp/termux_pty.cpp, which is derived

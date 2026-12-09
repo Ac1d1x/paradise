@@ -34,6 +34,9 @@ class WorkspacePlugin(private val context: Context) {
     companion object {
         const val CHANNEL_NAME = "app.workspace"
         const val EVENT_CHANNEL_NAME = "app.workspace/events"
+        // The pinned Alpine minirootfs, packaged as a jniLib so AGP installs
+        // it as a real file instead of a compressed asset.
+        const val BUNDLED_ROOTFS_LIB = "libalpine_rootfs.so"
 
         // A 32-bit APK runs fine on an ARM64 device. Match the app's own native
         // libraries rather than the device's preferred ABI when picking a rootfs,
@@ -170,6 +173,7 @@ class WorkspacePlugin(private val context: Context) {
         if (proot.isFile) proot.setExecutable(true, false)
         if (loader.isFile) loader.setExecutable(true, false)
         val supported = proot.isFile && proot.canExecute() && loader.isFile && loader.canExecute()
+        val bundledRootfs = File(nativeLibDir, BUNDLED_ROOTFS_LIB)
         val reason = when {
             supported -> null
             !proot.isFile -> "proot missing: ${proot.absolutePath}"
@@ -183,6 +187,9 @@ class WorkspacePlugin(private val context: Context) {
             "prootPath" to proot.takeIf { it.isFile }?.absolutePath,
             "loaderPath" to loader.takeIf { it.isFile }?.absolutePath,
             "nativeLibDir" to nativeLibDir.absolutePath,
+            // empty when the build did not bundle an archive. The installer
+            // treats that as a broken build rather than silently downloading.
+            "bundledRootfs" to bundledRootfs.takeIf { it.isFile && it.length() > 0 }?.absolutePath,
             "reason" to reason,
         )
     }

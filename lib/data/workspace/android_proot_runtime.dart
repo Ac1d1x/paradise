@@ -428,8 +428,8 @@ class ChannelPtySession implements PtySession {
 ///
 /// Alpine lives below `<envDir>/alpine` so the pre-Alpine Ubuntu tree can stay
 /// at `<envDir>/rootfs` without ever being overwritten. `staging/rootfs` is
-/// where an install unpacks before it is swapped in, and `downloads` holds a
-/// partial archive while the online-install phase is still in use.
+/// where an install unpacks before it is swapped in. `downloads` is the old
+/// online-install cache; nothing writes it any more and reset deletes it.
 class EnvironmentDirs {
   const EnvironmentDirs(this.root);
   final String root;

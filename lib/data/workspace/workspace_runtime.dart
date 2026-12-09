@@ -113,7 +113,7 @@ class CommandExited extends CommandEvent {
 /// How the environment is doing. [ready] false with a [reason] is what the
 /// workspace page shows and what every tool checks before touching anything.
 class RuntimeStatus {
-  const RuntimeStatus({required this.ready, this.engine = 'none', this.reason = '', this.abi = '', this.rootfsDir = '', this.distro = '', this.version = ''});
+  const RuntimeStatus({required this.ready, this.engine = 'none', this.reason = '', this.abi = '', this.rootfsDir = '', this.distro = '', this.version = '', this.bundledRootfs = ''});
   final bool ready;
   final String engine;
   final String reason;
@@ -121,6 +121,11 @@ class RuntimeStatus {
   final String rootfsDir;
   final String distro;
   final String version;
+
+  /// Absolute path to the Alpine archive shipped inside the APK, or empty when
+  /// this build did not bundle one. Read from `nativeLibraryDir`, so it is a
+  /// real file the extractor can open without copying an asset first.
+  final String bundledRootfs;
 
   factory RuntimeStatus.fromWire(Map<dynamic, dynamic>? m) => m == null
       ? const RuntimeStatus(ready: false, reason: 'the workspace runtime did not answer')
@@ -132,6 +137,7 @@ class RuntimeStatus {
           rootfsDir: '${m['rootfsDir'] ?? ''}',
           distro: '${m['distro'] ?? ''}',
           version: '${m['version'] ?? ''}',
+          bundledRootfs: '${m['bundledRootfs'] ?? ''}',
         );
 }
 

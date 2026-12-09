@@ -3776,6 +3776,7 @@
   "envErrorPatch": "無法設定環境",
   "envErrorCancelled": "操作已取消",
   "envErrorInvalid": "已安裝的環境不完整",
+  "envErrorBundled": "此版本未包含內建的 Linux 環境包",
   "onboardSkip": "跳過",
   "onboardNext": "下一步",
   "onboardStart": "開始使用",

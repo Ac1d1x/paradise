@@ -3657,6 +3657,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get envErrorInvalid => 'The installed environment is incomplete';
 
   @override
+  String get envErrorBundled =>
+      'This build does not contain the bundled Linux archive';
+
+  @override
   String get aiNetworkHeader => 'Network';
 
   @override

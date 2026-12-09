@@ -124,14 +124,17 @@ val requiredWorkspaceLibs = listOf(
     "armeabi-v7a/libproot_loader.so",
     "armeabi-v7a/libtalloc.so",
     "armeabi-v7a/libandroid-shmem.so",
+    "armeabi-v7a/libalpine_rootfs.so",
     "arm64-v8a/libproot_exec.so",
     "arm64-v8a/libproot_loader.so",
     "arm64-v8a/libtalloc.so",
     "arm64-v8a/libandroid-shmem.so",
+    "arm64-v8a/libalpine_rootfs.so",
     "x86_64/libproot_exec.so",
     "x86_64/libproot_loader.so",
     "x86_64/libtalloc.so",
     "x86_64/libandroid-shmem.so",
+    "x86_64/libalpine_rootfs.so",
 )
 
 dependencies {
@@ -146,7 +149,8 @@ dependencies {
 }
 
 /**
- * Fetches proot and its shared library dependencies into jniLibs.
+ * Fetches proot, its shared library dependencies, and the pinned Alpine
+ * minirootfs into jniLibs.
  *
  * The binaries are gitignored: they are large, they come from a third party
  * pool that rolls its versions, and checking in a binary nobody reviews is how

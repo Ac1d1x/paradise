@@ -6627,6 +6627,12 @@ abstract class AppLocalizations {
   /// **'The installed environment is incomplete'**
   String get envErrorInvalid;
 
+  /// Linux environment settings
+  ///
+  /// In en, this message translates to:
+  /// **'This build does not contain the bundled Linux archive'**
+  String get envErrorBundled;
+
   /// Section header of the request wire settings
   ///
   /// In en, this message translates to:

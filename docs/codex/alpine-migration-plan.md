@@ -99,6 +99,8 @@ complete an HTTPS `wget` before Phase 2 starts. Met on 2026-12-09; see
 - Reduce the free-space requirement to about 64 MB.
 - Build all three split APKs and verify each archive hash inside the APK.
 
+Implemented and verified on 2026-12-09; see "Phase 2 device verification".
+
 ### Phase 3: seamless preparation and migration
 
 - Add idempotent `WorkspaceStack.ensureEnvironment()`.
@@ -170,12 +172,17 @@ are marked 未验证 rather than done.
   stderr, cwd `/workspace`, 1 s timeout, cancel, and a 1.29 MB stream all
   behaved as specified. Truncation/spill to `/chat/outputs/` is covered by
   `test/workspace_shell_test.dart`.
-- [ ] A fresh offline install can open a terminal and run shell tools.
-  未验证 (Phase 2).
+- [x] A fresh offline install can open a terminal. The release APK installed
+  with Wi-Fi and mobile data disabled, then the debug build's terminal ran
+  `uname -a`, `apk --version`, and `apk add --no-cache bash`.
+- [ ] The shell tool (not the PTY) runs against the bundled tree. 未验证
+  (Phase 2). The shell-tool path is unchanged and was verified in Phase 1, but
+  it was not re-run after the offline install.
 - [x] After enabling network, `apk add git python3` succeeds
   (`OK: 66.1 MiB in 45 packages`; `git version 2.52.1`,
   `Python 3.12.16`).
-- [ ] Each split APK grows by only about 4 MB. 未验证 (Phase 2).
+- [x] Each split APK grows by only about 4 MB. Measured growth is the archive
+  size: armeabi-v7a +3.0 MiB, arm64-v8a +3.8 MiB, x86_64 +3.5 MiB.
 - [ ] An old Ubuntu install is untouched and its files remain; the removal
   prompt works. 未验证 (Phase 3; no pre-existing Ubuntu tree on the test
   device).
@@ -206,6 +213,43 @@ Verified 2026-12-09 on `DCO-AL00`, serial `BLT0222A26018552`.
   path was driven by evaluating an expression in the app isolate through the
   VM service while the app ran under `flutter run`. Temporary probe files were
   deleted and never committed.
+
+## Phase 2 device verification
+
+Verified 2026-12-09 on the same `DCO-AL00`, serial `BLT0222A26018552`.
+
+- Automated checks: `flutter analyze --no-pub --no-fatal-infos` reported no
+  errors or warnings (only pre-existing info-level lints elsewhere),
+  `test/workspace_environment_test.dart` passed 13/13, and the environment plus
+  shell suites passed 41/41.
+- Release split APKs were built and inspected. The archive hash inside each
+  APK matches the pinned table:
+
+  | ABI | APK bytes | `libalpine_rootfs.so` sha256 |
+  | --- | --- | --- |
+  | `armeabi-v7a` | 16,382,280 | `ef53a3a88f1a4d1ff7c3487b2d388ad55b192e3d59cb250e2e24731422a58c5c` |
+  | `arm64-v8a` | 17,419,848 | `3f1bd6811370264cc363bb991ff15ac67621b239ea6e25ff2eb22af3d0641473` |
+  | `x86_64` | 17,324,642 | `56e2810205c17a5dff78cdd7b2c2af4ccdef16f18d765d5bb0f527438b136676` |
+
+  `aapt2 dump xmltree` reports `extractNativeLibs=true`, so the pseudo-`.so`
+  is a real file in `nativeLibraryDir` rather than a compressed asset.
+- Offline install: after `pm clear`, Wi-Fi and mobile data were disabled and
+  the `arm64-v8a` release APK was installed. The onboarding install completed
+  from the bundled archive with no network and the environment card read
+  "环境已就绪".
+- The release build is not debuggable, so it was replaced with a debug build
+  (`install -r -d`, preserving app data) to inspect the installed tree and
+  drive the terminal. `run-as fan.x0.para` showed the marker
+  `alpine 3.23.8 arm64 v3.23`, `bin/sh -> /bin/busybox`, an executable
+  919,304-byte BusyBox, the Aliyun `v3.23/main` and `v3.23/community`
+  repositories, and `VERSION_ID=3.23.8` in `/etc/os-release`.
+- PTY smoke on the bundled tree: `uname -a` reported an `aarch64` guest,
+  `apk --version` reported `apk-tools 3.0.9-r0`, and after re-enabling network
+  `apk add --no-cache bash` finished `OK: 12.4 MiB in 20 packages`;
+  `bash --version` reported `5.3.3(1)-release (aarch64-alpine-linux-musl)`.
+- Not re-run against the bundled tree: the non-PTY shell tool's exec, timeout,
+  cancel, and large-output paths. They are unchanged from Phase 1, where they
+  passed on device, and are covered by `test/workspace_shell_test.dart`.
 
 ## Rollback
 
@@ -238,5 +282,20 @@ Updated 2026-12-09.
   tool's exec/timeout/cancel/large-output paths all passed. The one bug found
   on device (guest symlink probing) was fixed and committed before this status
   update.
-- Phase 2 is unblocked. Everything in it is still 未验证 until the bundled
-  archive is built, installed, and exercised on a device.
+- Phase 2 is implemented: the pinned Alpine archives are fetched by
+  `tool/fetch_proot.sh`, packaged as `jniLibs/<abi>/libalpine_rootfs.so`, and
+  installed by `EnvironmentInstaller.ensureBundled()`/`install()` without a
+  network step. The archive is verified against the pinned sha256 before it is
+  unpacked, and a missing archive reports `bundled_archive_missing` instead of
+  falling back to a download.
+- Phase 2 automated verification passed: Flutter analysis had no errors or
+  warnings, the environment suite passed 13/13, the environment plus shell
+  suites passed 41/41, and all three release split APKs contained the expected
+  per-ABI archive hash with `extractNativeLibs=true`.
+- Phase 2 is verified on a real device for the offline install and PTY path:
+  the release APK installed with Wi-Fi and data disabled, and the debug build's
+  terminal ran `uname -a`, `apk --version`, `apk add --no-cache bash`, and
+  `bash --version` in the bundled tree. The non-PTY shell tool was not re-run
+  against the bundled tree and remains 未验证 for Phase 2.
+- Phase 3 is not started. Its migration UX, backup exclusion, and legacy
+  Ubuntu handling remain 未验证.

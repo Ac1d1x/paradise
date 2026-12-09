@@ -1,15 +1,14 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:http/http.dart' as http;
-import 'package:path/path.dart' as p;
-
 import 'android_proot_runtime.dart';
 import 'workspace_channel.dart';
 
-/// Where a rootfs comes from. Kept as data rather than as URLs scattered
-/// through the installer so a version bump is one edit and the sha256 that goes
-/// with it cannot get separated from it.
+/// The archive this build expects, plus the metadata the settings page shows.
+///
+/// [urls] is provenance and the architecture table, not a download list: the
+/// archive ships inside the APK, but the URL names the exact upstream release
+/// the bundled bytes came from and says which architectures exist.
 class RootfsImage {
   const RootfsImage({required this.id, required this.distro, required this.version, required this.codename, required this.urls, required this.sha256, required this.format, required this.minFreeMb});
   final String id;
@@ -41,9 +40,8 @@ String distroName(String id) => switch (id) {
 
 const _alpine = 'https://dl-cdn.alpinelinux.org/alpine';
 
-/// The package mirror written into a fresh Alpine environment. The archive is
-/// still fetched from the pinned official release URL; this is only the source
-/// used later by apk.
+/// The package mirror written into a fresh Alpine environment. It has nothing
+/// to do with where the rootfs came from; it is the source apk uses later.
 const defaultAlpineMirror = 'https://mirrors.aliyun.com/alpine';
 
 // One image, one door. The Android armeabi-v7a ABI is served by Alpine's armv7
@@ -163,6 +161,7 @@ abstract final class EnvError {
   static const patchFailed = 'patch_failed';
   static const cancelled = 'cancelled';
   static const invalidRootfs = 'invalid_rootfs';
+  static const bundledArchiveMissing = 'bundled_archive_missing';
 }
 
 /// Downloads, unpacks and repairs a Linux tree for proot to run in.
@@ -186,12 +185,17 @@ class EnvironmentInstaller {
   EnvState get state => _current;
 
   bool _installing = false;
-  http.Client? _client;
 
-  /// Cancellation stops the active HTTP request and is checked at step boundaries.
-  Completer<void>? _abort;
+  /// Cancellation is checked at step boundaries. Extraction is one blocking
+  /// native call, so a cancel during it lands when that call returns.
   bool _cancelled = false;
   bool _disposed = false;
+
+  /// The code the failing step already classified itself with. Without it the
+  /// catch below would re-map a specific `proot_missing` or
+  /// `bundled_archive_missing` to the generic code for the current phase and
+  /// the UI would show the wrong sentence.
+  String? _stepError;
 
   void dispose() {
     _disposed = true;
@@ -211,7 +215,7 @@ class EnvironmentInstaller {
     if (_installing) throw StateError('an install is already running');
     _installing = true;
     _cancelled = false;
-    _abort = Completer<void>();
+    _stepError = null;
     // kelivo: the previous ready state survives a failed install, so a bad
     // download does not turn an installed environment into a broken one
     _previous = _current.phase == EnvPhase.ready ? _current : null;
@@ -228,14 +232,12 @@ class EnvironmentInstaller {
             EnvError.unsupportedAbi || EnvError.architectureMismatch || EnvError.prootMissing || EnvError.insufficientDisk || EnvError.checksumMismatch || EnvError.network || EnvError.patchFailed || EnvError.extractFailed => code,
             _ => _phaseError(),
           },
-        HttpException() || SocketException() || TimeoutException() => EnvError.network,
-        _ => _phaseError(),
+        HttpException() || SocketException() => EnvError.network,
+        _ => _stepError ?? _phaseError(),
       };
       _fail(code);
       rethrow;
     } finally {
-      _client?.close();
-      _client = null;
       try {
         // never retain a half extracted image
         final staging = Directory(dirs.stagingRootfs);
@@ -246,13 +248,14 @@ class EnvironmentInstaller {
         await channel.keepScreenOn(false);
       } catch (_) {}
       _installing = false;
-      _abort = null;
+      _stepError = null;
     }
   }
 
   EnvState? _previous;
 
   void _fail(String code) {
+    _stepError = code;
     // kelivo: restore the previous ready state instead of dropping the user
     // into an error that looks like nothing is installed
     final base = _previous ?? _current;
@@ -267,13 +270,11 @@ class EnvironmentInstaller {
         _ => EnvError.extractFailed,
       };
 
-  /// Stops a running download. The install then fails with [EnvError.cancelled]
-  /// and the partial archive is left in place so the next attempt resumes.
+  /// Stops an install at the next step boundary. The install then fails with
+  /// [EnvError.cancelled]; the staged tree is deleted by [_run].
   void cancel() {
     if (!_installing) return;
     _cancelled = true;
-    _client?.close();
-    _abort?.complete();
   }
 
   /// A snapshot of what is on disk, read from the marker file rather than from
@@ -362,17 +363,14 @@ class EnvironmentInstaller {
     _persisted = EnvState.fromJson(json);
   }
 
-  /// Downloads and installs [image] for [arch].
+  /// Installs [image] from the archive bundled in the APK.
   ///
-  /// The whole thing is staged into `staging/rootfs` and swapped in with a
-  /// rename at the end. Without that, a kill halfway through leaves a rootfs
-  /// that exists and does not work, and the only repair is another full download.
+  /// There is no network step. [WorkspaceChannel.probe] reports the copy AGP
+  /// installed into `nativeLibraryDir`, its sha256 is checked against the
+  /// catalog, and only then is it unpacked. The tree is staged into
+  /// `staging/rootfs` and swapped in with a rename at the end, so a kill
+  /// halfway through cannot leave a rootfs that exists and does not work.
   Future<void> install(RootfsImage image, String arch) => _run(() async {
-        final url = image.urls[arch];
-        if (url == null) {
-          _fail(EnvError.unsupportedAbi);
-          throw StateError('no $arch build of ${image.label}');
-        }
         await dirs.ensure();
 
         final probe = await channel.probe();
@@ -384,6 +382,11 @@ class EnvironmentInstaller {
           _fail(EnvError.architectureMismatch);
           throw StateError('the app is ${probe.abi} and ${image.label} is $arch');
         }
+        final archive = File(probe.bundledRootfs);
+        if (probe.bundledRootfs.isEmpty || !await archive.exists()) {
+          _fail(EnvError.bundledArchiveMissing);
+          throw StateError('this build has no bundled ${image.label} archive');
+        }
 
         final need = image.minFreeMb * 1024 * 1024;
         final free = await channel.freeSpace(dirs.root);
@@ -392,28 +395,20 @@ class EnvironmentInstaller {
           throw StateError('need $need bytes, have ${free.free}');
         }
 
-        final archive = File(p.join(dirs.downloads, image.cacheName));
-        _set(EnvState(phase: EnvPhase.downloading, distro: image.distro, version: image.version, arch: arch, bytesTotal: 0));
-        await _download(url, archive, image, arch);
+        _set(EnvState(phase: EnvPhase.verifying, distro: image.distro, version: image.version, arch: arch, bytesTotal: await archive.length()));
 
         if (_cancelled) throw _Cancelled();
-        _set(_current.copyWith(phase: EnvPhase.verifying));
         final want = image.sha256[arch];
-        if (want != null && want.isNotEmpty && !_looksReal(want)) {
+        if (want == null || !_looksReal(want)) {
           // a placeholder in the catalog would otherwise fail here as a checksum
-          // mismatch and look like a corrupt download rather than a bug
+          // mismatch and look like a corrupt archive rather than a bug
           _fail(EnvError.checksumMismatch);
           throw StateError('the catalog has no real checksum for ${image.id}/$arch');
         }
-        if (want != null && want.isNotEmpty) {
-          final got = await channel.sha256File(archive.path);
-          if (got.toLowerCase() != want.toLowerCase()) {
-            // the archive is deleted so the next attempt does not resume onto a
-            // file that will never verify
-            if (await archive.exists()) await archive.delete();
-            _fail(EnvError.checksumMismatch);
-            throw StateError('sha256 $got does not match');
-          }
+        final got = await channel.sha256File(archive.path);
+        if (got.toLowerCase() != want.toLowerCase()) {
+          _fail(EnvError.checksumMismatch);
+          throw StateError('sha256 $got does not match');
         }
 
         if (_cancelled) throw _Cancelled();
@@ -489,70 +484,38 @@ class EnvironmentInstaller {
         }
         _set(_current.copyWith(phase: EnvPhase.ready, rootfsDir: dirs.rootfs, distro: '${info['distro']}', version: '${info['version'] ?? image.version}', arch: arch, clearError: true));
         await _removeTree(dirs.previousRootfs);
-        if (await archive.exists()) await archive.delete();
         await refresh();
       });
 
-  /// Downloads to [target], resuming a partial file with a Range request.
+  /// Installs the archive bundled for this device if it is not already there.
   ///
-  /// A 416 with a matching total means the file is already complete, so it falls
-  /// through to verification. A 200 on a resume means the server ignored the
-  /// range and is sending the whole thing again, so the partial is truncated and
-  /// started over rather than appended to.
-  Future<void> _download(String url, File target, RootfsImage image, String arch) async {
-    await target.parent.create(recursive: true);
-    var existing = await target.exists() ? await target.length() : 0;
-    final head = await http.head(Uri.parse(url)).timeout(const Duration(seconds: 20)).then((r) => r.headers).catchError((_) => <String, String>{});
-    final total = int.tryParse(head['content-length'] ?? '') ?? 0;
-
-    if (existing > 0 && total > 0 && existing >= total) {
-      _set(_current.copyWith(bytesDone: existing, bytesTotal: total));
+  /// Safe to call on every start: a marker that names the same image and
+  /// architecture is treated as done. Phase 3 builds the "prepare on first
+  /// use" flow on top of this.
+  Future<void> ensureBundled() async {
+    final probe = await channel.probe();
+    final arch = AndroidProotRuntime.rootfsArchForAbi(probe.abi);
+    final image = arch == null ? null : catalogForArch(arch);
+    if (arch == null || image == null) {
+      _fail(EnvError.unsupportedAbi);
+      throw StateError('no bundled rootfs for ${probe.abi}');
+    }
+    if (await _isCurrent(image, arch)) {
+      await refresh();
       return;
     }
+    await install(image, arch);
+  }
 
-    final req = http.Request('GET', Uri.parse(url));
-    if (existing > 0) req.headers['Range'] = 'bytes=$existing-';
-    final client = _client = http.Client();
-    final res = await client.send(req).timeout(const Duration(seconds: 60));
-    if (res.statusCode == 416 && total > 0 && existing == total) {
-      _set(_current.copyWith(bytesDone: existing, bytesTotal: total));
-      return;
-    }
-    if (res.statusCode == 416) {
-      if (await target.exists()) await target.delete();
-      throw HttpException('HTTP 416 for incomplete archive $url');
-    }
-    if (res.statusCode != 200 && res.statusCode != 206) {
-      _fail(EnvError.network);
-      throw HttpException('HTTP ${res.statusCode} for $url');
-    }
-    var append = res.statusCode == 206 && existing > 0;
-    if (res.statusCode == 200 && existing > 0) {
-      // the server ignored the range, so this is a fresh body not a tail
-      append = false;
-      existing = 0;
-    }
-    final sink = target.openWrite(mode: append ? FileMode.append : FileMode.write);
-    var done = existing;
-    var length = total > 0 ? total : (int.tryParse(res.headers['content-length'] ?? '') ?? 0);
-    try {
-      await for (final chunk in res.stream) {
-        if (_cancelled) {
-          // the sink is closed in the finally and the partial archive is left
-          // behind on purpose, so the next attempt resumes instead of starting
-          break;
-        }
-        sink.add(chunk);
-        done += chunk.length;
-        _set(_current.copyWith(bytesDone: done, bytesTotal: length));
-      }
-    } finally {
-      await sink.flush();
-      await sink.close();
-      client.close();
-      if (identical(_client, client)) _client = null;
-    }
-    if (_cancelled) throw _Cancelled();
+  /// Whether the installed marker already describes [image] for [arch].
+  Future<bool> _isCurrent(RootfsImage image, String arch) async {
+    final marker = File(EnvironmentDirs.versionMarker(dirs.rootfs));
+    if (!await marker.exists()) return false;
+    final fields = (await marker.readAsString()).trim().split(' ');
+    return fields.length >= 3 &&
+        fields[0] == image.distro &&
+        fields[1] == image.version &&
+        fields[2] == arch;
   }
 
   /// A checksum that is obviously a placeholder rather than a real sha256.
@@ -614,6 +577,16 @@ class EnvironmentInstaller {
   static RootfsImage? catalogFor(String distro) {
     for (final i in rootfsCatalog) {
       if (i.distro == distro) return i;
+    }
+    return null;
+  }
+
+  /// The catalog entry that has a build for [arch]. Availability is still read
+  /// from [RootfsImage.urls] even though nothing downloads them any more: the
+  /// map is what tells the settings page this device has a matching archive.
+  static RootfsImage? catalogForArch(String arch) {
+    for (final i in rootfsCatalog) {
+      if (i.urls.containsKey(arch)) return i;
     }
     return null;
   }

@@ -90,6 +90,7 @@ class _EnvironmentPageState extends State<EnvironmentPage> {
         EnvError.patchFailed => l.envErrorPatch,
         EnvError.cancelled => l.envErrorCancelled,
         EnvError.invalidRootfs => l.envErrorInvalid,
+        EnvError.bundledArchiveMissing => l.envErrorBundled,
         _ => l.envUnknownError,
       };
 

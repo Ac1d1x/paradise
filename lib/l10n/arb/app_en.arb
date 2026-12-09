@@ -4346,6 +4346,10 @@
   "@envErrorInvalid": {
     "description": "Linux environment settings"
   },
+  "envErrorBundled": "This build does not contain the bundled Linux archive",
+  "@envErrorBundled": {
+    "description": "Linux environment settings"
+  },
   "aiNetworkHeader": "Network",
   "@aiNetworkHeader": {
     "description": "Section header of the request wire settings"
