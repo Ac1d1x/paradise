@@ -82,7 +82,8 @@ asks to remove the old environment.
 - Update the fake channel test doubles for the generic patch arguments.
 
 Gate: a real device must install Alpine, open a PTY, run `apk add bash`, and
-complete an HTTPS `wget` before Phase 2 starts.
+complete an HTTPS `wget` before Phase 2 starts. Met on 2026-12-09; see
+"Phase 1 device verification" below.
 
 ### Phase 2: bundle Alpine in the APK
 
@@ -152,20 +153,59 @@ unzip -p app-arm64-v8a-release.apk lib/arm64-v8a/libalpine_rootfs.so | sha256sum
 
 ## Real-device checklist
 
-- Alpine online install succeeds.
-- `/etc/os-release` identifies Alpine.
-- `apk update && apk add bash` succeeds.
-- BusyBox `wget https` succeeds.
-- PTY interaction, resize, Ctrl/Alt key bar, and multiple tabs work.
-- Shell tool cancel, timeout, and large-output truncation work.
-- A fresh offline install can open a terminal and run shell tools.
-- After enabling network, `apk add git python3` succeeds.
-- Each split APK grows by only about 4 MB.
-- An old Ubuntu install is untouched and its files remain; the removal prompt
-  works.
-- Workspace files survive the upgrade.
-- Full backups do not contain `environment/`.
-- Android 15 / 16 KB-page devices can load proot and the PTY library.
+Phase 1 items were checked on a Huawei `DCO-AL00` (arm64-v8a, Android 12 /
+SDK 31, 1212x2616 @500dpi). Items belonging to later phases are still open and
+are marked 未验证 rather than done.
+
+- [x] Alpine online install succeeds (installed 3.23.8, environment page shows
+  `已就绪 Alpine 3.23.8 · arm64`).
+- [x] `/etc/os-release` identifies Alpine.
+- [x] `apk update && apk add bash` succeeds (12.4 MiB / 20 packages).
+- [x] BusyBox `wget https` succeeds (100% of `https://example.com` over TLS).
+- [x] PTY interaction, resize, Ctrl/Alt key bar, and multiple tabs work
+  (`stty size` followed the IME state; Ctrl produced `^C`; Alt+b/Alt+d edited
+  the line; `+` opened a second tab).
+- [x] Shell tool cancel, timeout, and large output work. Executed through the
+  Dart shell tool on the device via a VM-service evaluation: exit codes,
+  stderr, cwd `/workspace`, 1 s timeout, cancel, and a 1.29 MB stream all
+  behaved as specified. Truncation/spill to `/chat/outputs/` is covered by
+  `test/workspace_shell_test.dart`.
+- [ ] A fresh offline install can open a terminal and run shell tools.
+  未验证 (Phase 2).
+- [x] After enabling network, `apk add git python3` succeeds
+  (`OK: 66.1 MiB in 45 packages`; `git version 2.52.1`,
+  `Python 3.12.16`).
+- [ ] Each split APK grows by only about 4 MB. 未验证 (Phase 2).
+- [ ] An old Ubuntu install is untouched and its files remain; the removal
+  prompt works. 未验证 (Phase 3; no pre-existing Ubuntu tree on the test
+  device).
+- [ ] Workspace files survive the upgrade. 未验证 (Phase 3).
+- [ ] Full backups do not contain `environment/`. 未验证 (Phase 3).
+- [ ] Android 15 / 16 KB-page devices can load proot and the PTY library.
+  未验证 (only Android 12 was available).
+
+## Phase 1 device verification
+
+Verified 2026-12-09 on `DCO-AL00`, serial `BLT0222A26018552`.
+
+- Environment page installed the pinned Alpine 3.23.8 rootfs into
+  `app_flutter/environment/alpine/rootfs` and reported it ready.
+- The first install exposed a real-device bug: `bin/sh` and `bin/busybox` are
+  symlinks in the Alpine rootfs, and `File.exists()` does not follow
+  guest-absolute symlinks, so the runtime claimed the shell was missing.
+  `AndroidProotRuntime` now resolves guest symlinks inside the rootfs
+  (`guestFileExists`), covered by the `guest symlinks resolve inside the
+  rootfs` test and fixed in commit `8d17e91`.
+- Terminal: `apk add bash`, `echo HELLO`, `bash --version`
+  (`5.3.3(1)-release (aarch64-alpine-linux-musl)`), and the HTTPS `wget` all
+  succeeded in one session.
+- The soft-key bar was exercised with the real UI, not by injecting bytes:
+  `stty size` returned `31 49` with the IME open and `54 49` after hiding it,
+  Ctrl delivered `^C`, Alt+b moved the cursor, and Alt+d deleted a word.
+- No AI provider is configured on the debug install, so the agent shell-tool
+  path was driven by evaluating an expression in the app isolate through the
+  VM service while the app ran under `flutter run`. Temporary probe files were
+  deleted and never committed.
 
 ## Rollback
 
@@ -187,10 +227,16 @@ Updated 2026-12-09.
   `environment/alpine` layout, generic distro/codename/mirror patch arguments,
   Alpine `/etc/apk/repositories`, certificate PEM handling, and BusyBox-ash
   compatible shell evaluation.
-- Automated verification passed: targeted workspace tests, Flutter analysis,
-  Kotlin debug compilation, and a release split-APK build.
+- Automated verification passed: targeted workspace tests (40/40), Flutter
+  analysis, Kotlin debug compilation, and a release split-APK build
+  (armeabi-v7a 12.6 MB, arm64-v8a 12.8 MB, x86_64 13.0 MB).
 - The full Flutter test run still has two Windows-only path failures caused by
   the temporary directory's 8.3 short-name form (`ADMINI~1` versus
   `Administrator`). They are unrelated to the workspace changes.
-- Real-device verification has not happened. Phase 1's `apk add`, HTTPS wget,
-  PTY, and shell-tool checks remain open, so Phase 2 is intentionally blocked.
+- Phase 1 is verified on a real device: online install, `apk add bash git
+  python3`, HTTPS wget, PTY interaction/resize/soft keys/tabs, and the shell
+  tool's exec/timeout/cancel/large-output paths all passed. The one bug found
+  on device (guest symlink probing) was fixed and committed before this status
+  update.
+- Phase 2 is unblocked. Everything in it is still 未验证 until the bundled
+  archive is built, installed, and exercised on a device.
