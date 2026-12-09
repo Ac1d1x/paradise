@@ -1,5 +1,8 @@
 // trimmed subset of models.dev
 // cold start fallback when the catalog fetch fails
+// Embedding and rerank entries are omitted on purpose: BASS has no embedding
+// or rerank endpoint, so carrying their metadata only widened the fallback
+// matching surface.
 class CatalogModel {
   // video trails the original six fields as an optional positional so the
   // bundled literals below stay source compatible
@@ -30,7 +33,6 @@ const modelCatalog = <String, CatalogProvider>{
     'gpt-5.4-pro': CatalogModel('GPT-5.4 Pro', 1050000, 128000, true, false, true),
     'gpt-3.5-turbo': CatalogModel('GPT-3.5-turbo', 16385, 4096, false, false, false),
     'gpt-5.5-pro': CatalogModel('GPT-5.5 Pro', 1050000, 128000, true, false, true),
-    'text-embedding-3-small': CatalogModel('text-embedding-3-small', 8191, 1536, false, false, false),
     'gpt-5.4-nano': CatalogModel('GPT-5.4 nano', 400000, 128000, true, false, true),
     'gpt-realtime-2.1': CatalogModel('GPT-Realtime-2.1', 128000, 32000, true, false, true),
     'gpt-4o-2024-05-13': CatalogModel('GPT-4o (2024-05-13)', 128000, 4096, true, false, false),
@@ -40,7 +42,6 @@ const modelCatalog = <String, CatalogProvider>{
     'gpt-5.2-pro': CatalogModel('GPT-5.2 Pro', 400000, 128000, true, false, true),
     'o4-mini': CatalogModel('o4-mini', 200000, 100000, true, false, true),
     'o3-mini': CatalogModel('o3-mini', 200000, 100000, false, false, true),
-    'text-embedding-ada-002': CatalogModel('text-embedding-ada-002', 8192, 1536, false, false, false),
     'gpt-4': CatalogModel('GPT-4', 8192, 8192, true, false, false),
     'gpt-5.3-codex': CatalogModel('GPT-5.3 Codex', 400000, 128000, true, false, true),
     'gpt-4.1-nano': CatalogModel('GPT-4.1 nano', 1047576, 32768, true, false, false),
@@ -50,7 +51,6 @@ const modelCatalog = <String, CatalogProvider>{
     'o1': CatalogModel('o1', 200000, 100000, true, false, true),
     'gpt-5-pro': CatalogModel('GPT-5 Pro', 400000, 272000, true, false, true),
     'gpt-5.3-codex-spark': CatalogModel('GPT-5.3 Codex Spark', 128000, 32000, true, false, true),
-    'text-embedding-3-large': CatalogModel('text-embedding-3-large', 8191, 3072, false, false, false),
     'gpt-4o-2024-08-06': CatalogModel('GPT-4o (2024-08-06)', 128000, 16384, true, false, false),
     'gpt-6-astra': CatalogModel('GPT-6 Astra', 1050000, 128000, true, false, true),
     'gpt-5.1': CatalogModel('GPT-5.1', 400000, 128000, true, false, true),
@@ -103,7 +103,6 @@ const modelCatalog = <String, CatalogProvider>{
     'gemini-3.1-flash-tts-preview': CatalogModel('Gemini 3.1 Flash TTS Preview', 8192, 16384, false, false, true),
     'gemini-2.5-flash-image': CatalogModel('Nano Banana', 32768, 32768, true, true, true),
     'gemini-flash-lite-latest': CatalogModel('Gemini Flash-Lite Latest', 1048576, 65536, true, false, true, true),
-    'gemini-embedding-2': CatalogModel('Gemini Embedding 2', 8192, 1, true, false, false),
     'gemini-3.6-flash': CatalogModel('Gemini 3.6 Flash', 1048576, 65536, true, false, true, true),
     'gemma-4-26b-a4b-it': CatalogModel('Gemma 4 26B A4B IT', 262144, 32768, true, false, true),
     'gemini-3-pro-image-preview': CatalogModel('Nano Banana Pro', 131072, 32768, true, true, true),
@@ -129,7 +128,6 @@ const modelCatalog = <String, CatalogProvider>{
     'gemini-3.8-flash': CatalogModel('Gemini 3.8 Flash', 1048576, 65536, true, false, true, true),
     'gemini-3.5-live-translate-preview': CatalogModel('Gemini 3.5 Live Translate Preview', 16384, 32768, false, false, false),
     'gemini-2.5-flash-lite': CatalogModel('Gemini 2.5 Flash-Lite', 1048576, 65536, true, false, true, true),
-    'gemini-embedding-001': CatalogModel('Gemini Embedding 001', 2048, 1, false, false, false),
     'gemini-3.1-flash-lite-preview': CatalogModel('Gemini 3.1 Flash Lite Preview', 1048576, 65536, true, false, true, true),
     'gemini-3.1-flash-live-preview': CatalogModel('Gemini 3.1 Flash Live Preview', 131072, 65536, true, false, true, true),
     'gemini-3.1-flash-lite': CatalogModel('Gemini 3.1 Flash Lite', 1048576, 65536, true, false, true, true),
@@ -858,7 +856,6 @@ const modelCatalog = <String, CatalogProvider>{
     'nvidia/sparsedrive': CatalogModel('sparsedrive', 128000, 8192, true, false, false),
     'nvidia/nemotron-3-nano-30b-a3b': CatalogModel('nemotron-3-nano-30b-a3b', 131072, 131072, false, false, true),
     'nvidia/nemotron-3.5-lightning-30b-a3b': CatalogModel('Nemotron 3.5 Lightning 30B A3B', 262144, 262144, false, false, true),
-    'nvidia/llama-nemotron-embed-vl-1b-v2': CatalogModel('llama-nemotron-embed-vl-1b-v2', 32768, 2048, true, false, false),
     'nvidia/nv-embedcode-7b-v1': CatalogModel('nv-embedcode-7b-v1', 32768, 2048, false, false, false),
     'nvidia/nemotron-voicechat': CatalogModel('nemotron-voicechat', 128000, 8192, true, false, false),
     'nvidia/bevformer': CatalogModel('bevformer', 128000, 8192, true, false, false),
@@ -869,7 +866,6 @@ const modelCatalog = <String, CatalogProvider>{
     'nvidia/studiovoice': CatalogModel('studiovoice', 128000, 8192, false, false, false),
     'nvidia/nemotron-content-safety-reasoning-4b': CatalogModel('nemotron-content-safety-reasoning-4b', 128000, 4096, false, false, true),
     'nvidia/llama-3.1-nemotron-safety-guard-8b-v3': CatalogModel('llama-3.1-nemotron-safety-guard-8b-v3', 128000, 4096, false, false, false),
-    'nvidia/nv-embed-v1': CatalogModel('nv-embed-v1', 32768, 2048, false, false, false),
     'nvidia/synthetic-video-detector': CatalogModel('synthetic-video-detector', 0, 4096, true, false, false),
     'nvidia/cosmos-transfer2_5-2b': CatalogModel('cosmos-transfer2.5-2b', 0, 4096, true, false, false),
     'nvidia/nemotron-3-ultra-550b-a55b': CatalogModel('Nemotron 3 Ultra 550B A55B', 1000000, 65536, false, false, true),
@@ -877,7 +873,6 @@ const modelCatalog = <String, CatalogProvider>{
     'nvidia/llama-3.1-nemotron-nano-8b-v1': CatalogModel('Llama 3.1 Nemotron Nano 8B v1', 131072, 16384, false, false, true),
     'nvidia/active-speaker-detection': CatalogModel('Active Speaker Detection', 0, 4096, true, false, false),
     'nvidia/streampetr': CatalogModel('streampetr', 128000, 8192, true, false, false),
-    'nvidia/llama-nemotron-rerank-vl-1b-v2': CatalogModel('llama-nemotron-rerank-vl-1b-v2', 128000, 4096, true, false, false),
     'nvidia/nemotron-mini-4b-instruct': CatalogModel('nemotron-mini-4b-instruct', 128000, 8192, false, false, false),
     'nvidia/cosmos-reason2-8b': CatalogModel('Cosmos Reason2 8B', 131072, 16384, true, false, true),
     'nvidia/nemotron-3-content-safety': CatalogModel('nemotron-3-content-safety', 128000, 4096, false, false, false),
@@ -886,12 +881,10 @@ const modelCatalog = <String, CatalogProvider>{
     'nvidia/riva-translate-4b-instruct-v1.1': CatalogModel('riva-translate-4b-instruct-v1_1', 128000, 4096, false, false, false),
     'nvidia/nemotron-nano-12b-v2-vl': CatalogModel('Nemotron Nano 12B v2 VL', 128000, 128000, true, false, true),
     'nvidia/llama-3.3-nemotron-super-49b-v1.5': CatalogModel('Llama 3.3 Nemotron Super 49B v1.5', 131072, 65536, false, false, true),
-    'nvidia/llama-3_2-nemoretriever-300m-embed-v1': CatalogModel('llama-3_2-nemoretriever-300m-embed-v1', 32768, 2048, false, false, false),
     'nvidia/gliner-pii': CatalogModel('gliner-pii', 128000, 4096, false, false, false),
     'nvidia/usdcode': CatalogModel('usdcode', 128000, 4096, false, false, false),
     'nvidia/usdvalidate': CatalogModel('usdvalidate', 0, 4096, false, false, false),
     'nvidia/llama-3.1-nemotron-70b-instruct': CatalogModel('Llama 3.1 Nemotron 70B Instruct', 128000, 8192, false, false, false),
-    'nvidia/rerank-qa-mistral-4b': CatalogModel('rerank-qa-mistral-4b', 128000, 4096, false, false, false),
     'qwen/qwen-image-edit': CatalogModel('Qwen Image Edit', 0, 0, true, true, false),
     'qwen/qwen3-coder-480b-a35b-instruct': CatalogModel('Qwen3 Coder 480B A35B Instruct', 262144, 66536, false, false, false),
     'qwen/qwen3.5-122b-a10b': CatalogModel('Qwen3.5 122B-A10B', 262144, 65536, true, false, true),
