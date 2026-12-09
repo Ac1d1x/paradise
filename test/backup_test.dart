@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paradise/data/backup.dart';
+import 'package:paradise/data/backup/backup_module.dart';
 
 /// A backup is the one file a user is likely to keep for years and hand to
 /// somebody else, so what it accepts and what it refuses matters as much as what

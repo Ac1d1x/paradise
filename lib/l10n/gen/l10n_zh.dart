@@ -955,9 +955,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutDepFlutterTts => '使用系统语音朗读聊天消息';
 
   @override
-  String get aboutDepGlob => '工作区查找工具';
-
-  @override
   String get aboutDepHighlight => '代码预览的语法数据';
 
   @override
@@ -5802,9 +5799,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get aboutDepFlutterTts => '使用系統語音朗讀聊天訊息';
-
-  @override
-  String get aboutDepGlob => '工作區尋找工具';
 
   @override
   String get aboutDepHighlight => '程式碼預覽的語法資料';

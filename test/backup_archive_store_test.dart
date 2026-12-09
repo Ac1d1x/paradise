@@ -5,7 +5,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/ai/provider_types.dart' show TtsEngine;
 import 'package:paradise/data/ai_config.dart';
-import 'package:paradise/data/backup_archive.dart';
+import 'package:paradise/data/backup/backup_module.dart';
 import 'package:paradise/data/human/sticker_lib.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/store.dart';

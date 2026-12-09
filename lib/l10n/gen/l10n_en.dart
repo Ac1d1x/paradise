@@ -975,9 +975,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Speaking chat messages with the system voice';
 
   @override
-  String get aboutDepGlob => 'The workspace find tool';
-
-  @override
   String get aboutDepHighlight => 'The grammar data behind the code preview';
 
   @override

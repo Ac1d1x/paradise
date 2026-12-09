@@ -5,7 +5,7 @@ import 'package:path/path.dart' as p;
 import '../../l10n/x.dart';
 import '../conversation/reply_tool.dart';
 import '../models.dart';
-import 'host_file_tools.dart';
+import 'workspace_errors.dart';
 import 'workspace.dart';
 import 'workspace_bootstrap.dart';
 import 'workspace_exec_sessions.dart';

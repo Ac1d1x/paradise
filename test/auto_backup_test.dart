@@ -4,8 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paradise/data/auto_backup.dart';
-import 'package:paradise/data/backup_archive.dart';
+import 'package:paradise/data/backup/backup_module.dart';
 import 'package:paradise/data/db.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/store.dart';

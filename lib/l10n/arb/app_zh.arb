@@ -1021,10 +1021,6 @@
   "@aboutDepFlutterTts": {
     "description": "What this app uses flutter_tts for"
   },
-  "aboutDepGlob": "工作区查找工具",
-  "@aboutDepGlob": {
-    "description": "What this app uses glob for"
-  },
   "aboutDepHighlight": "代码预览的语法数据",
   "@aboutDepHighlight": {
     "description": "What this app uses highlight for"

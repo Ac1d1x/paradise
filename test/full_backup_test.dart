@@ -4,8 +4,8 @@ import 'dart:math' as math;
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paradise/data/full_backup.dart';
-import 'package:paradise/data/auto_backup.dart'
+import 'package:paradise/data/backup/backup_module.dart';
+import 'package:paradise/data/backup/backup_module.dart'
     show DirFullBackupSink, autoBackupName, fullBackupName;
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';

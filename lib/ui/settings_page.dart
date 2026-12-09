@@ -9,7 +9,7 @@ import '../core/overlays.dart';
 import '../core/theme.dart';
 import '../core/ui_kit.dart';
 import '../app_info.dart' show appVersion;
-import '../data/backup_remote.dart';
+import '../data/backup/backup_module.dart';
 import '../data/models.dart';
 import '../data/speech_config.dart';
 import '../data/ai/provider_model.dart';

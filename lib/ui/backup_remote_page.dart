@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../core/overlays.dart';
 import '../core/ui_kit.dart';
-import '../data/backup_remote.dart';
+import '../data/backup/backup_module.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
 import 'tg_cells.dart';

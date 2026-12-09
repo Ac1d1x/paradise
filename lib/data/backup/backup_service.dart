@@ -7,9 +7,9 @@ import 'package:flutter/foundation.dart' show compute;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../auto_backup.dart';
-import '../backup_remote.dart';
-import '../full_backup.dart';
+import 'auto_backup.dart';
+import 'backup_remote.dart';
+import 'full_backup.dart';
 
 /// Schedules and transports backups. The caller supplies the curated archive
 /// so only the application decides what data can leave the device.

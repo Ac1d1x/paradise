@@ -3,8 +3,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paradise/data/backup.dart';
-import 'package:paradise/data/backup_archive.dart';
+import 'package:paradise/data/backup/backup_module.dart';
 
 void main() {
   final exportedAt = DateTime.utc(2026, 10, 6, 12, 30);

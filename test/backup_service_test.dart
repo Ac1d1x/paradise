@@ -5,9 +5,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paradise/data/auto_backup.dart';
-import 'package:paradise/data/backup_remote.dart';
-import 'package:paradise/data/infrastructure/backup_service.dart';
+import 'package:paradise/data/backup/backup_module.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';

@@ -1,0 +1,48 @@
+import 'dart:typed_data';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../ai_config.dart';
+import '../human/hub.dart';
+import '../models.dart';
+import '../speech_config.dart';
+
+/// The application state a backup may read or restore.
+///
+/// This port is deliberately owned by the backup module: it lets export and
+/// restore code work against an explicit contract instead of reaching into a
+/// `Store` through a `part` file. The composition root implements the port and
+/// remains free to change its private layout.
+abstract class BackupHost {
+  SharedPreferences get prefs;
+  List<Chat> get chats;
+  List<UserPersona> get personas;
+  HumanHub? get human;
+  AiConfig? get ai;
+  SpeechConfig? get speech;
+  bool get loadReliable;
+  bool get onboarded;
+
+  /// Preferences carried by the curated backup document.
+  Map<String, dynamic> exportSettings();
+
+  /// Applies the settings document. In merge mode a preference this device has
+  /// already stored keeps its value.
+  int applySettings(Map<String, dynamic> settings, {required bool merge});
+
+  /// Replaces or adds a restored chat and wires its change listener.
+  void upsertRestoredChat(Chat chat);
+
+  /// Persists persona cards after an import.
+  void savePersonas();
+
+  /// Marks every chat as changed after a wholesale restore.
+  void chatsChanged();
+
+  /// Repaints the UI. [dataChanged] is false for backup bookkeeping, which
+  /// must not schedule another backup.
+  void bump({bool dataChanged = true});
+}
+
+/// A coordinator-owned source of the archive bytes handed to transports.
+typedef BackupArchiveExporter = Future<Uint8List> Function();

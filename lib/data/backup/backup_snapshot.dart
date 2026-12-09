@@ -1,28 +1,72 @@
-part of 'store.dart';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
-/// Maps between Store state and backup documents, and exposes backup controls.
-extension BackupStore on Store {
+import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import '../ai/provider_model.dart' show Provider;
+import '../ai/provider_types.dart';
+import '../ai_config.dart';
+import '../../app_info.dart' show appVersion;
+import '../human/hub.dart';
+import '../human/human_models.dart';
+import '../human/memory.dart';
+import '../human/sticker_lib.dart';
+import '../models.dart';
+import 'auto_backup.dart';
+import 'backup.dart';
+import 'backup_archive.dart';
+import 'backup_host.dart';
+import 'backup_remote.dart';
+import 'backup_service.dart';
+
+class BackupCoordinator {
+  BackupCoordinator(this._host);
+
+  final BackupHost _host;
+  late final BackupService _service = BackupService(
+    _host.prefs,
+    onboarded: () => _host.onboarded,
+    loadReliable: () => _host.loadReliable,
+    exportArchive: exportBackupArchive,
+    notify: () => _host.bump(dataChanged: false),
+    sink: MediaStoreBackupSink(),
+    fullSink: MediaStoreFullBackupSink(),
+  );
+
+  /// Loads policy and target preferences without scheduling a write.
+  void load() => _service.load();
+
+  void markDirty() => _service.markDirty();
+
+  Future<void> waitForWrites() => _service.waitForWrites();
+
+  Future<void> tick({DateTime? at, bool force = false}) =>
+      _service.tick(at: at, force: force);
+
   // ---------------------------------------------------------- auto backup
 
-  AutoBackup get autoBackup => _backups.autoBackup;
-  set autoBackup(AutoBackup policy) => _backups.autoBackup = policy;
+  AutoBackup get autoBackup => _service.autoBackup;
+  set autoBackup(AutoBackup policy) => _service.autoBackup = policy;
 
   /// HumanHub already persists these sections before notifying. A heartbeat
   /// with no actual changes must not make change-mode backups due again.
-  void _watchHumanForBackup() {
+  void watchHumanForBackup() {
     (Object?, Object?, Object?, Object?, Object?) state() => (
-          _sp.get('h_settings'),
-          _sp.get('h_stickers'),
-          _sp.get('h_memory'),
-          _sp.get('h_wallet'),
-          _sp.get('h_tasks'),
+          _host.prefs.get('h_settings'),
+          _host.prefs.get('h_stickers'),
+          _host.prefs.get('h_memory'),
+          _host.prefs.get('h_wallet'),
+          _host.prefs.get('h_tasks'),
         );
     var previous = state();
-    human?.addListener(() {
+    _host.human?.addListener(() {
       final next = state();
       if (next == previous) return;
       previous = next;
-      _markBackupDirty();
+      _service.markDirty();
     });
   }
 
@@ -33,7 +77,7 @@ extension BackupStore on Store {
       int? intervalMin,
       int? windowStart,
       int? windowEnd}) =>
-      _backups.setAutoBackup(
+      _service.setAutoBackup(
         mode: mode,
         intervalMin: intervalMin,
         windowStart: windowStart,
@@ -41,52 +85,49 @@ extension BackupStore on Store {
       );
 
   /// Forces a write immediately, whatever the schedule says.
-  Future<void> backupNow() => _backups.backupNow();
+  Future<void> backupNow() => _service.backupNow();
 
-  @visibleForTesting
-  Future<void> debugAutoBackupTick(DateTime now) => _backups.tick(at: now);
+  Future<void> debugAutoBackupTick(DateTime now) => _service.tick(at: now);
 
   /// The backup an onboarding restore can offer. Null when none exists.
-  Future<Uint8List?> readAutoBackup() => _backups.readAutoBackup();
+  Future<Uint8List?> readAutoBackup() => _service.readAutoBackup();
 
   /// The full zip backup a reinstall can offer. Null when none exists.
-  Future<Uint8List?> readFullBackup() => _backups.readFullBackup();
+  Future<Uint8List?> readFullBackup() => _service.readFullBackup();
 
   /// Whether a full zip backup file exists at all, readable or not.
-  Future<bool> hasFullBackupFile() => _backups.hasFullBackupFile();
+  Future<bool> hasFullBackupFile() => _service.hasFullBackupFile();
 
   /// Whether a backup file exists at all, even one this fresh install cannot
   /// read directly. Drives the manual-pick offer in onboarding.
-  Future<bool> hasAutoBackupFile() => _backups.hasAutoBackupFile();
+  Future<bool> hasAutoBackupFile() => _service.hasAutoBackupFile();
 
   /// Test seam: point the auto backup at a directory sink so a tick can be
   /// verified end to end without the MediaStore channel.
-  @visibleForTesting
-  set debugBackupSink(BackupSink? sink) => _backups.debugBackupSink = sink;
+  set debugBackupSink(BackupSink? sink) => _service.debugBackupSink = sink;
 
   /// Test seam for the full zip backup, same idea as [debugBackupSink].
-  @visibleForTesting
   set debugFullBackupSink(FullBackupSink? sink) =>
-      _backups.debugFullBackupSink = sink;
+      _service.debugFullBackupSink = sink;
 
   // ----------------------------------------------------------------- archive
 
   /// The archive shared by manual, automatic, WebDAV and S3 exports.
   /// Existing JSON and backup.json ZIP archives remain readable on import.
   Future<Uint8List> exportBackupArchive() {
-    final hub = human;
+    final hub = _host.human;
     final document = BackupDoc(
       version: backupArchiveVersion,
       appVersion: appVersion,
       exportedAt: DateTime.now(),
-      chats: [for (final chat in chats) chat.toJson()],
-      personas: [for (final persona in personas) persona.toJson()],
+      chats: [for (final chat in _host.chats) chat.toJson()],
+      personas: [for (final persona in _host.personas) persona.toJson()],
       settings: exportSettings(),
-      ai: _ai?.settings.toJson(),
+      ai: _host.ai?.settings.toJson(),
       human: hub?.settings.toJson(),
       tasks: hub?.scheduler.toJson(),
       wallet: hub?.wallet.toJson(),
-      speech: _speech?.toJson(),
+      speech: _host.speech?.toJson(),
       stickers: hub == null
           ? null
           : _backupItems('lib3.stickers', hub.stickers.toJson()),
@@ -96,11 +137,9 @@ extension BackupStore on Store {
     return compute(_buildStoreBackupArchive, document);
   }
 
-  @visibleForTesting
-  set debugBackupDocsDir(Directory? dir) => _backups.debugBackupDocsDir = dir;
+  set debugBackupDocsDir(Directory? dir) => _service.debugBackupDocsDir = dir;
 
-  @visibleForTesting
-  Directory? get debugBackupDocsDir => _backups.debugBackupDocsDir;
+  Directory? get debugBackupDocsDir => _service.debugBackupDocsDir;
 
   /// Restores an archive, or an old plain-json backup.
   ///
@@ -141,7 +180,7 @@ extension BackupStore on Store {
     if (assets.isEmpty) return moved;
     final Directory dir;
     try {
-      final base = _backups.debugBackupDocsDir ??
+      final base = _service.debugBackupDocsDir ??
           await getApplicationDocumentsDirectory();
       final root = Directory(p.join(base.path, 'restored_assets'));
       if (await FileSystemEntity.type(root.path, followLinks: false) ==
@@ -171,60 +210,60 @@ extension BackupStore on Store {
 
   // ------------------------------------------------------------------ remote
 
-  RemoteConfig get remoteBackup => _backups.remoteBackup;
-  set remoteBackup(RemoteConfig config) => _backups.remoteBackup = config;
+  RemoteConfig get remoteBackup => _service.remoteBackup;
+  set remoteBackup(RemoteConfig config) => _service.remoteBackup = config;
 
   /// Persists a remote target. Kept out of the exported document on purpose:
   /// the archive is a thing people hand around, and this holds credentials.
   Future<void> setRemoteBackup(RemoteConfig config) =>
-      _backups.setRemoteBackup(config);
+      _service.setRemoteBackup(config);
 
   /// Probes the configured target. Never throws: the answer is the message.
-  Future<RemoteResult> testRemoteBackup() => _backups.testRemoteBackup();
+  Future<RemoteResult> testRemoteBackup() => _service.testRemoteBackup();
 
   /// Uploads the current archive right now. Throws so the UI can report a
   /// failure the user just asked for.
-  Future<void> backupToRemoteNow() => _backups.backupToRemoteNow();
+  Future<void> backupToRemoteNow() => _service.backupToRemoteNow();
 
   /// The archives already on the remote, newest first. Only names this app
   /// understands are returned, so a folder shared with other files stays clean.
-  Future<List<RemoteEntry>> listRemoteBackups() => _backups.listRemoteBackups();
+  Future<List<RemoteEntry>> listRemoteBackups() => _service.listRemoteBackups();
 
   /// Downloads one remote archive and restores it. [name] comes from
   /// [listRemoteBackups].
   Future<BackupReport> restoreFromRemote(String name,
       {required bool overwrite}) async {
-    final bytes = await _backups.downloadRemoteBackup(name);
+    final bytes = await _service.downloadRemoteBackup(name);
     return importBackupArchive(bytes, overwrite: overwrite);
   }
 
   /// The document to hand the user. Carries the provider keys in `secrets`:
   /// a backup whose restore leaves every provider unconfigured is no backup.
   String exportBackupString() => buildBackup(
-        chats: chats.map((c) => c.toJson()).toList(),
-        personas: personas.map((p) => p.toJson()).toList(),
-        stickers: human == null
+        chats: _host.chats.map((c) => c.toJson()).toList(),
+        personas: _host.personas.map((p) => p.toJson()).toList(),
+        stickers: _host.human == null
             ? null
-            : _backupItems('lib3.stickers', human!.stickers.toJson()),
-        memory: human == null
+            : _backupItems('lib3.stickers', _host.human!.stickers.toJson()),
+        memory: _host.human == null
             ? null
-            : _backupItems('lib3.memory', human!.memory.toJson()),
-        wallet: human?.wallet.toJson(),
+            : _backupItems('lib3.memory', _host.human!.memory.toJson()),
+        wallet: _host.human?.wallet.toJson(),
         // MCP headers may contain bearer tokens. Keep those on this device.
-        humanSettings: human == null
+        humanSettings: _host.human == null
             ? null
-            : {...human!.settings.toJson(), 'mcp': <Object>[]},
-        tasks: human?.scheduler.toJson(),
+            : {..._host.human!.settings.toJson(), 'mcp': <Object>[]},
+        tasks: _host.human?.scheduler.toJson(),
         settings: exportSettings(),
-        ai: _ai?.settings.toJson(),
+        ai: _host.ai?.settings.toJson(),
         secrets: {
-          for (final provider in _ai?.settings.providers ?? const <Provider>[])
-            if (_ai!.usableKeys(provider.id).firstOrNull case final key?) provider.id: key.secret,
+          for (final provider in _host.ai?.settings.providers ?? const <Provider>[])
+            if (_host.ai!.usableKeys(provider.id).firstOrNull case final key?) provider.id: key.secret,
         },
         secretPool: {
-          for (final provider in _ai?.settings.providers ?? const <Provider>[])
-            if (_ai!.keysOf(provider.id).length > 1)
-              provider.id: _ai!.keysOf(provider.id).map((entry) => entry.toJson(includeId: false)).toList(),
+          for (final provider in _host.ai?.settings.providers ?? const <Provider>[])
+            if (_host.ai!.keysOf(provider.id).length > 1)
+              provider.id: _host.ai!.keysOf(provider.id).map((entry) => entry.toJson(includeId: false)).toList(),
         },
       );
 
@@ -233,22 +272,7 @@ extension BackupStore on Store {
   /// Not a dump of SharedPreferences: that would carry the API keys and the
   /// per chat compaction checkpoints, and a user who reads the file should not
   /// be holding credentials.
-  Map<String, dynamic> exportSettings() => {
-        'dark': dark,
-        'textSize': textSize,
-        'bubbleRadius': bubbleRadius,
-        'haptics': haptics,
-        'countMuted': countMuted,
-        'showThinking': showThinking,
-        'agentMode': agentMode,
-        'agentMaxPass': agentMaxPass,
-        'userBio': userBio,
-        'locale': localeTag,
-        'wallpaperPath': wallpaperPath,
-        'wallpaperBlur': wallpaperBlur,
-        'wallpaperBubbleGrad': wallpaperBubbleGrad,
-        'wallpaperColor': wallpaperColor,
-      };
+  Map<String, dynamic> exportSettings() => _host.exportSettings();
 
   /// Applies a file.
   ///
@@ -262,23 +286,12 @@ extension BackupStore on Store {
   BackupReport _applyBackupDoc(BackupDoc doc, BackupReport report,
       {required bool overwrite}) {
     final picked =
-        selectChats(doc, chats.map((c) => c.id), overwrite: overwrite);
+        selectChats(doc, _host.chats.map((c) => c.id), overwrite: overwrite);
     report.warnings.addAll(picked.skipped);
     for (final j in picked.take) {
       try {
         final c = Chat.fromJson(j);
-        final at = chats.indexWhere((e) => e.id == c.id);
-        if (at >= 0) {
-          // the old one keeps its listener, the replacement needs its own or
-          // later edits to it would never be saved
-          _unlisten(chats[at]);
-          chats[at] = c;
-        } else {
-          chats.add(c);
-        }
-        // createChat does the same, and a chat without it changes without ever
-        // reaching storage
-        _listen(c);
+        _host.upsertRestoredChat(c);
         report.chats++;
         report.messages += c.msgs.length;
       } catch (e) {
@@ -290,21 +303,21 @@ extension BackupStore on Store {
       try {
         final p = UserPersona.fromJson(j);
         if (p.id.isEmpty) continue;
-        final at = personas.indexWhere((e) => e.id == p.id);
+        final at = _host.personas.indexWhere((e) => e.id == p.id);
         if (at >= 0 && !overwrite) continue;
         if (at >= 0) {
-          personas[at] = p;
+          _host.personas[at] = p;
         } else {
-          personas.add(p);
+          _host.personas.add(p);
         }
         report.personas++;
       } catch (_) {
         report.warnings.add('a persona card, could not be read');
       }
     }
-    if (report.personas > 0) _savePersonas();
+    if (report.personas > 0) _host.savePersonas();
 
-    final h = human;
+    final h = _host.human;
     if (h != null) {
       report.stickers = _restoreItems(doc.stickers, 'lib3.stickers',
           h.stickers.items, (item) => item.id, UserSticker.fromJson, report,
@@ -378,7 +391,7 @@ extension BackupStore on Store {
     report.settings = _applySettings(doc.settings, merge: !overwrite);
     _restoreSpeech(doc.speech, report, merge: !overwrite);
 
-    final ai = _ai;
+    final ai = _host.ai;
     final aiInitialized = ai != null && (ai.hasStoredSettings || ai.hasAnyKey());
     final mergeAi = !overwrite && aiInitialized;
     final addedProviders = <String>{};
@@ -438,29 +451,29 @@ extension BackupStore on Store {
         report.ai ||
         report.secrets > 0;
     if (report.chats > 0) {
-      chatsChanged();
+      _host.chatsChanged();
     } else if (changed) {
       // Personas, stickers or settings changed without a chat; repaint without
       // dirtying every message row. A repeated import has nothing to do.
-      bump();
+      _host.bump();
     }
     return report;
   }
 
   void _restoreSpeech(Map<String, dynamic>? speech, BackupReport report,
       {bool merge = false}) {
-    final voice = _speech;
+    final voice = _host.speech;
     if (voice == null || speech == null) return;
     // A voice endpoint this device already configured is part of the local
     // configuration too; a merge only fills a module that has never been set.
     if (merge &&
-        (_sp.containsKey('speech.engine') ||
-            _sp.containsKey('speech.baseUrl') ||
-            _sp.containsKey('speech.model') ||
-            _sp.containsKey('speech.voice') ||
-            _sp.containsKey('speech.speed') ||
-            _sp.containsKey('speech.instructions') ||
-            _sp.containsKey('speech.authStyle'))) {
+        (_host.prefs.containsKey('speech.engine') ||
+            _host.prefs.containsKey('speech.baseUrl') ||
+            _host.prefs.containsKey('speech.model') ||
+            _host.prefs.containsKey('speech.voice') ||
+            _host.prefs.containsKey('speech.speed') ||
+            _host.prefs.containsKey('speech.instructions') ||
+            _host.prefs.containsKey('speech.authStyle'))) {
       return;
     }
     try {
@@ -495,62 +508,10 @@ extension BackupStore on Store {
 
   /// Applies the settings document. In merge mode a preference this device has
   /// already stored keeps its value; only keys the device never wrote are
-  /// filled from the backup. Empty wallpaper/locale values are no-ops in merge
-  /// mode, so importing the same file twice has nothing left to do.
-  int _applySettings(Map<String, dynamic> s, {bool merge = false}) {
-    var n = 0;
-    bool keep(String pref) => merge && _sp.containsKey(pref);
-    void put<T>(String key, T value, void Function(T) apply, String pref) {
-      if (keep(pref)) return;
-      final v = s[key];
-      // In merge mode an equal value is already the local state; skipping it
-      // keeps a repeated import from reporting (or writing) a change.
-      if (v is T && !(merge && v == value)) {
-        apply(v);
-        n++;
-      }
-    }
-
-    put('dark', dark, setDark, 'dark');
-    put('textSize', textSize, setTextSize, 'textSize');
-    put('bubbleRadius', bubbleRadius, setRadius, 'radius');
-    put('haptics', haptics, setHaptics, 'haptics');
-    put('countMuted', countMuted, setCountMuted, 'countMuted');
-    put('showThinking', showThinking, setShowThinking, 'showThinking');
-    put('agentMode', agentMode, setAgentMode, 'agentMode');
-    put('agentMaxPass', agentMaxPass, setAgentMaxPass, 'agentMaxPass');
-    put('userBio', userBio, (v) => setProfile(bio: v), 'userBio');
-    final locale = s['locale'];
-    final wantedLocale = locale is String && locale.isNotEmpty ? locale : null;
-    if (!keep('locale') &&
-        !(merge && (wantedLocale == null || wantedLocale == localeTag)) &&
-        (locale is String || (s.containsKey('locale') && locale == null))) {
-      setLocale(wantedLocale);
-      n++;
-    }
-    // A wallpaper is one setting: a colour or blur lifted from a different
-    // picture is not a merge, it is a mismatch. If this device has a wallpaper,
-    // leave the whole group alone.
-    if (!keep('wallpaper')) {
-      final wallpaper = s['wallpaperPath'];
-      if (!(merge && wallpaper is String && wallpaper.isEmpty)) {
-        put('wallpaperPath', wallpaperPath, setWallpaper, 'wallpaper');
-      }
-      put('wallpaperBlur', wallpaperBlur, setWallpaperBlur, 'wallpaperBlur');
-      put('wallpaperBubbleGrad', wallpaperBubbleGrad, setWallpaperBubbleGrad, 'wallpaperBubbleGrad');
-      final wc = s['wallpaperColor'];
-      final wantedColor = wc is int && wc != 0 ? wc : null;
-      if (!keep('wallpaperColor') &&
-          !(merge && (wantedColor == null || wantedColor == wallpaperColor)) &&
-          (wc is int || (s.containsKey('wallpaperColor') && wc == null))) {
-        setWallpaperColor(wantedColor);
-        n++;
-      }
-    }
-    return n;
-  }
+  /// filled from the backup.
+  int _applySettings(Map<String, dynamic> s, {bool merge = false}) =>
+      _host.applySettings(s, merge: merge);
 }
-
 Map<String, dynamic> _backupItems(
         String kind, List<Map<String, dynamic>> items) =>
     {'kind': kind, 'version': 1, 'items': items};

@@ -13,7 +13,7 @@ import '../../core/overlays.dart';
 import '../../core/theme.dart';
 import '../../core/ui_kit.dart';
 import '../../data/models.dart' show fileSize;
-import '../../data/workspace/host_file_tools.dart';
+import '../../data/workspace/file_preview_sniff.dart';
 import '../../l10n/x.dart';
 import '../code_themes.dart';
 import 'html_svg_view.dart';
@@ -86,7 +86,7 @@ class _FilePreviewPageState extends State<FilePreviewPage> {
   }
 
   Future<void> _sniff() async {
-    final text = await HostFileTools.sniffsAsText(widget.file);
+    final text = await sniffsAsText(widget.file);
     if (!mounted) return;
     setState(() => _kind = text ? PreviewKind.code : PreviewKind.binary);
   }

@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import '../ai/content.dart';
 import '../ai/media_probe.dart';
 import 'apply_patch.dart';
-import 'host_file_tools.dart';
+import 'workspace_errors.dart';
 import 'workspace.dart';
 import 'workspace_metadata.dart';
 import 'workspace_paths.dart';

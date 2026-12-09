@@ -1152,10 +1152,6 @@
   "@aboutDepFlutterTts": {
     "description": "What this app uses flutter_tts for"
   },
-  "aboutDepGlob": "The workspace find tool",
-  "@aboutDepGlob": {
-    "description": "What this app uses glob for"
-  },
   "aboutDepHighlight": "The grammar data behind the code preview",
   "@aboutDepHighlight": {
     "description": "What this app uses highlight for"

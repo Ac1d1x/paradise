@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paradise/data/full_backup.dart';
+import 'package:paradise/data/backup/backup_module.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/picked_files.dart';
 import 'package:paradise/data/storage_report.dart';

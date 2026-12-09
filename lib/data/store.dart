@@ -2,16 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' show Random;
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../app_info.dart' show appVersion;
 import '../core/perf.dart';
 import '../core/theme.dart';
 import '../l10n/x.dart';
@@ -25,10 +23,7 @@ import 'ai/prompt.dart';
 import 'ai/provider_model.dart';
 import 'ai/adapter.dart';
 import 'ai_config.dart';
-import 'auto_backup.dart';
-import 'backup.dart';
-import 'backup_archive.dart';
-import 'backup_remote.dart';
+import 'backup/backup_module.dart';
 import 'conversation/conversation_history.dart';
 import 'conversation/plain_reply.dart';
 import 'conversation/reply_run.dart';
@@ -40,12 +35,9 @@ import 'speech_config.dart';
 import 'human/companion_conversation.dart';
 import 'human/generation_tools.dart';
 import 'human/hub.dart';
-import 'human/human_models.dart';
-import 'human/memory.dart';
 import 'human/notifications.dart';
 import 'human/scheduler.dart';
 import 'human/sticker_lib.dart';
-import 'infrastructure/backup_service.dart';
 import 'models.dart';
 import 'skills/skill.dart';
 import 'skills/skill_prompt.dart';
@@ -63,7 +55,6 @@ import 'workspace/workspace_tools.dart';
 export 'conversation/reply_tool.dart' show HTool;
 export 'human/companion_conversation.dart' show cleanBubble, looksLikeTikz, shortId;
 
-part 'backup_store.dart';
 
 // single source of truth for chats and settings
 class Store extends ChangeNotifier {
@@ -188,15 +179,8 @@ class Store extends ChangeNotifier {
   Timer? _humanTimer;
   Timer? _saveTimer;
 
-  late final _backups = BackupService(
-    _sp,
-    onboarded: () => onboarded,
-    loadReliable: () => loadReliable,
-    exportArchive: () => exportBackupArchive(),
-    notify: () => bump(dataChanged: false),
-    sink: MediaStoreBackupSink(),
-    fullSink: MediaStoreFullBackupSink(),
-  );
+  late final _backup = BackupCoordinator(_StoreBackupHost(this));
+  BackupCoordinator get _backups => _backup;
 
   /// False when the chat list could not be read in full: the database failed
   /// to open or answer, a record was skipped, or a legacy blob had to stand in
@@ -223,6 +207,10 @@ class Store extends ChangeNotifier {
   /// widget test that only builds a [Store] still has one: the drawing and
   /// speech tools read this, and a missing module silently drops both.
   SpeechConfig get speechConfig => _speech!;
+
+  AiConfig? get aiOrNull => _ai;
+  SpeechConfig? get speechOrNull => _speech;
+  SharedPreferences get prefs => _sp;
 
   /// The nodes a chat actually runs on. A persona model override goes in front
   /// of the global chain, or stands alone when the persona opted out of the
@@ -420,7 +408,7 @@ class Store extends ChangeNotifier {
     s.skippedRelease = s._sp.getString('skippedRelease') ?? '';
     await s._loadChats(dbPath: dbPath);
     s._backups.load();
-    s._watchHumanForBackup();
+    s._backup.watchHumanForBackup();
     // the voice module rides along here rather than being handed in from main:
     // it reads the same SharedPreferences this store already holds, and every
     // path that builds a Store gets a working module without a second load.
@@ -862,6 +850,46 @@ class Store extends ChangeNotifier {
   }
 
   void _markBackupDirty() => _backups.markDirty();
+
+  // ---------------------------------------------------------------- backups
+
+  void markBackupDirty() => _backup.markDirty();
+
+  AutoBackup get autoBackup => _backup.autoBackup;
+  set autoBackup(AutoBackup policy) => _backup.autoBackup = policy;
+
+  Future<void> setAutoBackup({String? mode, int? intervalMin, int? windowStart, int? windowEnd}) =>
+      _backup.setAutoBackup(mode: mode, intervalMin: intervalMin, windowStart: windowStart, windowEnd: windowEnd);
+  Future<void> backupNow() => _backup.backupNow();
+  @visibleForTesting
+  Future<void> debugAutoBackupTick(DateTime now) => _backup.debugAutoBackupTick(now);
+  Future<Uint8List?> readAutoBackup() => _backup.readAutoBackup();
+  Future<Uint8List?> readFullBackup() => _backup.readFullBackup();
+  Future<bool> hasFullBackupFile() => _backup.hasFullBackupFile();
+  Future<bool> hasAutoBackupFile() => _backup.hasAutoBackupFile();
+  @visibleForTesting
+  set debugBackupSink(BackupSink? sink) => _backup.debugBackupSink = sink;
+  @visibleForTesting
+  set debugFullBackupSink(FullBackupSink? sink) => _backup.debugFullBackupSink = sink;
+  @visibleForTesting
+  set debugBackupDocsDir(Directory? dir) => _backup.debugBackupDocsDir = dir;
+  @visibleForTesting
+  Directory? get debugBackupDocsDir => _backup.debugBackupDocsDir;
+  Future<Uint8List> exportBackupArchive() => _backup.exportBackupArchive();
+  Future<BackupReport> importBackupArchive(List<int> bytes, {required bool overwrite}) =>
+      _backup.importBackupArchive(bytes, overwrite: overwrite);
+  RemoteConfig get remoteBackup => _backup.remoteBackup;
+  set remoteBackup(RemoteConfig config) => _backup.remoteBackup = config;
+  Future<void> setRemoteBackup(RemoteConfig config) => _backup.setRemoteBackup(config);
+  Future<RemoteResult> testRemoteBackup() => _backup.testRemoteBackup();
+  Future<void> backupToRemoteNow() => _backup.backupToRemoteNow();
+  Future<List<RemoteEntry>> listRemoteBackups() => _backup.listRemoteBackups();
+  Future<BackupReport> restoreFromRemote(String name, {required bool overwrite}) =>
+      _backup.restoreFromRemote(name, overwrite: overwrite);
+  String exportBackupString() => _backup.exportBackupString();
+  BackupReport importBackupString(String raw, {required bool overwrite}) =>
+      _backup.importBackupString(raw, overwrite: overwrite);
+
 
   /// Rebuilds listeners after a change. Backup bookkeeping does not change
   /// the exported data and should not schedule another backup.
@@ -2321,6 +2349,119 @@ void editPersona(Chat c, String name, String prompt, {String? bio, String? greet
     if (openId != chat.id) chat.unread++;
     return message;
   }
+}
+
+class _StoreBackupHost implements BackupHost {
+  _StoreBackupHost(this._s);
+  final Store _s;
+
+  @override
+  SharedPreferences get prefs => _s._sp;
+  @override
+  List<Chat> get chats => _s.chats;
+  @override
+  List<UserPersona> get personas => _s.personas;
+  @override
+  HumanHub? get human => _s.human;
+  @override
+  AiConfig? get ai => _s._ai;
+  @override
+  SpeechConfig? get speech => _s._speech;
+  @override
+  bool get loadReliable => _s.loadReliable;
+  @override
+  bool get onboarded => _s.onboarded;
+
+  @override
+  Map<String, dynamic> exportSettings() => {
+        'dark': _s.dark,
+        'textSize': _s.textSize,
+        'bubbleRadius': _s.bubbleRadius,
+        'haptics': _s.haptics,
+        'countMuted': _s.countMuted,
+        'showThinking': _s.showThinking,
+        'agentMode': _s.agentMode,
+        'agentMaxPass': _s.agentMaxPass,
+        'userBio': _s.userBio,
+        'locale': _s.localeTag,
+        'wallpaperPath': _s.wallpaperPath,
+        'wallpaperBlur': _s.wallpaperBlur,
+        'wallpaperBubbleGrad': _s.wallpaperBubbleGrad,
+        'wallpaperColor': _s.wallpaperColor,
+      };
+
+  @override
+  int applySettings(Map<String, dynamic> settings, {required bool merge}) {
+    var n = 0;
+    bool keep(String pref) => merge && _s._sp.containsKey(pref);
+    void put<T>(String key, T value, void Function(T) apply, String pref) {
+      if (keep(pref)) return;
+      final v = settings[key];
+      if (v is T && !(merge && v == value)) {
+        apply(v);
+        n++;
+      }
+    }
+
+    put('dark', _s.dark, _s.setDark, 'dark');
+    put('textSize', _s.textSize, _s.setTextSize, 'textSize');
+    put('bubbleRadius', _s.bubbleRadius, _s.setRadius, 'radius');
+    put('haptics', _s.haptics, _s.setHaptics, 'haptics');
+    put('countMuted', _s.countMuted, _s.setCountMuted, 'countMuted');
+    put('showThinking', _s.showThinking, _s.setShowThinking, 'showThinking');
+    put('agentMode', _s.agentMode, _s.setAgentMode, 'agentMode');
+    put('agentMaxPass', _s.agentMaxPass, _s.setAgentMaxPass, 'agentMaxPass');
+    put('userBio', _s.userBio, (v) => _s.setProfile(bio: v), 'userBio');
+    final locale = settings['locale'];
+    final wantedLocale = locale is String && locale.isNotEmpty ? locale : null;
+    if (!keep('locale') &&
+        !(merge && (wantedLocale == null || wantedLocale == _s.localeTag)) &&
+        (locale is String ||
+            (settings.containsKey('locale') && locale == null))) {
+      _s.setLocale(wantedLocale);
+      n++;
+    }
+    if (!keep('wallpaper')) {
+      final wallpaper = settings['wallpaperPath'];
+      if (!(merge && wallpaper is String && wallpaper.isEmpty)) {
+        put('wallpaperPath', _s.wallpaperPath, _s.setWallpaper, 'wallpaper');
+      }
+      put('wallpaperBlur', _s.wallpaperBlur, _s.setWallpaperBlur,
+          'wallpaperBlur');
+      put('wallpaperBubbleGrad', _s.wallpaperBubbleGrad,
+          _s.setWallpaperBubbleGrad, 'wallpaperBubbleGrad');
+      final wc = settings['wallpaperColor'];
+      final wantedColor = wc is int && wc != 0 ? wc : null;
+      if (!keep('wallpaperColor') &&
+          !(merge &&
+              (wantedColor == null || wantedColor == _s.wallpaperColor)) &&
+          (wc is int ||
+              (settings.containsKey('wallpaperColor') && wc == null))) {
+        _s.setWallpaperColor(wantedColor);
+        n++;
+      }
+    }
+    return n;
+  }
+
+  @override
+  void upsertRestoredChat(Chat chat) {
+    final at = _s.chats.indexWhere((e) => e.id == chat.id);
+    if (at >= 0) {
+      _s._unlisten(_s.chats[at]);
+      _s.chats[at] = chat;
+    } else {
+      _s.chats.add(chat);
+    }
+    _s._listen(chat);
+  }
+
+  @override
+  void savePersonas() => _s._savePersonas();
+  @override
+  void chatsChanged() => _s.chatsChanged();
+  @override
+  void bump({bool dataChanged = true}) => _s.bump(dataChanged: dataChanged);
 }
 
 class StoreScope extends InheritedNotifier<Store> {

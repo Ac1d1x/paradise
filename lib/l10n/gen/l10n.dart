@@ -1833,12 +1833,6 @@ abstract class AppLocalizations {
   /// **'Speaking chat messages with the system voice'**
   String get aboutDepFlutterTts;
 
-  /// What this app uses glob for
-  ///
-  /// In en, this message translates to:
-  /// **'The workspace find tool'**
-  String get aboutDepGlob;
-
   /// What this app uses highlight for
   ///
   /// In en, this message translates to:
