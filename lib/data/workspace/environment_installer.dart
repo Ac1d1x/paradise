@@ -20,9 +20,10 @@ class RootfsImage {
   final Map<String, String> sha256;
   final String format;
 
-  /// Enough room for the extracted tree. Ubuntu needs far more than the
-  /// compressed size suggests; a check that used the archive size would let the
-  /// install fail halfway through unpacking.
+  /// Enough room for the extracted tree. The archive is small, but the unpacked
+  /// Alpine tree and the first packages need more than the compressed size
+  /// suggests; a check that used the archive size would let the install fail
+  /// halfway through unpacking.
   final int minFreeMb;
 
   String get label => '${distroName(distro)} $version';
@@ -33,31 +34,39 @@ class RootfsImage {
 }
 
 String distroName(String id) => switch (id) {
+      'alpine' => 'Alpine',
       'ubuntu' => 'Ubuntu',
       _ => id,
     };
 
-const _ubuntu = 'https://cdimage.ubuntu.com/ubuntu-base/releases/';
+const _alpine = 'https://dl-cdn.alpinelinux.org/alpine';
 
-// ubuntu only, one image one door
+/// The package mirror written into a fresh Alpine environment. The archive is
+/// still fetched from the pinned official release URL; this is only the source
+/// used later by apk.
+const defaultAlpineMirror = 'https://mirrors.aliyun.com/alpine';
+
+// One image, one door. The Android armeabi-v7a ABI is served by Alpine's armv7
+// build; the logical key stays "armhf" so the existing architecture marker and
+// proot mapping do not need a second vocabulary.
 const rootfsCatalog = <RootfsImage>[
   RootfsImage(
-    id: 'ubuntu24044',
-    distro: 'ubuntu',
-    version: '24.04.4',
-    codename: 'noble',
+    id: 'alpine3238',
+    distro: 'alpine',
+    version: '3.23.8',
+    codename: 'v3.23',
     urls: {
-      'armhf': '${_ubuntu}24.04/release/ubuntu-base-24.04.4-base-armhf.tar.gz',
-      'arm64': '${_ubuntu}24.04/release/ubuntu-base-24.04.4-base-arm64.tar.gz',
-      'amd64': '${_ubuntu}24.04/release/ubuntu-base-24.04.4-base-amd64.tar.gz',
+      'armhf': '$_alpine/v3.23/releases/armv7/alpine-minirootfs-3.23.8-armv7.tar.gz',
+      'arm64': '$_alpine/v3.23/releases/aarch64/alpine-minirootfs-3.23.8-aarch64.tar.gz',
+      'amd64': '$_alpine/v3.23/releases/x86_64/alpine-minirootfs-3.23.8-x86_64.tar.gz',
     },
     sha256: {
-      'armhf': '991520b47f6586f38a78505cf016e300b6191bb8ff86a0723481ec23a37ab7f4',
-      'arm64': '04207713ece899c3740823d33690441ad3a7f0ded1101aca744e2b0f37ac7ff2',
-      'amd64': 'c1e67ef7b17a6300e136118bd1dc04725009cb376c1aad10abcf8cd453628d58',
+      'armhf': 'ef53a3a88f1a4d1ff7c3487b2d388ad55b192e3d59cb250e2e24731422a58c5c',
+      'arm64': '3f1bd6811370264cc363bb991ff15ac67621b239ea6e25ff2eb22af3d0641473',
+      'amd64': '56e2810205c17a5dff78cdd7b2c2af4ccdef16f18d765d5bb0f527438b136676',
     },
     format: 'tar.gz',
-    minFreeMb: 600,
+    minFreeMb: 64,
   ),
 ];
 
@@ -162,10 +171,11 @@ abstract final class EnvError {
 /// through a notifier they own, and a service that notifies as well would
 /// repaint the chat list on every progress tick.
 class EnvironmentInstaller {
-  EnvironmentInstaller({required this.channel, required this.dirs});
+  EnvironmentInstaller({required this.channel, required this.dirs, this.packageMirrorBaseUrl = defaultAlpineMirror});
 
   final WorkspaceChannel channel;
   final EnvironmentDirs dirs;
+  final String packageMirrorBaseUrl;
 
   final _state = StreamController<EnvState>.broadcast();
   EnvState _current = const EnvState();
@@ -412,7 +422,7 @@ class EnvironmentInstaller {
         final stageDir = Directory(staging);
         // the native remover, not delete(recursive): a previous failed install
         // can leave modes this user cannot unlink through
-        await _removeTree(p.join(dirs.root, 'staging'));
+        await _removeTree(dirs.stagingRoot);
         await stageDir.create(recursive: true);
         // kelivo: the native side blocks on this call, so when it returns the
         // extraction is actually done and failures arrive as channel errors
@@ -436,7 +446,13 @@ class EnvironmentInstaller {
 
         _set(_current.copyWith(phase: EnvPhase.patching));
         try {
-          await channel.patchRootfs(rootfsDir: staging, arch: arch, ubuntuCodename: image.codename);
+          await channel.patchRootfs(
+            rootfsDir: staging,
+            arch: arch,
+            distro: '${info['distro']}',
+            codename: image.codename,
+            packageMirrorBaseUrl: packageMirrorBaseUrl,
+          );
         } on WorkspaceChannelException catch (e) {
           _fail(EnvError.patchFailed);
           throw StateError('patch: ${e.message}');
@@ -560,7 +576,7 @@ class EnvironmentInstaller {
       // an install whose rootfs is already gone
       await _removeTree(dirs.previousRootfs);
       await _removeTree(dirs.rootfs);
-      await _removeTree(p.join(dirs.root, 'staging'));
+      await _removeTree(dirs.stagingRoot);
       await _removeTree(dirs.downloads);
       _set(const EnvState());
     } finally {
@@ -570,7 +586,7 @@ class EnvironmentInstaller {
 
   /// Re-runs the patch step on the installed tree. For a network change or a
   /// mirror move, which do not need the tree replaced.
-  Future<void> repair(String arch, {String ubuntuCodename = ''}) => _run(() async {
+  Future<void> repair(String arch, {String codename = ''}) => _run(() async {
         final rootfs = Directory(dirs.rootfs);
         if (!await rootfs.exists()) {
           _fail(EnvError.invalidRootfs);
@@ -583,9 +599,15 @@ class EnvironmentInstaller {
         }
         final fields = (await marker.readAsString()).trim().split(' ');
         final distro = fields.isNotEmpty ? fields.first : '';
-        final codename = ubuntuCodename.isNotEmpty ? ubuntuCodename : (fields.length > 3 ? fields[3] : '');
+        final effectiveCodename = codename.isNotEmpty ? codename : (fields.length > 3 ? fields[3] : '');
         _set(_current.copyWith(phase: EnvPhase.patching, distro: distro, arch: arch, clearError: true));
-        await channel.patchRootfs(rootfsDir: dirs.rootfs, arch: arch, ubuntuCodename: codename);
+        await channel.patchRootfs(
+          rootfsDir: dirs.rootfs,
+          arch: arch,
+          distro: distro,
+          codename: effectiveCodename,
+          packageMirrorBaseUrl: packageMirrorBaseUrl,
+        );
         await refresh();
       });
 

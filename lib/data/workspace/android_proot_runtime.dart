@@ -16,12 +16,13 @@ import 'workspace_runtime.dart';
 /// returns, which is the only point where a cancel can still stop the exec
 /// instead of racing it.
 class AndroidProotRuntime implements WorkspaceStdioRuntime {
-  AndroidProotRuntime(this.channel, {required this.envDir, required this.tmpDir, this.extraMounts = const [], this.prootArguments = const [], this.shell});
+  AndroidProotRuntime(this.channel, {required this.envDir, required this.tmpDir, String? rootfsDir, this.extraMounts = const [], this.prootArguments = const [], this.shell}) : _rootfsDir = rootfsDir;
   final WorkspaceChannel channel;
 
   /// `<appDocuments>/environment`. The rootfs lives in a subdirectory of it.
   final String envDir;
   final String tmpDir;
+  final String? _rootfsDir;
 
   /// External mounts, once M3 wires them up. Empty now, which means the four
   /// built-in zones and nothing else.
@@ -30,7 +31,7 @@ class AndroidProotRuntime implements WorkspaceStdioRuntime {
   final List<String> prootArguments;
   final String? shell;
 
-  String get rootfsDir => p.join(envDir, 'rootfs');
+  String get rootfsDir => _rootfsDir ?? p.join(envDir, 'alpine', 'rootfs');
 
   @override
   bool get supportsPty => true;
@@ -315,18 +316,27 @@ class ChannelPtySession implements PtySession {
 
 /// The environment directory layout, created on demand.
 ///
-/// `<envDir>/rootfs` is the tree commands run in, `staging/rootfs` is where an
-/// install unpacks before it is swapped in, and `downloads` holds a partial
-/// archive so a cancelled install can resume instead of starting again.
+/// Alpine lives below `<envDir>/alpine` so the pre-Alpine Ubuntu tree can stay
+/// at `<envDir>/rootfs` without ever being overwritten. `staging/rootfs` is
+/// where an install unpacks before it is swapped in, and `downloads` holds a
+/// partial archive while the online-install phase is still in use.
 class EnvironmentDirs {
   const EnvironmentDirs(this.root);
   final String root;
 
-  String get rootfs => p.join(root, 'rootfs');
-  String get stagingRootfs => p.join(root, 'staging', 'rootfs');
-  String get downloads => p.join(root, 'downloads');
-  String get previousRootfs => p.join(root, 'previous-rootfs');
+  String get alpineRoot => p.join(root, 'alpine');
+  String get rootfs => p.join(alpineRoot, 'rootfs');
+  String get stagingRoot => p.join(alpineRoot, 'staging');
+  String get stagingRootfs => p.join(stagingRoot, 'rootfs');
+  String get downloads => p.join(alpineRoot, 'downloads');
+  String get previousRootfs => p.join(alpineRoot, 'previous-rootfs');
   String get tmp => p.join(root, 'tmp');
+
+  /// Pre-Alpine locations. They are read for the migration notice and removed
+  /// only after an explicit user action.
+  String get legacyRootfs => p.join(root, 'rootfs');
+  String get legacyPreviousRootfs => p.join(root, 'previous-rootfs');
+  String get legacyDownloads => p.join(root, 'downloads');
 
   /// The two zone roots [AndroidProotRuntime.zoneMounts] binds as /chat and
   /// /skills. They have to exist before the first command: proot refuses a
@@ -340,7 +350,7 @@ class EnvironmentDirs {
   static String versionMarker(String rootfsDir) => p.join(rootfsDir, '.paradise-version');
 
   Future<void> ensure() async {
-    for (final d in [root, downloads, tmp, sessions, skills]) {
+    for (final d in [root, alpineRoot, downloads, tmp, sessions, skills]) {
       final dir = Directory(d);
       if (!await dir.exists()) await dir.create(recursive: true);
     }
@@ -351,13 +361,13 @@ class EnvironmentDirs {
     Future<FileSystemEntityType> typeOf(String path) => FileSystemEntity.type(path, followLinks: false);
 
     if (await typeOf(legacy) != FileSystemEntityType.directory) return;
-    for (final installed in [rootfs, previousRootfs, tmp]) {
+    for (final installed in [rootfs, previousRootfs, legacyRootfs, legacyPreviousRootfs, tmp]) {
       if (await typeOf(installed) != FileSystemEntityType.notFound) return;
     }
 
     final live = p.join(legacy, 'rootfs');
-    final install = await typeOf(live) == FileSystemEntityType.directory ? rootfs : previousRootfs;
-    for (final target in [downloads, sessions, skills, p.join(root, 'staging'), install]) {
+    final install = await typeOf(live) == FileSystemEntityType.directory ? legacyRootfs : legacyPreviousRootfs;
+    for (final target in [legacyDownloads, sessions, skills, p.join(root, 'staging'), install]) {
       final source = p.join(legacy, p.basename(target));
       if (await typeOf(source) == FileSystemEntityType.directory && await typeOf(target) == FileSystemEntityType.notFound) {
         await Directory(source).rename(target);
@@ -374,7 +384,7 @@ class WorkspaceEnvironment {
   final List<String> prootArguments;
   final String? shell;
 
-  AndroidProotRuntime runtime() => AndroidProotRuntime(channel, envDir: dirs.root, tmpDir: dirs.tmp, prootArguments: prootArguments, shell: shell);
+  AndroidProotRuntime runtime() => AndroidProotRuntime(channel, envDir: dirs.root, tmpDir: dirs.tmp, rootfsDir: dirs.rootfs, prootArguments: prootArguments, shell: shell);
 
   /// Builds the environment under the app documents directory.
   ///

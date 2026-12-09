@@ -61,14 +61,23 @@ class WorkspaceChannel {
   Future<void> extractRootfs({required String archivePath, required String destDir, required String format}) async {
     await _invoke<void>('extractRootfs', {'archivePath': archivePath, 'destDir': destDir, 'format': format});
   }
-  Future<void> patchRootfs({required String rootfsDir, required String arch, List<String> dnsServers = const [], String hostname = '', String? aptMirrorBaseUrl, String ubuntuCodename = ''}) =>
+  Future<void> patchRootfs({
+    required String rootfsDir,
+    required String arch,
+    required String distro,
+    String codename = '',
+    String? packageMirrorBaseUrl,
+    List<String> dnsServers = const [],
+    String hostname = '',
+  }) =>
       _invoke('patchRootfs', {
         'rootfsDir': rootfsDir,
         'arch': arch,
+        'distro': distro,
+        'codename': codename,
         'dnsServers': dnsServers,
         'hostname': hostname,
-        if (aptMirrorBaseUrl != null) 'aptMirrorBaseUrl': aptMirrorBaseUrl,
-        'ubuntuCodename': ubuntuCodename,
+        if (packageMirrorBaseUrl != null) 'packageMirrorBaseUrl': packageMirrorBaseUrl,
       });
 
   /// Deletes an extracted tree. Tarballs carry directories the app user cannot

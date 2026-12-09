@@ -3746,7 +3746,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onboardWsEnvTitle => 'Linux 环境';
 
   @override
-  String get onboardWsEnvBody => '可选。下载一个小型 Ubuntu rootfs，终端和软件包工具才能真正运行。';
+  String get onboardWsEnvBody =>
+      '可选。下载一个小型 Alpine Linux rootfs，终端和软件包工具才能真正运行。';
 
   @override
   String get onboardWsEnvInstall => '下载并安装';
@@ -8585,7 +8586,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get onboardWsEnvTitle => 'Linux 環境';
 
   @override
-  String get onboardWsEnvBody => '可選。下載一個小型 Ubuntu rootfs，終端機和套件工具才能真正執行。';
+  String get onboardWsEnvBody =>
+      '可選。下載一個小型 Alpine Linux rootfs，終端機和套件工具才能真正執行。';
 
   @override
   String get onboardWsEnvInstall => '下載並安裝';

@@ -23,7 +23,7 @@ class WorkspaceStack {
 
   /// Null when proot is not present, which is the flutter test case and a build
   /// made before the native side existed.
-  AndroidProotRuntime runtime() => _runtime ??= AndroidProotRuntime(channel, envDir: dirs.root, tmpDir: dirs.tmp);
+  AndroidProotRuntime runtime() => _runtime ??= AndroidProotRuntime(channel, envDir: dirs.root, tmpDir: dirs.tmp, rootfsDir: dirs.rootfs);
 
   /// Registers the runtime and recovers an interrupted install.
   ///

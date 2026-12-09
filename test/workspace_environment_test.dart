@@ -29,25 +29,25 @@ void main() {
   test('fresh installs share a single environment directory', () async {
     final environment = await WorkspaceEnvironment.create(WorkspaceChannel());
     expect(environment.dirs.root, canonical.root);
-    expect(environment.runtime().rootfsDir, p.join(docs.path, 'environment', 'rootfs'));
+    expect(environment.runtime().rootfsDir, p.join(docs.path, 'environment', 'alpine', 'rootfs'));
     expect(await Directory(legacy.root).exists(), isFalse);
   });
 
-  test('an existing installation and partial download move to the canonical layout', () async {
-    await putMarker(legacy.rootfs, 'ubuntu 24.04 arm64 noble');
-    await Directory(legacy.downloads).create(recursive: true);
-    await File(p.join(legacy.downloads, 'image.part')).writeAsString('partial');
+  test('an existing installation and partial download move to the legacy layout', () async {
+    await putMarker(legacy.legacyRootfs, 'ubuntu 24.04 arm64 noble');
+    await Directory(legacy.legacyDownloads).create(recursive: true);
+    await File(p.join(legacy.legacyDownloads, 'image.part')).writeAsString('partial');
 
     final environment = await WorkspaceEnvironment.create(WorkspaceChannel());
-    final marker = File(EnvironmentDirs.versionMarker(environment.runtime().rootfsDir));
+    final marker = File(EnvironmentDirs.versionMarker(environment.dirs.legacyRootfs));
     expect(environment.dirs.root, canonical.root);
     expect(await marker.readAsString(), 'ubuntu 24.04 arm64 noble');
-    expect(await File(p.join(environment.dirs.downloads, 'image.part')).readAsString(), 'partial');
-    expect(await Directory(legacy.rootfs).exists(), isFalse);
+    expect(await File(p.join(environment.dirs.legacyDownloads, 'image.part')).readAsString(), 'partial');
+    expect(await Directory(legacy.legacyRootfs).exists(), isFalse);
   });
 
-  test('the installer can recover an interrupted legacy replacement', () async {
-    await putMarker(legacy.previousRootfs, 'ubuntu 24.04 arm64 noble');
+  test('an interrupted legacy replacement stays in the legacy layout', () async {
+    await putMarker(legacy.legacyPreviousRootfs, 'ubuntu 24.04 arm64 noble');
 
     final environment = await WorkspaceEnvironment.create(WorkspaceChannel());
     final installer = EnvironmentInstaller(channel: environment.channel, dirs: environment.dirs);
@@ -55,22 +55,29 @@ void main() {
     await installer.recoverInterrupted();
 
     expect(environment.dirs.root, canonical.root);
-    expect(await File(EnvironmentDirs.versionMarker(canonical.rootfs)).readAsString(), 'ubuntu 24.04 arm64 noble');
+    expect(await File(EnvironmentDirs.versionMarker(canonical.legacyPreviousRootfs)).readAsString(), 'ubuntu 24.04 arm64 noble');
+    expect(await Directory(canonical.rootfs).exists(), isFalse);
   });
 
   test('a canonical installation is not overwritten by the legacy layout', () async {
     await putMarker(canonical.rootfs, 'canonical');
-    await putMarker(legacy.rootfs, 'legacy');
+    await putMarker(legacy.legacyRootfs, 'legacy');
 
     final environment = await WorkspaceEnvironment.create(WorkspaceChannel());
     expect(await File(EnvironmentDirs.versionMarker(environment.dirs.rootfs)).readAsString(), 'canonical');
-    expect(await File(EnvironmentDirs.versionMarker(legacy.rootfs)).readAsString(), 'legacy');
+    expect(await File(EnvironmentDirs.versionMarker(legacy.legacyRootfs)).readAsString(), 'legacy');
   });
 
   test('the rootfs file name uses the archive format', () {
     final image = rootfsCatalog.single;
     expect(image.fileName, 'rootfs.tar.gz');
     expect(image.cacheName, '${image.id}.tar.gz');
+    expect(image.distro, 'alpine');
+    expect(image.version, '3.23.8');
+    expect(image.codename, 'v3.23');
+    expect(image.urls.keys, containsAll(['armhf', 'arm64', 'amd64']));
+    expect(image.urls['armhf'], contains('/armv7/'));
+    expect(image.sha256['arm64'], '3f1bd6811370264cc363bb991ff15ac67621b239ea6e25ff2eb22af3d0641473');
   });
 
   test('a PTY can close before its output is listened to', () async {
@@ -83,7 +90,7 @@ void main() {
 
   for (final fails in [false, true]) {
     test('repair holds native busy until ${fails ? 'patch failure' : 'completion'}', () async {
-      await putMarker(canonical.rootfs, 'ubuntu 24.04 arm64 noble');
+      await putMarker(canonical.rootfs, 'alpine 3.23.8 arm64 v3.23');
       final channel = _RepairChannel(fails: fails);
       final installer = EnvironmentInstaller(channel: channel, dirs: canonical);
       addTearDown(installer.dispose);
@@ -95,7 +102,7 @@ void main() {
         await repair;
         expect(installer.state.phase, EnvPhase.ready);
       }
-      expect(channel.calls, ['busy:true', 'screen:true', 'patch:noble', 'busy:false', 'screen:false']);
+      expect(channel.calls, ['busy:true', 'screen:true', 'patch:alpine:v3.23:$defaultAlpineMirror', 'busy:false', 'screen:false']);
     });
   }
 }
@@ -135,12 +142,13 @@ class _RepairChannel extends WorkspaceChannel {
   Future<void> patchRootfs({
     required String rootfsDir,
     required String arch,
+    required String distro,
+    String codename = '',
+    String? packageMirrorBaseUrl,
     List<String> dnsServers = const [],
     String hostname = '',
-    String? aptMirrorBaseUrl,
-    String ubuntuCodename = '',
   }) async {
-    calls.add('patch:$ubuntuCodename');
+    calls.add('patch:$distro:$codename:$packageMirrorBaseUrl');
     if (fails) throw WorkspaceChannelException(EnvError.patchFailed, 'test patch failure');
   }
 }

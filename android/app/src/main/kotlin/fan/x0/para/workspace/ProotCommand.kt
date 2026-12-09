@@ -19,7 +19,10 @@ object ProotCommand {
     const val LOADER_LIB = "libproot_loader.so"
     const val TALLOC_LIB = "libtalloc.so"
     const val TALLOC_SONAME = "libtalloc.so.2"
-    const val BASH_EVAL = "cd -- \"\$1\" && eval \"\$2\""
+    // BusyBox ash does not consistently accept `cd --`, while both ash and
+    // bash accept the POSIX form. The guest cwd is validated before it gets
+    // here, so there is no option-looking argument to protect against.
+    const val SHELL_EVAL = "cd \"\$1\" && eval \"\$2\""
 
     fun validateGuestCwd(cwd: String): String {
         val trimmed = cwd.trim().ifEmpty { "/workspace" }
@@ -86,7 +89,7 @@ object ProotCommand {
         if (command == null) {
             argv += listOf(guestShell, "-l")
         } else {
-            argv += listOf(guestShell, "-lc", BASH_EVAL, "paradise", guestCwd, command)
+            argv += listOf(guestShell, "-lc", SHELL_EVAL, "paradise", guestCwd, command)
         }
 
         val processEnv = linkedMapOf(

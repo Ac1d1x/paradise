@@ -275,8 +275,9 @@ class WorkspacePlugin(private val context: Context) {
             rootfsDir = File(requiredString(args, "rootfsDir")),
             dnsServers = parseStringList(args["dnsServers"]),
             hostname = args["hostname"]?.toString()?.trim().orEmpty().ifBlank { "localhost" },
-            aptMirrorBaseUrl = args["aptMirrorBaseUrl"]?.toString()?.trim()?.takeIf { it.isNotEmpty() },
-            ubuntuCodename = args["ubuntuCodename"]?.toString().orEmpty(),
+            packageMirrorBaseUrl = args["packageMirrorBaseUrl"]?.toString()?.trim()?.takeIf { it.isNotEmpty() },
+            distro = args["distro"]?.toString()?.trim().orEmpty(),
+            codename = args["codename"]?.toString()?.trim().orEmpty(),
             arch = requiredString(args, "arch"),
         )
         return mapOf("ok" to true)

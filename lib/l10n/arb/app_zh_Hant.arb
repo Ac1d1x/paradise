@@ -3818,7 +3818,7 @@
   "onboardWsTools": "啟用工具",
   "onboardWsConfirm": "寫入前確認",
   "onboardWsEnvTitle": "Linux 環境",
-  "onboardWsEnvBody": "可選。下載一個小型 Ubuntu rootfs，終端機和套件工具才能真正執行。",
+  "onboardWsEnvBody": "可選。下載一個小型 Alpine Linux rootfs，終端機和套件工具才能真正執行。",
   "onboardWsEnvInstall": "下載並安裝",
   "onboardWsEnvReady": "環境已就緒",
   "onboardHumanTitle": "沉浸聊天",

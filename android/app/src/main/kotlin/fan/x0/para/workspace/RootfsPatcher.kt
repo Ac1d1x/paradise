@@ -1,6 +1,7 @@
 package fan.x0.para.workspace
 
 import java.io.File
+import java.net.URI
 import java.nio.file.Files
 
 object RootfsPatcher {
@@ -11,8 +12,9 @@ object RootfsPatcher {
         rootfsDir: File,
         dnsServers: List<String>,
         hostname: String,
-        aptMirrorBaseUrl: String?,
-        ubuntuCodename: String,
+        packageMirrorBaseUrl: String?,
+        distro: String,
+        codename: String,
         arch: String,
         groupIds: List<Long> = readSupplementaryGids(),
     ) {
@@ -20,7 +22,8 @@ object RootfsPatcher {
         // bootstrapping follow one into Android's filesystem.
         val root = rootfsDir.canonicalFile.toPath()
         for (path in listOf("etc", "etc/default", "etc/hostname", "etc/hosts", "etc/group",
-            "etc/default/locale", "tmp", "var/tmp", "root", "etc/apt/sources.list.d")) {
+            "etc/default/locale", "tmp", "var/tmp", "root", "etc/apt/sources.list.d",
+            "etc/apk", "etc/apk/repositories")) {
             require(File(rootfsDir, path).canonicalFile.toPath().startsWith(root)) {
                 "rootfs patch path escapes destination: $path"
             }
@@ -33,8 +36,11 @@ object RootfsPatcher {
         writeLocale(etc)
         ensureDirs(rootfsDir)
         injectAndroidGids(File(etc, "group"), groupIds)
-        if (!aptMirrorBaseUrl.isNullOrBlank()) {
-            rewriteAptSources(etc, aptMirrorBaseUrl, ubuntuCodename, arch)
+        if (!packageMirrorBaseUrl.isNullOrBlank()) {
+            when (distro.lowercase()) {
+                "alpine" -> rewriteAlpineRepositories(etc, packageMirrorBaseUrl, codename)
+                "ubuntu" -> rewriteAptSources(etc, packageMirrorBaseUrl, codename, arch)
+            }
         }
     }
 
@@ -131,6 +137,49 @@ object RootfsPatcher {
                 additions.forEach { appendLine(it) }
             },
         )
+    }
+
+    /**
+     * Alpine reads two repository lines, one for main and one for community.
+     * The branch is part of the pinned image metadata (`v3.23`), never taken
+     * from the network or from a mutable "latest" endpoint.
+     */
+    internal fun alpineRepositories(mirrorBaseUrl: String, branch: String): String {
+        val base = validatedMirror(mirrorBaseUrl).trimEnd('/')
+        val cleanBranch = branch.trim()
+        require(Regex("^v\\d+\\.\\d+$").matches(cleanBranch)) {
+            "invalid Alpine release branch: $branch"
+        }
+        return "$base/$cleanBranch/main\n$base/$cleanBranch/community\n"
+    }
+
+    private fun validatedMirror(mirrorBaseUrl: String): String {
+        val raw = mirrorBaseUrl.trim()
+        require(raw.isNotEmpty() && raw.none { it.isWhitespace() }) {
+            "invalid package mirror"
+        }
+        val uri = try {
+            URI(raw)
+        } catch (_: Exception) {
+            throw IllegalArgumentException("invalid package mirror")
+        }
+        require(uri.scheme == "http" || uri.scheme == "https") {
+            "package mirror must use http or https"
+        }
+        require(!uri.host.isNullOrBlank() && uri.rawUserInfo == null) {
+            "package mirror must name a host without credentials"
+        }
+        return raw
+    }
+
+    private fun rewriteAlpineRepositories(etc: File, mirrorBaseUrl: String, codename: String) {
+        val repositories = File(etc, "apk/repositories")
+        repositories.parentFile?.mkdirs()
+        val backup = File(repositories.parentFile, "repositories.paradise-bak")
+        if (repositories.isFile && !backup.exists()) {
+            repositories.copyTo(backup)
+        }
+        repositories.writeText(alpineRepositories(mirrorBaseUrl, codename))
     }
 
     internal fun rewriteUbuntuSources(

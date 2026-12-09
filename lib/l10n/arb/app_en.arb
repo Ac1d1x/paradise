@@ -4613,7 +4613,7 @@
   "@onboardWsEnvTitle": {
     "description": "Workspace environment card title"
   },
-  "onboardWsEnvBody": "Optional. Downloads a small Ubuntu rootfs so the terminal and package tools actually run.",
+  "onboardWsEnvBody": "Optional. Downloads a small Alpine Linux rootfs so the terminal and package tools actually run.",
   "@onboardWsEnvBody": {
     "description": "Workspace environment card body"
   },

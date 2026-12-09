@@ -3882,7 +3882,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardWsEnvBody =>
-      'Optional. Downloads a small Ubuntu rootfs so the terminal and package tools actually run.';
+      'Optional. Downloads a small Alpine Linux rootfs so the terminal and package tools actually run.';
 
   @override
   String get onboardWsEnvInstall => 'Download and install';

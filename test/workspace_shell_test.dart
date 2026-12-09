@@ -243,7 +243,7 @@ void main() {
       final guestShell = File(p.join(dirs.rootfs, 'bin', 'sh'));
       await guestShell.parent.create(recursive: true);
       await guestShell.writeAsString('test shell marker');
-      await File(EnvironmentDirs.versionMarker(dirs.rootfs)).writeAsString('ubuntu 24.04 arm64 noble');
+      await File(EnvironmentDirs.versionMarker(dirs.rootfs)).writeAsString('alpine 3.23.8 arm64 v3.23');
       final installer = EnvironmentInstaller(channel: channel, dirs: dirs);
       st.workspaceStack = WorkspaceStack(channel: channel, installer: installer, dirs: dirs);
       workspaceRuntimeProvider.debugSetStatus(await st.workspaceStack!.runtime().status());

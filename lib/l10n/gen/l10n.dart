@@ -7044,7 +7044,7 @@ abstract class AppLocalizations {
   /// Workspace environment card body
   ///
   /// In en, this message translates to:
-  /// **'Optional. Downloads a small Ubuntu rootfs so the terminal and package tools actually run.'**
+  /// **'Optional. Downloads a small Alpine Linux rootfs so the terminal and package tools actually run.'**
   String get onboardWsEnvBody;
 
   /// Environment install button
