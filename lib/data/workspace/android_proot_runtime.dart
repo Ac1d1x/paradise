@@ -16,7 +16,14 @@ import 'workspace_runtime.dart';
 /// returns, which is the only point where a cancel can still stop the exec
 /// instead of racing it.
 class AndroidProotRuntime implements WorkspaceStdioRuntime {
-  AndroidProotRuntime(this.channel, {required this.envDir, required this.tmpDir, String? rootfsDir, this.extraMounts = const [], this.prootArguments = const [], this.shell}) : _rootfsDir = rootfsDir;
+  AndroidProotRuntime(this.channel,
+      {required this.envDir,
+      required this.tmpDir,
+      String? rootfsDir,
+      this.extraMounts = const [],
+      this.prootArguments = const [],
+      this.shell})
+      : _rootfsDir = rootfsDir;
   final WorkspaceChannel channel;
 
   /// `<appDocuments>/environment`. The rootfs lives in a subdirectory of it.
@@ -43,23 +50,40 @@ class AndroidProotRuntime implements WorkspaceStdioRuntime {
   Future<RuntimeStatus> status() async {
     final probe = await channel.probe();
     if (!probe.ready) {
-      return RuntimeStatus(ready: false, engine: 'proot', reason: probe.reason.isEmpty ? 'proot is not available' : probe.reason, abi: probe.abi);
+      return RuntimeStatus(
+          ready: false,
+          engine: 'proot',
+          reason:
+              probe.reason.isEmpty ? 'proot is not available' : probe.reason,
+          abi: probe.abi);
     }
     final dir = Directory(rootfsDir);
     if (!await dir.exists()) {
-      return const RuntimeStatus(ready: false, engine: 'proot', reason: 'no Linux environment is installed');
+      return const RuntimeStatus(
+          ready: false,
+          engine: 'proot',
+          reason: 'no Linux environment is installed');
     }
     // an arm64 rootfs beside 32-bit proot produces exec format errors that look
     // like a broken binary, so the architecture is checked before anything runs
     final marker = File(EnvironmentDirs.versionMarker(rootfsDir));
-    final fields = await marker.exists() ? (await marker.readAsString()).trim().split(' ') : const <String>[];
+    final fields = await marker.exists()
+        ? (await marker.readAsString()).trim().split(' ')
+        : const <String>[];
     if (!validateInstalledArchitecture(rootfsDir, probe.abi)) {
-      return RuntimeStatus(ready: false, engine: 'proot', abi: probe.abi, reason: 'the installed environment is for a different architecture');
+      return RuntimeStatus(
+          ready: false,
+          engine: 'proot',
+          abi: probe.abi,
+          reason: 'the installed environment is for a different architecture');
     }
     // /bin/sh present and executable. A rootfs that unpacked but did not
     // populate is worse than one that is missing, because it fails on use
-    if (!await File(p.join(rootfsDir, 'bin', 'sh')).exists()) {
-      return const RuntimeStatus(ready: false, engine: 'proot', reason: 'the installed environment has no shell');
+    if (!await guestFileExists(rootfsDir, 'bin/sh')) {
+      return const RuntimeStatus(
+          ready: false,
+          engine: 'proot',
+          reason: 'the installed environment has no shell');
     }
     return RuntimeStatus(
       ready: true,
@@ -77,7 +101,8 @@ class AndroidProotRuntime implements WorkspaceStdioRuntime {
   static String installedArchitecture(String rootfsDir) {
     final f = File(p.join(rootfsDir, '.paradise-version'));
     if (!f.existsSync()) return '';
-    final fields = f.readAsLinesSync().firstOrNull?.split(' ') ?? const <String>[];
+    final fields =
+        f.readAsLinesSync().firstOrNull?.split(' ') ?? const <String>[];
     return fields.length > 2 ? fields[2] : '';
   }
 
@@ -89,6 +114,55 @@ class AndroidProotRuntime implements WorkspaceStdioRuntime {
     // safe answer, and it is the installer's job to notice and replace it
     if (have.isEmpty) return false;
     return have == want;
+  }
+
+  /// Whether a guest path is a regular file, resolving symlinks inside the
+  /// rootfs rather than against Android's `/`.
+  ///
+  /// Alpine's `/bin/sh` is a symlink to `/bin/busybox`. A plain
+  /// `File(rootfs/bin/sh).exists()` follows that absolute target on the host,
+  /// where it does not exist, so the environment would look installed in the
+  /// settings page but the terminal would refuse to open. Resolve every link
+  /// the way proot will see it instead.
+  static Future<bool> guestFileExists(
+      String rootfsDir, String guestPath) async {
+    final root = p.normalize(rootfsDir);
+    var current = root;
+    final pending = List<String>.of(guestPath.split('/'));
+    var links = 0;
+    try {
+      while (pending.isNotEmpty) {
+        final part = pending.removeAt(0);
+        if (part.isEmpty || part == '.') continue;
+        if (part == '..') {
+          if (current == root) return false;
+          current = p.dirname(current);
+          continue;
+        }
+        final next = p.normalize(p.join(current, part));
+        if (next != root && !p.isWithin(root, next)) return false;
+        final type = await FileSystemEntity.type(next, followLinks: false);
+        if (type == FileSystemEntityType.notFound) return false;
+        if (type != FileSystemEntityType.link) {
+          current = next;
+          continue;
+        }
+        if (++links > 40) return false;
+        final target = await Link(next).target();
+        if (target.startsWith('/') || p.isAbsolute(target)) {
+          current = root;
+        } else {
+          current = p.dirname(next);
+        }
+        final targetParts =
+            target.split('/').where((e) => e.isNotEmpty).toList();
+        pending.insertAll(0, targetParts);
+      }
+      return await FileSystemEntity.type(current, followLinks: false) ==
+          FileSystemEntityType.file;
+    } on FileSystemException {
+      return false;
+    }
   }
 
   /// The guest architecture for a device ABI, or null when the ABI is one this
@@ -111,7 +185,8 @@ class AndroidProotRuntime implements WorkspaceStdioRuntime {
   /// Split out of [run] because the terminal needs the output stream and the
   /// tool layer only wants the exit, and neither should have to filter out the
   /// other's half.
-  Future<({Stream<CommandEvent> events, Stream<CommandOutput> output})> execStream(CommandRequest request) async {
+  Future<({Stream<CommandEvent> events, Stream<CommandOutput> output})>
+      execStream(CommandRequest request) async {
     await _ensureZoneDirs(request.mounts);
     return channel.exec(request);
   }
@@ -120,7 +195,8 @@ class AndroidProotRuntime implements WorkspaceStdioRuntime {
   Future<bool> cancel(String runId) => channel.cancel(runId);
 
   @override
-  Future<void> writeStdin(String runId, Uint8List data) => channel.writeStdin(runId, data);
+  Future<void> writeStdin(String runId, Uint8List data) =>
+      channel.writeStdin(runId, data);
 
   @override
   Future<PtySession?> openPty({
@@ -136,10 +212,24 @@ class AndroidProotRuntime implements WorkspaceStdioRuntime {
     // a uuid rather than a counter: the native session map outlives the Dart
     // isolate across a hot restart, and a counter would collide on the second
     // run of the app in development
-    final id = sessionId.isEmpty ? 'pty-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}' : sessionId;
-    final workspaceMount = mounts.where((m) => m.guest == WorkspacePaths.guestWorkspace && m.host != null && m.host!.isNotEmpty).firstOrNull;
-    final userMounts = [for (final mount in mounts) if (mount != workspaceMount) mount];
-    final binds = [...zoneMounts(workspaceHost: workspaceMount?.host), ...extraMounts, ...userMounts];
+    final id = sessionId.isEmpty
+        ? 'pty-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}'
+        : sessionId;
+    final workspaceMount = mounts
+        .where((m) =>
+            m.guest == WorkspacePaths.guestWorkspace &&
+            m.host != null &&
+            m.host!.isNotEmpty)
+        .firstOrNull;
+    final userMounts = [
+      for (final mount in mounts)
+        if (mount != workspaceMount) mount
+    ];
+    final binds = [
+      ...zoneMounts(workspaceHost: workspaceMount?.host),
+      ...extraMounts,
+      ...userMounts
+    ];
     await _ensureZoneDirs(binds);
     final session = ChannelPtySession(channel: channel, sessionId: id);
     try {
@@ -152,7 +242,8 @@ class AndroidProotRuntime implements WorkspaceStdioRuntime {
         env: env,
         cols: cols,
         rows: rows,
-        prootArguments: prootArguments.isEmpty ? this.prootArguments : prootArguments,
+        prootArguments:
+            prootArguments.isEmpty ? this.prootArguments : prootArguments,
         shell: shell ?? this.shell,
       );
     } catch (_) {
@@ -166,7 +257,9 @@ class AndroidProotRuntime implements WorkspaceStdioRuntime {
   Future<void> dispose() async {}
 
   @override
-  Future<void> revealInFileManager(String hostPath) async => throw UnsupportedError('there is no file manager for an app-private directory');
+  Future<void> revealInFileManager(String hostPath) async =>
+      throw UnsupportedError(
+          'there is no file manager for an app-private directory');
 
   /// The four built-in zones bound into every command.
   ///
@@ -174,10 +267,21 @@ class AndroidProotRuntime implements WorkspaceStdioRuntime {
   /// flag. A read-only preference is enforced by the file tools and by the write
   /// guards, and a shell program is not isolated from anything it can already
   /// see.
-  List<Mount> zoneMounts({String? workspaceHost, String? chatHost, String? skillsHost, String? tmpHost}) => [
-        Mount(host: workspaceHost ?? rootfsDir, guest: WorkspacePaths.guestWorkspace),
-        Mount(host: chatHost ?? p.join(envDir, 'sessions'), guest: WorkspacePaths.guestChat),
-        Mount(host: skillsHost ?? p.join(envDir, 'skills'), guest: WorkspacePaths.guestSkills),
+  List<Mount> zoneMounts(
+          {String? workspaceHost,
+          String? chatHost,
+          String? skillsHost,
+          String? tmpHost}) =>
+      [
+        Mount(
+            host: workspaceHost ?? rootfsDir,
+            guest: WorkspacePaths.guestWorkspace),
+        Mount(
+            host: chatHost ?? p.join(envDir, 'sessions'),
+            guest: WorkspacePaths.guestChat),
+        Mount(
+            host: skillsHost ?? p.join(envDir, 'skills'),
+            guest: WorkspacePaths.guestSkills),
         Mount(host: tmpHost ?? tmpDir, guest: WorkspacePaths.guestTmp),
       ];
 
@@ -193,13 +297,17 @@ class AndroidProotRuntime implements WorkspaceStdioRuntime {
     };
     final hosts = {
       for (final mount in mounts)
-        if (zones.contains(mount.guest) && mount.host != null && mount.host!.isNotEmpty) mount.host!,
+        if (zones.contains(mount.guest) &&
+            mount.host != null &&
+            mount.host!.isNotEmpty)
+          mount.host!,
     };
     for (final host in hosts) {
       final dir = Directory(host);
       if (await dir.exists()) continue;
       if (p.equals(host, rootfsDir)) {
-        throw FileSystemException('the Linux environment is not installed', host);
+        throw FileSystemException(
+            'the Linux environment is not installed', host);
       }
       await dir.create(recursive: true);
     }
@@ -224,7 +332,9 @@ class ChannelPtySession implements PtySession {
             _add(Uint8List.fromList(data.cast<int>()));
           }
         case 'ptyExit':
-          final code = (event['exitCode'] as num?)?.toInt() ?? int.tryParse('${event['exitCode']}') ?? -1;
+          final code = (event['exitCode'] as num?)?.toInt() ??
+              int.tryParse('${event['exitCode']}') ??
+              -1;
           if (!_exit.isCompleted) _exit.complete(code);
           unawaited(_detach());
       }
@@ -347,7 +457,8 @@ class EnvironmentDirs {
 
   /// Written inside the rootfs so it moves with the tree. A marker beside the
   /// directory would survive a rollback and describe a rootfs that is gone.
-  static String versionMarker(String rootfsDir) => p.join(rootfsDir, '.paradise-version');
+  static String versionMarker(String rootfsDir) =>
+      p.join(rootfsDir, '.paradise-version');
 
   Future<void> ensure() async {
     for (final d in [root, alpineRoot, downloads, tmp, sessions, skills]) {
@@ -358,18 +469,34 @@ class EnvironmentDirs {
 
   Future<void> _migrateLegacyLayout() async {
     final legacy = p.join(root, 'environment');
-    Future<FileSystemEntityType> typeOf(String path) => FileSystemEntity.type(path, followLinks: false);
+    Future<FileSystemEntityType> typeOf(String path) =>
+        FileSystemEntity.type(path, followLinks: false);
 
     if (await typeOf(legacy) != FileSystemEntityType.directory) return;
-    for (final installed in [rootfs, previousRootfs, legacyRootfs, legacyPreviousRootfs, tmp]) {
+    for (final installed in [
+      rootfs,
+      previousRootfs,
+      legacyRootfs,
+      legacyPreviousRootfs,
+      tmp
+    ]) {
       if (await typeOf(installed) != FileSystemEntityType.notFound) return;
     }
 
     final live = p.join(legacy, 'rootfs');
-    final install = await typeOf(live) == FileSystemEntityType.directory ? legacyRootfs : legacyPreviousRootfs;
-    for (final target in [legacyDownloads, sessions, skills, p.join(root, 'staging'), install]) {
+    final install = await typeOf(live) == FileSystemEntityType.directory
+        ? legacyRootfs
+        : legacyPreviousRootfs;
+    for (final target in [
+      legacyDownloads,
+      sessions,
+      skills,
+      p.join(root, 'staging'),
+      install
+    ]) {
       final source = p.join(legacy, p.basename(target));
-      if (await typeOf(source) == FileSystemEntityType.directory && await typeOf(target) == FileSystemEntityType.notFound) {
+      if (await typeOf(source) == FileSystemEntityType.directory &&
+          await typeOf(target) == FileSystemEntityType.notFound) {
         await Directory(source).rename(target);
       }
     }
@@ -378,13 +505,22 @@ class EnvironmentDirs {
 
 /// Where the environment lives, and whether it is usable.
 class WorkspaceEnvironment {
-  WorkspaceEnvironment({required this.dirs, required this.channel, this.prootArguments = const [], this.shell});
+  WorkspaceEnvironment(
+      {required this.dirs,
+      required this.channel,
+      this.prootArguments = const [],
+      this.shell});
   final EnvironmentDirs dirs;
   final WorkspaceChannel channel;
   final List<String> prootArguments;
   final String? shell;
 
-  AndroidProotRuntime runtime() => AndroidProotRuntime(channel, envDir: dirs.root, tmpDir: dirs.tmp, rootfsDir: dirs.rootfs, prootArguments: prootArguments, shell: shell);
+  AndroidProotRuntime runtime() => AndroidProotRuntime(channel,
+      envDir: dirs.root,
+      tmpDir: dirs.tmp,
+      rootfsDir: dirs.rootfs,
+      prootArguments: prootArguments,
+      shell: shell);
 
   /// Builds the environment under the app documents directory.
   ///
