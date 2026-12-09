@@ -1,21 +1,59 @@
+import '../ai/content.dart';
 import '../ai/tool_wire.dart';
+
+/// A tool result before it is attached to the transcript.
+///
+/// Most tools only return text. A vision tool also returns the image blocks
+/// that should travel with it; keeping them out of [text] means a text-only
+/// model can still read the result without receiving base64 noise.
+class ToolRunResult {
+  const ToolRunResult(this.text, {this.images = const []});
+  final String text;
+  final List<ImagePart> images;
+}
 
 class HTool {
   HTool(
     this.name,
     this.description,
     this.props,
-    this.run, {
+    Future<String> Function(Map<String, dynamic> args) run, {
     this.required = const [],
     this.external = false,
-  });
+  })  : _textRun = run,
+        _richRun = null;
+
+  /// Builds a tool that can return images as well as text.
+  HTool.rich(
+    this.name,
+    this.description,
+    this.props,
+    Future<ToolRunResult> Function(Map<String, dynamic> args) run, {
+    this.required = const [],
+    this.external = false,
+  })  : _textRun = null,
+        _richRun = run;
 
   final String name;
   final String description;
   final Map<String, dynamic> props;
   final List<String> required;
   final bool external;
-  final Future<String> Function(Map<String, dynamic> args) run;
+  final Future<String> Function(Map<String, dynamic> args)? _textRun;
+  final Future<ToolRunResult> Function(Map<String, dynamic> args)? _richRun;
+
+  /// Text-only compatibility entry point used by existing tools and tests.
+  Future<String> run(Map<String, dynamic> args) async {
+    final rich = _richRun;
+    if (rich != null) return (await rich(args)).text;
+    return _textRun!(args);
+  }
+
+  Future<ToolRunResult> runResult(Map<String, dynamic> args) async {
+    final rich = _richRun;
+    if (rich != null) return rich(args);
+    return ToolRunResult(await _textRun!(args));
+  }
 
   ToolSpec get spec => ToolSpec(
         name: name,

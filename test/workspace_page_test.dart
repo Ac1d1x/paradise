@@ -44,7 +44,7 @@ void main() {
 
     expect(find.text('File tools'), findsOneWidget);
     // the explanation, not gated on anything
-    expect(find.textContaining('six file tools'), findsOneWidget);
+    expect(find.textContaining('persistent command session'), findsOneWidget);
     expect(find.textContaining('Turn on file tools'), findsOneWidget);
     expect(st.workspace.toolsEnabled, isFalse);
   });
@@ -73,23 +73,26 @@ void main() {
     await t.pump(const Duration(milliseconds: 80));
     final outgoing =
         find.textContaining('Turn on file tools').evaluate().isNotEmpty;
-    final incoming =
-        find.textContaining('Six file tools').evaluate().isNotEmpty;
+    final incoming = find
+        .textContaining('Command, patch and image tools')
+        .evaluate()
+        .isNotEmpty;
     expect(outgoing || incoming, isTrue,
         reason: 'the row went blank during the swap');
 
     await t.pumpAndSettle();
-    expect(find.textContaining('Six file tools'), findsOneWidget);
+    expect(
+        find.textContaining('Command, patch and image tools'), findsOneWidget);
     expect(find.textContaining('Turn on file tools'), findsNothing);
   });
 
   testWidgets('the block caption is laid out and has height to animate',
       (t) async {
-    // the tools page gains six rows and a caption when the switch goes on, and a
+    // the tools page gains four rows and a caption when the switch goes on, and a
     // block that jumps under the finger reads as a glitch
     await show(t);
     final cell = find.byType(TgInfoCell).first;
     expect(t.getSize(cell).height, greaterThan(0));
-    expect(find.textContaining('six file tools'), findsOneWidget);
+    expect(find.textContaining('persistent command session'), findsOneWidget);
   });
 }

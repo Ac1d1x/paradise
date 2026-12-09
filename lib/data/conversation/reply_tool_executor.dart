@@ -38,10 +38,18 @@ Future<ToolResultPart> executeReplyTool(
   }
 
   try {
-    final cap = (tool.name == 'shell' || tool.name == 'ask')
+    final cap = (tool.name == 'exec_command' ||
+            tool.name == 'write_stdin' ||
+            tool.name == 'ask')
         ? const Duration(hours: 1)
         : const Duration(minutes: 1);
-    return result(await tool.run(call.args).timeout(cap));
+    final outcome = await tool.runResult(call.args).timeout(cap);
+    return ToolResultPart(
+      callId: call.id,
+      name: tool.name,
+      result: outcome.text,
+      images: outcome.images,
+    );
   } catch (error) {
     return result('Error: $error', isError: true);
   }

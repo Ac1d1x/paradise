@@ -197,6 +197,13 @@ abstract class WorkspaceRuntime {
 /// what a stdio MCP server needs.
 abstract class WorkspaceStdioRuntime implements WorkspaceRuntime {
   Future<void> writeStdin(String runId, Uint8List data);
+
+  /// Starts a command and returns both its tagged output and lifecycle events.
+  ///
+  /// [run] above only exposes the events because that is all a one-shot command
+  /// needs. Interactive sessions need the bytes as they arrive too.
+  Future<({Stream<CommandEvent> events, Stream<CommandOutput> output})>
+      execStream(CommandRequest request);
 }
 
 /// Holds the one runtime the app has.

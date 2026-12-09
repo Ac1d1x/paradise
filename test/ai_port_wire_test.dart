@@ -20,15 +20,23 @@ Map<String, dynamic> _chatDelta(Map<String, dynamic> delta) => {
       ],
     };
 
-const _key = ResolvedKey(id: 'fixture', label: 'Fixture', secret: 'test-key-echoed-by-provider');
+const _key = ResolvedKey(
+    id: 'fixture', label: 'Fixture', secret: 'test-key-echoed-by-provider');
 
-Future<({Map<String, dynamic> requestBody, Uri uri, Map<String, List<String>> headers, List<StreamChunk> chunks})> _roundTrip(
+Future<
+    ({
+      Map<String, dynamic> requestBody,
+      Uri uri,
+      Map<String, List<String>> headers,
+      List<StreamChunk> chunks
+    })> _roundTrip(
   ProviderKind kind,
   List<Map<String, dynamic>> events, {
   List<ChatTurn> messages = const [],
   AuthStyle authStyle = AuthStyle.bearer,
   String model = 'demo',
   String? chatPath,
+  bool supportsVision = false,
 }) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   addTearDown(() => server.close(force: true));
@@ -38,7 +46,8 @@ Future<({Map<String, dynamic> requestBody, Uri uri, Map<String, List<String>> he
   server.listen((request) async {
     uri = request.uri;
     request.headers.forEach((name, values) => headers[name] = values);
-    requestBody = jsonDecode(await utf8.decoder.bind(request).join()) as Map<String, dynamic>;
+    requestBody = jsonDecode(await utf8.decoder.bind(request).join())
+        as Map<String, dynamic>;
     request.response.headers.contentType = ContentType('text', 'event-stream');
     for (final event in events) {
       request.response.write('data: ${jsonEncode(event)}\n\n');
@@ -47,8 +56,12 @@ Future<({Map<String, dynamic> requestBody, Uri uri, Map<String, List<String>> he
   });
 
   final provider = Provider.defaults(
-    id: 'fixture', name: 'Fixture', kind: kind, baseUrl: 'http://127.0.0.1:${server.port}/v1',
-    authStyle: authStyle, chatPath: chatPath,
+    id: 'fixture',
+    name: 'Fixture',
+    kind: kind,
+    baseUrl: 'http://127.0.0.1:${server.port}/v1',
+    authStyle: authStyle,
+    chatPath: chatPath,
   );
   final chunks = await adapterFor(kind)
       .stream(StreamRequest(
@@ -59,40 +72,61 @@ Future<({Map<String, dynamic> requestBody, Uri uri, Map<String, List<String>> he
         messages: messages,
         temperature: 0,
         maxOutput: 256,
+        supportsVision: supportsVision,
       ))
       .toList();
   return (requestBody: requestBody, uri: uri, headers: headers, chunks: chunks);
 }
 
 void main() {
-  test('Chat Completions keeps mixed reasoning and text and flushes a literal tag prefix', () async {
+  test(
+      'Chat Completions keeps mixed reasoning and text and flushes a literal tag prefix',
+      () async {
     final result = await _roundTrip(ProviderKind.openaiChat, [
       _chatDelta({'reasoning_content': 'plan', 'content': 'answer <'}),
     ]);
 
     expect(result.requestBody['max_tokens'], 256);
-    expect(result.chunks.where((chunk) => chunk.isReasoning).map((chunk) => chunk.delta), ['plan']);
-    expect(result.chunks.where((chunk) => chunk.isText).map((chunk) => chunk.delta).join(), 'answer <');
+    expect(
+        result.chunks
+            .where((chunk) => chunk.isReasoning)
+            .map((chunk) => chunk.delta),
+        ['plan']);
+    expect(
+        result.chunks
+            .where((chunk) => chunk.isText)
+            .map((chunk) => chunk.delta)
+            .join(),
+        'answer <');
   });
 
-  test('Responses sends its token limit and keeps typed history in tool order', () async {
+  test('Responses sends its token limit and keeps typed history in tool order',
+      () async {
     final result = await _roundTrip(
       ProviderKind.openaiResponses,
       [
         {'type': 'response.output_text.delta', 'delta': 'Done'},
         {
           'type': 'response.output_item.done',
-          'item': {'type': 'function_call', 'call_id': 'next', 'name': 'lookup', 'arguments': '{"term":"cat"}'},
+          'item': {
+            'type': 'function_call',
+            'call_id': 'next',
+            'name': 'lookup',
+            'arguments': '{"term":"cat"}'
+          },
         },
       ],
       messages: const [
-        ChatTurn('user', [TextPart('Identify this.'), ImagePart('AAAA', 'image/png')]),
+        ChatTurn('user',
+            [TextPart('Identify this.'), ImagePart('AAAA', 'image/png')]),
         ChatTurn('assistant', [
           TextPart('Let me check.'),
           ToolCallPart(id: 'lookup-1', name: 'lookup', args: {'term': 'tree'}),
           TextPart('Still checking.'),
         ]),
-        ChatTurn('tool', [ToolResultPart(callId: 'lookup-1', name: 'lookup', result: 'oak')]),
+        ChatTurn('tool', [
+          ToolResultPart(callId: 'lookup-1', name: 'lookup', result: 'oak')
+        ]),
       ],
     );
 
@@ -112,7 +146,12 @@ void main() {
           {'type': 'output_text', 'text': 'Let me check.'},
         ],
       },
-      {'type': 'function_call', 'call_id': 'lookup-1', 'name': 'lookup', 'arguments': '{"term":"tree"}'},
+      {
+        'type': 'function_call',
+        'call_id': 'lookup-1',
+        'name': 'lookup',
+        'arguments': '{"term":"tree"}'
+      },
       {
         'role': 'assistant',
         'content': [
@@ -121,11 +160,13 @@ void main() {
       },
       {'type': 'function_call_output', 'call_id': 'lookup-1', 'output': 'oak'},
     ]);
-    expect(result.chunks.map((chunk) => chunk.toString()), ['t:Done', 'tool:lookup']);
+    expect(result.chunks.map((chunk) => chunk.toString()),
+        ['t:Done', 'tool:lookup']);
     expect(result.chunks.last.call?.args, {'term': 'cat'});
   });
 
-  test('Gemini keeps text and reasoning in part order within one event', () async {
+  test('Gemini keeps text and reasoning in part order within one event',
+      () async {
     final result = await _roundTrip(ProviderKind.gemini, [
       {
         'candidates': [
@@ -142,23 +183,107 @@ void main() {
       },
     ]);
 
-    expect(result.chunks.map((chunk) => chunk.toString()), ['t:first', 'r:reconsider', 't:last']);
+    expect(result.chunks.map((chunk) => chunk.toString()),
+        ['t:first', 'r:reconsider', 't:last']);
   });
 
-  test('Gemini uses header auth and a resource name resolves inside the overridden model path', () async {
+  test('tool-result images follow each protocol, and Chat falls back to text',
+      () async {
+    const image = ImagePart('AAAA', 'image/png', pixelWidth: 1, pixelHeight: 1);
+    const messages = [
+      ChatTurn('tool', [
+        ToolResultPart(
+            callId: 'view-1',
+            name: 'view_image',
+            result: 'paradise://workspace/a.png',
+            images: [image]),
+      ]),
+    ];
+
+    final chat = await _roundTrip(ProviderKind.openaiChat, [],
+        messages: messages, supportsVision: true);
+    final chatTool = (chat.requestBody['messages'] as List).last as Map;
+    expect(chatTool['role'], 'tool');
+    expect(chatTool['content'], 'paradise://workspace/a.png');
+    expect(jsonEncode(chat.requestBody), isNot(contains('AAAA')));
+
+    final responses = await _roundTrip(ProviderKind.openaiResponses, [],
+        messages: messages, supportsVision: true);
+    expect((responses.requestBody['input'] as List).last, {
+      'type': 'function_call_output',
+      'call_id': 'view-1',
+      'output': [
+        {'type': 'input_text', 'text': 'paradise://workspace/a.png'},
+        {'type': 'input_image', 'image_url': 'data:image/png;base64,AAAA'},
+      ],
+    });
+
+    final anthropic = await _roundTrip(ProviderKind.anthropic, [],
+        messages: messages, supportsVision: true);
+    expect((anthropic.requestBody['messages'] as List).single, {
+      'role': 'user',
+      'content': [
+        {
+          'type': 'tool_result',
+          'tool_use_id': 'view-1',
+          'content': [
+            {'type': 'text', 'text': 'paradise://workspace/a.png'},
+            {
+              'type': 'image',
+              'source': {
+                'type': 'base64',
+                'media_type': 'image/png',
+                'data': 'AAAA'
+              }
+            },
+          ],
+        }
+      ],
+    });
+
+    final gemini = await _roundTrip(ProviderKind.gemini, [],
+        messages: messages, supportsVision: true);
+    expect((gemini.requestBody['contents'] as List).single, {
+      'role': 'user',
+      'parts': [
+        {
+          'functionResponse': {
+            'name': 'view_image',
+            'response': {'result': 'paradise://workspace/a.png'},
+            'parts': [
+              {
+                'inlineData': {'mimeType': 'image/png', 'data': 'AAAA'}
+              }
+            ],
+          }
+        }
+      ],
+    });
+  });
+
+  test(
+      'Gemini uses header auth and a resource name resolves inside the overridden model path',
+      () async {
     final result = await _roundTrip(
-      ProviderKind.gemini, [], authStyle: AuthStyle.googHeader, model: 'models/gemini-3-flash-preview',
+      ProviderKind.gemini,
+      [],
+      authStyle: AuthStyle.googHeader,
+      model: 'models/gemini-3-flash-preview',
       chatPath: '/gateway/models?tenant=oak#ignore',
     );
-    expect(result.uri.path, '/v1/gateway/models/gemini-3-flash-preview:streamGenerateContent');
+    expect(result.uri.path,
+        '/v1/gateway/models/gemini-3-flash-preview:streamGenerateContent');
     expect(result.uri.queryParameters, {'tenant': 'oak', 'alt': 'sse'});
     expect(result.headers['x-goog-api-key'], [_key.secret]);
     expect(result.headers, isNot(contains('authorization')));
   });
 
-  test('legacy Gemini and custom Chat still support explicit query auth', () async {
+  test('legacy Gemini and custom Chat still support explicit query auth',
+      () async {
     for (final kind in [ProviderKind.gemini, ProviderKind.openaiChat]) {
-      final result = await _roundTrip(kind, [], authStyle: AuthStyle.queryKey, chatPath: '/bridge?tenant=oak&key=stale');
+      final result = await _roundTrip(kind, [],
+          authStyle: AuthStyle.queryKey,
+          chatPath: '/bridge?tenant=oak&key=stale');
       expect(result.uri.queryParametersAll['key'], [_key.secret]);
       expect(result.uri.queryParameters['tenant'], 'oak');
       expect(result.headers, isNot(contains('authorization')));
@@ -167,13 +292,20 @@ void main() {
   });
 
   for (final kind in ProviderKind.values) {
-    test('${kind.name} surfaces and redacts a 200 SSE error before shortening it', () async {
+    test(
+        '${kind.name} surfaces and redacts a 200 SSE error before shortening it',
+        () async {
       final detail = '${'a' * 392} ${_key.secret}';
       await expectLater(
-        _roundTrip(kind, [{'error': {'code': 429, 'message': detail}}]),
+        _roundTrip(kind, [
+          {
+            'error': {'code': 429, 'message': detail}
+          }
+        ]),
         throwsA(isA<AiError>()
             .having((error) => error.kind, 'kind', AiErrorKind.rate)
-            .having((error) => error.message, 'message', allOf(contains('[redac'), isNot(contains('test-key'))))),
+            .having((error) => error.message, 'message',
+                allOf(contains('[redac'), isNot(contains('test-key'))))),
       );
     });
   }
@@ -183,7 +315,12 @@ void main() {
       _roundTrip(ProviderKind.openaiResponses, [
         {
           'type': 'response.failed',
-          'response': {'error': {'type': 'invalid_api_key', 'message': 'Rejected ${_key.secret}'}},
+          'response': {
+            'error': {
+              'type': 'invalid_api_key',
+              'message': 'Rejected ${_key.secret}'
+            }
+          },
         },
       ]),
       throwsA(isA<AiError>()
@@ -192,32 +329,57 @@ void main() {
     );
   });
 
-  test('media requests share query auth and redact structured errors returned under HTTP 200', () async {
+  test(
+      'media requests share query auth and redact structured errors returned under HTTP 200',
+      () async {
     const otherKey = 'retired-fixture-secret';
     final provider = Provider.defaults(
-      id: 'fixture', name: 'Fixture', baseUrl: 'https://relay.example/v1?tenant=base#base-fragment',
-      authStyle: AuthStyle.queryKey, imagesPath: '/draw?tenant=image', speechPath: '/speak#override-fragment',
+      id: 'fixture',
+      name: 'Fixture',
+      baseUrl: 'https://relay.example/v1?tenant=base#base-fragment',
+      authStyle: AuthStyle.queryKey,
+      imagesPath: '/draw?tenant=image',
+      speechPath: '/speak#override-fragment',
     );
     final urls = <Uri>[];
     await http.runWithClient(() async {
-      final image = await generateImage(provider: provider, apiKey: _key.secret, model: 'demo', prompt: 'Tree');
+      final image = await generateImage(
+          provider: provider,
+          apiKey: _key.secret,
+          model: 'demo',
+          prompt: 'Tree');
       expect(image.bytes, [1, 2, 3]);
       await expectLater(
-        synthesize(provider: provider, apiKey: _key.secret, model: 'demo', voice: '', text: 'Hello', secrets: [otherKey]),
+        synthesize(
+            provider: provider,
+            apiKey: _key.secret,
+            model: 'demo',
+            voice: '',
+            text: 'Hello',
+            secrets: [otherKey]),
         throwsA(isA<AiError>()
             .having((error) => error.kind, 'kind', AiErrorKind.auth)
-            .having((error) => error.message, 'message', 'Rejected [redacted] and [redacted]')),
+            .having((error) => error.message, 'message',
+                'Rejected [redacted] and [redacted]')),
       );
-    }, () => MockClient((request) async {
-      urls.add(request.url);
-      if (request.url.path.endsWith('/draw')) return http.Response('{"data":[{"b64_json":"AQID"}]}', 200);
-      return http.Response(jsonEncode({
-        'error': {'code': 401, 'message': 'Rejected ${_key.secret} and $otherKey'},
-      }), 200);
-    }));
+    },
+        () => MockClient((request) async {
+              urls.add(request.url);
+              if (request.url.path.endsWith('/draw'))
+                return http.Response('{"data":[{"b64_json":"AQID"}]}', 200);
+              return http.Response(
+                  jsonEncode({
+                    'error': {
+                      'code': 401,
+                      'message': 'Rejected ${_key.secret} and $otherKey'
+                    },
+                  }),
+                  200);
+            }));
     expect(urls.map((url) => url.path), ['/v1/draw', '/v1/speak']);
     expect(urls.map((url) => url.queryParameters['tenant']), ['image', 'base']);
-    expect(urls.map((url) => url.queryParameters['key']), [_key.secret, _key.secret]);
+    expect(urls.map((url) => url.queryParameters['key']),
+        [_key.secret, _key.secret]);
     expect(urls.every((url) => !url.hasFragment), isTrue);
   });
 
@@ -240,11 +402,13 @@ void main() {
       {'type': 'content_block_stop', 'index': 1},
     ]);
 
-    expect(result.chunks.map((chunk) => chunk.toString()), ['t:Checking', 'tool:lookup']);
+    expect(result.chunks.map((chunk) => chunk.toString()),
+        ['t:Checking', 'tool:lookup']);
     expect(result.chunks.last.call?.args, {'term': 'oak'});
   });
 
-  test('tool names tolerate full repeats without dropping distinct fragments', () {
+  test('tool names tolerate full repeats without dropping distinct fragments',
+      () {
     final tools = ToolAccumulator();
     tools.feedOpenAi(_chatDelta({
       'tool_calls': [

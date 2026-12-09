@@ -13,7 +13,8 @@ import 'package:paradise/ui/human_data_pages.dart';
 import 'package:paradise/ui/tool_descriptions.dart';
 import 'package:paradise/ui/trace_view.dart';
 import 'package:paradise/data/workspace/workspace_tools.dart';
-import 'package:paradise/ui/human_data_pages.dart' show kBuiltinTools, kWorkspaceTools;
+import 'package:paradise/ui/human_data_pages.dart'
+    show kBuiltinTools, kWorkspaceTools;
 import 'package:paradise/ui/workspace/preview_file_type.dart';
 import 'package:paradise/ui/workspace/preview_kind.dart';
 import 'package:paradise/ui/workspace/ws_trace_body.dart';
@@ -34,8 +35,11 @@ void main() {
     L10n.sync(AppLocalizationsEn());
   }
 
-
-  Msg row(WorkspaceToolMeta? ws, {String tool = 'write_file', String result = '', String state = 'ok', String chatId = 'c1'}) {
+  Msg row(WorkspaceToolMeta? ws,
+      {String tool = 'apply_patch',
+      String result = '',
+      String state = 'ok',
+      String chatId = 'c1'}) {
     final m = Msg(
       id: 'r1',
       out: false,
@@ -61,7 +65,9 @@ void main() {
   Widget wrap(Widget child, {double width = 380}) => MaterialApp(
         home: ThemeScope(
           controller: themeCtl,
-          child: MediaQuery(data: MediaQueryData(size: Size(width, 800)), child: SizedBox(width: width, child: child)),
+          child: MediaQuery(
+              data: MediaQueryData(size: Size(width, 800)),
+              child: SizedBox(width: width, child: child)),
         ),
       );
 
@@ -79,7 +85,7 @@ void main() {
   group('the panel', () {
     testWidgets('a write shows its path, its counts and its diff', (t) async {
       final m = row(WorkspaceToolMeta(
-        tool: 'edit_file',
+        tool: 'apply_patch',
         path: '/workspace/notes.md',
         diff: '@@ -1,2 +1,2 @@\n one\n-two\n+TWO\n',
         added: 1,
@@ -97,11 +103,13 @@ void main() {
       expect(find.text('+TWO'), findsOneWidget);
     });
 
-    testWidgets('the diff hunk headers are not repeated in the body', (t) async {
+    testWidgets('the diff hunk headers are not repeated in the body',
+        (t) async {
       final m = row(WorkspaceToolMeta(
-        tool: 'edit_file',
+        tool: 'apply_patch',
         path: '/workspace/a.txt',
-        diff: '--- a/workspace/a.txt\n+++ b/workspace/a.txt\n@@ -1 +1 @@\n-a\n+b\n',
+        diff:
+            '--- a/workspace/a.txt\n+++ b/workspace/a.txt\n@@ -1 +1 @@\n-a\n+b\n',
       ));
       await t.pumpWidget(wrap(TraceView(msg: m)));
       await t.pumpAndSettle();
@@ -112,8 +120,9 @@ void main() {
 
     testWidgets('a read shows the line count and no diff', (t) async {
       final m = row(
-        WorkspaceToolMeta(tool: 'read_file', path: '/workspace/big.txt', lines: 412),
-        tool: 'read_file',
+        WorkspaceToolMeta(
+            tool: 'exec_command', path: '/workspace/big.txt', lines: 412),
+        tool: 'exec_command',
       );
       await t.pumpWidget(wrap(TraceView(msg: m)));
       await t.pumpAndSettle();
@@ -125,7 +134,7 @@ void main() {
     testWidgets('a search lists the files it matched', (t) async {
       final m = row(
         WorkspaceToolMeta(
-          tool: 'grep',
+          tool: 'exec_command',
           count: 3,
           files: const [
             WorkspaceToolFile(modelPath: '/workspace/src/a.dart'),
@@ -133,7 +142,7 @@ void main() {
             WorkspaceToolFile(modelPath: '/workspace/test/c.dart'),
           ],
         ),
-        tool: 'grep',
+        tool: 'exec_command',
       );
       await t.pumpWidget(wrap(TraceView(msg: m)));
       await t.pumpAndSettle();
@@ -145,7 +154,11 @@ void main() {
 
     testWidgets('a refusal is tinted and says so in the title', (t) async {
       final m = row(
-        WorkspaceToolMeta(tool: 'write_file', status: 'denied', code: 'write_refused', path: '/workspace/a.txt'),
+        WorkspaceToolMeta(
+            tool: 'apply_patch',
+            status: 'denied',
+            code: 'write_refused',
+            path: '/workspace/a.txt'),
         result: '{"error":"write_refused"}',
         state: 'err',
       );
@@ -155,9 +168,10 @@ void main() {
       expect(find.textContaining('refused'), findsWidgets);
     });
 
-    testWidgets('a non exact match is called out next to the counts', (t) async {
+    testWidgets('a non exact match is called out next to the counts',
+        (t) async {
       final m = row(WorkspaceToolMeta(
-        tool: 'edit_file',
+        tool: 'apply_patch',
         path: '/workspace/a.dart',
         diff: '-a\n+b\n',
         added: 1,
@@ -170,7 +184,8 @@ void main() {
       expect(find.text('line-trimmed'), findsOneWidget);
     });
 
-    testWidgets('a non workspace tool still renders the generic body', (t) async {
+    testWidgets('a non workspace tool still renders the generic body',
+        (t) async {
       final m = row(null, tool: 'fetch_url', result: 'page text');
       await t.pumpWidget(wrap(TraceView(msg: m)));
       await t.pumpAndSettle();
@@ -180,8 +195,20 @@ void main() {
     });
 
     testWidgets('an ordinary think is unaffected', (t) async {
-      final m = Msg(id: 'r2', out: false, time: 0, text: '', service: true, kind: MsgKind.trace)
-        ..data.addAll({'type': 'think', 'body': 'pondering', 'state': 'ok', 'ms': 100, 't0': 0});
+      final m = Msg(
+          id: 'r2',
+          out: false,
+          time: 0,
+          text: '',
+          service: true,
+          kind: MsgKind.trace)
+        ..data.addAll({
+          'type': 'think',
+          'body': 'pondering',
+          'state': 'ok',
+          'ms': 100,
+          't0': 0
+        });
       await t.pumpWidget(wrap(TraceView(msg: m)));
       await t.pumpAndSettle();
       await open(t);
@@ -191,22 +218,53 @@ void main() {
 
   group('titles', () {
     test('a write names the file it touched', () {
-      expect(WsTraceBody.titleFor(WorkspaceToolMeta(tool: 'write_file', path: '/workspace/report.md'), 'write_file'), 'Write · report.md');
-      expect(WsTraceBody.titleFor(WorkspaceToolMeta(tool: 'read_file', path: '/workspace/report.md'), 'read_file'), 'Read · report.md');
-      expect(WsTraceBody.titleFor(WorkspaceToolMeta(tool: 'list_dir', path: '/workspace'), 'list_dir'), 'List · workspace');
+      expect(
+          WsTraceBody.titleFor(
+              WorkspaceToolMeta(
+                  tool: 'apply_patch', path: '/workspace/report.md'),
+              'apply_patch'),
+          'Patch · report.md');
+      expect(
+          WsTraceBody.titleFor(
+              WorkspaceToolMeta(
+                  tool: 'exec_command', path: '/workspace/report.md'),
+              'exec_command'),
+          'Run · report.md');
+      expect(
+          WsTraceBody.titleFor(
+              WorkspaceToolMeta(
+                  tool: 'view_image', path: '/workspace/report.png'),
+              'view_image'),
+          'Image · report.png');
     });
 
     test('a refusal reads as a refusal, not as a write that happened', () {
-      expect(WsTraceBody.titleFor(WorkspaceToolMeta(tool: 'write_file', status: 'denied', path: '/workspace/a.txt'), 'write_file'), 'refused');
+      expect(
+          WsTraceBody.titleFor(
+              WorkspaceToolMeta(
+                  tool: 'apply_patch',
+                  status: 'denied',
+                  path: '/workspace/a.txt'),
+              'apply_patch'),
+          'refused');
     });
 
     test('a tool with no path falls back to its verb alone', () {
-      expect(WsTraceBody.titleFor(WorkspaceToolMeta(tool: 'glob'), 'glob'), 'Find');
-      expect(WsTraceBody.titleFor(WorkspaceToolMeta(tool: 'grep'), 'grep'), 'Search');
+      expect(
+          WsTraceBody.titleFor(
+              WorkspaceToolMeta(tool: 'exec_command'), 'exec_command'),
+          'Run');
+      expect(
+          WsTraceBody.titleFor(
+              WorkspaceToolMeta(tool: 'write_stdin'), 'write_stdin'),
+          'Stdin');
     });
 
     test('an unknown tool keeps its raw name', () {
-      expect(WsTraceBody.titleFor(WorkspaceToolMeta(tool: 'shell'), 'shell'), 'shell');
+      expect(
+          WsTraceBody.titleFor(
+              WorkspaceToolMeta(tool: 'mystery_tool'), 'mystery_tool'),
+          'mystery_tool');
     });
   });
 
@@ -217,9 +275,11 @@ void main() {
         wrap(Material(
           child: WsTraceBody(
             meta: WorkspaceToolMeta(
-              tool: 'grep',
+              tool: 'exec_command',
               count: 1,
-              files: const [WorkspaceToolFile(modelPath: '/workspace/deep/nested/file.dart')],
+              files: const [
+                WorkspaceToolFile(modelPath: '/workspace/deep/nested/file.dart')
+              ],
             ),
             result: '',
             running: false,
@@ -232,11 +292,17 @@ void main() {
       expect(opened, '/workspace/deep/nested/file.dart');
     });
 
-    testWidgets('a chip with no handler is inert rather than throwing', (t) async {
+    testWidgets('a chip with no handler is inert rather than throwing',
+        (t) async {
       await t.pumpWidget(
         wrap(Material(
           child: WsTraceBody(
-            meta: WorkspaceToolMeta(tool: 'grep', count: 1, files: const [WorkspaceToolFile(modelPath: '/workspace/a.dart')]),
+            meta: WorkspaceToolMeta(
+                tool: 'exec_command',
+                count: 1,
+                files: const [
+                  WorkspaceToolFile(modelPath: '/workspace/a.dart')
+                ]),
             result: '',
             running: false,
           ),
@@ -248,11 +314,15 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
-    testWidgets('a long list is capped and says how many were dropped', (t) async {
+    testWidgets('a long list is capped and says how many were dropped',
+        (t) async {
       await t.pumpWidget(
         wrap(Material(
           child: WsTraceBody(
-            meta: WorkspaceToolMeta(tool: 'glob', count: 40, files: [for (var i = 0; i < 40; i++) WorkspaceToolFile(modelPath: '/workspace/f$i.dart')]),
+            meta: WorkspaceToolMeta(tool: 'exec_command', count: 40, files: [
+              for (var i = 0; i < 40; i++)
+                WorkspaceToolFile(modelPath: '/workspace/f$i.dart')
+            ]),
             result: '',
             running: false,
           ),
@@ -266,7 +336,7 @@ void main() {
   group('metadata', () {
     test('a row written today reads back the same tomorrow', () {
       final m = WorkspaceToolMeta(
-        tool: 'edit_file',
+        tool: 'apply_patch',
         path: '/workspace/a.dart',
         diff: '-a\n+b\n',
         added: 1,
@@ -277,9 +347,13 @@ void main() {
         count: 7,
         truncated: true,
         lines: 99,
-        files: const [WorkspaceToolFile(modelPath: '/workspace/a.dart', role: WorkspaceFileRole.modified)],
+        files: const [
+          WorkspaceToolFile(
+              modelPath: '/workspace/a.dart', role: WorkspaceFileRole.modified)
+        ],
       );
-      final back = WorkspaceToolMeta.fromJson(Map<String, dynamic>.from(m.toJson()));
+      final back =
+          WorkspaceToolMeta.fromJson(Map<String, dynamic>.from(m.toJson()));
       expect(back.diff, m.diff);
       expect(back.added, 1);
       expect(back.removed, 2);
@@ -293,13 +367,22 @@ void main() {
     });
 
     test('an unknown role degrades to referenced rather than throwing', () {
-      final f = WorkspaceToolFile.fromJson({'path': '/a', 'r': 'something-new'});
+      final f =
+          WorkspaceToolFile.fromJson({'path': '/a', 'r': 'something-new'});
       expect(f.role, WorkspaceFileRole.referenced);
     });
 
     test('a changed file is a changed file', () {
-      expect(const WorkspaceToolFile(modelPath: '/a', role: WorkspaceFileRole.created).isChanged, isTrue);
-      expect(const WorkspaceToolFile(modelPath: '/a', role: WorkspaceFileRole.modified).isChanged, isTrue);
+      expect(
+          const WorkspaceToolFile(
+                  modelPath: '/a', role: WorkspaceFileRole.created)
+              .isChanged,
+          isTrue);
+      expect(
+          const WorkspaceToolFile(
+                  modelPath: '/a', role: WorkspaceFileRole.modified)
+              .isChanged,
+          isTrue);
       expect(const WorkspaceToolFile(modelPath: '/a').isChanged, isFalse);
     });
   });
@@ -331,7 +414,9 @@ void main() {
       expect(previewLanguage('noextension'), isNull);
     });
 
-    test('html and csv are not handed to a highlighter that has no grammar for them', () {
+    test(
+        'html and csv are not handed to a highlighter that has no grammar for them',
+        () {
       expect(previewLanguage('a.html'), 'xml');
       expect(previewLanguage('a.csv'), 'plaintext');
     });
@@ -353,22 +438,28 @@ void main() {
     test('every tool on the tools page has one', () {
       final l = AppLocalizationsEn();
       for (final t in kBuiltinTools) {
-        expect(toolDescription(l, t), isNotNull, reason: '$t has no description');
-        expect(toolDescription(l, t)!.trim(), isNotEmpty, reason: '$t has an empty description');
+        expect(toolDescription(l, t), isNotNull,
+            reason: '$t has no description');
+        expect(toolDescription(l, t)!.trim(), isNotEmpty,
+            reason: '$t has an empty description');
       }
     });
 
     test('every workspace gated tool has a row on the tools page', () {
       // a tool missing from kBuiltinTools gets no permission row and silently
       // falls back to the default, which for a local tool is allow
-      expect(kBuiltinTools.where(kWorkspaceTools.contains).toSet(), kWorkspaceTools);
+      expect(kBuiltinTools.where(kWorkspaceTools.contains).toSet(),
+          kWorkspaceTools);
       expect(kWorkspaceTools, WorkspaceTools.toolNames);
       for (final t in kWorkspaceTools) {
-        expect(toolDescription(AppLocalizationsEn(), t), isNotNull, reason: '$t has no description');
+        expect(toolDescription(AppLocalizationsEn(), t), isNotNull,
+            reason: '$t has no description');
       }
     });
 
-    test('an mcp tool with no description falls back to its name, not to nothing', () {
+    test(
+        'an mcp tool with no description falls back to its name, not to nothing',
+        () {
       expect(mcpToolDescription('fetch', ''), 'fetch');
       expect(mcpToolDescription('fetch', '   '), 'fetch');
       expect(mcpToolDescription('fetch', 'a\nb'), 'a b');
@@ -378,7 +469,8 @@ void main() {
       final l = AppLocalizationsEn();
       expect(mcpServerDescription('', 3, l), contains(l.toolNoUrl));
       expect(mcpServerDescription('https://x', 3, l), contains('https://x'));
-      expect(mcpServerDescription('https://x', 3, l), contains(l.toolCountSuffix(3)));
+      expect(mcpServerDescription('https://x', 3, l),
+          contains(l.toolCountSuffix(3)));
     });
 
     test('an unknown tool has no description rather than a wrong one', () {
@@ -387,10 +479,14 @@ void main() {
   });
 
   group('the store wiring a row needs', () {
-    test('a trace row carries its chat so a file can be resolved later', () async {
+    test('a trace row carries its chat so a file can be resolved later',
+        () async {
       final st = await Store.load();
       final c = st.createChat('A', 'p');
-      final m = st.traceTool(c, ToolCallPart(id: 'x', name: 'read_file', args: const {'path': '/workspace/a.txt'}));
+      final m = st.traceTool(
+          c,
+          ToolCallPart(
+              id: 'x', name: 'apply_patch', args: const {'patch': 'x'}));
       expect(m.data['chatId'], c.id);
       // and it survives the round trip, which is the whole reason for writing it
       final back = Msg.fromJson(Map<String, dynamic>.from(m.toJson()));

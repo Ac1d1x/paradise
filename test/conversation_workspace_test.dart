@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/workspace/conversation_workspace.dart';
 import 'package:paradise/data/workspace/workspace.dart';
@@ -11,7 +12,6 @@ import 'package:paradise/data/workspace/workspace_metadata.dart';
 import 'package:paradise/data/workspace/workspace_runtime.dart';
 import 'package:paradise/data/workspace/workspace_store.dart';
 import 'package:paradise/data/workspace/workspace_tools.dart';
-import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_paths.dart';
@@ -29,6 +29,14 @@ void main() {
   late int saves;
 
   const ready = RuntimeStatus(ready: true, engine: 'proot');
+
+  String addFile(String path, String content) =>
+      '*** Begin Patch\n*** Add File: $path\n'
+      '${content.split('\n').map((line) => '+$line').join('\n')}\n'
+      '*** End Patch';
+
+  Map<String, dynamic> jsonOf(String text) =>
+      jsonDecode(text) as Map<String, dynamic>;
 
   setUp(() async {
     docs = await useTempDocsDir('conversation_workspace');
@@ -84,24 +92,27 @@ void main() {
     final linkedDir = await Directory(p.join(docs.path, 'linked')).create();
     final linked = await workspace.create(
         name: 'linked', kind: WorkspaceKind.linked, hostPath: linkedDir.path);
-    linked.disabledTools.add('write_file');
+    linked.disabledTools.add('apply_patch');
     chat.ws = WorkspaceBinding(workspaceId: linked.id);
 
     final withoutRuntime = (await service.tools(chat)).map((tool) => tool.name);
     expect(
         withoutRuntime,
-        unorderedEquals(
-            WorkspaceTools.toolsWithoutEnvironment.difference({'write_file'})));
+        unorderedEquals(WorkspaceTools.toolsWithoutEnvironment
+            .difference({'apply_patch'})));
 
     workspaceRuntimeProvider.debugSetStatus(ready);
     final withRuntime = (await service.tools(chat)).map((tool) => tool.name);
+    // A linked folder can never host arbitrary guest commands, so a ready
+    // runtime does not add the command pair.
     expect(
         withRuntime,
-        unorderedEquals(
-            WorkspaceTools.toolNames.difference({'write_file', 'shell'})));
+        unorderedEquals(WorkspaceTools.toolsWithoutEnvironment
+            .difference({'apply_patch'})));
     expect(service.localToolCount(chat), withRuntime.length);
-    expect(await service.prompt(chat),
-        contains('Enabled tools: ${withRuntime.join(', ')}.'));
+    final prompt = await service.prompt(chat);
+    expect(prompt, contains('<workspace>'));
+    expect(prompt, contains('exec_command is not available'));
   });
 
   test(
@@ -113,24 +124,24 @@ void main() {
       for (final tool in await service.tools(chat, onMeta: metadata.add))
         tool.name: tool
     };
-    final write = tools['write_file']!.run;
-    const args = {'path': 'blocked.txt', 'content': 'not written'};
+    final exec = tools['exec_command']!.run;
+    const args = {'cmd': 'printf blocked'};
 
     workspace.setToolsEnabled(false);
-    expect(jsonDecode(await write(args))['error'], 'workspace_unavailable');
+    expect(jsonOf(await exec(args))['error'], 'workspace_unavailable');
     workspace.setToolsEnabled(true);
 
-    workspace.update(managed.copyWith(disabledTools: {'write_file'}));
-    expect(jsonDecode(await write(args))['error'], 'tool_disabled');
+    workspace.update(managed.copyWith(disabledTools: {'exec_command'}));
+    expect(jsonOf(await exec(args))['error'], 'tool_disabled');
 
     workspaceRuntimeProvider.debugSetStatus(null);
-    expect(
-        jsonDecode(
-            await tools['view_image']!.run({'path': 'image.png'}))['error'],
-        'tool_unavailable');
+    expect(service.available('exec_command'), isFalse);
+    expect(service.available('apply_patch'), isTrue);
+    expect((await service.tools(chat)).map((tool) => tool.name),
+        containsAll(['apply_patch', 'view_image']));
 
     chat.ws = WorkspaceBinding(workspaceId: managed.id);
-    expect(jsonDecode(await write(args))['error'], 'workspace_unavailable');
+    expect(jsonOf(await exec(args))['error'], 'workspace_unavailable');
 
     expect(metadata, isEmpty);
     expect(chat.ws.toolsUsed, isFalse);
@@ -142,7 +153,7 @@ void main() {
         isFalse);
   });
 
-  test('approved writes keep the diff in metadata and record only first use',
+  test('approved patches keep the diff in metadata and record only first use',
       () async {
     final reviewed = <(Chat, WsPendingWrite)>[];
     review = (reviewChat, write) async {
@@ -156,24 +167,25 @@ void main() {
       expect(chat.ws.toolsUsed, isFalse);
       metadata.add(meta);
     });
-    final write = tools.singleWhere((tool) => tool.name == 'write_file');
-    expect(write.required, ['path', 'content']);
+    final patch = tools.singleWhere((tool) => tool.name == 'apply_patch');
+    expect(patch.required, ['patch']);
 
-    final result =
-        await write.run({'path': 'notes.txt', 'content': 'private line\n'});
+    final result = await patch
+        .run({'patch': addFile('/workspace/notes.txt', 'private line')});
     final (reviewChat, pending) = reviewed.single;
     expect(reviewChat, same(chat));
     expect(pending.diff, contains('+private line'));
-    expect(jsonDecode(result)['ok'], isTrue);
+    expect(jsonOf(result)['ok'], isTrue);
     expect(result, isNot(contains('private line')));
     expect(metadata.single.diff, pending.diff);
     expect(chat.ws.toolsUsed, isTrue);
     final lastUsedAt = managed.lastUsedAt;
     expect(lastUsedAt, isNotNull);
 
-    final read = (await service.tools(chat))
-        .singleWhere((tool) => tool.name == 'read_file');
-    expect(await read.run({'path': 'notes.txt'}), contains('private line'));
+    expect(
+        await File(p.join(await workspace.hostRootFor(managed), 'notes.txt'))
+            .readAsString(),
+        'private line\n');
     expect(saves, 1);
     expect(touches, 1);
     expect(managed.lastUsedAt, same(lastUsedAt));
@@ -189,26 +201,26 @@ void main() {
     };
     final metadata = <WorkspaceToolMeta>[];
     final tools = await service.tools(chat, onMeta: metadata.add);
-    final write = tools.singleWhere((tool) => tool.name == 'write_file');
-    const args = {'path': 'notes.txt', 'content': 'note'};
+    final patch = tools.singleWhere((tool) => tool.name == 'apply_patch');
+    final args = {'patch': addFile('/workspace/notes.txt', 'note')};
     final file =
         File(p.join(await workspace.hostRootFor(managed), 'notes.txt'));
 
-    expect(jsonDecode(await write.run(args))['error'], 'write_refused');
+    expect(jsonOf(await patch.run(args))['error'], 'write_refused');
     expect(metadata.single.status, 'denied');
     expect(metadata.single.code, 'write_refused');
     expect(await file.exists(), isFalse);
 
     workspace.setConfirmWrites(false);
     final withoutReview = (await service.tools(chat))
-        .singleWhere((tool) => tool.name == 'write_file');
-    expect(jsonDecode(await withoutReview.run(args))['ok'], isTrue);
-    expect(await file.readAsString(), 'note');
+        .singleWhere((tool) => tool.name == 'apply_patch');
+    expect(jsonOf(await withoutReview.run(args))['ok'], isTrue);
+    expect(await file.readAsString(), 'note\n');
     expect(asked, 1);
   });
 
   test(
-      'cancellation during write review reaches the exception trace without writing',
+      'cancellation during patch review reaches the exception trace without writing',
       () async {
     final asked = Completer<WsPendingWrite>();
     final decision = Completer<bool?>();
@@ -218,17 +230,17 @@ void main() {
     };
     final metadata = <WorkspaceToolMeta>[];
     final tools = await service.tools(chat, onMeta: metadata.add);
-    final write = tools.singleWhere((tool) => tool.name == 'write_file');
+    final patch = tools.singleWhere((tool) => tool.name == 'apply_patch');
 
-    final outcome =
-        write.run({'path': 'cancelled.txt', 'content': 'not written'});
+    final outcome = patch
+        .run({'patch': addFile('/workspace/cancelled.txt', 'not written')});
     final pending = await asked.future;
     cancelled = true;
     decision.complete(true);
 
     expect(await outcome, 'Error: cancelled');
     expect(await File(pending.hostPath).exists(), isFalse);
-    expect(metadata.single.tool, 'write_file');
+    expect(metadata.single.tool, 'apply_patch');
     expect(metadata.single.status, 'error');
     expect(metadata.single.code, 'exception');
   });

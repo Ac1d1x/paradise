@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:path/path.dart' as p;
 
@@ -9,13 +8,19 @@ import '../models.dart';
 import 'host_file_tools.dart';
 import 'workspace.dart';
 import 'workspace_bootstrap.dart';
+import 'workspace_exec_sessions.dart';
 import 'workspace_metadata.dart';
+import 'workspace_paths.dart';
 import 'workspace_runtime.dart';
 import 'workspace_store.dart';
 import 'workspace_tools.dart';
 
-/// The workspace tools and prompt shared by both reply modes.
-/// A chat without an enabled workspace binding gets neither.
+/// The modern workspace tools and prompt shared by both reply modes.
+///
+/// Four tools are the whole surface: a persistent command session, its stdin,
+/// transactional patches, and real image input. The old read/write/edit/list/
+/// glob/grep/shell set has been retired, so there is no classic profile to keep
+/// in step.
 class ConversationWorkspace {
   ConversationWorkspace({
     required WorkspaceStore workspace,
@@ -34,17 +39,13 @@ class ConversationWorkspace {
   final bool Function(Chat) _isCancelled;
   final Future<bool?> Function(Chat, WsPendingWrite) _confirmWrite;
   final void Function() _scheduleSave;
+  final Map<String, WorkspaceExecSessions> _execSessions = {};
 
-  /// Null when this chat has no workspace to work in. Null rather than empty so
-  /// both call sites can ask before concatenating instead of one of them
-  /// forgetting to.
   Workspace? forChat(Chat chat) {
     final id = chat.ws.workspaceId;
     return id == null ? null : _workspace.byId(id);
   }
 
-  /// True when the tools would actually be offered, which is not the same as
-  /// the switch being on. The settings row uses it to explain an inert toggle.
   bool active(Chat chat) => _workspace.toolsEnabled && forChat(chat) != null;
 
   Future<WsContext?> context(Chat chat, {Workspace? w}) async {
@@ -55,131 +56,223 @@ class ConversationWorkspace {
       paths: await _workspace.pathsFor(ws, chat.id, cwd: binding.cwd),
       binding: binding,
       disabledTools: _wsDisabledTools(ws),
+      chatId: chat.id,
       confirmWrite: _workspace.confirmWrites
           ? (write) => _confirmWrite(chat, write)
           : null,
     );
-    // a cancel that lands mid write should stop the write, not the next tool
     ctx.checkCancelled = () {
       if (_isCancelled(chat)) throw HostFileException('cancelled');
     };
     return ctx;
   }
 
-  Set<String> _wsDisabledTools(Workspace ws) => ws.kind == WorkspaceKind.managed
-      ? ws.disabledTools
-      : {...ws.disabledTools, 'shell'};
+  Set<String> _wsDisabledTools(Workspace ws) => ws.disabledTools;
 
   /// Local tools the workspace contributes. Empty when it contributes none, so
   /// the caller appends unconditionally.
-  ///
-  /// [onMeta] receives UI-only metadata separately from the text returned to
-  /// the model. It can be omitted when the caller has no trace to update.
-  Future<List<HTool>> tools(Chat chat,
-      {void Function(WorkspaceToolMeta)? onMeta}) async {
+  Future<List<HTool>> tools(
+    Chat chat, {
+    void Function(WorkspaceToolMeta)? onMeta,
+  }) async {
     final ctx = await context(chat);
-    if (ctx == null) return const [];
-    // The first agent turn that has a workspace prepares the bundled
-    // environment before the table is built. That is what lets the shell and
-    // image tools appear on that turn instead of only after the user has
-    // visited the settings page.
+    final ws = forChat(chat);
+    if (ctx == null || ws == null) return const [];
     await _getStack()?.ensureEnvironment();
     return [
-      for (final name in WorkspaceTools.toolNames)
+      for (final name in _toolNamesFor(ws))
         if (ctx.allows(name) && available(name))
-          HTool(name, _wsDescription(name), WorkspaceTools.schemaFor(name),
-              (args) => _run(chat, ctx, name, args, onMeta),
-              required: _wsRequired(name)),
+          HTool.rich(
+            name,
+            WorkspaceTools.descriptionFor(name),
+            WorkspaceTools.schemaFor(name),
+            (args) async {
+              final result = await _run(chat, ctx, name, args, onMeta);
+              return ToolRunResult(result.text, images: result.images);
+            },
+            required: WorkspaceTools.requiredFor(name),
+          ),
     ];
   }
 
-  /// The six file tools always can. shell and view_image need an installed Linux
-  /// environment.
+  /// Host-only tools always work. Command tools need a ready runtime, and only
+  /// a managed workspace can be mounted writable for arbitrary guest commands.
   bool available(String name) {
     if (!WorkspaceTools.needsEnvironment(name)) return true;
     final status = workspaceRuntimeProvider.lastStatus;
     return status != null && status.ready;
   }
 
-  Future<String> _run(
-      Chat chat,
-      WsContext ctx,
-      String name,
-      Map<String, dynamic> args,
-      void Function(WorkspaceToolMeta)? onMeta) async {
+  Set<String> _toolNamesFor(Workspace ws, {Set<String>? disabled}) {
+    final out = <String>{'apply_patch', 'view_image'};
+    if (ws.kind == WorkspaceKind.managed &&
+        available('exec_command') &&
+        available('write_stdin')) {
+      out.addAll(const ['exec_command', 'write_stdin']);
+    }
+    final off = disabled ?? _wsDisabledTools(ws);
+    return out.where((name) => !off.contains(name)).toSet();
+  }
+
+  Future<WsResult> _run(
+    Chat chat,
+    WsContext ctx,
+    String name,
+    Map<String, dynamic> args,
+    void Function(WorkspaceToolMeta)? onMeta,
+  ) async {
     final ws = forChat(chat);
     if (ws == null ||
         !_workspace.toolsEnabled ||
         !identical(ctx.binding, chat.ws)) {
-      return toolError(
-          'workspace_unavailable', 'the workspace binding is no longer active');
+      return WsResult(
+        toolError('workspace_unavailable',
+            'the workspace binding is no longer active'),
+        WorkspaceToolMeta(
+            tool: name, status: 'error', code: 'workspace_unavailable'),
+      );
     }
     if (_wsDisabledTools(ws).contains(name)) {
-      return toolError('tool_disabled',
-          '$name is switched off or unavailable for this workspace');
+      return WsResult(
+        toolError('tool_disabled',
+            '$name is switched off or unavailable for this workspace'),
+        WorkspaceToolMeta(tool: name, status: 'error', code: 'tool_disabled'),
+      );
     }
     if (!available(name)) {
-      return toolError(
-          'tool_unavailable', '$name is not available on this device');
+      return WsResult(
+        toolError('tool_unavailable', '$name is not available on this device'),
+        WorkspaceToolMeta(
+            tool: name, status: 'error', code: 'tool_unavailable'),
+      );
     }
 
     WsResult out;
     try {
-      out = await WorkspaceTools.callWithShell(
-          ctx, name, args, (request) => _runShell(ws, ctx, request));
-    } catch (e) {
-      out = WsResult('Error: $e',
-          WorkspaceToolMeta(tool: name, status: 'error', code: 'exception'));
+      out = switch (name) {
+        'exec_command' => await _runExecCommand(ws, ctx, args),
+        'write_stdin' => await _runWriteStdin(ctx, args),
+        _ => await WorkspaceTools.call(ctx, name, args),
+      };
+    } on PathResolutionException catch (error) {
+      out = WsResult(
+        toolError('path_error', error.message),
+        WorkspaceToolMeta(tool: name, status: 'error', code: 'path_error'),
+      );
+    } catch (error) {
+      out = WsResult(
+        'Error: $error',
+        WorkspaceToolMeta(tool: name, status: 'error', code: 'exception'),
+      );
     }
     onMeta?.call(out.meta);
     _recordUse(chat);
-    return out.text;
+    return out;
   }
 
-  /// Runs one command in the installed environment.
-  ///
-  /// The output is capped and spilled to a file past the cap, because a build
-  /// that prints ten thousand lines would otherwise land in the transcript and
-  /// blow the context on its own.
-  Future<ShellOutcome> _runShell(
-      Workspace ws, WsContext ctx, ShellRequest request) async {
+  WorkspaceExecSessions _sessionsFor(WsContext ctx) {
+    return _execSessions.putIfAbsent(ctx.chatId, () {
+      final stack = _getStack();
+      final runtime = stack?.runtime();
+      if (runtime == null) {
+        throw HostFileException('no workspace runtime is registered');
+      }
+      return WorkspaceExecSessions(
+        runtime: runtime,
+        outputHostDir: p.join(ctx.paths.chatHostRoot, 'outputs'),
+      );
+    });
+  }
+
+  Future<WsResult> _runExecCommand(
+    Workspace ws,
+    WsContext ctx,
+    Map<String, dynamic> args,
+  ) async {
+    if (ws.kind != WorkspaceKind.managed) {
+      return WsResult(
+        toolError('tool_unavailable',
+            'exec_command requires a managed workspace with a writable mount'),
+        WorkspaceToolMeta(
+            tool: 'exec_command', status: 'error', code: 'tool_unavailable'),
+      );
+    }
     final stack = _getStack();
     final runtime = stack?.runtime();
     if (runtime == null) {
-      throw HostFileException('no workspace runtime is registered');
+      return WsResult(
+        toolError(
+            'tool_unavailable', 'the workspace runtime is not registered'),
+        WorkspaceToolMeta(
+            tool: 'exec_command', status: 'error', code: 'tool_unavailable'),
+      );
     }
-    // A direct tool call can arrive without tools() having run (a retry, or a
-    // restored chat), so the same idempotent preparation is repeated here.
     await stack!.ensureEnvironment();
     final status = await runtime.status();
     if (!status.ready) {
-      throw HostFileException(status.reason.isEmpty
-          ? 'the Linux environment is not ready'
-          : status.reason);
+      return WsResult(
+        toolError(
+          'environment_not_ready',
+          status.reason.isEmpty
+              ? 'the Linux environment is not ready'
+              : status.reason,
+        ),
+        WorkspaceToolMeta(
+            tool: 'exec_command',
+            status: 'error',
+            code: 'environment_not_ready'),
+      );
     }
-    // resolves the guest path and refuses one that escapes, so a shell command
-    // cannot be aimed at a directory the file tools would not open
-    final cwd = ctx.paths.resolve(request.cwd).modelPath;
+
+    final command = commandFrom(args);
+    if (command.isEmpty) {
+      return WsResult(
+        toolError('missing_command', 'cmd is required'),
+        WorkspaceToolMeta(
+            tool: 'exec_command', status: 'error', code: 'missing_command'),
+      );
+    }
+    final workdir = resolveWorkdir(ctx, args);
     final workspaceHost = await _workspace.shellHostRootFor(ws, ctx.paths);
+    // Resolving through the guest layer is the boundary check: a workdir that
+    // escapes the four roots never reaches proot.
+    final cwd = ctx.paths.resolve(workdir).modelPath;
     if (cwd == ctx.paths.modelRoot ||
         p.posix.isWithin(ctx.paths.modelRoot, cwd)) {
       final resolved = await ctx.paths.resolveReal(cwd);
       if (!p.equals(resolved.hostPath, workspaceHost) &&
           !p.isWithin(workspaceHost, resolved.hostPath)) {
-        throw HostFileException(
-            'the working directory must stay inside the workspace');
+        return WsResult(
+          toolError('cwd_outside_workspace',
+              'the working directory must stay inside the workspace'),
+          WorkspaceToolMeta(
+              tool: 'exec_command',
+              status: 'error',
+              code: 'cwd_outside_workspace',
+              path: cwd),
+        );
       }
     }
 
-    final id = 'ws-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
-    final stream = await runtime.execStream(
-      CommandRequest(
-        runId: id,
-        command: request.command,
+    final tty = _boolArg(args['tty']);
+    final yieldMs = integerArg(args, 'yield_time_ms', 10000, 250, 30000);
+    final maxTokens =
+        clampMaxOutputTokens(_optionalInt(args['max_output_tokens']));
+    final manager = _sessionsFor(ctx);
+    return manager.execCommand(
+      command: command,
+      tty: tty,
+      yieldMs: yieldMs,
+      maxOutputTokens: maxTokens,
+      launch: (runId) => CommandRequest(
+        runId: runId,
+        command: command,
         rootfsDir: runtime.rootfsDir,
         tmpDir: runtime.tmpDir,
         cwd: cwd,
-        timeout: request.timeout,
+        // Zero is the native "no deadline" sentinel. The Dart session manager
+        // owns the yield window and background lifetime.
+        timeout: Duration.zero,
         env: WorkspaceTools.guestEnv,
         mounts: runtime.zoneMounts(
           workspaceHost: workspaceHost,
@@ -187,56 +280,50 @@ class ConversationWorkspace {
           skillsHost: ctx.paths.skillsHostRoot,
           tmpHost: ctx.paths.tmpHostRoot,
         ),
+        keepStdinOpen: tty,
       ),
     );
+  }
 
-    final out = StringBuffer();
-    final err = StringBuffer();
-    final sub = stream.output.listen((o) {
-      final text = utf8.decode(o.bytes, allowMalformed: true);
-      (o.isStderr ? err : out).write(text);
-      if (out.length + err.length > _shellOutputCap) {
-        // the cap is enforced by cancelling rather than by truncating, so the
-        // model gets a real failure rather than output that stops mid line
-        unawaited(runtime.cancel(id));
-      }
-    });
-
-    try {
-      await for (final e in stream.events) {
-        if (e is CommandExited) {
-          await sub.cancel();
-          final spill = await _spill(ctx, id, out.toString() + err.toString());
-          return ShellOutcome(
-            exitCode: e.exitCode,
-            duration: e.duration,
-            stdout: out.toString(),
-            stderr: err.toString(),
-            timedOut: e.timedOut,
-            cancelled: e.cancelled,
-            outputFile: spill,
-          );
-        }
-      }
-    } finally {
-      await sub.cancel();
+  Future<WsResult> _runWriteStdin(
+    WsContext ctx,
+    Map<String, dynamic> args,
+  ) async {
+    final id = textArg(args, 'session_id').trim();
+    if (id.isEmpty) {
+      return WsResult(
+        toolError('missing_session_id', 'session_id is required'),
+        WorkspaceToolMeta(
+            tool: 'write_stdin', status: 'error', code: 'missing_session_id'),
+      );
     }
-    // the stream closed without an exit event, which means the native side
-    // refused the command rather than running it
-    throw HostFileException('the command did not start');
+    final manager = _sessionsFor(ctx);
+    return manager.writeStdin(
+      sessionId: id,
+      chars: args.containsKey('chars') ? textArg(args, 'chars') : null,
+      yieldMs: _optionalInt(args['yield_time_ms']),
+      maxOutputTokens:
+          clampMaxOutputTokens(_optionalInt(args['max_output_tokens'])),
+    );
   }
 
-  static const int _shellOutputCap = 64 * 1024;
+  static int? _optionalInt(Object? value) =>
+      value is num ? value.toInt() : int.tryParse('${value ?? ''}');
 
-  /// Writes output that went past the cap into the session outputs zone, where
-  /// the model can read_file it and the user can open it.
-  Future<String?> _spill(WsContext ctx, String id, String text) async {
-    if (text.length <= _shellOutputCap) return null;
-    final file = await ctx.files.writeFile('/chat/outputs/$id.txt', text);
-    return file.modelPath;
+  static bool _boolArg(Object? value) =>
+      value == true || value == 1 || value == 'true' || value == '1';
+
+  Future<void> closeExecSessions(String chatId) async {
+    final sessions = _execSessions.remove(chatId);
+    await sessions?.closeAll();
   }
 
-  /// Records the first call that reaches tool dispatch so unbinding can ask.
+  Future<void> closeAllExecSessions() async {
+    final sessions = _execSessions.values.toList();
+    _execSessions.clear();
+    await Future.wait([for (final session in sessions) session.closeAll()]);
+  }
+
   void _recordUse(Chat chat) {
     if (chat.ws.toolsUsed || !chat.ws.isBound) return;
     chat.ws.toolsUsed = true;
@@ -245,74 +332,32 @@ class ConversationWorkspace {
     _workspace.touchLastUsed(chat.ws.workspaceId!);
   }
 
-  /// The `<workspace>` block for the system prompt, or null.
   Future<String?> prompt(Chat chat) async {
     final ctx = await context(chat);
     final ws = forChat(chat);
     if (ctx == null || ws == null) return null;
-    return WorkspaceTools.promptFragment(ctx,
-        name: ws.name, isAvailable: available);
+    return WorkspaceTools.promptFragment(
+      ctx,
+      name: ws.name,
+      linuxReady: available('exec_command'),
+      managed: ws.kind == WorkspaceKind.managed,
+    );
   }
 
-  /// One line for the chat header and the workspace picker: where the files are
-  /// and how many tools are on, so a user who cannot tell why the model cannot
-  /// see a file can work it out from the row.
   String summary(Chat chat) {
     final ws = forChat(chat);
     if (ws == null) return L10n.current.wsNoWorkspace;
     if (!_workspace.toolsEnabled) {
       return '${ws.name} · ${L10n.current.wsToolsOff}';
     }
-    final on = WorkspaceTools.toolNames
-        .where((tool) => !ws.disabledTools.contains(tool))
-        .length;
-    return '${ws.name} · $on/${WorkspaceTools.toolNames.length}';
+    final on = _toolNamesFor(ws).where((tool) => available(tool)).length;
+    final total = _toolNamesFor(ws, disabled: const {}).length;
+    return '${ws.name} · $on/$total';
   }
 
-  // ------------------------------------------------------------- tool table
-
-  String _wsDescription(String name) => switch (name) {
-        'read_file' =>
-          'Read a file from the workspace as numbered lines. Pass offset to continue a read that was cut short. Images come back as a link you can show.',
-        'write_file' =>
-          'Create a file or replace its whole contents. The user sees the diff before it lands. Prefer edit_file when the file already exists.',
-        'edit_file' =>
-          'Replace one piece of text in a file. Matching tolerates whitespace drift but old_string must be unique unless replace_all is set. Read the file first.',
-        'list_dir' =>
-          'List a directory in the workspace. Directories end with /, files show their size.',
-        'glob' =>
-          'Find files by name pattern, for example **/*.dart. Matches paths relative to the search directory.',
-        'grep' =>
-          'Search file contents with a regex across the workspace. An invalid regex is searched for literally.',
-        'shell' =>
-          'Run a non-interactive command in the bundled Alpine Linux environment (musl libc, BusyBox ash) with the managed workspace mounted at /workspace. Use apk, not apt; install a missing tool with `apk add --no-cache <package>`. BusyBox flags differ from GNU, and bash is not preinstalled.',
-        'view_image' =>
-          'Return an in-app preview link for a workspace image. This tool does not send the image contents to the assistant.',
-        _ => '',
-      };
-
-  List<String> _wsRequired(String name) => switch (name) {
-        'read_file' => const ['path'],
-        'write_file' => const ['path', 'content'],
-        'edit_file' => const ['path', 'old_string', 'new_string'],
-        'list_dir' => const [],
-        'glob' => const ['pattern'],
-        'grep' => const ['pattern'],
-        'shell' => const ['command'],
-        'view_image' => const ['path'],
-        _ => const [],
-      };
-
-  /// The tools this chat contributed locally, so the prompt's "you have N tools"
-  /// line stays true without a constant to keep in step by hand. Counts only what
-  /// is actually offered, which is why it consults [available] rather than the
-  /// raw name list.
   int localToolCount(Chat chat) {
     final ws = forChat(chat);
     if (ws == null || !_workspace.toolsEnabled) return 0;
-    final disabled = _wsDisabledTools(ws);
-    return WorkspaceTools.toolNames
-        .where((tool) => !disabled.contains(tool) && available(tool))
-        .length;
+    return _toolNamesFor(ws).where(available).length;
   }
 }

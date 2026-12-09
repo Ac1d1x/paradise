@@ -3095,7 +3095,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get wsToolsOn => '文件工具';
 
   @override
-  String get wsToolsFooter => '开启后，已绑定工作区的会话会获得六个文件工具。每次写入都会先把改动给你看。';
+  String get wsToolsFooter =>
+      '开启后，已绑定工作区的会话会获得持久命令会话、事务式补丁和真实图片输入。每次写入都会先把改动给你看。';
 
   @override
   String get wsConfirmWrites => '每次写入都确认';
@@ -3127,7 +3128,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get wsToolsTab => '工具';
 
   @override
-  String get wsToolShell => 'Shell';
+  String get wsToolExecCommand => '执行命令';
+
+  @override
+  String get wsToolWriteStdin => '写入标准输入';
+
+  @override
+  String get wsToolApplyPatch => '应用补丁';
 
   @override
   String get wsToolViewImage => '查看图片';
@@ -3228,6 +3235,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String wsWriteFiles(int count) {
+    return '$count 个文件';
+  }
+
+  @override
   String wsWriteCounts(int added, int removed) {
     return '+$added −$removed';
   }
@@ -3243,24 +3255,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get wsWriteRefuse => '拒绝';
-
-  @override
-  String get wsToolRead => '读取';
-
-  @override
-  String get wsToolWrite => '写入';
-
-  @override
-  String get wsToolEdit => '编辑';
-
-  @override
-  String get wsToolList => '列出';
-
-  @override
-  String get wsToolGlob => '查找';
-
-  @override
-  String get wsToolGrep => '搜索';
 
   @override
   String get wsNameEmpty => '给它起个名字';
@@ -3364,37 +3358,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get toolDescAsk => '向你提问并给出可点的选项，等你作答';
 
   @override
-  String get wsToolDescRead => '按行号读取工作区里的文件';
-
-  @override
-  String get wsToolDescWrite => '新建或覆盖文件，写入前你会看到差异';
-
-  @override
-  String get wsToolDescEdit => '替换文件中的某一段文字';
-
-  @override
-  String get wsToolDescList => '列出某个目录下的文件';
-
-  @override
-  String get wsToolDescGlob => '按文件名查找，比如所有 .dart 文件';
-
-  @override
-  String get wsToolDescGrep => '用正则搜索文件内容';
-
-  @override
   String get toolNoUrl => '（未填写地址）';
 
   @override
-  String get toolBuiltinFooter => '开启文件工具并为会话绑定工作区后，会出现六个文件工具。';
+  String get toolBuiltinFooter => '开启工具并为会话绑定工作区后，会出现四个现代工作区工具。';
 
   @override
-  String get wsSubOn => '每个已绑定工作区的会话获得六个文件工具';
+  String get wsSubOn => '每个已绑定工作区的会话获得命令、补丁和图片工具';
 
   @override
-  String get wsToolDescShell => '在 Alpine Linux 里执行 shell 命令';
+  String get wsToolDescExec => '在 Alpine Linux 里执行命令，并可保持会话继续轮询输出';
 
   @override
-  String get wsToolDescViewImage => '在应用内预览工作区图片';
+  String get wsToolDescStdin => '向运行中的命令写入输入，或轮询它的新输出';
+
+  @override
+  String get wsToolDescPatch => '用一个补丁新增、修改、移动或删除多个文件，统一审批后落盘';
+
+  @override
+  String get wsToolDescViewImage => '把工作区图片真正发给视觉模型，同时保留预览链接';
 
   @override
   String get actionClose => '关闭';
@@ -7962,7 +7944,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get wsToolsOn => '檔案工具';
 
   @override
-  String get wsToolsFooter => '開啟後，已綁定工作區的對話會獲得六個檔案工具。每次寫入都會先把改動給你看。';
+  String get wsToolsFooter =>
+      '開啟後，已綁定工作區的對話會獲得持久命令工作階段、交易式補丁和真實圖片輸入。每次寫入都會先把改動給你看。';
 
   @override
   String get wsConfirmWrites => '每次寫入都確認';
@@ -7994,7 +7977,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get wsToolsTab => '工具';
 
   @override
-  String get wsToolShell => 'Shell';
+  String get wsToolExecCommand => '執行命令';
+
+  @override
+  String get wsToolWriteStdin => '寫入標準輸入';
+
+  @override
+  String get wsToolApplyPatch => '套用補丁';
 
   @override
   String get wsToolViewImage => '檢視圖片';
@@ -8095,6 +8084,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
+  String wsWriteFiles(int count) {
+    return '$count 個檔案';
+  }
+
+  @override
   String wsWriteCounts(int added, int removed) {
     return '+$added −$removed';
   }
@@ -8110,24 +8104,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get wsWriteRefuse => '拒絕';
-
-  @override
-  String get wsToolRead => '讀取';
-
-  @override
-  String get wsToolWrite => '寫入';
-
-  @override
-  String get wsToolEdit => '編輯';
-
-  @override
-  String get wsToolList => '列出';
-
-  @override
-  String get wsToolGlob => '尋找';
-
-  @override
-  String get wsToolGrep => '搜尋';
 
   @override
   String get wsNameEmpty => '給它取個名字';
@@ -8231,37 +8207,25 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get toolDescAsk => '向你提問並給出可點的選項，等你作答';
 
   @override
-  String get wsToolDescRead => '按行號讀取工作區裡的檔案';
-
-  @override
-  String get wsToolDescWrite => '新增或覆寫檔案，寫入前你會看到差異';
-
-  @override
-  String get wsToolDescEdit => '替換檔案中的某一段文字';
-
-  @override
-  String get wsToolDescList => '列出某個目錄下的檔案';
-
-  @override
-  String get wsToolDescGlob => '依檔名查找，例如所有 .dart 檔案';
-
-  @override
-  String get wsToolDescGrep => '用正規表示式搜尋檔案內容';
-
-  @override
   String get toolNoUrl => '（未填寫位址）';
 
   @override
-  String get toolBuiltinFooter => '開啟檔案工具並為對話綁定工作區後，會出現六個檔案工具。';
+  String get toolBuiltinFooter => '開啟工具並為對話綁定工作區後，會出現四個現代工作區工具。';
 
   @override
-  String get wsSubOn => '每個已綁定工作區的對話獲得六個檔案工具';
+  String get wsSubOn => '每個已綁定工作區的對話獲得命令、補丁和圖片工具';
 
   @override
-  String get wsToolDescShell => '在 Alpine Linux 裡執行 shell 命令';
+  String get wsToolDescExec => '在 Alpine Linux 裡執行命令，並可保持工作階段繼續輪詢輸出';
 
   @override
-  String get wsToolDescViewImage => '在應用程式內預覽工作區圖片';
+  String get wsToolDescStdin => '向執行中的命令寫入輸入，或輪詢它的新輸出';
+
+  @override
+  String get wsToolDescPatch => '用一個補丁新增、修改、移動或刪除多個檔案，統一審批後落盤';
+
+  @override
+  String get wsToolDescViewImage => '把工作區圖片真正傳給視覺模型，同時保留預覽連結';
 
   @override
   String get actionClose => '關閉';

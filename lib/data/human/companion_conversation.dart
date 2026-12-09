@@ -169,6 +169,7 @@ class CompanionConversation {
     required void Function(Chat) endThinking,
     required Future<List<HTool>> Function(Chat, ConversationRun) workspaceTools,
     required Future<String?> Function(Chat) workspacePrompt,
+    void Function(String chatId)? closeWorkspaceSessions,
     required HTool? Function(Chat) skillToolFor,
     required List<HTool> Function(Chat, {required CompanionToolSend send, AiCancel? cancel}) genTools,
     required Future<ToolResultPart> Function(Chat, ConversationRun, ToolCallPart, Map<String, HTool>) executeTool,
@@ -198,6 +199,7 @@ class CompanionConversation {
        _endThinking = endThinking,
        _workspaceTools = workspaceTools,
        _workspacePrompt = workspacePrompt,
+       _closeWorkspaceSessions = closeWorkspaceSessions,
        _skillToolFor = skillToolFor,
        _genTools = genTools,
        _executeTool = executeTool,
@@ -228,6 +230,7 @@ class CompanionConversation {
   final void Function(Chat) _endThinking;
   final Future<List<HTool>> Function(Chat, ConversationRun) _workspaceTools;
   final Future<String?> Function(Chat) _workspacePrompt;
+  final void Function(String chatId)? _closeWorkspaceSessions;
   final HTool? Function(Chat) _skillToolFor;
   final List<HTool> Function(Chat, {required CompanionToolSend send, AiCancel? cancel}) _genTools;
   final Future<ToolResultPart> Function(Chat, ConversationRun, ToolCallPart, Map<String, HTool>) _executeTool;
@@ -257,6 +260,7 @@ class CompanionConversation {
     if (run == null) return;
     run.onInterrupt?.call();
     run.onInterrupt = null;
+    _closeWorkspaceSessions?.call(c.id);
     run.token.cancel();
     if (!identical(_activeRuns[c.id], run)) return;
     _endThinking(c);
@@ -814,6 +818,7 @@ class CompanionConversation {
       if (identical(_activeRuns[c.id], run)) {
         _endThinking(c);
         c.typing = false;
+        _closeWorkspaceSessions?.call(c.id);
         if (st.status == StatusKind.typing) st.status = restore;
         if (!run.cancelled) {
           for (final m in c.msgs.where((m) => m.streaming)) {

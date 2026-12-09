@@ -15,7 +15,7 @@ Map<String, dynamic> _buildBody(StreamRequest req, List<ChatTurn> turns, String 
   final body = <String, dynamic>{'model': req.model, 'stream': true};
   if (responses) {
     body['instructions'] = system;
-    body['input'] = responsesInput(turns);
+    body['input'] = responsesInput(turns, supportsToolImages: req.supportsVision);
     if (req.tools.isNotEmpty) body['tools'] = responsesTools(req.tools);
     if (effort != null) body['reasoning'] = {'effort': effort};
   } else {
@@ -268,7 +268,7 @@ class _GeminiAdapter implements ProviderAdapter {
           {'text': req.system}
         ]
       },
-      'contents': geminiContents(turns),
+      'contents': geminiContents(turns, supportsToolImages: req.supportsVision),
     };
     final generationConfig = <String, dynamic>{};
     if (_hasTemperature(req)) generationConfig['temperature'] = req.temperature;
@@ -322,7 +322,7 @@ class _AnthropicAdapter implements ProviderAdapter {
       'model': req.model,
       'max_tokens': budget > 0 ? math.max(maxTokens, budget + 1024) : maxTokens,
       'system': req.system,
-      'messages': anthropicMessages(turns),
+      'messages': anthropicMessages(turns, supportsToolImages: req.supportsVision),
       'stream': true,
     };
     final topP = req.params.topP;

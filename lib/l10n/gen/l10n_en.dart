@@ -3191,7 +3191,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wsToolsFooter =>
-      'When on, a chat bound to a workspace gets six file tools. Writes always show you the change first.';
+      'When on, a chat bound to a workspace gets a persistent command session, transactional patches and real image input. Writes always show you the change first.';
 
   @override
   String get wsConfirmWrites => 'Confirm every write';
@@ -3223,7 +3223,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wsToolsTab => 'Tools';
 
   @override
-  String get wsToolShell => 'Shell';
+  String get wsToolExecCommand => 'Run command';
+
+  @override
+  String get wsToolWriteStdin => 'Write stdin';
+
+  @override
+  String get wsToolApplyPatch => 'Apply patch';
 
   @override
   String get wsToolViewImage => 'View image';
@@ -3327,6 +3333,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String wsWriteFiles(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String wsWriteCounts(int added, int removed) {
     return '+$added −$removed';
   }
@@ -3342,24 +3359,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wsWriteRefuse => 'Refuse';
-
-  @override
-  String get wsToolRead => 'Read';
-
-  @override
-  String get wsToolWrite => 'Write';
-
-  @override
-  String get wsToolEdit => 'Edit';
-
-  @override
-  String get wsToolList => 'List';
-
-  @override
-  String get wsToolGlob => 'Find';
-
-  @override
-  String get wsToolGrep => 'Search';
 
   @override
   String get wsNameEmpty => 'Name it something';
@@ -3474,41 +3473,31 @@ class AppLocalizationsEn extends AppLocalizations {
       'Ask you a question with tappable options and wait for the answer';
 
   @override
-  String get wsToolDescRead =>
-      'Read a file from the workspace as numbered lines';
-
-  @override
-  String get wsToolDescWrite =>
-      'Create or replace a file, after you see the diff';
-
-  @override
-  String get wsToolDescEdit => 'Replace one piece of text inside a file';
-
-  @override
-  String get wsToolDescList => 'List the files in a directory';
-
-  @override
-  String get wsToolDescGlob =>
-      'Find files by name, for example all .dart files';
-
-  @override
-  String get wsToolDescGrep => 'Search inside file contents with a regex';
-
-  @override
   String get toolNoUrl => '(no address)';
 
   @override
   String get toolBuiltinFooter =>
-      'The six file tools appear once you turn file tools on and bind a chat to a workspace.';
+      'The four modern workspace tools appear once you turn tools on and bind a chat to a workspace.';
 
   @override
-  String get wsSubOn => 'Six file tools for every chat bound to a workspace';
+  String get wsSubOn =>
+      'Command, patch and image tools for every chat bound to a workspace';
 
   @override
-  String get wsToolDescShell => 'Run a shell command in Alpine Linux';
+  String get wsToolDescExec =>
+      'Run a command in Alpine Linux and keep it alive for stdin polling';
 
   @override
-  String get wsToolDescViewImage => 'Open a workspace image in the app';
+  String get wsToolDescStdin =>
+      'Write input to, or poll output from, a running command';
+
+  @override
+  String get wsToolDescPatch =>
+      'Add, update, move or delete several files in one reviewed patch';
+
+  @override
+  String get wsToolDescViewImage =>
+      'Send a workspace image to a vision model and keep a preview link';
 
   @override
   String get actionClose => 'Close';

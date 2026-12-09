@@ -65,7 +65,10 @@ class ExecRunner(
 
         Thread({
             val finished = try {
-                if (request.keepStdinOpen && request.timeoutMs == 0L) {
+                // A zero timeout means "no deadline". Keeping stdin open is a
+                // separate concern: a non-tty command can close stdin and
+                // still stay alive in the background for write_stdin polling.
+                if (request.timeoutMs == 0L) {
                     process.waitFor()
                     true
                 } else {

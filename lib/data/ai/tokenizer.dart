@@ -63,7 +63,7 @@ int estimatePartTokens(ContentPart part) => switch (part) {
       ImagePart(:final pixelWidth, :final pixelHeight) => imageTokens(width: pixelWidth, height: pixelHeight),
       VideoPart(:final seconds, :final data) => videoTokens(seconds: seconds, base64Chars: data.length),
       ToolCallPart(:final name, :final args) => 48 + estimateTokens(name) + estimateTokens(args.toString()),
-      ToolResultPart(:final name, :final result) => 24 + estimateTokens(name) + estimateTokens(result),
+      ToolResultPart(:final name, :final result, :final images) => 24 + estimateTokens(name) + estimateTokens(result) + images.fold<int>(0, (sum, image) => sum + imageTokens(width: image.pixelWidth, height: image.pixelHeight)),
     };
 
 // the K and M suffixes read the same in every language we ship, only the

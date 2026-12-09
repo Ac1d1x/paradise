@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'workspace_paths.dart';
 
 /// What a step row shows for a workspace tool call.
@@ -32,8 +30,8 @@ class WorkspaceToolMeta {
   final int count;
   final bool truncated;
 
-  /// How edit_file matched, so a replacement the model only got approximately
-  /// right is visible rather than silent.
+  /// How apply_patch matched, so a replacement the model only got
+  /// approximately right is visible rather than silent.
   final String strategy;
   final int lines;
 
@@ -74,7 +72,7 @@ class WorkspaceToolMeta {
         );
 }
 
-enum WorkspaceFileRole { referenced, created, modified }
+enum WorkspaceFileRole { referenced, created, modified, deleted, moved }
 
 /// One file a tool touched, so the step row can offer to open it.
 class WorkspaceToolFile {
@@ -204,16 +202,3 @@ class FileLink {
     return s;
   }
 }
-
-/// One result a tool hands back to the model.
-///
-/// [text] is what goes into the transcript. Kept short on purpose: the whole
-/// point of [WorkspaceToolMeta] is that the long parts belong on screen instead.
-String toolResultText(Map<String, dynamic> payload) => jsonEncode(payload);
-
-/// The error envelope every failing workspace tool returns.
-///
-/// The model gets a machine readable `error` and a `message` that says what to
-/// do next. Returning the raw exception instead would produce a reply that
-/// quotes "PathResolutionException: ..." at the user.
-String toolError(String code, String message) => jsonEncode({'type': 'tool_error', 'error': code, 'message': message});

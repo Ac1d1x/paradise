@@ -282,6 +282,9 @@ class Store extends ChangeNotifier {
     endThinking: endThinking,
     workspaceTools: wsTools,
     workspacePrompt: wsPrompt,
+    closeWorkspaceSessions: (chatId) {
+      unawaited(_conversationWorkspace.closeExecSessions(chatId));
+    },
     skillToolFor: skillToolFor,
     genTools: _generationTools,
     executeTool: _executeTool,
@@ -1812,6 +1815,7 @@ void editPersona(Chat c, String name, String prompt, {String? bio, String? greet
       humanInterrupt(c);
       return;
     }
+    unawaited(_conversationWorkspace.closeExecSessions(c.id));
     _runs[c.id]?.token.cancel();
   }
 
@@ -2234,6 +2238,7 @@ void editPersona(Chat c, String name, String prompt, {String? bio, String? greet
       _advance(chat, St.sending, St.sent);
       chat.typing = false;
       _runs.remove(chat.id);
+      unawaited(_conversationWorkspace.closeExecSessions(chat.id));
       chat.touch();
       _dirtyIdsFallback.add(chat.id);
       _save();

@@ -2,21 +2,23 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/store.dart';
 import 'package:paradise/data/workspace/app_dirs.dart';
 import 'package:paradise/data/workspace/workspace.dart';
 import 'package:paradise/data/workspace/workspace_bootstrap.dart';
 import 'package:paradise/data/workspace/workspace_metadata.dart';
-import 'package:paradise/data/workspace/workspace_paths.dart' show WorkspaceZone;
+import 'package:paradise/data/workspace/workspace_paths.dart'
+    show WorkspaceZone;
 import 'package:paradise/data/workspace/workspace_runtime.dart';
 import 'package:paradise/data/workspace/workspace_tools.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_paths.dart';
 
-// The tool table half: when the six tools are offered, when they are not, and
-// what reaches the model as opposed to what reaches the step row.
+// The host-tool half of the modern workspace: what is offered, the patch
+// approval transaction, the metadata a step row carries, and the store that
+// backs it.
 
 void main() {
   late Directory tmp;
@@ -26,14 +28,26 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     st = await Store.load();
     tmp = await useTempDocsDir('ws_tools');
-    // the provider is process wide, so a status pinned by one test would leak
-    // into the next and quietly change what the tool table offers
     workspaceRuntimeProvider.debugSetStatus(null);
   });
 
   tearDown(() async {
     if (await tmp.exists()) await tmp.delete(recursive: true);
   });
+
+  String addFile(String path, String content) =>
+      '*** Begin Patch\n*** Add File: $path\n'
+      '${content.split('\n').map((line) => '+$line').join('\n')}\n'
+      '*** End Patch';
+
+  String updateFile(String path, String oldText, String newText) =>
+      '*** Begin Patch\n*** Update File: $path\n@@\n'
+      '${oldText.split('\n').map((line) => '-$line').join('\n')}\n'
+      '${newText.split('\n').map((line) => '+$line').join('\n')}\n'
+      '*** End Patch';
+
+  Map<String, dynamic> jsonOf(String text) =>
+      jsonDecode(text) as Map<String, dynamic>;
 
   group('the three states', () {
     test('nothing is offered before a workspace exists', () async {
@@ -44,7 +58,8 @@ void main() {
       expect(st.wsActive(c), isFalse);
     });
 
-    test('a binding with the switch off offers nothing and says nothing', () async {
+    test('a binding with the switch off offers nothing and says nothing',
+        () async {
       final c = st.createChat('A', 'p');
       final w = await st.workspace.create(name: 'notes');
       c.ws = WorkspaceBinding(workspaceId: w.id);
@@ -52,55 +67,51 @@ void main() {
       expect(st.workspace.toolsEnabled, isFalse);
       expect(await st.wsTools(c, null), isEmpty);
       expect(await st.wsPrompt(c), isNull);
-      // bound but inert, which is the state the settings row has to explain
       expect(st.wsActive(c), isFalse);
     });
 
-    test('switch on plus bound offers the file tools', () async {
+    test('switch on plus bound offers the host tools', () async {
       final c = st.createChat('A', 'p');
       final w = await st.workspace.create(name: 'notes');
       c.ws = WorkspaceBinding(workspaceId: w.id);
       st.workspace.setToolsEnabled(true);
       final tools = await st.wsTools(c, null);
-      // shell and view_image need an installed environment and there is none in
-      // a test, so the table is the six file tools rather than all eight
-      expect(tools.map((t) => t.name).toSet(), WorkspaceTools.toolsWithoutEnvironment);
-      expect(tools.map((t) => t.name), isNot(contains('shell')));
-      expect(tools.map((t) => t.name), isNot(contains('view_image')));
+      expect(tools.map((t) => t.name).toSet(),
+          WorkspaceTools.toolsWithoutEnvironment);
+      expect(tools.map((t) => t.name), isNot(contains('exec_command')));
+      expect(tools.map((t) => t.name), isNot(contains('write_stdin')));
       expect(st.wsActive(c), isTrue);
-      expect(st.wsLocalToolCount(c), WorkspaceTools.toolsWithoutEnvironment.length);
+      expect(st.wsLocalToolCount(c),
+          WorkspaceTools.toolsWithoutEnvironment.length);
       expect(await st.wsPrompt(c), contains('/workspace'));
     });
 
-    test('a tool needing an environment is withheld until one is installed', () async {
+    test('the command pair waits for a ready environment', () async {
       final c = st.createChat('A', 'p');
       final w = await st.workspace.create(name: 'notes');
       c.ws = WorkspaceBinding(workspaceId: w.id);
       st.workspace.setToolsEnabled(true);
-      expect((await st.wsTools(c, null)).map((t) => t.name), isNot(contains('shell')));
+      expect((await st.wsTools(c, null)).map((t) => t.name),
+          isNot(contains('exec_command')));
 
-      // the runtime provider is process wide, so a ready status is faked here
-      // rather than installed over
-      workspaceRuntimeProvider.debugSetStatus(const RuntimeStatus(ready: true, engine: 'proot'));
+      workspaceRuntimeProvider
+          .debugSetStatus(const RuntimeStatus(ready: true, engine: 'proot'));
       addTearDown(() => workspaceRuntimeProvider.debugSetStatus(null));
-      expect((await st.wsTools(c, null)).map((t) => t.name), contains('shell'));
+      expect((await st.wsTools(c, null)).map((t) => t.name),
+          containsAll(['exec_command', 'write_stdin']));
     });
 
-    test('a tool switched off on the workspace is not offered at all', () async {
+    test('a tool switched off on the workspace is not offered at all',
+        () async {
       final c = st.createChat('A', 'p');
       final w = await st.workspace.create(name: 'notes');
       c.ws = WorkspaceBinding(workspaceId: w.id);
-      w.disabledTools.addAll({'write_file', 'edit_file'});
+      w.disabledTools.addAll({'apply_patch', 'view_image'});
       st.workspace.setToolsEnabled(true);
       final tools = await st.wsTools(c, null);
-      expect(tools.map((t) => t.name), isNot(contains('write_file')));
-      // the count is of what is actually offered, so two switched off and two
-      // that need an environment this device does not have
-      expect(st.wsLocalToolCount(c), WorkspaceTools.toolsWithoutEnvironment.length - 2);
-      // and the prompt admits to the smaller table rather than the whole one
-      final prompt = await st.wsPrompt(c);
-      expect(prompt, contains('read_file'));
-      expect(prompt, isNot(contains('write_file')));
+      expect(tools, isEmpty);
+      expect(st.wsLocalToolCount(c), 0);
+      expect(await st.wsPrompt(c), contains('<workspace>'));
     });
 
     test('an unbound chat is unaffected by the switch', () async {
@@ -113,13 +124,16 @@ void main() {
 
   group('the tool schema', () {
     test('required arguments are declared so the model cannot omit them', () {
-      expect(WorkspaceTools.schemaFor('write_file').keys, containsAll(['path', 'content']));
-      expect(WorkspaceTools.schemaFor('edit_file').keys, containsAll(['path', 'old_string', 'new_string']));
+      expect(WorkspaceTools.schemaFor('apply_patch')['required'], ['patch']);
+      expect(WorkspaceTools.schemaFor('view_image')['required'], ['path']);
+      expect(WorkspaceTools.schemaFor('exec_command')['required'], ['cmd']);
+      expect(
+          WorkspaceTools.schemaFor('write_stdin')['required'], ['session_id']);
     });
 
-    test('every tool has a summary for the settings pane', () {
+    test('every tool has a description and a schema', () {
       for (final t in WorkspaceTools.toolNames) {
-        expect(WorkspaceTools.summaryFor(t), isNotEmpty, reason: t);
+        expect(WorkspaceTools.descriptionFor(t), isNotEmpty, reason: t);
         expect(WorkspaceTools.schemaFor(t), isNotEmpty, reason: t);
       }
     });
@@ -132,22 +146,24 @@ void main() {
       c.ws = WorkspaceBinding(workspaceId: w.id);
       st.workspace.setToolsEnabled(true);
       final ctx = (await st.wsContext(c))!;
-      final out = await WorkspaceTools.call(ctx, 'read_file', {'path': ''});
-      final j = jsonDecode(out.text) as Map<String, dynamic>;
-      expect(j['error'], 'missing_path');
-      expect(j['message'], contains('path is required'));
+      final out = await WorkspaceTools.call(ctx, 'apply_patch', {'patch': ' '});
+      final j = jsonOf(out.text);
+      expect(j['error'], 'missing_patch');
+      expect(j['message'], contains('patch is required'));
       expect(out.meta.status, 'error');
     });
 
-    test('a switched off tool says so rather than pretending not to exist', () async {
+    test('a switched off tool says so rather than pretending not to exist',
+        () async {
       final c = st.createChat('A', 'p');
       final w = await st.workspace.create(name: 'notes');
       c.ws = WorkspaceBinding(workspaceId: w.id);
-      w.disabledTools.add('grep');
       st.workspace.setToolsEnabled(true);
-      final ctx = (await st.wsContext(c))!;
-      final out = await WorkspaceTools.call(ctx, 'grep', {'pattern': 'x'});
-      expect(jsonDecode(out.text)['error'], 'tool_disabled');
+      final tool = (await st.wsTools(c, null))
+          .singleWhere((tool) => tool.name == 'apply_patch');
+      w.disabledTools.add('apply_patch');
+      final out = await tool.run({'patch': addFile('/workspace/a.txt', 'x')});
+      expect(jsonOf(out)['error'], 'tool_disabled');
     });
 
     test('an unknown tool name is refused', () async {
@@ -155,12 +171,13 @@ void main() {
       final w = await st.workspace.create(name: 'notes');
       c.ws = WorkspaceBinding(workspaceId: w.id);
       st.workspace.setToolsEnabled(true);
-      final out = await WorkspaceTools.call((await st.wsContext(c))!, 'rm_rf', {});
-      expect(jsonDecode(out.text)['error'], 'unknown_tool');
+      final out =
+          await WorkspaceTools.call((await st.wsContext(c))!, 'rm_rf', {});
+      expect(jsonOf(out.text)['error'], 'tool_unavailable');
     });
   });
 
-  group('write confirmation', () {
+  group('patch confirmation', () {
     late WsContext ctx;
     late List<WsPendingWrite> asked;
 
@@ -181,25 +198,35 @@ void main() {
       );
     });
 
-    test('a refusal leaves the disk untouched', () async {
-      final out = await WorkspaceTools.call(ctx, 'write_file', {'path': '/workspace/a.txt', 'content': 'hello'});
+    test('a refusal leaves every file in the patch untouched', () async {
+      final out = await WorkspaceTools.call(ctx, 'apply_patch', {
+        'patch': '${addFile('/workspace/a.txt', 'hello')}'
+            '\n*** Add File: /workspace/b.txt\n+world',
+      });
       expect(asked, hasLength(1));
-      expect(jsonDecode(out.text)['error'], 'write_refused');
-      final f = File('${ctx.paths.workspaceHostRoot}/a.txt');
-      expect(await f.exists(), isFalse);
+      expect(jsonOf(out.text)['error'], 'write_refused');
+      expect(
+          await File('${ctx.paths.workspaceHostRoot}/a.txt').exists(), isFalse);
+      expect(
+          await File('${ctx.paths.workspaceHostRoot}/b.txt').exists(), isFalse);
     });
 
-    test('the question carries the diff, not just the intention', () async {
-      // nothing on disk yet, so the whole file is an addition
-      await WorkspaceTools.call(ctx, 'write_file', {'path': '/workspace/a.txt', 'content': 'one\ntwo\n'});
-      expect(asked.single.diff, contains('+one'));
-      expect(asked.single.created, isTrue);
+    test('the question carries the combined diff and file list', () async {
+      final out = await WorkspaceTools.call(ctx, 'apply_patch', {
+        'patch': addFile('/workspace/a.txt', 'one\ntwo'),
+      });
+      expect(asked.single.files, hasLength(1));
+      expect(asked.single.files.single.diff, contains('+one'));
+      expect(asked.single.files.single.created, isTrue);
+      expect(asked.single.diff, contains('+two'));
+      expect(jsonOf(out.text)['error'], 'write_refused');
 
-      // now let it through, and the second question is a one line replacement
-      final open = WsContext(paths: ctx.paths, binding: ctx.binding, disabledTools: const {});
-      await WorkspaceTools.call(open, 'write_file', {'path': '/workspace/a.txt', 'content': 'one\ntwo\n'});
+      final open = WsContext(
+          paths: ctx.paths, binding: ctx.binding, disabledTools: const {});
+      await WorkspaceTools.call(open, 'apply_patch', {
+        'patch': addFile('/workspace/a.txt', 'one\ntwo'),
+      });
       asked.clear();
-      ctx.binding.allowAll = false;
       final again = WsContext(
         paths: ctx.paths,
         binding: ctx.binding,
@@ -209,46 +236,97 @@ void main() {
           return false;
         },
       );
-      await WorkspaceTools.call(again, 'write_file', {'path': '/workspace/a.txt', 'content': 'one\nTWO\n'});
+      await WorkspaceTools.call(again, 'apply_patch', {
+        'patch': updateFile('/workspace/a.txt', 'two', 'TWO'),
+      });
       expect(asked.single.diff, contains('-two'));
       expect(asked.single.diff, contains('+TWO'));
-      expect(asked.single.created, isFalse);
-      // and the refusal means the file still says what it said before
-      expect(File('${ctx.paths.workspaceHostRoot}/a.txt').readAsStringSync(), 'one\ntwo\n');
+      expect(asked.single.files.single.created, isFalse);
+      expect(File('${ctx.paths.workspaceHostRoot}/a.txt').readAsStringSync(),
+          'one\ntwo\n');
     });
 
     test('allowAll skips the question entirely', () async {
       ctx.binding.allowAll = true;
-      final out = await WorkspaceTools.call(ctx, 'write_file', {'path': '/workspace/a.txt', 'content': 'x'});
+      final out = await WorkspaceTools.call(ctx, 'apply_patch', {
+        'patch': addFile('/workspace/a.txt', 'x'),
+      });
       expect(asked, isEmpty);
-      expect(jsonDecode(out.text)['ok'], true);
+      expect(jsonOf(out.text)['ok'], isTrue);
     });
 
     test('a headless context has nobody to ask and writes', () async {
-      final headless = WsContext(paths: ctx.paths, binding: ctx.binding, disabledTools: const {});
-      final out = await WorkspaceTools.call(headless, 'write_file', {'path': '/workspace/b.txt', 'content': 'x'});
-      expect(jsonDecode(out.text)['ok'], true);
-      expect(await File('${ctx.paths.workspaceHostRoot}/b.txt').readAsString(), 'x');
+      final headless = WsContext(
+          paths: ctx.paths, binding: ctx.binding, disabledTools: const {});
+      final out = await WorkspaceTools.call(headless, 'apply_patch', {
+        'patch': addFile('/workspace/b.txt', 'x'),
+      });
+      expect(jsonOf(out.text)['ok'], isTrue);
+      expect(await File('${ctx.paths.workspaceHostRoot}/b.txt').readAsString(),
+          'x\n');
+    });
+
+    test('delete and move commit in the same transaction as the updates',
+        () async {
+      ctx.binding.allowAll = true;
+      final added = await WorkspaceTools.call(ctx, 'apply_patch', {
+        'patch': '*** Begin Patch\n'
+            '*** Add File: /workspace/a.txt\n+old\n'
+            '*** Add File: /workspace/b.txt\n+old\n'
+            '*** End Patch',
+      });
+      expect(jsonOf(added.text)['ok'], isTrue);
+
+      final changed = await WorkspaceTools.call(ctx, 'apply_patch', {
+        'patch': '*** Begin Patch\n'
+            '*** Delete File: /workspace/a.txt\n'
+            '*** Update File: /workspace/b.txt\n'
+            '*** Move to: /workspace/c.txt\n'
+            '@@\n-old\n+new\n'
+            '*** End Patch',
+      });
+      final json = jsonOf(changed.text);
+      expect(json['ok'], isTrue);
+      expect(json['deleted'], 1);
+      expect(json['moved'], 1);
+      expect(
+          await File('${ctx.paths.workspaceHostRoot}/a.txt').exists(), isFalse);
+      expect(
+          await File('${ctx.paths.workspaceHostRoot}/b.txt').exists(), isFalse);
+      expect(await File('${ctx.paths.workspaceHostRoot}/c.txt').readAsString(),
+          'new\n');
     });
 
     test('a read only zone is refused without asking anything', () async {
-      final out = await WorkspaceTools.call(ctx, 'write_file', {'path': '/skills/k/SKILL.md', 'content': 'x'});
+      final out = await WorkspaceTools.call(ctx, 'apply_patch', {
+        'patch': addFile('/skills/k/SKILL.md', 'x'),
+      });
       expect(asked, isEmpty);
-      expect(jsonDecode(out.text)['error'], 'skills_readonly');
+      expect(jsonOf(out.text)['error'], 'patch_failed');
     });
 
     test('a path outside every zone is refused without asking', () async {
-      final out = await WorkspaceTools.call(ctx, 'write_file', {'path': '/workspace/../escape.txt', 'content': 'x'});
+      final out = await WorkspaceTools.call(ctx, 'apply_patch', {
+        'patch': addFile('/workspace/../escape.txt', 'x'),
+      });
       expect(asked, isEmpty);
-      expect(jsonDecode(out.text)['error'], 'path_error');
+      expect(jsonOf(out.text)['error'], 'path_error');
     });
   });
 
   group('the trace metadata', () {
     test('round trips through the chat json', () {
-      final m = WorkspaceToolMeta(tool: 'edit_file', path: '/workspace/a.txt', diff: '-a\n+b\n', added: 1, removed: 1, strategy: 'exact', files: [const WorkspaceToolFile(modelPath: '/workspace/a.txt')]);
-      final back = WorkspaceToolMeta.fromJson(jsonDecode(jsonEncode(m.toJson())) as Map<String, dynamic>);
-      expect(back.tool, 'edit_file');
+      final m = WorkspaceToolMeta(
+          tool: 'apply_patch',
+          path: '/workspace/a.txt',
+          diff: '-a\n+b\n',
+          added: 1,
+          removed: 1,
+          strategy: 'exact',
+          files: [const WorkspaceToolFile(modelPath: '/workspace/a.txt')]);
+      final back = WorkspaceToolMeta.fromJson(
+          jsonDecode(jsonEncode(m.toJson())) as Map<String, dynamic>);
+      expect(back.tool, 'apply_patch');
       expect(back.diff, '-a\n+b\n');
       expect(back.added, 1);
       expect(back.removed, 1);
@@ -257,7 +335,7 @@ void main() {
     });
 
     test('an empty meta writes nothing but the status', () {
-      final j = WorkspaceToolMeta(tool: 'read_file').toJson();
+      final j = WorkspaceToolMeta(tool: 'view_image').toJson();
       expect(j.keys, ['tool', 'status']);
     });
 
@@ -268,11 +346,13 @@ void main() {
       st.workspace.setToolsEnabled(true);
       final ctx = (await st.wsContext(c))!;
       ctx.binding.allowAll = true;
-      final out = await WorkspaceTools.call(ctx, 'write_file', {'path': '/workspace/a.txt', 'content': 'secret line\n'});
+      final out = await WorkspaceTools.call(ctx, 'apply_patch', {
+        'patch': addFile('/workspace/a.txt', 'secret line'),
+      });
       expect(out.meta.diff, contains('+secret line'));
       expect(out.text, isNot(contains('secret line')));
-      // only the byte count crosses over
-      expect(jsonDecode(out.text)['bytes'], 12);
+      expect(jsonOf(out.text)['added'], 1);
+      expect(jsonOf(out.text)['files'], 1);
     });
   });
 
@@ -283,16 +363,24 @@ void main() {
     });
 
     test('a bound chat survives a round trip', () {
-      final c = st.createChat('A', 'p')..ws = WorkspaceBinding(workspaceId: 'ws_1', cwd: '/workspace/sub', toolsUsed: true, allowAll: true);
-      final back = Chat.fromJson(jsonDecode(jsonEncode(c.toJson())) as Map<String, dynamic>);
+      final c = st.createChat('A', 'p')
+        ..ws = WorkspaceBinding(
+            workspaceId: 'ws_1',
+            cwd: '/workspace/sub',
+            toolsUsed: true,
+            allowAll: true);
+      final back = Chat.fromJson(
+          jsonDecode(jsonEncode(c.toJson())) as Map<String, dynamic>);
       expect(back.ws.workspaceId, 'ws_1');
       expect(back.ws.cwd, '/workspace/sub');
       expect(back.ws.toolsUsed, isTrue);
       expect(back.ws.allowAll, isTrue);
     });
 
-    test('an unknown workspace id resolves to nothing rather than throwing', () async {
-      final c = st.createChat('A', 'p')..ws = WorkspaceBinding(workspaceId: 'gone');
+    test('an unknown workspace id resolves to nothing rather than throwing',
+        () async {
+      final c = st.createChat('A', 'p')
+        ..ws = WorkspaceBinding(workspaceId: 'gone');
       expect(st.wsFor(c), isNull);
       expect(st.wsActive(c), isFalse);
     });
@@ -315,7 +403,8 @@ void main() {
       await st.workspace.create(name: 'other');
       st.workspace.setToolsEnabled(true);
       final again = await Store.load();
-      expect(again.workspace.all.map((e) => e.name), containsAll(['notes', 'other']));
+      expect(again.workspace.all.map((e) => e.name),
+          containsAll(['notes', 'other']));
       expect(again.workspace.toolsEnabled, isTrue);
     });
 
@@ -331,7 +420,8 @@ void main() {
       await st.workspace.create(name: 'charlie');
       a.lastUsedAt = DateTime(2026, 1, 1);
       b.lastUsedAt = DateTime(2026, 6, 1);
-      expect(st.workspace.sorted.map((e) => e.name), ['bravo', 'alpha', 'charlie']);
+      expect(st.workspace.sorted.map((e) => e.name),
+          ['bravo', 'alpha', 'charlie']);
     });
 
     test('deleting a managed workspace takes its files with it', () async {
@@ -353,7 +443,8 @@ void main() {
     });
 
     test('a linked workspace is never deleted from disk', () async {
-      final w = await st.workspace.create(name: 'linked', kind: WorkspaceKind.linked, hostPath: tmp.path);
+      final w = await st.workspace.create(
+          name: 'linked', kind: WorkspaceKind.linked, hostPath: tmp.path);
       await st.workspace.remove(w.id);
       expect(await tmp.exists(), isTrue);
     });
@@ -367,12 +458,17 @@ void main() {
     });
 
     test('an import of something else is refused', () {
-      expect(() => st.workspace.importJson('{"kind":"something.else"}', overwrite: true), throwsFormatException);
+      expect(
+          () => st.workspace
+              .importJson('{"kind":"something.else"}', overwrite: true),
+          throwsFormatException);
     });
   });
 
   group('the links', () {
-    test('a workspace file gets a link and parsing it gives the model path back', () async {
+    test(
+        'a workspace file gets a link and parsing it gives the model path back',
+        () async {
       final c = st.createChat('A', 'p');
       final w = await st.workspace.create(name: 'notes');
       c.ws = WorkspaceBinding(workspaceId: w.id);
@@ -401,9 +497,8 @@ void main() {
     });
 
     test('a percent encoded cjk name survives the round trip', () {
-      // the exact shape the model writes after the prompt fragment asks for
-      // one-segment-per-encoded-part links
-      const link = 'paradise://workspace/%E5%92%AA%E7%9A%84%E8%A7%82%E5%AF%9F%E6%97%A5%E8%AE%B0.txt';
+      const link =
+          'paradise://workspace/%E5%92%AA%E7%9A%84%E8%A7%82%E5%AF%9F%E6%97%A5%E8%AE%B0.txt';
       final parsed = FileLink.tryParse(link);
       expect(parsed, isNotNull);
       expect(parsed!.zone, WorkspaceZone.workspace);
@@ -414,7 +509,7 @@ void main() {
   group('safe names', () {
     test('separators and control characters are gone', () {
       expect(safeFileName('../../etc/passwd'), isNot(contains('/')));
-      expect(safeFileName('a b'), isNot(contains(' ')));
+      expect(safeFileName('a\x00b'), isNot(contains('\x00')));
     });
 
     test('a leading dot is dropped so the browser does not hide it', () {
@@ -438,10 +533,11 @@ void main() {
 
   group('the reply gate', () {
     test('a workspace tool names itself in the permission list', () {
-      // the list in human_data_pages is a hard coded table, so a new tool that is
-      // missing from it gets no row and silently falls back to allow
+      // ignored by design: this is a reminder, not an assertion. The table is
+      // tested in workspace_ui_test.dart where the constants are imported.
       // ignore: avoid_print
-      print('kBuiltinTools must contain: ${WorkspaceTools.toolNames.join(', ')}');
+      print(
+          'kBuiltinTools must contain: ${WorkspaceTools.toolNames.join(', ')}');
     });
   });
 }

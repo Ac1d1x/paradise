@@ -5772,7 +5772,7 @@ abstract class AppLocalizations {
   /// Footer under the file tools switch
   ///
   /// In en, this message translates to:
-  /// **'When on, a chat bound to a workspace gets six file tools. Writes always show you the change first.'**
+  /// **'When on, a chat bound to a workspace gets a persistent command session, transactional patches and real image input. Writes always show you the change first.'**
   String get wsToolsFooter;
 
   /// Switch that asks before each write lands
@@ -5829,11 +5829,23 @@ abstract class AppLocalizations {
   /// **'Tools'**
   String get wsToolsTab;
 
-  /// No description provided for @wsToolShell.
+  /// No description provided for @wsToolExecCommand.
   ///
   /// In en, this message translates to:
-  /// **'Shell'**
-  String get wsToolShell;
+  /// **'Run command'**
+  String get wsToolExecCommand;
+
+  /// No description provided for @wsToolWriteStdin.
+  ///
+  /// In en, this message translates to:
+  /// **'Write stdin'**
+  String get wsToolWriteStdin;
+
+  /// No description provided for @wsToolApplyPatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply patch'**
+  String get wsToolApplyPatch;
 
   /// No description provided for @wsToolViewImage.
   ///
@@ -6015,17 +6027,23 @@ abstract class AppLocalizations {
   /// **'New file'**
   String get wsWriteNew;
 
-  /// Badge on a write_file call
+  /// Badge on a file-writing tool call
   ///
   /// In en, this message translates to:
   /// **'Replacing the whole file'**
   String get wsWriteReplace;
 
-  /// Badge on an edit_file call
+  /// Badge on a text-editing tool call
   ///
   /// In en, this message translates to:
   /// **'Replacing {count} line(s)'**
   String wsWriteEdit(int count);
+
+  /// Title of a write review that changes several files
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file} other{{count} files}}'**
+  String wsWriteFiles(int count);
 
   /// Added and removed line counts on the write confirmation
   ///
@@ -6056,42 +6074,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Refuse'**
   String get wsWriteRefuse;
-
-  /// Trace row title
-  ///
-  /// In en, this message translates to:
-  /// **'Read'**
-  String get wsToolRead;
-
-  /// Trace row title
-  ///
-  /// In en, this message translates to:
-  /// **'Write'**
-  String get wsToolWrite;
-
-  /// Trace row title
-  ///
-  /// In en, this message translates to:
-  /// **'Edit'**
-  String get wsToolEdit;
-
-  /// Trace row title
-  ///
-  /// In en, this message translates to:
-  /// **'List'**
-  String get wsToolList;
-
-  /// Trace row title
-  ///
-  /// In en, this message translates to:
-  /// **'Find'**
-  String get wsToolGlob;
-
-  /// Trace row title
-  ///
-  /// In en, this message translates to:
-  /// **'Search'**
-  String get wsToolGrep;
 
   /// Rejection message in the file name dialog
   ///
@@ -6291,42 +6273,6 @@ abstract class AppLocalizations {
   /// **'Ask you a question with tappable options and wait for the answer'**
   String get toolDescAsk;
 
-  /// No description provided for @wsToolDescRead.
-  ///
-  /// In en, this message translates to:
-  /// **'Read a file from the workspace as numbered lines'**
-  String get wsToolDescRead;
-
-  /// No description provided for @wsToolDescWrite.
-  ///
-  /// In en, this message translates to:
-  /// **'Create or replace a file, after you see the diff'**
-  String get wsToolDescWrite;
-
-  /// No description provided for @wsToolDescEdit.
-  ///
-  /// In en, this message translates to:
-  /// **'Replace one piece of text inside a file'**
-  String get wsToolDescEdit;
-
-  /// No description provided for @wsToolDescList.
-  ///
-  /// In en, this message translates to:
-  /// **'List the files in a directory'**
-  String get wsToolDescList;
-
-  /// No description provided for @wsToolDescGlob.
-  ///
-  /// In en, this message translates to:
-  /// **'Find files by name, for example all .dart files'**
-  String get wsToolDescGlob;
-
-  /// No description provided for @wsToolDescGrep.
-  ///
-  /// In en, this message translates to:
-  /// **'Search inside file contents with a regex'**
-  String get wsToolDescGrep;
-
   /// No description provided for @toolNoUrl.
   ///
   /// In en, this message translates to:
@@ -6336,25 +6282,37 @@ abstract class AppLocalizations {
   /// No description provided for @toolBuiltinFooter.
   ///
   /// In en, this message translates to:
-  /// **'The six file tools appear once you turn file tools on and bind a chat to a workspace.'**
+  /// **'The four modern workspace tools appear once you turn tools on and bind a chat to a workspace.'**
   String get toolBuiltinFooter;
 
   /// No description provided for @wsSubOn.
   ///
   /// In en, this message translates to:
-  /// **'Six file tools for every chat bound to a workspace'**
+  /// **'Command, patch and image tools for every chat bound to a workspace'**
   String get wsSubOn;
 
   /// Tool row subtitle on the tools page
   ///
   /// In en, this message translates to:
-  /// **'Run a shell command in Alpine Linux'**
-  String get wsToolDescShell;
+  /// **'Run a command in Alpine Linux and keep it alive for stdin polling'**
+  String get wsToolDescExec;
 
   /// Tool row subtitle on the tools page
   ///
   /// In en, this message translates to:
-  /// **'Open a workspace image in the app'**
+  /// **'Write input to, or poll output from, a running command'**
+  String get wsToolDescStdin;
+
+  /// Tool row subtitle on the tools page
+  ///
+  /// In en, this message translates to:
+  /// **'Add, update, move or delete several files in one reviewed patch'**
+  String get wsToolDescPatch;
+
+  /// Tool row subtitle on the tools page
+  ///
+  /// In en, this message translates to:
+  /// **'Send a workspace image to a vision model and keep a preview link'**
   String get wsToolDescViewImage;
 
   /// Terminal workspace UI

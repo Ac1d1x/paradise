@@ -185,6 +185,7 @@ class AndroidProotRuntime implements WorkspaceStdioRuntime {
   /// Split out of [run] because the terminal needs the output stream and the
   /// tool layer only wants the exit, and neither should have to filter out the
   /// other's half.
+  @override
   Future<({Stream<CommandEvent> events, Stream<CommandOutput> output})>
       execStream(CommandRequest request) async {
     await _ensureZoneDirs(request.mounts);

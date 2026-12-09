@@ -54,6 +54,7 @@ class StreamRequest {
     this.tools = const [],
     this.settings,
     this.sessionId,
+    this.supportsVision = false,
   })  : _defaultTemperature = temperature,
         _defaultMaxOutput = maxOutput;
 
@@ -79,6 +80,10 @@ class StreamRequest {
   /// A stable per conversation id, handed to the provider's session header
   /// when it names one. Only constancy matters, the value is never parsed.
   final String? sessionId;
+
+  /// Whether the selected provider/model can see images. Wire adapters use
+  /// this when deciding whether a tool result may carry an image block.
+  final bool supportsVision;
 }
 
 abstract class ProviderAdapter {

@@ -1,0 +1,440 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import '../ai/tokenizer.dart';
+import 'workspace_metadata.dart';
+import 'workspace_runtime.dart';
+import 'workspace_tools.dart';
+
+/// Runs commands that can outlive one tool call and keeps their output bounded.
+///
+/// The native process never has to be killed to enforce the model-facing
+/// output budget. It keeps running until it exits, the user cancels it, or the
+/// reply ends and [closeAll] reaps it. Long output is spooled to
+/// `/chat/outputs/<runId>.txt`; only a 50/50 middle slice is returned.
+class WorkspaceExecSessions {
+  WorkspaceExecSessions({
+    required WorkspaceStdioRuntime runtime,
+    required String outputHostDir,
+    this.outputModelDir = '/chat/outputs',
+    this.maxBufferBytes = 2 * 1024 * 1024,
+  })  : _runtime = runtime,
+        _outputHostDir = outputHostDir;
+
+  final WorkspaceStdioRuntime _runtime;
+  final String _outputHostDir;
+  final String outputModelDir;
+  final int maxBufferBytes;
+  final Map<String, _ExecSession> _sessions = {};
+  var _seq = 0;
+
+  static const int defaultMaxOutputTokens = 4000;
+  static const int hardMaxOutputTokens = 4000;
+
+  String _newRunId() =>
+      'exec-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-${_seq++}';
+
+  Future<WsResult> execCommand({
+    required String command,
+    required bool tty,
+    required CommandRequest Function(String runId) launch,
+    int yieldMs = 10000,
+    int? maxOutputTokens,
+  }) async {
+    if (command.trim().isEmpty) {
+      return _error('exec_command', 'missing_command', 'cmd is required');
+    }
+    final runId = _newRunId();
+    await Directory(_outputHostDir).create(recursive: true);
+    final hostOutput = '${_outputHostDir.replaceAll('\\', '/')}/$runId.txt';
+    final modelOutput = '$outputModelDir/$runId.txt';
+    final sink = File(hostOutput).openWrite();
+    final request = launch(runId);
+    final session = _ExecSession(
+      runId: runId,
+      tty: tty,
+      hostOutput: hostOutput,
+      modelOutput: modelOutput,
+      sink: sink,
+      maxBufferBytes: maxBufferBytes,
+    );
+    _sessions[runId] = session;
+    try {
+      final streams = await _runtime.execStream(request);
+      session.outputSub = streams.output.listen(
+        session.addOutput,
+        onError: session.fail,
+        cancelOnError: false,
+      );
+      session.eventSub = streams.events.listen(
+        session.onEvent,
+        onError: session.fail,
+        cancelOnError: false,
+      );
+    } catch (error) {
+      session.fail(error);
+    }
+
+    final wait = Duration(milliseconds: yieldMs.clamp(250, 30000).toInt());
+    try {
+      await session.exit.future.timeout(wait);
+    } on TimeoutException {
+      // Still running: return what is there and hand the rest to write_stdin.
+    }
+    return _result(
+      session,
+      tool: 'exec_command',
+      maxOutputTokens: clampMaxOutputTokens(maxOutputTokens),
+      keepSession: true,
+    );
+  }
+
+  Future<WsResult> writeStdin({
+    required String sessionId,
+    String? chars,
+    int? yieldMs,
+    int? maxOutputTokens,
+  }) async {
+    final session = _sessions[sessionId];
+    if (session == null) {
+      return _error('write_stdin', 'unknown_session',
+          'no running command has session_id $sessionId');
+    }
+    final input = chars ?? '';
+    if (input.contains('\x03')) {
+      session.cancelledByUser = true;
+      await _runtime.cancel(session.runId);
+      try {
+        await session.exit.future.timeout(const Duration(seconds: 2));
+      } catch (_) {}
+      return _result(
+        session,
+        tool: 'write_stdin',
+        maxOutputTokens: clampMaxOutputTokens(maxOutputTokens),
+        keepSession: false,
+      );
+    }
+    if (input.isNotEmpty) {
+      if (!session.tty) {
+        return _error(
+          'write_stdin',
+          'stdin_closed',
+          'this command was started with tty:false; start an interactive command with tty:true to write stdin',
+        );
+      }
+      try {
+        await _runtime.writeStdin(
+            sessionId, Uint8List.fromList(utf8.encode(input)));
+      } catch (error) {
+        return _error(
+            'write_stdin', 'stdin_failed', 'could not write stdin: $error');
+      }
+      final wait = Duration(
+        milliseconds:
+            (yieldMs ?? 250).clamp(250, input.isEmpty ? 60000 : 30000).toInt(),
+      );
+      await Future.any([
+        session.exit.future,
+        Future<void>.delayed(wait),
+      ]);
+    } else {
+      final wait =
+          Duration(milliseconds: (yieldMs ?? 5000).clamp(250, 60000).toInt());
+      final deadline = DateTime.now().add(wait);
+      while (session.exited == null &&
+          !session.hasUnread &&
+          DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+      }
+    }
+    return _result(
+      session,
+      tool: 'write_stdin',
+      maxOutputTokens: clampMaxOutputTokens(maxOutputTokens),
+      keepSession: true,
+    );
+  }
+
+  Future<WsResult> _result(
+    _ExecSession session, {
+    required String tool,
+    required int maxOutputTokens,
+    required bool keepSession,
+  }) async {
+    final bytes = session.takeUnread();
+    var text = utf8.decode(bytes, allowMalformed: true);
+    final excess =
+        estimateTokens(text) > maxOutputTokens || session.droppedOutput;
+    String? fullPath;
+    if (excess) {
+      session.keepOutputFile = true;
+      await session.flush();
+      fullPath = session.modelOutput;
+      text = truncateMiddle(
+        text,
+        maxOutputTokens,
+        fullOutput: fullPath,
+      );
+    } else if (text.isEmpty && session.droppedOutput) {
+      session.keepOutputFile = true;
+      await session.flush();
+      fullPath = session.modelOutput;
+      text = 'Full output saved to: $fullPath';
+    }
+
+    final exit = session.exited;
+    final payload = <String, dynamic>{
+      'ok': exit == null || exit.exitCode == 0 || exit.cancelled,
+      'output': text,
+      'truncated': excess,
+      if (fullPath != null) 'full_output': fullPath,
+      if (exit == null) 'session_id': session.runId,
+      if (exit == null) 'running': true,
+      if (exit != null) 'exit_code': exit.exitCode,
+      if (session.failure != null) 'error': session.failure,
+      if (exit != null) 'timed_out': exit.timedOut,
+      if (exit != null) 'cancelled': exit.cancelled || session.cancelledByUser,
+      if (exit != null) 'duration_ms': exit.duration.inMilliseconds,
+      'max_output_tokens': maxOutputTokens,
+    };
+    final done = exit != null && !session.hasUnread;
+    if ((done && keepSession) || !keepSession) {
+      _sessions.remove(session.runId);
+      await session.dispose(keepFile: session.keepOutputFile);
+    }
+    return WsResult(
+      jsonEncode(payload),
+      WorkspaceToolMeta(
+        tool: tool,
+        path: fullPath ?? '',
+        bytes: bytes.length,
+        count: 1,
+        truncated: excess,
+        lines: text.isEmpty ? 0 : '\n'.allMatches(text).length + 1,
+      ),
+    );
+  }
+
+  bool get hasSessions => _sessions.isNotEmpty;
+
+  /// Reaps every process belonging to this conversation.
+  Future<void> closeAll() async {
+    final sessions = _sessions.values.toList();
+    _sessions.clear();
+    await Future.wait([
+      for (final session in sessions)
+        () async {
+          if (session.exited == null) {
+            try {
+              await _runtime.cancel(session.runId);
+            } catch (_) {}
+            try {
+              await session.exit.future
+                  .timeout(const Duration(milliseconds: 750));
+            } catch (_) {}
+          }
+          await session.dispose(keepFile: session.keepOutputFile);
+        }(),
+    ]);
+  }
+
+  WsResult _error(String tool, String code, String message) => WsResult(
+      toolError(code, message),
+      WorkspaceToolMeta(tool: tool, status: 'error', code: code));
+}
+
+int clampMaxOutputTokens(int? requested) {
+  if (requested == null || requested <= 0) {
+    return WorkspaceExecSessions.defaultMaxOutputTokens;
+  }
+  return requested.clamp(1, WorkspaceExecSessions.hardMaxOutputTokens);
+}
+
+/// Keeps a proportional head and tail. The estimate is the same character/CJK
+/// approximation the context accounting uses; providers do not expose an exact
+/// local tokenizer, and this cap is an OOM/context guard rather than billing.
+String truncateMiddle(String text, int maxTokens,
+    {required String fullOutput}) {
+  final header = 'Full output saved to: $fullOutput\n\n';
+  const marker = '\n\n... [middle of output omitted] ...\n\n';
+  final fixed = estimateTokens(header) + estimateTokens(marker);
+  final available = maxTokens - fixed;
+  final budget = available < 2 ? maxTokens : available;
+  final headBudget = budget ~/ 2;
+  final tailBudget = budget - headBudget;
+  final headEnd = _prefixEnd(text, headBudget);
+  final tailStart = _suffixStart(text, tailBudget, headEnd);
+  final head = text.substring(0, headEnd);
+  final tail = text.substring(tailStart);
+  return '$header$head$marker$tail';
+}
+
+int _prefixEnd(String text, int tokenBudget) {
+  if (tokenBudget <= 0) return 0;
+  var lo = 0;
+  var hi = text.length;
+  while (lo < hi) {
+    final mid = (lo + hi + 1) >> 1;
+    final safe = _safeBoundary(text, mid);
+    if (estimateTokens(text.substring(0, safe)) <= tokenBudget) {
+      lo = safe;
+    } else {
+      hi = safe - 1;
+    }
+  }
+  return _safeBoundary(text, lo);
+}
+
+int _suffixStart(String text, int tokenBudget, int notBefore) {
+  if (tokenBudget <= 0) return text.length;
+  var lo = notBefore;
+  var hi = text.length;
+  while (lo < hi) {
+    final mid = (lo + hi) >> 1;
+    final safe = _safeBoundary(text, mid);
+    if (estimateTokens(text.substring(safe)) <= tokenBudget) {
+      hi = safe;
+    } else {
+      lo = safe + 1;
+    }
+  }
+  return _safeBoundary(text, lo);
+}
+
+int _safeBoundary(String text, int index) {
+  if (index <= 0) return 0;
+  if (index >= text.length) return text.length;
+  final unit = text.codeUnitAt(index - 1);
+  if (unit >= 0xD800 && unit <= 0xDBFF) {
+    return index + 1 < text.length ? index + 1 : index - 1;
+  }
+  final next = text.codeUnitAt(index);
+  if (next >= 0xDC00 && next <= 0xDFFF) return index - 1;
+  return index;
+}
+
+class _ExecSession {
+  _ExecSession({
+    required this.runId,
+    required this.tty,
+    required this.hostOutput,
+    required this.modelOutput,
+    required this.sink,
+    required this.maxBufferBytes,
+  });
+
+  final String runId;
+  final bool tty;
+  final String hostOutput;
+  final String modelOutput;
+  final IOSink sink;
+  final int maxBufferBytes;
+  final Completer<void> exit = Completer<void>();
+  final List<_Chunk> _chunks = [];
+  late StreamSubscription<CommandOutput> outputSub;
+  late StreamSubscription<CommandEvent> eventSub;
+  CommandExited? exited;
+  String? failure;
+  bool keepOutputFile = false;
+  bool cancelledByUser = false;
+  bool droppedOutput = false;
+  var _end = 0;
+  var _read = 0;
+  var _closed = false;
+
+  bool get hasUnread => _end > _read;
+
+  void addOutput(CommandOutput output) {
+    if (_closed) return;
+    final bytes = output.bytes;
+    if (bytes.isEmpty) return;
+    sink.add(bytes);
+    _chunks.add(_Chunk(_end, bytes));
+    _end += bytes.length;
+    _trim();
+  }
+
+  void _trim() {
+    while (_chunks.isNotEmpty && _chunks.first.end <= _read) {
+      _chunks.removeAt(0);
+    }
+    while (_chunks.isNotEmpty && _end - _chunks.first.start > maxBufferBytes) {
+      droppedOutput = true;
+      _chunks.removeAt(0);
+    }
+    if (_chunks.isNotEmpty && _chunks.first.start > _read) {
+      // Bytes before the first retained chunk are gone from memory. The spool
+      // file still has them and the result points there.
+      _read = _chunks.first.start;
+    }
+  }
+
+  Uint8List takeUnread() {
+    if (_end <= _read) return Uint8List(0);
+    final out = BytesBuilder(copy: false);
+    for (final chunk in _chunks) {
+      if (chunk.end <= _read) continue;
+      final from = chunk.start < _read ? _read - chunk.start : 0;
+      if (from < chunk.bytes.length)
+        out.add(Uint8List.sublistView(chunk.bytes, from));
+    }
+    _read = _end;
+    _trim();
+    return out.takeBytes();
+  }
+
+  void onEvent(CommandEvent event) {
+    if (event is CommandStarted) return;
+    if (event is CommandExited) {
+      exited = event;
+      if (!exit.isCompleted) exit.complete();
+    }
+  }
+
+  void fail(Object error) {
+    if (exit.isCompleted) return;
+    failure = '$error';
+    exited = CommandExited(
+      exitCode: -1,
+      timedOut: false,
+      cancelled: false,
+      duration: Duration.zero,
+    );
+    exit.complete();
+  }
+
+  Future<void> flush() async {
+    try {
+      await sink.flush();
+    } catch (_) {}
+  }
+
+  Future<void> dispose({required bool keepFile}) async {
+    if (_closed) return;
+    _closed = true;
+    try {
+      await outputSub.cancel();
+    } catch (_) {}
+    try {
+      await eventSub.cancel();
+    } catch (_) {}
+    try {
+      await sink.close();
+    } catch (_) {}
+    if (!keepFile) {
+      try {
+        final file = File(hostOutput);
+        if (await file.exists()) await file.delete();
+      } catch (_) {}
+    }
+  }
+}
+
+class _Chunk {
+  const _Chunk(this.start, this.bytes);
+  final int start;
+  final Uint8List bytes;
+  int get end => start + bytes.length;
+}

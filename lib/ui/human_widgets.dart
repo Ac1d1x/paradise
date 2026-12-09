@@ -49,25 +49,17 @@ const kBuiltinTools = [
   'send_latex',
   'send_transfer',
   'ask',
-  'read_file',
-  'write_file',
-  'edit_file',
-  'list_dir',
-  'glob',
-  'grep',
-  'shell',
+  'exec_command',
+  'write_stdin',
+  'apply_patch',
   'view_image',
   'read_skill',
 ];
 
 const kWorkspaceTools = {
-  'read_file',
-  'write_file',
-  'edit_file',
-  'list_dir',
-  'glob',
-  'grep',
-  'shell',
+  'exec_command',
+  'write_stdin',
+  'apply_patch',
   'view_image',
 };
 

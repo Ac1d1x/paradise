@@ -126,7 +126,9 @@ void main() {
       await Directory(target).create();
       await Link('$wsRoot/link').create(target);
       final real = await paths().resolveReal('/workspace/link/not/created/yet.txt');
-      expect(real.hostPath, path_lib.join(target, 'not', 'created', 'yet.txt'));
+      final resolvedTarget = await Directory(target).resolveSymbolicLinks();
+      expect(real.hostPath,
+          path_lib.join(resolvedTarget, 'not', 'created', 'yet.txt'));
     });
 
     test('an unresolved symlink is not treated as a missing file', () async {
@@ -147,7 +149,9 @@ void main() {
       // both the lexical and the resolved form of the root
       expect(p.resolve('/workspace/a.txt').hostPath, path_lib.join(tmp.path, 'alias', 'a.txt'));
       // resolveReal is the one that follows the link
-      expect((await p.resolveReal('/workspace/a.txt')).hostPath, path_lib.join(wsRoot, 'a.txt'));
+      final resolvedRoot = await Directory(wsRoot).resolveSymbolicLinks();
+      expect((await p.resolveReal('/workspace/a.txt')).hostPath,
+          path_lib.join(resolvedRoot, 'a.txt'));
       expect((await p.resolveReal('/workspace/a.txt')).zone, WorkspaceZone.workspace);
     });
   });

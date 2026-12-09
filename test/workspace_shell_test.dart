@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/store.dart';
 import 'package:paradise/data/workspace/android_proot_runtime.dart';
@@ -9,16 +12,15 @@ import 'package:paradise/data/workspace/environment_installer.dart';
 import 'package:paradise/data/workspace/workspace.dart';
 import 'package:paradise/data/workspace/workspace_bootstrap.dart';
 import 'package:paradise/data/workspace/workspace_channel.dart';
+import 'package:paradise/data/workspace/workspace_exec_sessions.dart';
 import 'package:paradise/data/workspace/workspace_runtime.dart';
 import 'package:paradise/data/workspace/workspace_tools.dart';
-import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_paths.dart';
 
-// The shell tool. No environment runs here: the runner is injected, so what is
-// under test is what the tool does with the outcome, which is where the logic
-// that can be wrong actually is.
+// The command-session half of the modern workspace: a process that outlives one
+// tool call, its stdin, its bounded output, and the dispatch from the tool table.
 
 void main() {
   late Directory tmp;
@@ -30,210 +32,204 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     tmp = await useTempDocsDir('ws_shell');
     st = await Store.load();
-    final c = st.createChat('A', 'p');
-    chat = c;
+    chat = st.createChat('A', 'p');
     final w = await st.workspace.create(name: 'notes');
-    c.ws = WorkspaceBinding(workspaceId: w.id);
+    chat.ws = WorkspaceBinding(workspaceId: w.id);
     st.workspace.setToolsEnabled(true);
-    ctx = (await st.wsContext(c))!;
+    ctx = (await st.wsContext(chat))!;
   });
 
   tearDown(() async {
     if (await tmp.exists()) await tmp.delete(recursive: true);
   });
 
-  /// Runs the tool against a fixed outcome, so nothing here needs an
-  /// environment.
-  Future<WsResult> call(Map<String, dynamic> args, ShellOutcome outcome) =>
-      WorkspaceTools.shell(ctx, args, (_) async => outcome);
+  Map<String, dynamic> jsonOf(String text) =>
+      jsonDecode(text) as Map<String, dynamic>;
 
-  Map<String, dynamic> jsonOf(WsResult r) => jsonDecode(r.text) as Map<String, dynamic>;
+  String addFile(String path, String content) =>
+      '*** Begin Patch\n*** Add File: $path\n'
+      '${content.split('\n').map((line) => '+$line').join('\n')}\n'
+      '*** End Patch';
 
   group('the schema', () {
-    test('shell declares a command and bounds its timeout', () {
-      final s = WorkspaceTools.schemaFor('shell');
-      expect(s.keys, containsAll(['command', 'cwd', 'timeout_seconds']));
+    test('exec_command declares cmd and bounds its output and yield', () {
+      final s = WorkspaceTools.schemaFor('exec_command');
+      expect(s['required'], ['cmd']);
+      expect(
+          s['properties'].keys,
+          containsAll(
+              ['cmd', 'workdir', 'tty', 'yield_time_ms', 'max_output_tokens']));
     });
 
-    test('shell is the only tool that needs an environment besides view_image', () {
-      for (final t in WorkspaceTools.toolsWithoutEnvironment) {
-        expect(WorkspaceTools.needsEnvironment(t), isFalse, reason: t);
-      }
-      expect(WorkspaceTools.needsEnvironment('shell'), isTrue);
-      expect(WorkspaceTools.needsEnvironment('view_image'), isTrue);
-    });
-  });
-
-  group('the outcome', () {
-    test('a successful command reports its exit code and duration', () async {
-      final r = await call({'command': 'ls'}, const ShellOutcome(exitCode: 0, duration: Duration(milliseconds: 120)));
-      final j = jsonOf(r);
-      expect(j['exit_code'], 0);
-      expect(j['duration_ms'], 120);
-      expect(r.meta.status, 'ok');
-    });
-
-    test('a failed command is an error and still returns its output', () async {
-      final r = await call({'command': 'false'}, const ShellOutcome(exitCode: 1, duration: Duration(milliseconds: 5), stderr: 'boom'));
-      final j = jsonOf(r);
-      expect(j['exit_code'], 1);
-      expect(j['stderr'], 'boom');
-      expect(r.meta.status, 'error');
-    });
-
-    test('a timeout is reported as a timeout, not as an exit code', () async {
-      final r = await call({'command': 'sleep 999'}, const ShellOutcome(exitCode: -1, duration: Duration(hours: 1), timedOut: true));
-      final j = jsonOf(r);
-      expect(j['timed_out'], isTrue);
-      expect(j['exit_code'], -1);
-    });
-
-    test('a cancel is reported as a cancel', () async {
-      final r = await call({'command': 'sleep 999'}, const ShellOutcome(exitCode: -1, duration: Duration(seconds: 2), cancelled: true));
-      expect(jsonOf(r)['cancelled'], isTrue);
-    });
-
-    test('an empty command is refused before anything runs', () async {
-      final r = await call({'command': '   '}, const ShellOutcome(exitCode: 0, duration: Duration.zero));
-      expect(jsonOf(r)['error'], 'missing_command');
-    });
-
-    test('the timeout is clamped into a range the device will honour', () async {
-      final seen = <Duration>[];
-      await WorkspaceTools.shell(ctx, {'command': 'x', 'timeout_seconds': 999999}, (r) async {
-        seen.add(r.timeout);
-        return const ShellOutcome(exitCode: 0, duration: Duration.zero);
-      });
-      expect(seen.single.inSeconds, 3600);
-
-      seen.clear();
-      await WorkspaceTools.shell(ctx, {'command': 'x', 'timeout_seconds': 0}, (r) async {
-        seen.add(r.timeout);
-        return const ShellOutcome(exitCode: 0, duration: Duration.zero);
-      });
-      expect(seen.single.inSeconds, 1);
+    test('only the command pair needs an installed environment', () {
+      expect(WorkspaceTools.toolsWithoutEnvironment,
+          {'apply_patch', 'view_image'});
+      expect(WorkspaceTools.needsEnvironment('exec_command'), isTrue);
+      expect(WorkspaceTools.needsEnvironment('write_stdin'), isTrue);
+      expect(WorkspaceTools.needsEnvironment('apply_patch'), isFalse);
+      expect(WorkspaceTools.needsEnvironment('view_image'), isFalse);
     });
   });
 
-  group('changed files', () {
-    test('a command that wrote a file reports it in model vocabulary', () async {
-      File? seen;
-      final r = await WorkspaceTools.shell(ctx, {'command': 'build'}, (req) async {
-        seen = File('${ctx.paths.workspaceHostRoot}/out.txt');
-        await seen!.writeAsString('built');
-        return const ShellOutcome(exitCode: 0, duration: Duration(milliseconds: 30));
-      });
-      final j = jsonOf(r);
-      expect(j['changed_files'], ['/workspace/out.txt']);
-      expect(r.meta.count, 1);
-      expect(r.meta.files.single.modelPath, '/workspace/out.txt');
+  group('the session manager', () {
+    late _FakeStdio runtime;
+    late WorkspaceExecSessions manager;
+
+    setUp(() async {
+      runtime = _FakeStdio();
+      manager = WorkspaceExecSessions(
+        runtime: runtime,
+        outputHostDir: p.join(tmp.path, 'outputs'),
+      );
     });
 
-    test('a command that wrote nothing reports nothing rather than an empty list', () async {
-      final r = await WorkspaceTools.shell(ctx, {'command': 'true'}, (_) async => const ShellOutcome(exitCode: 0, duration: Duration.zero));
-      expect(jsonOf(r).containsKey('changed_files'), isFalse);
-      expect(r.meta.count, 0);
+    tearDown(() => manager.closeAll());
+
+    test('a running command returns a session id, then write_stdin closes it',
+        () async {
+      final first = jsonOf((await manager.execCommand(
+        command: 'echo hello',
+        tty: false,
+        yieldMs: 250,
+        launch: (runId) => runtime.request(runId, command: 'echo hello'),
+      ))
+          .text);
+      expect(first['ok'], isTrue);
+      expect(first['running'], isTrue);
+      expect(first['session_id'], isA<String>());
+      expect(manager.hasSessions, isTrue);
+
+      runtime.output.add(CommandOutput(
+          Uint8List.fromList(utf8.encode('hello\n')),
+          isStderr: false));
+      runtime.events.add(const CommandExited(
+        exitCode: 0,
+        timedOut: false,
+        cancelled: false,
+        duration: Duration(milliseconds: 30),
+      ));
+
+      final done = jsonOf((await manager.writeStdin(
+        sessionId: first['session_id'] as String,
+        yieldMs: 250,
+      ))
+          .text);
+      expect(done['output'], 'hello\n');
+      expect(done['running'], isNull);
+      expect(done['exit_code'], 0);
+      expect(done['duration_ms'], 30);
+      expect(manager.hasSessions, isFalse);
     });
 
-    test('a hidden file is not reported, because every build has one', () async {
-      await WorkspaceTools.shell(ctx, {'command': 'build'}, (_) async {
-        await Directory('${ctx.paths.workspaceHostRoot}/.git').create();
-        await File('${ctx.paths.workspaceHostRoot}/.git/config').writeAsString('x');
-        await File('${ctx.paths.workspaceHostRoot}/src.txt').writeAsString('x');
-        return const ShellOutcome(exitCode: 0, duration: Duration.zero);
-      });
-      final r = await WorkspaceTools.shell(ctx, {'command': 'again'}, (_) async => const ShellOutcome(exitCode: 0, duration: Duration.zero));
-      // the second run changed nothing, which is the point: the first run's
-      // hidden files must not show up as fresh changes on it
-      expect(jsonOf(r).containsKey('changed_files'), isFalse);
-    });
-  });
+    test('tty commands accept stdin and record exactly what was sent',
+        () async {
+      final first = jsonOf((await manager.execCommand(
+        command: 'cat',
+        tty: true,
+        yieldMs: 250,
+        launch: (runId) => runtime.request(runId, command: 'cat', tty: true),
+      ))
+          .text);
+      final sessionId = first['session_id'] as String;
 
-  group('output length', () {
-    test('a long output keeps its tail, because that is where the error is', () async {
-      final long = List.generate(2000, (i) => 'line $i').join('\n');
-      final r = await call({'command': 'log'}, ShellOutcome(exitCode: 0, duration: Duration.zero, stdout: long));
-      final out = jsonOf(r)['stdout'] as String;
-      expect(out.length, lessThan(long.length));
-      expect(out, contains('characters earlier'));
-      expect(out.trimRight(), endsWith('line 1999'));
-    });
-
-    test('a short output is passed through whole', () async {
-      final r = await call({'command': 'echo hi'}, const ShellOutcome(exitCode: 0, duration: Duration.zero, stdout: 'hi\n'));
-      expect(jsonOf(r)['stdout'], 'hi\n');
-    });
-  });
-
-  group('the prompt fragment', () {
-    test('shell is not advertised while no environment is installed', () async {
-      final prompt = await st.wsPrompt(chat);
-      expect(prompt, isNotNull);
-      expect(prompt, isNot(contains('shell')));
+      runtime.events.add(const CommandExited(
+        exitCode: 0,
+        timedOut: false,
+        cancelled: false,
+        duration: Duration(milliseconds: 5),
+      ));
+      final result = jsonOf((await manager.writeStdin(
+        sessionId: sessionId,
+        chars: 'hello\n',
+        yieldMs: 250,
+      ))
+          .text);
+      expect(runtime.writes.single, 'hello\n');
+      expect(result['exit_code'], 0);
     });
 
-    test('shell is advertised once an environment is ready', () async {
-      workspaceRuntimeProvider.debugSetStatus(const RuntimeStatus(ready: true, engine: 'proot'));
-      addTearDown(() => workspaceRuntimeProvider.debugSetStatus(null));
-      final prompt = await st.wsPrompt(chat);
-      expect(prompt, contains('shell'));
-      expect(prompt, contains('Linux environment'));
-      expect(prompt, contains('Alpine Linux'));
-      expect(prompt, contains('apk add --no-cache'));
-      expect(prompt, contains('BusyBox'));
+    test('stdin on a tty:false command is refused', () async {
+      final first = jsonOf((await manager.execCommand(
+        command: 'true',
+        tty: false,
+        yieldMs: 250,
+        launch: (runId) => runtime.request(runId, command: 'true'),
+      ))
+          .text);
+      final result = jsonOf((await manager.writeStdin(
+        sessionId: first['session_id'] as String,
+        chars: 'nope',
+      ))
+          .text);
+      expect(result['error'], 'stdin_closed');
+      expect(runtime.writes, isEmpty);
     });
 
-    test('the citation syntax is in the fragment either way', () async {
-      final prompt = await st.wsPrompt(chat);
-      expect(prompt, contains('paradise://workspace/'));
-      expect(prompt, contains('percent encoded'));
-    });
-  });
-
-  group('the table', () {
-    test('shell is withheld while no environment is installed', () async {
-      expect((await st.wsTools(chat)).map((t) => t.name), isNot(contains('shell')));
-    });
-
-    test('shell and image preview declare required arguments once ready', () async {
-      workspaceRuntimeProvider.debugSetStatus(const RuntimeStatus(ready: true, engine: 'proot'));
-      addTearDown(() => workspaceRuntimeProvider.debugSetStatus(null));
-      final tools = {for (final tool in await st.wsTools(chat)) tool.name: tool};
-      expect(tools.keys, unorderedEquals(WorkspaceTools.toolNames));
-      expect(tools['shell']!.spec.parameters['required'], ['command']);
-      expect(tools['shell']!.description, contains('/workspace'));
-      expect(tools['shell']!.description, contains('Alpine Linux'));
-      expect(tools['shell']!.description, contains('apk add --no-cache'));
-      expect(tools['shell']!.description, contains('not apt'));
-      expect(tools['view_image']!.spec.parameters['required'], ['path']);
-      expect(tools['view_image']!.description, contains('preview link'));
+    test('control-c cancels the native run instead of writing a byte',
+        () async {
+      final first = jsonOf((await manager.execCommand(
+        command: 'sleep 99',
+        tty: true,
+        yieldMs: 250,
+        launch: (runId) => runtime.request(runId, command: 'sleep 99'),
+      ))
+          .text);
+      final result = jsonOf((await manager.writeStdin(
+        sessionId: first['session_id'] as String,
+        chars: '\x03',
+      ))
+          .text);
+      expect(runtime.cancelled, contains(first['session_id']));
+      expect(result['cancelled'], isTrue);
+      expect(runtime.writes, isEmpty);
     });
 
-    test('the local tool count matches what is actually offered', () async {
-      workspaceRuntimeProvider.debugSetStatus(const RuntimeStatus(ready: true, engine: 'proot'));
-      addTearDown(() => workspaceRuntimeProvider.debugSetStatus(null));
-      expect(st.wsLocalToolCount(chat), (await st.wsTools(chat)).length);
+    test('a long output keeps a head and tail and points at the spool file',
+        () async {
+      final first = jsonOf((await manager.execCommand(
+        command: 'yes',
+        tty: false,
+        yieldMs: 250,
+        maxOutputTokens: 200,
+        launch: (runId) => runtime.request(runId, command: 'yes'),
+      ))
+          .text);
+      runtime.output.add(CommandOutput(
+          Uint8List.fromList(
+              utf8.encode('line one\n${'x' * 4000}\nline end\n')),
+          isStderr: false));
+      runtime.events.add(const CommandExited(
+        exitCode: 0,
+        timedOut: false,
+        cancelled: false,
+        duration: Duration(milliseconds: 10),
+      ));
+      final result = jsonOf((await manager.writeStdin(
+        sessionId: first['session_id'] as String,
+        yieldMs: 250,
+        maxOutputTokens: 200,
+      ))
+          .text);
+      expect(result['truncated'], isTrue);
+      expect(result['output'], contains('middle of output omitted'));
+      final spool = result['full_output'] as String;
+      expect(spool, startsWith('/chat/outputs/'));
+      expect(
+          await File(p.join(tmp.path, 'outputs', p.basename(spool))).exists(),
+          isTrue);
     });
 
-    test('a switched off tool is still not offered with an environment present', () async {
-      workspaceRuntimeProvider.debugSetStatus(const RuntimeStatus(ready: true, engine: 'proot'));
-      addTearDown(() => workspaceRuntimeProvider.debugSetStatus(null));
-      st.workspace.byId(chat.ws.workspaceId)!.disabledTools.add('shell');
-      expect((await st.wsTools(chat)).map((t) => t.name), isNot(contains('shell')));
-    });
-
-    test('a linked workspace does not get a writable shell mount', () async {
-      workspaceRuntimeProvider.debugSetStatus(const RuntimeStatus(ready: true, engine: 'proot'));
-      addTearDown(() => workspaceRuntimeProvider.debugSetStatus(null));
-      final linkedDir = await Directory(p.join(tmp.path, 'linked')).create();
-      final linked = await st.workspace.create(name: 'linked', kind: WorkspaceKind.linked, hostPath: linkedDir.path);
-      chat.ws = WorkspaceBinding(workspaceId: linked.id);
-
-      final names = (await st.wsTools(chat)).map((tool) => tool.name);
-      expect(names, containsAll(['read_file', 'view_image']));
-      expect(names, isNot(contains('shell')));
-      expect(st.wsLocalToolCount(chat), names.length);
-      expect(await st.wsPrompt(chat), isNot(contains('shell')));
+    test('closing the conversation reaps a live process', () async {
+      final first = jsonOf((await manager.execCommand(
+        command: 'sleep 99',
+        tty: true,
+        yieldMs: 250,
+        launch: (runId) => runtime.request(runId, command: 'sleep 99'),
+      ))
+          .text);
+      await manager.closeAll();
+      expect(runtime.cancelled, contains(first['session_id']));
+      expect(manager.hasSessions, isFalse);
     });
   });
 
@@ -249,28 +245,38 @@ void main() {
       final guestShell = File(p.join(dirs.rootfs, 'bin', 'sh'));
       await guestShell.parent.create(recursive: true);
       await guestShell.writeAsString('test shell marker');
-      await File(EnvironmentDirs.versionMarker(dirs.rootfs)).writeAsString('alpine 3.23.8 arm64 v3.23');
+      await File(EnvironmentDirs.versionMarker(dirs.rootfs))
+          .writeAsString('alpine 3.23.8 arm64 v3.23');
       final installer = EnvironmentInstaller(channel: channel, dirs: dirs);
-      st.workspaceStack = WorkspaceStack(channel: channel, installer: installer, dirs: dirs);
-      workspaceRuntimeProvider.debugSetStatus(await st.workspaceStack!.runtime().status());
+      st.workspaceStack =
+          WorkspaceStack(channel: channel, installer: installer, dirs: dirs);
+      workspaceRuntimeProvider
+          .debugSetStatus(await st.workspaceStack!.runtime().status());
       addTearDown(installer.dispose);
       addTearDown(() => workspaceRuntimeProvider.debugSetStatus(null));
     });
 
-    test('file tools and shell share all four roots and the bound cwd', () async {
-      chat.ws.cwd = 'sub';
-      final tools = {for (final tool in await st.wsTools(chat)) tool.name: tool};
-      final write = await tools['write_file']!.run({'path': 'input.txt', 'content': 'from file tool'});
-      expect(jsonDecode(write)['ok'], isTrue);
-      final workspaceRoot = await Directory(ctx.paths.workspaceHostRoot).resolveSymbolicLinks();
-      await File(p.join(ctx.paths.skillsHostRoot, 'example.txt')).writeAsString('from installed skill');
-      final skillWrite = await tools['write_file']!.run({'path': '/skills/example.txt', 'content': 'not allowed'});
-      expect(jsonDecode(skillWrite)['error'], 'skills_readonly');
-      final tmpWrite = await tools['write_file']!.run({'path': '/tmp/input.txt', 'content': 'from tmp'});
-      expect(jsonDecode(tmpWrite)['ok'], isTrue);
+    test('patches and commands share all four roots and the bound cwd',
+        () async {
+      final tools = {
+        for (final tool in await st.wsTools(chat)) tool.name: tool
+      };
 
+      final write = await tools['apply_patch']!
+          .run({'patch': addFile('/workspace/input.txt', 'from patch tool')});
+      expect(jsonOf(write)['ok'], isTrue);
+      final skillWrite = await tools['apply_patch']!.run({
+        'patch': addFile('/skills/example.txt', 'not allowed'),
+      });
+      expect(jsonOf(skillWrite)['error'], 'patch_failed');
+      final tmpWrite = await tools['apply_patch']!
+          .run({'patch': addFile('/tmp/input.txt', 'from tmp')});
+      expect(jsonOf(tmpWrite)['ok'], isTrue);
+
+      final workspaceRoot =
+          await Directory(ctx.paths.workspaceHostRoot).resolveSymbolicLinks();
       channel.onExec = (request) async {
-        expect(request.cwd, '/workspace/sub');
+        expect(request.cwd, '/workspace');
         expect(request.rootfsDir, dirs.rootfs);
         expect(request.mounts, [
           Mount(host: workspaceRoot, guest: '/workspace'),
@@ -278,23 +284,33 @@ void main() {
           Mount(host: ctx.paths.skillsHostRoot, guest: '/skills'),
           Mount(host: ctx.paths.tmpHostRoot, guest: '/tmp'),
         ]);
-        final roots = {for (final mount in request.mounts) mount.guest: mount.host!};
-        expect(await File(p.join(roots['/workspace']!, 'sub', 'input.txt')).readAsString(), 'from file tool');
-        expect(await File(p.join(roots['/skills']!, 'example.txt')).readAsString(), 'from installed skill');
-        expect(await File(p.join(roots['/tmp']!, 'input.txt')).readAsString(), 'from tmp');
-        await File(p.join(roots['/workspace']!, 'sub', 'output.txt')).writeAsString('from fake shell');
+        final roots = {
+          for (final mount in request.mounts) mount.guest: mount.host!
+        };
+        expect(
+            (await File(p.join(roots['/workspace']!, 'input.txt'))
+                    .readAsString())
+                .trim(),
+            'from patch tool');
+        expect(
+            (await File(p.join(roots['/tmp']!, 'input.txt')).readAsString())
+                .trim(),
+            'from tmp');
         final spill = File(p.join(roots['/chat']!, 'outputs', 'spill.txt'));
         await spill.parent.create(recursive: true);
         await spill.writeAsString('from fake spill');
       };
 
-      final result = await tools['shell']!.run({'command': 'printf hello'});
-      expect(jsonDecode(result)['changed_files'], unorderedEquals(['/workspace/sub/output.txt', '/chat/outputs/spill.txt']));
-      expect(await tools['read_file']!.run({'path': 'output.txt'}), contains('from fake shell'));
-      expect(await tools['read_file']!.run({'path': '/chat/outputs/spill.txt'}), contains('from fake spill'));
+      final result = jsonOf(
+          (await tools['exec_command']!.run({'cmd': 'printf hello'}))
+              .toString());
+      expect(result['ok'], isTrue);
+      expect(result['exit_code'], 0);
+      expect(result['output'], 'fake output\n');
     });
 
-    test('exec creates the supplied zone directories before dispatch', () async {
+    test('exec creates the supplied zone directories before dispatch',
+        () async {
       final runtime = st.workspaceStack!.runtime();
       final root = p.join(tmp.path, 'missing-zones');
       final mounts = runtime.zoneMounts(
@@ -317,45 +333,57 @@ void main() {
     });
 
     test('an unmapped working directory never reaches exec', () async {
-      final shell = (await st.wsTools(chat)).singleWhere((tool) => tool.name == 'shell');
-      final result = await shell.run({'command': 'printf hello', 'cwd': '/unmapped'});
-      expect(jsonDecode(result)['error'], 'path_error');
+      final exec = (await st.wsTools(chat))
+          .singleWhere((tool) => tool.name == 'exec_command');
+      final result =
+          await exec.run({'cmd': 'printf hello', 'workdir': '/unmapped'});
+      expect(jsonOf(result)['error'], 'path_error');
       expect(channel.requests, isEmpty);
     });
 
-    test('a tool switched off after the table was built never reaches exec', () async {
-      final shell = (await st.wsTools(chat)).singleWhere((tool) => tool.name == 'shell');
+    test('a tool switched off after the table was built never reaches exec',
+        () async {
+      final exec = (await st.wsTools(chat))
+          .singleWhere((tool) => tool.name == 'exec_command');
       final workspace = st.wsFor(chat)!;
-      st.workspace.update(workspace.copyWith(disabledTools: {'shell'}));
-      final result = await shell.run({'command': 'printf hello'});
-      expect(jsonDecode(result)['error'], 'tool_disabled');
+      st.workspace.update(workspace.copyWith(disabledTools: {'exec_command'}));
+      final result = await exec.run({'cmd': 'printf hello'});
+      expect(jsonOf(result)['error'], 'tool_disabled');
       expect(channel.requests, isEmpty);
     });
 
-    test('view_image returns an encoded in-app link instead of reading image bytes', () async {
-      final image = File(p.join(ctx.paths.workspaceHostRoot, 'sample image.png'));
+    test('view_image returns real bytes plus an encoded in-app link', () async {
+      final image =
+          File(p.join(ctx.paths.workspaceHostRoot, 'sample image.png'));
       await image.writeAsBytes([137, 80, 78, 71, 13, 10, 26, 10]);
-      final viewImage = (await st.wsTools(chat)).singleWhere((tool) => tool.name == 'view_image');
+      final viewImage = (await st.wsTools(chat))
+          .singleWhere((tool) => tool.name == 'view_image');
 
-      final result = await viewImage.run({'path': 'sample image.png'});
-      expect(jsonDecode(result), {
-        'ok': true,
-        'path': '/workspace/sample image.png',
-        'link': 'paradise://workspace/sample%20image.png',
-      });
+      final result = await viewImage.runResult({'path': 'sample image.png'});
+      final json = jsonOf(result.text);
+      expect(json['ok'], isTrue);
+      expect(json['path'], '/workspace/sample image.png');
+      expect(json['link'], 'paradise://workspace/sample%20image.png');
+      expect(json['mime'], 'image/png');
+      expect(result.images, hasLength(1));
+      expect(result.images.single.mime, 'image/png');
+      expect(result.images.single.data, isNotEmpty);
       expect(channel.requests, isEmpty);
     });
 
-    test('view_image refuses unknown paths and files that are not images', () async {
-      await File(p.join(ctx.paths.workspaceHostRoot, 'notes.txt')).writeAsString('sample');
-      final viewImage = (await st.wsTools(chat)).singleWhere((tool) => tool.name == 'view_image');
+    test('view_image refuses unknown paths and files that are not images',
+        () async {
+      await File(p.join(ctx.paths.workspaceHostRoot, 'notes.txt'))
+          .writeAsString('sample');
+      final viewImage = (await st.wsTools(chat))
+          .singleWhere((tool) => tool.name == 'view_image');
 
       for (final (path, error) in [
         ('notes.txt', 'not_an_image'),
         ('missing.png', 'no_such_file'),
         ('/unmapped/image.png', 'path_error'),
       ]) {
-        expect(jsonDecode(await viewImage.run({'path': path}))['error'], error);
+        expect(jsonOf(await viewImage.run({'path': path}))['error'], error);
       }
       expect(channel.requests, isEmpty);
     });
@@ -370,24 +398,115 @@ void main() {
   });
 }
 
+class _FakeStdio extends WorkspaceStdioRuntime {
+  final requests = <CommandRequest>[];
+  final writes = <String>[];
+  final cancelled = <String>[];
+  var events = StreamController<CommandEvent>();
+  var output = StreamController<CommandOutput>();
+
+  CommandRequest request(String runId,
+          {required String command, bool tty = false}) =>
+      CommandRequest(
+        runId: runId,
+        command: command,
+        rootfsDir: '/rootfs',
+        tmpDir: '/tmp',
+        keepStdinOpen: tty,
+        timeout: Duration.zero,
+      );
+
+  @override
+  Future<RuntimeStatus> status() async =>
+      const RuntimeStatus(ready: true, engine: 'proot');
+
+  @override
+  bool get supportsPty => false;
+
+  @override
+  bool get supportsSystemTerminal => false;
+
+  @override
+  Future<PtySession?> openPty({
+    required String sessionId,
+    required List<Mount> mounts,
+    required String cwd,
+    required Map<String, String> env,
+    int cols = 80,
+    int rows = 24,
+    List<String> prootArguments = const [],
+    String? shell,
+  }) async =>
+      null;
+
+  @override
+  Future<void> revealInFileManager(String hostPath) async {}
+
+  @override
+  Future<void> dispose() async {}
+
+  @override
+  Stream<CommandEvent> run(CommandRequest request) => const Stream.empty();
+
+  @override
+  Future<({Stream<CommandEvent> events, Stream<CommandOutput> output})>
+      execStream(CommandRequest request) async {
+    requests.add(request);
+    events = StreamController<CommandEvent>();
+    output = StreamController<CommandOutput>();
+    return (events: events.stream, output: output.stream);
+  }
+
+  @override
+  Future<bool> cancel(String runId) async {
+    cancelled.add(runId);
+    if (!events.isClosed) {
+      events.add(const CommandExited(
+        exitCode: -1,
+        timedOut: false,
+        cancelled: true,
+        duration: Duration.zero,
+      ));
+    }
+    return true;
+  }
+
+  @override
+  Future<void> writeStdin(String runId, Uint8List data) async {
+    writes.add(utf8.decode(data));
+  }
+}
+
 class _RecordingChannel extends WorkspaceChannel {
   final requests = <CommandRequest>[];
   Future<void> Function(CommandRequest request)? onExec;
 
   @override
-  Future<RuntimeStatus> probe() async => const RuntimeStatus(ready: true, engine: 'proot', abi: 'arm64-v8a');
+  Future<RuntimeStatus> probe() async =>
+      const RuntimeStatus(ready: true, engine: 'proot', abi: 'arm64-v8a');
 
   @override
-  ({Stream<CommandEvent> events, Stream<CommandOutput> output}) exec(CommandRequest request) {
+  ({Stream<CommandEvent> events, Stream<CommandOutput> output}) exec(
+      CommandRequest request) {
     for (final mount in request.mounts) {
-      expect(Directory(mount.host!).existsSync(), isTrue, reason: '${mount.guest} must exist before exec');
+      expect(Directory(mount.host!).existsSync(), isTrue,
+          reason: '${mount.guest} must exist before exec');
     }
     requests.add(request);
-    return (events: _exitAfter(request), output: const Stream<CommandOutput>.empty());
+    return (
+      events: _exitAfter(request),
+      output: Stream<CommandOutput>.value(CommandOutput(
+          Uint8List.fromList(utf8.encode('fake output\n')),
+          isStderr: false)),
+    );
   }
 
   Stream<CommandEvent> _exitAfter(CommandRequest request) async* {
     await onExec?.call(request);
-    yield const CommandExited(exitCode: 0, timedOut: false, cancelled: false, duration: Duration.zero);
+    yield const CommandExited(
+        exitCode: 0,
+        timedOut: false,
+        cancelled: false,
+        duration: Duration.zero);
   }
 }

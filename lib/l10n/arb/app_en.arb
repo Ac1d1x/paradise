@@ -3850,7 +3850,7 @@
   "@wsToolsOn": {
     "description": "Switch that injects the workspace tools into the reply"
   },
-  "wsToolsFooter": "When on, a chat bound to a workspace gets six file tools. Writes always show you the change first.",
+  "wsToolsFooter": "When on, a chat bound to a workspace gets a persistent command session, transactional patches and real image input. Writes always show you the change first.",
   "@wsToolsFooter": {
     "description": "Footer under the file tools switch"
   },
@@ -3895,7 +3895,9 @@
   "@wsToolsTab": {
     "description": "Tab listing which file tools this workspace offers"
   },
-  "wsToolShell": "Shell",
+  "wsToolExecCommand": "Run command",
+  "wsToolWriteStdin": "Write stdin",
+  "wsToolApplyPatch": "Apply patch",
   "wsToolViewImage": "View image",
   "wsToolsTabFooter": "A tool switched off here is not offered to the assistant at all. Switching one on does not override the permission you set on the tools page.",
   "@wsToolsTabFooter": {
@@ -4015,11 +4017,20 @@
   },
   "wsWriteReplace": "Replacing the whole file",
   "@wsWriteReplace": {
-    "description": "Badge on a write_file call"
+    "description": "Badge on a file-writing tool call"
   },
   "wsWriteEdit": "Replacing {count} line(s)",
   "@wsWriteEdit": {
-    "description": "Badge on an edit_file call",
+    "description": "Badge on a text-editing tool call",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "wsWriteFiles": "{count, plural, =1{1 file} other{{count} files}}",
+  "@wsWriteFiles": {
+    "description": "Title of a write review that changes several files",
     "placeholders": {
       "count": {
         "type": "int"
@@ -4053,30 +4064,6 @@
   "wsWriteRefuse": "Refuse",
   "@wsWriteRefuse": {
     "description": "Declines the write"
-  },
-  "wsToolRead": "Read",
-  "@wsToolRead": {
-    "description": "Trace row title"
-  },
-  "wsToolWrite": "Write",
-  "@wsToolWrite": {
-    "description": "Trace row title"
-  },
-  "wsToolEdit": "Edit",
-  "@wsToolEdit": {
-    "description": "Trace row title"
-  },
-  "wsToolList": "List",
-  "@wsToolList": {
-    "description": "Trace row title"
-  },
-  "wsToolGlob": "Find",
-  "@wsToolGlob": {
-    "description": "Trace row title"
-  },
-  "wsToolGrep": "Search",
-  "@wsToolGrep": {
-    "description": "Trace row title"
   },
   "wsNameEmpty": "Name it something",
   "@wsNameEmpty": {
@@ -4141,20 +4128,22 @@
   "toolDescSendFile": "Write a text file and send it to you",
   "toolDescSendTransfer": "Send a pretend red packet, taps to accept",
   "toolDescAsk": "Ask you a question with tappable options and wait for the answer",
-  "wsToolDescRead": "Read a file from the workspace as numbered lines",
-  "wsToolDescWrite": "Create or replace a file, after you see the diff",
-  "wsToolDescEdit": "Replace one piece of text inside a file",
-  "wsToolDescList": "List the files in a directory",
-  "wsToolDescGlob": "Find files by name, for example all .dart files",
-  "wsToolDescGrep": "Search inside file contents with a regex",
   "toolNoUrl": "(no address)",
-  "toolBuiltinFooter": "The six file tools appear once you turn file tools on and bind a chat to a workspace.",
-  "wsSubOn": "Six file tools for every chat bound to a workspace",
-  "wsToolDescShell": "Run a shell command in Alpine Linux",
-  "@wsToolDescShell": {
+  "toolBuiltinFooter": "The four modern workspace tools appear once you turn tools on and bind a chat to a workspace.",
+  "wsSubOn": "Command, patch and image tools for every chat bound to a workspace",
+  "wsToolDescExec": "Run a command in Alpine Linux and keep it alive for stdin polling",
+  "@wsToolDescExec": {
     "description": "Tool row subtitle on the tools page"
   },
-  "wsToolDescViewImage": "Open a workspace image in the app",
+  "wsToolDescStdin": "Write input to, or poll output from, a running command",
+  "@wsToolDescStdin": {
+    "description": "Tool row subtitle on the tools page"
+  },
+  "wsToolDescPatch": "Add, update, move or delete several files in one reviewed patch",
+  "@wsToolDescPatch": {
+    "description": "Tool row subtitle on the tools page"
+  },
+  "wsToolDescViewImage": "Send a workspace image to a vision model and keep a preview link",
   "@wsToolDescViewImage": {
     "description": "Tool row subtitle on the tools page"
   },

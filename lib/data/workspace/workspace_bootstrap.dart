@@ -125,10 +125,10 @@ Future<WorkspaceStack> bootstrapWorkspace() async {
   final stack = WorkspaceStack(channel: channel, installer: EnvironmentInstaller(channel: channel, dirs: env.dirs), dirs: env.dirs);
   workspaceRuntimeProvider.register(stack.runtime());
   await stack.start();
-  // The one probe that makes the shell tool exist. wsAvailable reads
+  // The one probe that makes the command tools exist. wsAvailable reads
   // lastStatus, and without this call it stays null for the whole process, so
-  // the tool table never offers shell or view_image even on a device with a
-  // fully installed environment. The terminal works regardless because it
+  // the tool table never offers exec_command or write_stdin even on a device
+  // with a fully installed environment. The terminal works regardless because it
   // probes the runtime directly.
   await workspaceRuntimeProvider.refresh();
   return stack;

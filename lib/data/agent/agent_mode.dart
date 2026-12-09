@@ -72,10 +72,25 @@ class AgentMode {
   Iterable<AgentMcpTool> get _availableMcpTools =>
       _mcpTools?.call() ?? const [];
 
+  bool get _hasEnabledMcpServer =>
+      (_mcpServers?.call() ?? const <AgentMcpServerInfo>[])
+          .any((server) => server.enabled);
+
+  List<HTool> get _offeredLocalTools => [
+        ..._localTools,
+        if (_hasEnabledMcpServer)
+          HTool(
+            'list_mcp_servers',
+            'List the MCP servers connected right now and how many tools each one offers.',
+            {},
+            (_) async => _listMcpServers(),
+          ),
+      ];
+
   List<HTool> tools(
           {Iterable<HTool> workspaceTools = const [], HTool? skillTool}) =>
       [
-        ..._localTools,
+        ..._offeredLocalTools,
         ...workspaceTools,
         if (skillTool != null) skillTool,
         for (final tool in _availableMcpTools) tool._asTool(),
@@ -87,8 +102,9 @@ class AgentMode {
     int workspaceToolCount = 0,
     HTool? skillTool,
   }) {
-    final local =
-        _localTools.length + workspaceToolCount + (skillTool == null ? 0 : 1);
+    final local = _offeredLocalTools.length +
+        workspaceToolCount +
+        (skillTool == null ? 0 : 1);
     final mcp = _availableMcpTools.length;
     return [
       base,
@@ -123,12 +139,6 @@ class AgentMode {
       },
       _fetch,
       required: ['url'],
-    ),
-    HTool(
-      'list_mcp_servers',
-      'List the MCP servers connected right now and how many tools each one offers.',
-      {},
-      (_) async => _listMcpServers(),
     ),
   ];
 

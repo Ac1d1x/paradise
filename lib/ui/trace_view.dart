@@ -381,9 +381,8 @@ class _TraceViewState extends State<TraceView> {
   Ic _wsIcon(WorkspaceToolMeta m) {
     if (_bad || m.status == 'denied') return Ic.info;
     return switch (m.tool) {
-      'write_file' || 'edit_file' => Ic.pencil,
-      'list_dir' => Ic.folder,
-      'glob' || 'grep' => Ic.search,
+      'apply_patch' => Ic.pencil,
+      'exec_command' || 'write_stdin' => Ic.terminal,
       _ => Ic.file,
     };
   }

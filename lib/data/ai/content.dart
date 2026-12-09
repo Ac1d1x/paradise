@@ -51,11 +51,15 @@ class ToolCallPart extends ContentPart {
 }
 
 class ToolResultPart extends ContentPart {
-  const ToolResultPart({required this.callId, required this.name, required this.result, this.isError = false});
+  const ToolResultPart({required this.callId, required this.name, required this.result, this.isError = false, this.images = const []});
   final String callId;
   final String name;
   final String result;
   final bool isError;
+
+  /// Images returned alongside the text result. Protocols that cannot attach
+  /// an image to a tool result fall back to [result] alone.
+  final List<ImagePart> images;
 }
 
 ContentPart textPart(String text) => TextPart(text);

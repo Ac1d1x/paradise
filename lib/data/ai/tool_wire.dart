@@ -95,7 +95,7 @@ List<Map<String, dynamic>> openAiMessages(String system, List<ChatTurnLike> turn
 }
 
 /// Responses API input items.
-List<Map<String, dynamic>> responsesInput(List<ChatTurnLike> turns) {
+List<Map<String, dynamic>> responsesInput(List<ChatTurnLike> turns, {bool supportsToolImages = false}) {
   final out = <Map<String, dynamic>>[];
   for (final turn in turns) {
     final assistant = turn.role == 'assistant';
@@ -118,7 +118,14 @@ List<Map<String, dynamic>> responsesInput(List<ChatTurnLike> turns) {
           out.add({'type': 'function_call', 'call_id': part.id, 'name': part.name, 'arguments': jsonEncode(part.args)});
         case ToolResultPart():
           flushMessage();
-          out.add({'type': 'function_call_output', 'call_id': part.callId, 'output': part.result});
+          final output = supportsToolImages && part.images.isNotEmpty
+              ? <Map<String, dynamic>>[
+                  {'type': 'input_text', 'text': part.result},
+                  for (final image in part.images)
+                    {'type': 'input_image', 'image_url': 'data:${image.mime};base64,${image.data}'},
+                ]
+              : part.result;
+          out.add({'type': 'function_call_output', 'call_id': part.callId, 'output': output});
         case VideoPart():
           break;
       }
@@ -128,7 +135,7 @@ List<Map<String, dynamic>> responsesInput(List<ChatTurnLike> turns) {
   return out;
 }
 
-List<Map<String, dynamic>> anthropicMessages(List<ChatTurnLike> turns) {
+List<Map<String, dynamic>> anthropicMessages(List<ChatTurnLike> turns, {bool supportsToolImages = false}) {
   final out = <Map<String, dynamic>>[];
   for (final t in turns) {
     final blocks = <Map<String, dynamic>>[];
@@ -143,7 +150,14 @@ List<Map<String, dynamic>> anthropicMessages(List<ChatTurnLike> turns) {
       } else if (p is ToolCallPart) {
         blocks.add({'type': 'tool_use', 'id': p.id, 'name': p.name, 'input': p.args});
       } else if (p is ToolResultPart) {
-        blocks.add({'type': 'tool_result', 'tool_use_id': p.callId, 'content': p.result, if (p.isError) 'is_error': true});
+        final content = supportsToolImages && p.images.isNotEmpty
+            ? <Map<String, dynamic>>[
+                {'type': 'text', 'text': p.result},
+                for (final image in p.images)
+                  {'type': 'image', 'source': {'type': 'base64', 'media_type': image.mime, 'data': image.data}},
+              ]
+            : p.result;
+        blocks.add({'type': 'tool_result', 'tool_use_id': p.callId, 'content': content, if (p.isError) 'is_error': true});
       }
     }
     if (blocks.isEmpty) continue;
@@ -153,7 +167,7 @@ List<Map<String, dynamic>> anthropicMessages(List<ChatTurnLike> turns) {
   return out;
 }
 
-List<Map<String, dynamic>> geminiContents(List<ChatTurnLike> turns) {
+List<Map<String, dynamic>> geminiContents(List<ChatTurnLike> turns, {bool supportsToolImages = false}) {
   final out = <Map<String, dynamic>>[];
   for (final t in turns) {
     final parts = <Map<String, dynamic>>[];
@@ -180,6 +194,13 @@ List<Map<String, dynamic>> geminiContents(List<ChatTurnLike> turns) {
           'functionResponse': {
             'name': p.name,
             'response': {p.isError ? 'error' : 'result': p.result},
+            // Gemini attaches media to a function response in its own parts
+            // list; the text stays in the response Struct.
+            if (supportsToolImages && p.images.isNotEmpty)
+              'parts': [
+                for (final image in p.images)
+                  {'inlineData': {'mimeType': image.mime, 'data': image.data}},
+              ],
           },
         });
       }

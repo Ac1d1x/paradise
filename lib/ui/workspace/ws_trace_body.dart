@@ -155,12 +155,10 @@ class WsTraceBody extends StatelessWidget {
   static String titleFor(WorkspaceToolMeta meta, String fallback) {
     if (meta.status == 'denied') return 'refused';
     final name = switch (meta.tool) {
-      'read_file' => 'Read',
-      'write_file' => 'Write',
-      'edit_file' => 'Edit',
-      'list_dir' => 'List',
-      'glob' => 'Find',
-      'grep' => 'Search',
+      'exec_command' => 'Run',
+      'write_stdin' => 'Stdin',
+      'apply_patch' => 'Patch',
+      'view_image' => 'Image',
       _ => fallback,
     };
     if (meta.path.isEmpty) return name;

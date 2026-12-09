@@ -332,6 +332,7 @@ Future<({AiError? error, int? ttftMs})> _attempt(
       provider: target.provider, key: key, model: target.node.modelId, system: system, messages: messages,
       temperature: settings.temperature, maxOutput: settings.maxOutput, params: target.params, net: target.net,
       tools: tools, cancel: options.cancel, settings: settings, sessionId: options.sessionId,
+      supportsVision: capsOf(settings, target.node).vision,
     );
     await for (final chunk in adapter.stream(request)) {
       if (options.cancel?.cancelled == true) throw _stopped;

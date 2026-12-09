@@ -320,23 +320,16 @@ class _WorkspaceFilesPageState extends State<WorkspaceFilesPage> {
   }
 
   static String _label(BuildContext c, String tool) => switch (tool) {
-        'read_file' => c.l.wsToolRead,
-        'write_file' => c.l.wsToolWrite,
-        'edit_file' => c.l.wsToolEdit,
-        'list_dir' => c.l.wsToolList,
-        'glob' => c.l.wsToolGlob,
-        'grep' => c.l.wsToolGrep,
-        'shell' => c.l.wsToolShell,
+        'exec_command' => c.l.wsToolExecCommand,
+        'write_stdin' => c.l.wsToolWriteStdin,
+        'apply_patch' => c.l.wsToolApplyPatch,
         'view_image' => c.l.wsToolViewImage,
         _ => tool,
       };
 
   static Ic _icon(String tool) => switch (tool) {
-        'read_file' || 'write_file' || 'edit_file' => Ic.file,
-        'list_dir' => Ic.folder,
-        'glob' => Ic.search,
-        'grep' => Ic.list,
-        'shell' => Ic.terminal,
+        'exec_command' || 'write_stdin' => Ic.terminal,
+        'apply_patch' => Ic.file,
         'view_image' => Ic.image,
         _ => Ic.file,
       };
