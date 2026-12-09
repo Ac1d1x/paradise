@@ -10,6 +10,7 @@ import '../ai/conversation_model.dart';
 import '../ai/segmenter.dart';
 import '../models.dart';
 import 'reply_tool.dart';
+import 'tool_loop.dart';
 
 typedef PreparedReply = ({
   String system,
@@ -52,63 +53,44 @@ Future<void> runPlainReply({
   var reported = false;
   try {
     final (:system, :turns, :tools) = await prepare();
-    final table = {for (final tool in tools) tool.name: tool};
-    final specs = [for (final tool in table.values) tool.spec];
-    for (var pass = 0;
-        !cancel.cancelled && (maxPass <= 0 || pass < maxPass);
-        pass++) {
-      final outcome = await model.runPass(
-        system: system,
-        messages: turns,
-        tools: specs,
-        cancel: cancel,
-        onText: display.onText,
-        onReasoning: onReasoning,
-        onCompact: (node) async {
-          final rebuilt = await compact(node);
-          if (rebuilt != null)
-            turns
-              ..clear()
-              ..addAll(rebuilt);
-        },
-      );
-
-      if (cancel.cancelled) break;
-      endReasoning();
-      await display.finishPass();
-      if (cancel.cancelled) break;
-
-      final error = outcome.error;
-      final calls = outcome.toolCalls;
-      if (error != null && outcome.text.isEmpty && calls.isEmpty) {
-        advance(St.sending, St.failed);
-        reported = true;
-        notice(outcome.unavailableReason ?? describeErrorL10n(error));
-        break;
-      } else if (!display.hasText && calls.isEmpty) {
-        advance(St.sent, St.read);
-        reported = true;
-        notice(L10n.current.errorEmpty);
-        break;
-      } else if (error != null) {
-        reported = true;
-        notice(L10n.current.errorStoppedEarly(describeErrorL10n(error)));
-        break;
-      }
-
-      if (calls.isEmpty || table.isEmpty) break;
-      turns.add(ChatTurn('assistant', [
-        ...outcome.reasoningParts,
-        if (outcome.text.trim().isNotEmpty) TextPart(outcome.text),
-        ...calls,
-      ]));
-      final results = <ContentPart>[];
-      for (final call in calls) {
-        if (cancel.cancelled) break;
-        results.add(await executeTool(call, table));
-      }
-      if (cancel.cancelled) break;
-      turns.add(ChatTurn('tool', results));
+    final loop = await runToolLoop(
+      model: model,
+      cancel: cancel,
+      maxPass: maxPass,
+      system: system,
+      turns: turns,
+      tools: tools,
+      onText: (delta) async => display.onText(delta),
+      onReasoning: onReasoning,
+      endReasoning: () async => endReasoning(),
+      compact: compact,
+      executeTool: executeTool,
+      onPass: (pass) async {
+        await display.finishPass();
+        if (cancel.cancelled) return true;
+        final error = pass.outcome.error;
+        if (error != null && !pass.hasText && !pass.hasCalls) {
+          advance(St.sending, St.failed);
+          reported = true;
+          notice(pass.failure ?? describeErrorL10n(error));
+          return true;
+        }
+        if (!display.hasText && !pass.hasCalls) {
+          advance(St.sent, St.read);
+          reported = true;
+          notice(L10n.current.errorEmpty);
+          return true;
+        }
+        if (error != null) {
+          reported = true;
+          notice(L10n.current.errorStoppedEarly(pass.failure ?? describeErrorL10n(error)));
+          return true;
+        }
+        return !pass.hasCalls;
+      },
+    );
+    if (loop.failure != null && !reported) {
+      reported = true;
     }
 
     if (!display.hasText && !reported && !cancel.cancelled) {

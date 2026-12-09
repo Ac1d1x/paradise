@@ -197,7 +197,9 @@ class StoreChatHost implements ChatRuntimeHost {
   List<HTool> agentTools(Chat chat, ConversationRun run,
           {required List<HTool> workspaceTools, required HTool? skillTool}) =>
       _s.agentModeFor(chat, run).tools(
-          workspaceTools: workspaceTools, skillTool: skillTool);
+          workspaceTools: workspaceTools,
+          skillTool: skillTool,
+          includeUtilities: workspaceTools.isEmpty);
   @override
   String agentSystemPrompt(Chat chat, String base,
           {required String? workspacePrompt,
@@ -206,5 +208,6 @@ class StoreChatHost implements ChatRuntimeHost {
       _s.agentModeFor(chat, ConversationRun()).systemPrompt(base,
           workspacePrompt: workspacePrompt,
           workspaceToolCount: workspaceToolCount,
-          skillTool: skillTool);
+          skillTool: skillTool,
+          includeUtilities: workspaceToolCount == 0);
 }

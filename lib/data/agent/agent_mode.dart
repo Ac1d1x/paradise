@@ -76,8 +76,10 @@ class AgentMode {
       (_mcpServers?.call() ?? const <AgentMcpServerInfo>[])
           .any((server) => server.enabled);
 
-  List<HTool> get _offeredLocalTools => [
-        ..._localTools,
+  List<HTool> _offeredLocalTools({bool includeUtilities = true}) => [
+        if (includeUtilities) _localTools[0],
+        _localTools[1],
+        if (includeUtilities) _localTools[2],
         if (_hasEnabledMcpServer)
           HTool(
             'list_mcp_servers',
@@ -88,9 +90,11 @@ class AgentMode {
       ];
 
   List<HTool> tools(
-          {Iterable<HTool> workspaceTools = const [], HTool? skillTool}) =>
+          {Iterable<HTool> workspaceTools = const [],
+          HTool? skillTool,
+          bool includeUtilities = true}) =>
       [
-        ..._offeredLocalTools,
+        ..._offeredLocalTools(includeUtilities: includeUtilities),
         ...workspaceTools,
         if (skillTool != null) skillTool,
         for (final tool in _availableMcpTools) tool._asTool(),
@@ -101,8 +105,9 @@ class AgentMode {
     String? workspacePrompt,
     int workspaceToolCount = 0,
     HTool? skillTool,
+    bool includeUtilities = true,
   }) {
-    final local = _offeredLocalTools.length +
+    final local = _offeredLocalTools(includeUtilities: includeUtilities).length +
         workspaceToolCount +
         (skillTool == null ? 0 : 1);
     final mcp = _availableMcpTools.length;
