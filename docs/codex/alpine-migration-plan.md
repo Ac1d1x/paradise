@@ -176,3 +176,21 @@ unzip -p app-arm64-v8a-release.apk lib/arm64-v8a/libalpine_rootfs.so | sha256sum
 - If the pseudo-`.so` packaging fails, the fallback is ABI-specific assets with
   native AssetManager extraction; the rest of the installer contract stays the
   same.
+
+## Status
+
+Updated 2026-12-09.
+
+- The pre-existing working tree was committed locally before this migration
+  started.
+- Phase 1 is implemented: pinned Alpine 3.23.8, the separate
+  `environment/alpine` layout, generic distro/codename/mirror patch arguments,
+  Alpine `/etc/apk/repositories`, certificate PEM handling, and BusyBox-ash
+  compatible shell evaluation.
+- Automated verification passed: targeted workspace tests, Flutter analysis,
+  Kotlin debug compilation, and a release split-APK build.
+- The full Flutter test run still has two Windows-only path failures caused by
+  the temporary directory's 8.3 short-name form (`ADMINI~1` versus
+  `Administrator`). They are unrelated to the workspace changes.
+- Real-device verification has not happened. Phase 1's `apk add`, HTTPS wget,
+  PTY, and shell-tool checks remain open, so Phase 2 is intentionally blocked.
