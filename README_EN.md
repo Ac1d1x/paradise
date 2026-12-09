@@ -24,11 +24,11 @@ We have essentially finished the main requirements of this project and it has be
 - Immersive conversation. You talk to the AI the way you would talk to a person.
 - An affection system. You have to build up to a new character over time.
 - Persistent memory. The built-in memory system lets the AI create and edit long-term memories.
-- Workspace. Give the AI a directory of its own to read and write files in, with a file browser and a terminal to match; you see the change before it lands.
+- Workspace. Give the AI a directory of its own with a bundled Alpine Linux terminal for commands, file search and image inspection, plus multi-file patches; you see the full change before it lands.
 - A fallback chain that can try a backup model if a request fails before a reply starts.
 - Agent mode, which shows the AI's tool calls and its reasoning.
 - Export persona cards and memories. Session export and similar are planned.
-- Supports the OpenAI compatible format, OpenAI Responses, Anthropic Messages and Gemini Beta. Multimodal input is supported; output is not, and will not be.
+- Supports OpenAI Chat Completions (including compatible services), OpenAI Responses and Anthropic Messages. Multimodal input is supported; output is not, and will not be.
 - Model metadata is fetched from models.dev.
 
 There is more. Leave yourself something to find.

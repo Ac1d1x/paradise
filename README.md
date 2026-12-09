@@ -23,11 +23,11 @@
 - 沉浸式聊天，您可以像与正常人聊天一样与 AI 聊天。
 - 好感度系统，您需要与新角色渐渐建立感情。
 - 持久性记忆，内置的 memory 系统可以让 AI 新建或编辑长久记忆。
-- 工作区。给 AI 一个自己的目录，它可以读写文件，还带文件浏览器和终端；写入前你会先看到改动。
+- 工作区。给 AI 一个自己的目录，内置 Alpine Linux 终端，可以执行命令、搜索文件、查看图片，并用统一补丁修改多个文件；写入前你会先看到完整改动。
 - 兜底链：模型在回复开始前失败时，可尝试备用模型。
 - Agent 模式，显示 AI 的工具调用过程和思考过程。
 - 导出角色卡、记忆。后续将加入会话导出功能等。
-- 支持 OpenAI 兼容格式、OpenAI Responses、Anthropic Messages、Gemini Beta，支持模型多模态输入
+- 支持 OpenAI Chat Completions（含各类兼容服务）、OpenAI Responses、Anthropic Messages，支持模型多模态输入
 - 从 models.dev 拉取模型元数据。
 
 还有更多功能，等待您发现。

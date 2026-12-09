@@ -2998,7 +2998,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get whatsNewBody =>
-      '升级提示：本版不再支持导入 OII 备份，即使文件名以 .zip 结尾。如果只保留了 OII 备份，请在兼容的旧版中恢复，确认数据可读取后再升级。旧版 JSON 和包含 backup.json 的 ZIP 仍可导入。\n\n完整更新说明见 GitHub Releases。';
+      '本次更新内容：\n\n• 工作区工具全面换新：原来的 read_file、write_file、edit_file、list_dir、glob、grep 和 shell 合并为 exec_command、write_stdin、apply_patch、view_image。模型现在用命令读文件和搜索，用统一补丁一次修改多个文件；长命令可以保留会话并继续输入或中断，所有写入仍会先展示完整 diff。\n• 工作区内置 Alpine Linux 3.23.8：首次使用自动解包，无需联网下载系统；软件包使用 apk 而不是 apt，bash、git、Python 等可按需安装。旧的 Ubuntu 环境会以只读卡片出现，由你决定保留或删除。\n• AI 服务商与兜底链重做：添加向导会检测连通性、获取模型列表并试发消息；支持同一服务商多 Key、顺序兜底、鉴权或限流时先换 Key、超时、故障冷却、请求诊断和脱敏日志。\n• 协议收敛为 OpenAI Chat Completions、OpenAI Responses、Anthropic Messages 三种。原生 Gemini 协议已移除；旧 Gemini 配置会安全迁移到 Google 的 OpenAI 兼容接口。\n• DeepSeek：多轮工具调用会正确回传 reasoning_content，官方域名不再发送不支持的 reasoning_effort，输出上限和 system 提示按兼容规则处理。\n• OpenAI Responses：关闭服务端存储，支持 prompt cache 会话键、加密推理内容跨轮回传、函数调用参数流和图文工具结果。\n• Anthropic：自动在 system、工具定义和最后一条用户消息设置缓存断点，保留 thinking 签名与 redacted_thinking，Claude 4.7+ 使用 adaptive thinking。\n• 修复工具 JSON Schema 被重复包裹、导致 DeepSeek 等返回 400 的问题。\n• 修复 Anthropic 流中思考与正文混合时正文可能丢失的问题；同一轮相邻的角色消息现在会正确合并。\n• 修复备份、会话模块和工作区的一批边界问题，README 补充完整 AI 配置说明。\n\n完整更新说明和安装包见 GitHub Releases。';
 
   @override
   String get attachCamera => '相机';
@@ -7847,7 +7847,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get whatsNewBody =>
-      '升級提示：本版不再支援匯入 OII 備份，即使檔名以 .zip 結尾。如果只保留了 OII 備份，請在相容的舊版中還原，確認資料可讀取後再升級。舊版 JSON 和含有 backup.json 的 ZIP 仍可匯入。\n\n完整更新說明請見 GitHub Releases。';
+      '本次更新內容：\n\n• 工作區工具全面換新：原本的 read_file、write_file、edit_file、list_dir、glob、grep 和 shell 合併為 exec_command、write_stdin、apply_patch、view_image。模型現在用命令讀取檔案和搜尋，用統一補丁一次修改多個檔案；長命令可以保留工作階段並繼續輸入或中斷，所有寫入仍會先顯示完整 diff。\n• 工作區內建 Alpine Linux 3.23.8：首次使用自動解包，無需連網下載系統；套件使用 apk 而不是 apt，bash、git、Python 等可按需安裝。舊的 Ubuntu 環境會以唯讀卡片出現，由你決定保留或刪除。\n• AI 服務商與備援鏈重做：新增精靈會檢測連線、取得模型清單並試傳訊息；支援同一服務商多金鑰、依序備援、驗證或限流時先換金鑰、逾時、故障冷卻、請求診斷和去識別化日誌。\n• 協定收斂為 OpenAI Chat Completions、OpenAI Responses、Anthropic Messages 三種。原生 Gemini 協定已移除；舊 Gemini 設定會安全遷移到 Google 的 OpenAI 相容介面。\n• DeepSeek：多輪工具呼叫會正確回傳 reasoning_content，官方網域不再傳送不支援的 reasoning_effort，輸出上限和 system 提示依相容規則處理。\n• OpenAI Responses：關閉伺服器端儲存，支援 prompt cache 工作階段鍵、加密推理內容跨輪回傳、函式呼叫參數串流和圖文工具結果。\n• Anthropic：自動在 system、工具定義和最後一則使用者訊息設定快取斷點，保留 thinking 簽名與 redacted_thinking，Claude 4.7+ 使用 adaptive thinking。\n• 修正工具 JSON Schema 被重複包裹、導致 DeepSeek 等傳回 400 的問題。\n• 修正 Anthropic 串流中思考與正文混合時正文可能遺失的問題；同一輪相鄰的角色訊息現在會正確合併。\n• 修正備份、會話模組和工作區的一批邊界問題，README 補充完整 AI 設定說明。\n\n完整更新說明和安裝包請見 GitHub Releases。';
 
   @override
   String get attachCamera => '相機';
