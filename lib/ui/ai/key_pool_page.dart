@@ -24,7 +24,6 @@ String providerProbeModel(Provider provider) {
   if (first != null) return first.id;
   return switch (provider.kind) {
     ProviderKind.anthropic => 'claude-haiku-4-5',
-    ProviderKind.gemini => 'gemini-2.5-flash',
     _ => switch (Uri.tryParse(provider.baseUrl)?.host) {
         'api.deepseek.com' => 'deepseek-chat',
         'openrouter.ai' => 'openrouter/free',

@@ -9,19 +9,42 @@ import 'tool_wire.dart';
 class StreamChunk {
   const StreamChunk.text(this.delta)
       : reasoning = false,
-        call = null;
-  const StreamChunk.reasoning(this.delta)
-      : reasoning = true,
+        call = null,
+        reasoningIndex = 0,
+        signature = null,
+        encrypted = null,
+        itemId = null,
+        redacted = null;
+  const StreamChunk.reasoning(
+    this.delta, {
+    this.reasoningIndex = 0,
+    this.signature,
+    this.encrypted,
+    this.itemId,
+    this.redacted,
+  })  : reasoning = true,
         call = null;
   const StreamChunk.tool(ToolCallPart this.call)
       : delta = '',
-        reasoning = false;
+        reasoning = false,
+        reasoningIndex = 0,
+        signature = null,
+        encrypted = null,
+        itemId = null,
+        redacted = null;
 
   final String delta;
   final bool reasoning;
 
   /// Set when the model asked for a tool, delta is empty in that case
   final ToolCallPart? call;
+
+  /// Reasoning metadata is only meaningful while [isReasoning] is true.
+  final int reasoningIndex;
+  final String? signature;
+  final String? encrypted;
+  final String? itemId;
+  final String? redacted;
 
   bool get isText => !reasoning && call == null;
   bool get isReasoning => reasoning;
@@ -162,6 +185,8 @@ List<ChatTurn> makeTurns(List<ChatTurn> messages) => messages
           TextPart(:final text) => text.trim().isNotEmpty,
           ImagePart(:final data) => data.isNotEmpty,
           VideoPart(:final data) => data.isNotEmpty,
+          ReasoningPart(:final text, :final signature, :final encrypted, :final redacted) =>
+            text.trim().isNotEmpty || signature != null || encrypted != null || redacted != null,
           ToolCallPart() => true,
           ToolResultPart() => true,
         }))
@@ -177,5 +202,4 @@ String defaultChatPath(ProviderKind kind) => switch (kind) {
       ProviderKind.openaiChat => '/chat/completions',
       ProviderKind.openaiResponses => '/responses',
       ProviderKind.anthropic => '/messages',
-      ProviderKind.gemini => '/models',
     };

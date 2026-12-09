@@ -74,9 +74,9 @@ class _CounterPaneState extends State<_CounterPane> {
 }
 
 void main() {
-  testWidgets('ai screen lists the seven built in providers', (t) async {
+  testWidgets('ai screen lists the six built in providers', (t) async {
     final (_, ai) = await boot(t);
-    expect(ai.settings.providers.length, 7);
+    expect(ai.settings.providers.length, 6);
 
     await t.tap(find.text('Settings').last);
     await settle(t, 700);
@@ -88,10 +88,10 @@ void main() {
     expect(find.text('Providers'), findsNWidgets(2));
     expect(find.text('OpenAI'), findsOneWidget);
     expect(find.text('Anthropic'), findsOneWidget);
-    expect(find.text('Google Gemini'), findsOneWidget);
+    expect(find.text('Google Gemini'), findsNothing);
     expect(find.text('DeepSeek'), findsOneWidget);
     expect(find.text('Object2 Relay'), findsOneWidget);
-    // the "Add Provider" row sits below the seven cells, off screen until the
+    // the "Add Provider" row sits below the six cells, off screen until the
     // page scrolls, so it is not asserted here
   });
 

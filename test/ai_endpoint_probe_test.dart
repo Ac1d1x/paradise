@@ -26,7 +26,7 @@ void main() {
     const cases = {
       'https://api.anthropic.com/v1': ProviderKind.anthropic,
       'anthropic.com/v1/responses': ProviderKind.anthropic,
-      'https://generativelanguage.googleapis.com/v1beta/models': ProviderKind.gemini,
+      'https://generativelanguage.googleapis.com/v1beta/models': ProviderKind.openaiChat,
       ' relay.example/v1/responses/?tenant=a#debug ': ProviderKind.openaiResponses,
       'relay.example/v1/chat/completions': ProviderKind.openaiChat,
       'https://anthropic.com.relay.example/v1': ProviderKind.openaiChat,
@@ -43,7 +43,6 @@ void main() {
       ProviderKind.openaiChat: '/chat/completions',
       ProviderKind.openaiResponses: '/responses',
       ProviderKind.anthropic: '/messages',
-      ProviderKind.gemini: '/models',
     };
     for (final entry in defaults.entries) {
       test('${entry.key.name} resolves omitted, blank and legacy paths', () {

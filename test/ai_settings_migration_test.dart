@@ -25,7 +25,7 @@ void main() {
     addTearDown(initial.dispose);
     expect(initial.providerOf('custom')?.kind, ProviderKind.openaiChat);
     expect(initial.settings.chain.single.modelId, 'old-model');
-    expect(initial.settings.toJson()['schema'], 2);
+    expect(initial.settings.toJson()['schema'], AiSettings.schemaVersion);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('paradise.key.custom'), isNull);
     final pool = prefs.getString('paradise.keys.custom')!;

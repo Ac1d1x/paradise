@@ -62,6 +62,8 @@ int estimatePartTokens(ContentPart part) => switch (part) {
       TextPart(:final text) => estimateTokens(text),
       ImagePart(:final pixelWidth, :final pixelHeight) => imageTokens(width: pixelWidth, height: pixelHeight),
       VideoPart(:final seconds, :final data) => videoTokens(seconds: seconds, base64Chars: data.length),
+      ReasoningPart(:final text, :final signature, :final encrypted, :final redacted) =>
+        16 + estimateTokens(text) + estimateTokens(signature ?? '') + estimateTokens(encrypted ?? '') + estimateTokens(redacted ?? ''),
       ToolCallPart(:final name, :final args) => 48 + estimateTokens(name) + estimateTokens(args.toString()),
       ToolResultPart(:final name, :final result, :final images) => 24 + estimateTokens(name) + estimateTokens(result) + images.fold<int>(0, (sum, image) => sum + imageTokens(width: image.pixelWidth, height: image.pixelHeight)),
     };

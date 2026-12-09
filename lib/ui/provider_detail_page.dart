@@ -343,7 +343,6 @@ class _ProviderDetailPageState extends State<ProviderDetailPage> {
         (value: AuthStyle.bearer, label: _authStyleLabel(AuthStyle.bearer), sub: l.provAuthBearerSub),
         (value: AuthStyle.xApiKey, label: _authStyleLabel(AuthStyle.xApiKey), sub: null),
         (value: AuthStyle.queryKey, label: _authStyleLabel(AuthStyle.queryKey), sub: l.provAuthQuerySub),
-        (value: AuthStyle.googHeader, label: _authStyleLabel(AuthStyle.googHeader), sub: null),
       ],
     );
     if (!mounted || v == null || v == provider.authStyle) return;
@@ -586,7 +585,6 @@ String _authStyleLabel(AuthStyle style) => switch (style) {
       AuthStyle.bearer => 'Authorization: Bearer',
       AuthStyle.xApiKey => 'x-api-key',
       AuthStyle.queryKey => '?key=',
-      AuthStyle.googHeader => 'x-goog-api-key',
     };
 
 typedef _ProbeSelection = ({String? keyId, String? model});

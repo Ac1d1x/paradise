@@ -41,9 +41,11 @@ class ChainEvent {
 
 class ChainOutcome {
   const ChainOutcome({required this.text, required this.reasoningBlocks, required this.servedBy, required this.reports,
-    List<AttemptReport>? attemptDetails, this.error, this.toolCalls = const []}) : attemptDetails = attemptDetails ?? reports;
+    List<AttemptReport>? attemptDetails, this.error, this.toolCalls = const [], this.reasoningParts = const []})
+      : attemptDetails = attemptDetails ?? reports;
 
   final List<ToolCallPart> toolCalls;
+  final List<ReasoningPart> reasoningParts;
   final String text;
   final List<({String text, int ms})> reasoningBlocks;
   final ChainNode? servedBy;
@@ -112,7 +114,43 @@ class _RunState {
   final blocks = <({String text, int ms})>[];
   final text = StringBuffer();
   final calls = <ToolCallPart>[];
+  final _reasoning = <int, _ReasoningBuild>{};
   ChainNode? servedBy;
+
+  void resetReasoning() => _reasoning.clear();
+
+  void addReasoning(StreamChunk chunk, Provider provider, String model) {
+    final build = _reasoning.putIfAbsent(chunk.reasoningIndex, _ReasoningBuild.new);
+    build.text.write(chunk.delta);
+    build.signature = chunk.signature ?? build.signature;
+    build.encrypted = chunk.encrypted ?? build.encrypted;
+    build.itemId = chunk.itemId ?? build.itemId;
+    build.redacted = chunk.redacted ?? build.redacted;
+    build.provider = provider;
+    build.model = model;
+  }
+
+  List<ReasoningPart> reasoningParts() {
+    final keys = _reasoning.keys.toList()..sort();
+    return [for (final key in keys) if (_reasoning[key]!.toPart() case final part?) part];
+  }
+}
+
+class _ReasoningBuild {
+  final text = StringBuffer();
+  String? signature;
+  String? encrypted;
+  String? itemId;
+  String? redacted;
+  Provider? provider;
+  String? model;
+
+  ReasoningPart? toPart() {
+    final value = text.toString();
+    if (value.trim().isEmpty && signature == null && encrypted == null && redacted == null) return null;
+    return ReasoningPart(value, signature: signature, encrypted: encrypted, itemId: itemId,
+      redacted: redacted, providerKind: provider?.kind, sourceProvider: provider?.id, sourceModel: model);
+  }
 }
 
 Future<ChainOutcome> runChain({
@@ -137,7 +175,8 @@ Future<ChainOutcome> runChain({
 
   ChainOutcome outcome([AiError? error]) => ChainOutcome(
     text: run.text.toString(), reasoningBlocks: List.unmodifiable(run.blocks), toolCalls: List.unmodifiable(run.calls),
-    servedBy: run.servedBy, reports: List.unmodifiable(reports), attemptDetails: List.unmodifiable(details), error: error,
+    reasoningParts: run.reasoningParts(), servedBy: run.servedBy, reports: List.unmodifiable(reports),
+    attemptDetails: List.unmodifiable(details), error: error,
   );
 
   if (options.cancel?.cancelled == true) return outcome(_stopped);
@@ -313,6 +352,7 @@ Future<({AiError? error, int? ttftMs})> _attempt(
   Stopwatch clock,
   Iterable<String> secrets,
 ) async {
+  run.resetReasoning();
   final pending = StringBuffer();
   final reasoningTime = Stopwatch();
   int? ttftMs;
@@ -337,9 +377,11 @@ Future<({AiError? error, int? ttftMs})> _attempt(
     await for (final chunk in adapter.stream(request)) {
       if (options.cancel?.cancelled == true) throw _stopped;
       if (chunk.isReasoning) {
-        if (chunk.delta.isEmpty) continue;
-        reasoningTime.start();
-        pending.write(chunk.delta);
+        run.addReasoning(chunk, target.provider, target.node.modelId);
+        if (chunk.delta.isNotEmpty) {
+          reasoningTime.start();
+          pending.write(chunk.delta);
+        }
       } else {
         if (chunk.delta.isEmpty && chunk.call == null) continue;
         finishReasoning();

@@ -85,14 +85,21 @@ Map<String, String> authHeaders(Provider provider, String apiKey, {AiSettings? s
         put('x-api-key', apiKey);
       case AuthStyle.bearer:
         put('Authorization', 'Bearer $apiKey');
-      case AuthStyle.googHeader:
-        put('x-goog-api-key', apiKey);
       case AuthStyle.queryKey:
         break;
     }
   }
   final pin = provider.sessionHeader.trim();
   final id = sessionId?.trim() ?? '';
+  if (id.isNotEmpty && provider.kind == ProviderKind.openaiResponses) {
+    final host = (Uri.tryParse(provider.baseUrl.trim())?.host ?? '').toLowerCase();
+    if (host == 'openrouter.ai' || host.endsWith('.openrouter.ai')) {
+      put('x-session-id', id);
+    } else {
+      put('session-id', id);
+      put('x-client-request-id', id);
+    }
+  }
   // an explicitly configured header wins over the automatic pin
   if (pin.isNotEmpty && id.isNotEmpty && !headers.keys.any((k) => k.toLowerCase() == pin.toLowerCase())) {
     put(pin, id);

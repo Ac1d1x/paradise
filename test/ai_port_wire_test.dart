@@ -37,6 +37,7 @@ Future<
   String model = 'demo',
   String? chatPath,
   bool supportsVision = false,
+  String? sessionId,
 }) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   addTearDown(() => server.close(force: true));
@@ -73,6 +74,7 @@ Future<
         temperature: 0,
         maxOutput: 256,
         supportsVision: supportsVision,
+        sessionId: sessionId,
       ))
       .toList();
   return (requestBody: requestBody, uri: uri, headers: headers, chunks: chunks);
@@ -165,26 +167,31 @@ void main() {
     expect(result.chunks.last.call?.args, {'term': 'cat'});
   });
 
-  test('Gemini keeps text and reasoning in part order within one event',
-      () async {
-    final result = await _roundTrip(ProviderKind.gemini, [
+  test('Responses keeps reasoning item id and encrypted content', () async {
+    final result = await _roundTrip(ProviderKind.openaiResponses, [
       {
-        'candidates': [
-          {
-            'content': {
-              'parts': [
-                {'text': 'first'},
-                {'thought': true, 'text': 'reconsider'},
-                {'text': 'last'},
-              ],
-            },
-          },
-        ],
+        'type': 'response.reasoning_summary_text.delta',
+        'output_index': 0,
+        'delta': 'think',
+      },
+      {
+        'type': 'response.output_item.done',
+        'output_index': 0,
+        'item': {
+          'type': 'reasoning',
+          'id': 'rs_1',
+          'encrypted_content': 'cipher',
+          'summary': [
+            {'type': 'summary_text', 'text': 'think'}
+          ],
+        },
       },
     ]);
 
-    expect(result.chunks.map((chunk) => chunk.toString()),
-        ['t:first', 'r:reconsider', 't:last']);
+    final reasoning = result.chunks.where((chunk) => chunk.isReasoning).toList();
+    expect(reasoning.map((chunk) => chunk.delta), ['think', '']);
+    expect(reasoning.last.itemId, 'rs_1');
+    expect(reasoning.last.encrypted, 'cipher');
   });
 
   test('tool-result images follow each protocol, and Chat falls back to text',
@@ -214,8 +221,19 @@ void main() {
       'call_id': 'view-1',
       'output': [
         {'type': 'input_text', 'text': 'paradise://workspace/a.png'},
-        {'type': 'input_image', 'image_url': 'data:image/png;base64,AAAA'},
+        {
+          'type': 'input_image',
+          'detail': 'auto',
+          'image_url': 'data:image/png;base64,AAAA'
+        },
       ],
+    });
+    final responsesText = await _roundTrip(ProviderKind.openaiResponses, [],
+        messages: messages);
+    expect((responsesText.requestBody['input'] as List).last, {
+      'type': 'function_call_output',
+      'call_id': 'view-1',
+      'output': 'paradise://workspace/a.png',
     });
 
     final anthropic = await _roundTrip(ProviderKind.anthropic, [],
@@ -237,57 +255,52 @@ void main() {
               }
             },
           ],
+          'cache_control': {'type': 'ephemeral'},
+        }
+      ],
+    });
+    final anthropicText = await _roundTrip(ProviderKind.anthropic, [],
+        messages: messages);
+    expect((anthropicText.requestBody['messages'] as List).single, {
+      'role': 'user',
+      'content': [
+        {
+          'type': 'tool_result',
+          'tool_use_id': 'view-1',
+          'content': 'paradise://workspace/a.png',
+          'cache_control': {'type': 'ephemeral'},
         }
       ],
     });
 
-    final gemini = await _roundTrip(ProviderKind.gemini, [],
-        messages: messages, supportsVision: true);
-    expect((gemini.requestBody['contents'] as List).single, {
-      'role': 'user',
-      'parts': [
-        {
-          'functionResponse': {
-            'name': 'view_image',
-            'response': {'result': 'paradise://workspace/a.png'},
-            'parts': [
-              {
-                'inlineData': {'mimeType': 'image/png', 'data': 'AAAA'}
-              }
-            ],
-          }
-        }
-      ],
-    });
   });
 
   test(
-      'Gemini uses header auth and a resource name resolves inside the overridden model path',
+      'Responses sends prompt cache and session affinity headers',
       () async {
     final result = await _roundTrip(
-      ProviderKind.gemini,
+      ProviderKind.openaiResponses,
       [],
-      authStyle: AuthStyle.googHeader,
-      model: 'models/gemini-3-flash-preview',
-      chatPath: '/gateway/models?tenant=oak#ignore',
+      model: 'gpt-5.1',
+      chatPath: '/responses?tenant=oak',
+      sessionId: 'conversation-42',
     );
-    expect(result.uri.path,
-        '/v1/gateway/models/gemini-3-flash-preview:streamGenerateContent');
-    expect(result.uri.queryParameters, {'tenant': 'oak', 'alt': 'sse'});
-    expect(result.headers['x-goog-api-key'], [_key.secret]);
-    expect(result.headers, isNot(contains('authorization')));
+    expect(result.uri.path, '/v1/responses');
+    expect(result.requestBody['prompt_cache_key'], 'conversation-42');
+    expect(result.requestBody['store'], isFalse);
+    expect(result.headers['session-id'], ['conversation-42']);
+    expect(result.headers['x-client-request-id'], ['conversation-42']);
   });
 
-  test('legacy Gemini and custom Chat still support explicit query auth',
+  test('custom Chat still supports explicit query auth',
       () async {
-    for (final kind in [ProviderKind.gemini, ProviderKind.openaiChat]) {
+    for (final kind in [ProviderKind.openaiChat]) {
       final result = await _roundTrip(kind, [],
           authStyle: AuthStyle.queryKey,
           chatPath: '/bridge?tenant=oak&key=stale');
       expect(result.uri.queryParametersAll['key'], [_key.secret]);
       expect(result.uri.queryParameters['tenant'], 'oak');
       expect(result.headers, isNot(contains('authorization')));
-      expect(result.headers, isNot(contains('x-goog-api-key')));
     }
   });
 
@@ -407,6 +420,46 @@ void main() {
     expect(result.chunks.last.call?.args, {'term': 'oak'});
   });
 
+  test('Anthropic collects thinking signatures for the next turn', () async {
+    final result = await _roundTrip(ProviderKind.anthropic, [
+      {
+        'type': 'content_block_start',
+        'index': 0,
+        'content_block': {'type': 'thinking', 'thinking': ''},
+      },
+      {
+        'type': 'content_block_delta',
+        'index': 0,
+        'delta': {'type': 'thinking_delta', 'thinking': 'plan'},
+      },
+      {
+        'type': 'content_block_delta',
+        'index': 0,
+        'delta': {'type': 'signature_delta', 'signature': 'sig'},
+      },
+      {'type': 'content_block_stop', 'index': 0},
+    ]);
+
+    final reasoning = result.chunks.where((chunk) => chunk.isReasoning).toList();
+    expect(reasoning.map((chunk) => chunk.delta), ['plan', '']);
+    expect(reasoning.last.signature, 'sig');
+  });
+
+  test('Anthropic captures redacted thinking data', () async {
+    final result = await _roundTrip(ProviderKind.anthropic, [
+      {
+        'type': 'content_block_start',
+        'index': 0,
+        'content_block': {'type': 'redacted_thinking', 'data': 'opaque'},
+      },
+      {'type': 'content_block_stop', 'index': 0},
+    ]);
+    final reasoning = result.chunks.single;
+    expect(reasoning.isReasoning, isTrue);
+    expect(reasoning.redacted, 'opaque');
+    expect(reasoning.delta, '[Reasoning redacted]');
+  });
+
   test('tool names tolerate full repeats without dropping distinct fragments',
       () {
     final tools = ToolAccumulator();
@@ -438,5 +491,41 @@ void main() {
     final calls = tools.drain();
     expect(calls.map((call) => call.name), ['lookup', 'read_note']);
     expect(calls.first.args, {'term': 'oak'});
+  });
+
+  test('Responses joins function call deltas before the done item', () {
+    final tools = ToolAccumulator();
+    tools.feedResponses({
+      'type': 'response.output_item.added',
+      'output_index': 2,
+      'item': {
+        'type': 'function_call',
+        'call_id': 'call-delta',
+        'name': 'lookup',
+      },
+    });
+    tools.feedResponses({
+      'type': 'response.function_call_arguments.delta',
+      'output_index': 2,
+      'delta': '{"term":',
+    });
+    tools.feedResponses({
+      'type': 'response.function_call_arguments.delta',
+      'output_index': 2,
+      'delta': '"oak"}',
+    });
+    tools.feedResponses({
+      'type': 'response.output_item.done',
+      'output_index': 2,
+      'item': {
+        'type': 'function_call',
+        'call_id': 'call-delta',
+        'name': 'lookup',
+        'arguments': '',
+      },
+    });
+    final calls = tools.drain();
+    expect(calls.single.id, 'call-delta');
+    expect(calls.single.args, {'term': 'oak'});
   });
 }

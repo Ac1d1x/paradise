@@ -1,3 +1,5 @@
+import 'provider_types.dart';
+
 // a turn carries text plus optionally a base64 image, so every adapter can pick
 // its own envelope instead of guessing from a magic string
 
@@ -24,9 +26,9 @@ class ImagePart extends ContentPart {
   final int? pixelHeight;
 }
 
-// base64 video with its mime, same on-demand loading as ImagePart. Only Gemini
-// endpoints accept it today; the other adapters drop the part and keep the
-// text lead, so a fallback chain that degrades to a text model stays valid
+// base64 video with its mime, same on-demand loading as ImagePart. The three
+// wire protocols do not send it today; it is kept as attachment/history data
+// and every adapter drops it rather than sending an invalid text lead.
 class VideoPart extends ContentPart {
   const VideoPart(this.data, this.mime, {this.seconds});
   final String data;
@@ -41,13 +43,43 @@ class VideoPart extends ContentPart {
 /// A tool invocation the model asked for. Kept in the turn history so the next
 /// request can replay it next to its result.
 class ToolCallPart extends ContentPart {
-  const ToolCallPart({required this.id, required this.name, required this.args, this.signature});
+  const ToolCallPart({required this.id, required this.name, required this.args});
   final String id;
   final String name;
   final Map<String, dynamic> args;
+}
 
-  /// Gemini thought signature, echoed back untouched on the follow up request
+/// Provider reasoning carried across tool-loop turns.
+///
+/// The readable text is used by DeepSeek `reasoning_content` and Anthropic
+/// `thinking`. Opaque replay data is only valid for the protocol, provider and
+/// model that produced it, so converters drop the part when any of those stop
+/// matching.
+class ReasoningPart extends ContentPart {
+  const ReasoningPart(
+    this.text, {
+    this.signature,
+    this.encrypted,
+    this.itemId,
+    this.redacted,
+    this.providerKind,
+    this.sourceProvider,
+    this.sourceModel,
+  });
+
+  final String text;
   final String? signature;
+  final String? encrypted;
+  final String? itemId;
+  final String? redacted;
+  final ProviderKind? providerKind;
+  final String? sourceProvider;
+  final String? sourceModel;
+
+  bool belongsTo(ProviderKind kind, String providerId, String modelId) =>
+      providerKind == kind &&
+      (sourceProvider == null || sourceProvider == providerId) &&
+      (sourceModel == null || sourceModel == modelId);
 }
 
 class ToolResultPart extends ContentPart {

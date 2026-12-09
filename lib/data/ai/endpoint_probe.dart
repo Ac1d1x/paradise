@@ -21,7 +21,6 @@ ProviderKind guessProtocol(String baseUrl) {
   final uri = Uri.tryParse(_withScheme(baseUrl.trim()));
   final host = uri?.host ?? '';
   if (host == 'anthropic.com' || host.endsWith('.anthropic.com')) return ProviderKind.anthropic;
-  if (host == 'generativelanguage.googleapis.com') return ProviderKind.gemini;
   if (uri?.path.replaceFirst(_trailingSlashes, '').endsWith('/responses') ?? false) {
     return ProviderKind.openaiResponses;
   }

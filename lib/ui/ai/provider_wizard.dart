@@ -239,7 +239,6 @@ class _ProviderWizardState extends State<_ProviderWizard> {
       chatPath: defaultChatPath(kind),
       authStyle: switch (kind) {
         ProviderKind.anthropic => AuthStyle.xApiKey,
-        ProviderKind.gemini => AuthStyle.googHeader,
         _ => AuthStyle.bearer,
       },
     );

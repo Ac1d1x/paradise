@@ -5,7 +5,7 @@ import 'package:paradise/data/ai/adapters.dart' show adapterOverride;
 import 'package:paradise/data/ai/content.dart' show TextPart;
 import 'package:paradise/data/ai/conversation_model.dart';
 import 'package:paradise/data/ai/provider_model.dart'
-    show ModelParams, NetPolicy, Provider;
+    show ModelParams, NetPolicy, Provider, ProviderKind;
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/l10n/x.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -167,6 +167,10 @@ void main() {
       expect(pass.unavailableReason, isNull);
       expect(pass.text, 'answer');
       expect(pass.toolCalls, [call]);
+      expect(pass.reasoningParts.single.text, 'thinking');
+      expect(pass.reasoningParts.single.providerKind, ProviderKind.openaiChat);
+      expect(pass.reasoningParts.single.sourceProvider, _fallback.providerId);
+      expect(pass.reasoningParts.single.sourceModel, _fallback.modelId);
       for (final request in adapter.requests) {
         expect(request.messages, same(messages));
         expect(request.tools, same(tools));

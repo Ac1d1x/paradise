@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/ai/content.dart';
 import 'package:paradise/data/ai/conversation_model.dart';
+import 'package:paradise/data/ai/provider_types.dart' show ProviderKind;
 import 'package:paradise/data/conversation/plain_reply.dart';
 import 'package:paradise/data/conversation/reply_tool.dart';
 import 'package:paradise/data/models.dart';
@@ -64,11 +65,22 @@ void main() {
     final model = _ScriptedModel((messages, tools, onText) {
       expect(tools.single.name, 'lookup');
       if (++passes == 1) {
-        return ConversationPass(toolCalls: [
-          ToolCallPart(id: 'lookup-1', name: 'lookup', args: {})
-        ]);
+        return const ConversationPass(
+          reasoningParts: [
+            ReasoningPart('I should look it up',
+                providerKind: ProviderKind.openaiChat)
+          ],
+          toolCalls: [ToolCallPart(id: 'lookup-1', name: 'lookup', args: {})],
+        );
       }
       expect(messages.map((turn) => turn.role), ['user', 'assistant', 'tool']);
+      expect(
+          messages[1]
+              .content
+              .whereType<ReasoningPart>()
+              .single
+              .text,
+          'I should look it up');
       expect((messages.last.content.single as ToolResultPart).result, 'result');
       onText('First ');
       onText('answer');

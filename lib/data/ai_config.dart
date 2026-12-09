@@ -36,15 +36,6 @@ List<Provider> _seedProviders() => [
         builtIn: true,
       ),
       Provider.defaults(
-        id: 'gemini',
-        name: 'Google Gemini',
-        kind: ProviderKind.gemini,
-        baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-        chatPath: '/models',
-        authStyle: AuthStyle.googHeader,
-        builtIn: true,
-      ),
-      Provider.defaults(
         id: 'deepseek',
         name: 'DeepSeek',
         kind: ProviderKind.openaiChat,

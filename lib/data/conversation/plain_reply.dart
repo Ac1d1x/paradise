@@ -98,6 +98,7 @@ Future<void> runPlainReply({
 
       if (calls.isEmpty || table.isEmpty) break;
       turns.add(ChatTurn('assistant', [
+        ...outcome.reasoningParts,
         if (outcome.text.trim().isNotEmpty) TextPart(outcome.text),
         ...calls,
       ]));

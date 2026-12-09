@@ -115,6 +115,22 @@ void main() {
     expect(prompt, contains('exec_command is not available'));
   });
 
+  test('offered workspace tools expose one root schema', () async {
+    workspaceRuntimeProvider.debugSetStatus(ready);
+    final tools = await service.tools(chat);
+    expect(tools.map((tool) => tool.name),
+        unorderedEquals(WorkspaceTools.toolNames));
+    for (final tool in tools) {
+      final schema = tool.spec.parameters;
+      expect(schema['type'], 'object', reason: tool.name);
+      final properties = schema['properties'] as Map;
+      expect(properties['type'] == 'object' &&
+          properties['properties'] is Map, isFalse, reason: tool.name);
+      expect(schema['required'], WorkspaceTools.requiredFor(tool.name),
+          reason: tool.name);
+    }
+  });
+
   test(
       'captured tools recheck permissions, runtime and binding before dispatch',
       () async {

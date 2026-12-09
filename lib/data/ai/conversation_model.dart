@@ -1,13 +1,13 @@
 import 'adapter.dart' show ChatTurn;
 import 'chain.dart' show ChainEventKind, ChainOptions;
-import 'content.dart' show ToolCallPart;
+import 'content.dart' show ReasoningPart, ToolCallPart;
 import 'errors.dart' show AiCancel, AiError, AiErrorKind;
 import 'gateway.dart' show AiGateway;
 import 'provider_model.dart' show ChainNode, ModelParams;
 import 'tool_wire.dart' show ToolSpec;
 
 export 'adapter.dart' show ChatTurn;
-export 'content.dart' show ToolCallPart;
+export 'content.dart' show ReasoningPart, ToolCallPart;
 export 'errors.dart' show AiCancel, AiError, AiErrorKind;
 export 'provider_model.dart' show ChainNode;
 export 'tool_wire.dart' show ToolSpec;
@@ -32,12 +32,14 @@ class ConversationPass {
   const ConversationPass({
     this.text = '',
     this.toolCalls = const [],
+    this.reasoningParts = const [],
     this.error,
     this.unavailableReason,
   });
 
   final String text;
   final List<ToolCallPart> toolCalls;
+  final List<ReasoningPart> reasoningParts;
   final AiError? error;
 
   /// The routing failure reported by this pass, not a new availability check.
@@ -89,7 +91,7 @@ class GatewayConversationModel implements ConversationModel {
         onChunk: (chunk) {
           if (chunk.isText) {
             onText(chunk.delta);
-          } else if (chunk.isReasoning) {
+          } else if (chunk.isReasoning && chunk.delta.isNotEmpty) {
             onReasoning?.call(chunk.delta);
           }
         },
@@ -106,6 +108,7 @@ class GatewayConversationModel implements ConversationModel {
     return ConversationPass(
       text: outcome.text,
       toolCalls: outcome.toolCalls,
+      reasoningParts: outcome.reasoningParts,
       error: error,
       unavailableReason: plan.runnable || error?.kind == AiErrorKind.aborted
           ? null

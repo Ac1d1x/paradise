@@ -59,11 +59,11 @@ void main() {
     cfg.addChainNode('openai', 'primary');
     cfg.addChainNode('anthropic', 'backup');
     cfg.addChainNode('deepseek', 'missing-key');
-    cfg.addChainNode('gemini', 'disabled-provider');
+    cfg.addChainNode('siliconflow', 'disabled-provider');
     final primaryKey = cfg.addKey('openai', label: 'Main', secret: 'primary-test-key');
     final backupKey = cfg.addKey('anthropic', label: 'Backup', secret: 'backup-test-key');
-    cfg.addKey('gemini', label: 'Disabled', secret: 'unused-test-key');
-    cfg.patchProvider('gemini', (provider) => provider.enabled = false);
+    cfg.addKey('siliconflow', label: 'Disabled', secret: 'unused-test-key');
+    cfg.patchProvider('siliconflow', (provider) => provider.enabled = false);
 
     final health = cfg.gateway.health;
     health.onSuccess(providerId: 'openai', keyId: primaryKey.id, modelId: 'primary', ttftMs: 125);

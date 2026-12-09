@@ -781,7 +781,11 @@ class CompanionConversation {
         }
         if (outcome.toolCalls.isEmpty) break;
 
-        turns.add(ChatTurn('assistant', [if (outcome.text.trim().isNotEmpty) TextPart(outcome.text), ...outcome.toolCalls]));
+        turns.add(ChatTurn('assistant', [
+          ...outcome.reasoningParts,
+          if (outcome.text.trim().isNotEmpty) TextPart(outcome.text),
+          ...outcome.toolCalls,
+        ]));
         final results = <ContentPart>[];
         for (final call in outcome.toolCalls) {
           if (run.cancelled) break;

@@ -14,7 +14,7 @@ void main() {
       chatPath: '/stream',
       imagesPath: '/image',
       speechPath: '/voice',
-      authStyle: AuthStyle.googHeader,
+      authStyle: AuthStyle.queryKey,
       sessionHeader: 'X-Session',
       userAgent: 'ProviderUA',
       builtIn: true,

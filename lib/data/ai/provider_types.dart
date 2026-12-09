@@ -1,36 +1,38 @@
 import 'model_params.dart';
 
 // provider kind decides both the auth style and the request shape
-enum ProviderKind { openaiChat, openaiResponses, gemini, anthropic }
+enum ProviderKind { openaiChat, openaiResponses, anthropic }
 
 ProviderKind providerKindOf(String raw) => switch (raw) {
       'openai-chat' => ProviderKind.openaiChat,
       'openai-responses' => ProviderKind.openaiResponses,
-      'gemini' => ProviderKind.gemini,
       'anthropic' => ProviderKind.anthropic,
+      // Gemini is no longer a native BASS protocol. Old settings and backups
+      // are read as an OpenAI-compatible endpoint instead of failing to load.
+      'gemini' || 'google-generative-ai' => ProviderKind.openaiChat,
       _ => ProviderKind.openaiChat,
     };
 
 String kindWire(ProviderKind k) => switch (k) {
       ProviderKind.openaiChat => 'openai-chat',
       ProviderKind.openaiResponses => 'openai-responses',
-      ProviderKind.gemini => 'gemini',
       ProviderKind.anthropic => 'anthropic',
     };
 
 String providerKindLabel(ProviderKind k) => switch (k) {
       ProviderKind.openaiChat => 'OpenAI compatible (Chat Completions)',
       ProviderKind.openaiResponses => 'OpenAI Responses',
-      ProviderKind.gemini => 'Google Gemini',
       ProviderKind.anthropic => 'Anthropic',
     };
 
-enum AuthStyle { bearer, xApiKey, queryKey, googHeader }
+enum AuthStyle { bearer, xApiKey, queryKey }
 
 AuthStyle authStyleOf(String raw) => switch (raw) {
       'x-api-key' => AuthStyle.xApiKey,
       'query-key' => AuthStyle.queryKey,
-      'x-goog-api-key' => AuthStyle.googHeader,
+      // The removed native Gemini transport used x-goog-api-key. Its
+      // OpenAI-compatible replacement takes a normal bearer token.
+      'x-goog-api-key' => AuthStyle.bearer,
       _ => AuthStyle.bearer,
     };
 
@@ -38,7 +40,6 @@ String authWire(AuthStyle a) => switch (a) {
       AuthStyle.bearer => 'bearer',
       AuthStyle.xApiKey => 'x-api-key',
       AuthStyle.queryKey => 'query-key',
-      AuthStyle.googHeader => 'x-goog-api-key',
     };
 
 /// Which engine speaks a reply out loud.
@@ -333,14 +334,20 @@ class Provider {
         if (net != null) 'net': net!.toJson(),
       };
 
-  static Provider fromJson(Map<String, dynamic> j) => Provider(
+  static Provider fromJson(Map<String, dynamic> j) {
+    final rawKind = j['kind'] as String? ?? 'openai-chat';
+    final legacyGemini = rawKind == 'gemini' ||
+        rawKind == 'google-generative-ai' ||
+        j['authStyle'] == 'x-goog-api-key';
+    final storedBase = j['baseUrl'] as String? ?? '';
+    return Provider(
         id: j['id'] as String,
         name: j['name'] as String? ?? j['id'] as String,
-        kind: providerKindOf(j['kind'] as String? ?? 'openai-chat'),
-        baseUrl: j['baseUrl'] as String? ?? '',
+        kind: providerKindOf(rawKind),
+        baseUrl: legacyGemini ? _legacyGeminiOpenAiBase(storedBase) : storedBase,
         apiKeyRef: j['apiKeyRef'] as String? ?? j['id'] as String,
         modelsPath: j['modelsPath'] as String? ?? '/models',
-        chatPath: j['chatPath'] as String? ?? '/chat/completions',
+        chatPath: legacyGemini ? '/chat/completions' : j['chatPath'] as String? ?? '/chat/completions',
         // providers stored before the image and speech paths existed keep
         // the documented defaults, which is what those gateways already were
         imagesPath: j['imagesPath'] as String? ?? '/images/generations',
@@ -358,6 +365,16 @@ class Provider {
         enabled: j['enabled'] is bool ? j['enabled'] as bool : true,
         net: j['net'] is Map ? NetPolicy.fromJson(j['net'], partial: true) : null,
       );
+  }
+
+  /// Old native Gemini providers move to Google's OpenAI-compatible surface.
+  static String _legacyGeminiOpenAiBase(String raw) {
+    final uri = Uri.tryParse(raw.trim());
+    if (uri == null || uri.host != 'generativelanguage.googleapis.com') return raw;
+    final path = uri.path.replaceFirst(RegExp(r'/+$'), '');
+    if (path.endsWith('/openai')) return raw;
+    return uri.replace(path: '$path/openai').toString();
+  }
 
   static List<KeyValue> _kvList(Object? raw) =>
       ((raw as List?) ?? const []).map((e) => KeyValue.fromJson(e as Map<String, dynamic>)).toList();
@@ -442,7 +459,8 @@ const int defaultHistoryImages = 3;
 const int maxHistoryImages = 12;
 
 class AiSettings {
-  static const schemaVersion = 2;
+  // 3: native Gemini settings were rewritten to the OpenAI-compatible shape.
+  static const schemaVersion = 3;
 
   const AiSettings({
     required this.providers,

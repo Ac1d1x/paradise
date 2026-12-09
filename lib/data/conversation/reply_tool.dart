@@ -58,10 +58,6 @@ class HTool {
   ToolSpec get spec => ToolSpec(
         name: name,
         description: description,
-        parameters: {
-          'type': 'object',
-          'properties': props,
-          if (required.isNotEmpty) 'required': required,
-        },
+        parameters: normalizeToolParameters(props, required),
       );
 }
