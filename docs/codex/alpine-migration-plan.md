@@ -331,9 +331,14 @@ Implemented 2026-12-09.
   are the pre-existing `test/workspace_paths_test.dart` Windows short-path
   mismatch (`ADMINI~1` in the expected value versus `Administrator` in the
   actual value) and are unrelated to the workspace changes.
-- Not verified on device: the rendered tools-page subtitle and the prompt as
-  read by a live model. The test device has no AI provider configured, and the
-  changed text is deterministic and covered by the tests. 未验证.
+- The rendered tools-page subtitle was checked on the device with the debug
+  APK: after enabling the workspace file tools, Settings -> AI 回复 -> 工具、
+  MCP 服务器与权限 -> 内置工具 showed the `shell` row with the subtitle
+  "在 Alpine Linux 里执行 shell 命令". This confirms the regenerated zh
+  localization is packaged and used by the running build.
+- Not verified on device: the prompt and tool description as read by a live
+  model. The test device has no AI provider configured, and the changed text
+  is deterministic and covered by the tests. 未验证.
 
 ## Rollback
 
@@ -398,8 +403,9 @@ Updated 2026-12-09.
   bash is not preinstalled. The tools-page subtitle names Alpine in all three
   locales.
 - Phase 4 automated verification passed (54/54 tests, analysis clean). The
-  on-device rendered subtitle and live-model prompt remain 未验证 because no AI
-  provider is configured on the test device.
+  on-device tools-page subtitle is verified in the zh locale; the live-model
+  prompt remains 未验证 because no AI provider is configured on the test
+  device.
 - Final release build after Phases 3-4: the three split APKs are within 2 KB
   of the Phase 2 sizes and still carry the pinned archive hashes. The full
   suite passed 1052 tests with 3 skipped; the only 2 failures are the
