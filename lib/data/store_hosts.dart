@@ -1,0 +1,210 @@
+import 'dart:async';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'ai/content.dart';
+import 'ai/conversation_model.dart' show AiCancel;
+import 'ai_config.dart';
+import 'backup/backup_host.dart';
+import 'conversation/chat_host.dart';
+import 'conversation/reply_run.dart';
+import 'conversation/reply_tool.dart';
+import 'conversation/reply_tool_executor.dart';
+import 'human/hub.dart';
+import 'models.dart';
+import 'speech_config.dart';
+import 'store.dart';
+
+/// Composition-side adapters. They are allowed to know Store; the domains they
+/// feed only see the narrow ports declared next to those domains.
+
+class StoreBackupHost implements BackupHost {
+  StoreBackupHost(this._s);
+  final Store _s;
+
+  @override
+  SharedPreferences get prefs => _s.prefs;
+  @override
+  List<Chat> get chats => _s.chats;
+  @override
+  List<UserPersona> get personas => _s.personas;
+  @override
+  HumanHub? get human => _s.human;
+  @override
+  AiConfig? get ai => _s.aiOrNull;
+  @override
+  SpeechConfig? get speech => _s.speechOrNull;
+  @override
+  bool get loadReliable => _s.loadReliable;
+  @override
+  bool get onboarded => _s.onboarded;
+
+  @override
+  Map<String, dynamic> exportSettings() => {
+        'dark': _s.dark,
+        'textSize': _s.textSize,
+        'bubbleRadius': _s.bubbleRadius,
+        'haptics': _s.haptics,
+        'countMuted': _s.countMuted,
+        'showThinking': _s.showThinking,
+        'agentMode': _s.agentMode,
+        'agentMaxPass': _s.agentMaxPass,
+        'userBio': _s.userBio,
+        'locale': _s.localeTag,
+        'wallpaperPath': _s.wallpaperPath,
+        'wallpaperBlur': _s.wallpaperBlur,
+        'wallpaperBubbleGrad': _s.wallpaperBubbleGrad,
+        'wallpaperColor': _s.wallpaperColor,
+      };
+
+  @override
+  int applySettings(Map<String, dynamic> settings, {required bool merge}) {
+    var n = 0;
+    bool keep(String pref) => merge && _s.prefs.containsKey(pref);
+    void put<T>(String key, T value, void Function(T) apply, String pref) {
+      if (keep(pref)) return;
+      final v = settings[key];
+      if (v is T && !(merge && v == value)) {
+        apply(v);
+        n++;
+      }
+    }
+
+    put('dark', _s.dark, _s.setDark, 'dark');
+    put('textSize', _s.textSize, _s.setTextSize, 'textSize');
+    put('bubbleRadius', _s.bubbleRadius, _s.setRadius, 'radius');
+    put('haptics', _s.haptics, _s.setHaptics, 'haptics');
+    put('countMuted', _s.countMuted, _s.setCountMuted, 'countMuted');
+    put('showThinking', _s.showThinking, _s.setShowThinking, 'showThinking');
+    put('agentMode', _s.agentMode, _s.setAgentMode, 'agentMode');
+    put('agentMaxPass', _s.agentMaxPass, _s.setAgentMaxPass, 'agentMaxPass');
+    put('userBio', _s.userBio, (v) => _s.setProfile(bio: v), 'userBio');
+    final locale = settings['locale'];
+    final wantedLocale = locale is String && locale.isNotEmpty ? locale : null;
+    if (!keep('locale') &&
+        !(merge && (wantedLocale == null || wantedLocale == _s.localeTag)) &&
+        (locale is String ||
+            (settings.containsKey('locale') && locale == null))) {
+      _s.setLocale(wantedLocale);
+      n++;
+    }
+    if (!keep('wallpaper')) {
+      final wallpaper = settings['wallpaperPath'];
+      if (!(merge && wallpaper is String && wallpaper.isEmpty)) {
+        put('wallpaperPath', _s.wallpaperPath, _s.setWallpaper, 'wallpaper');
+      }
+      put('wallpaperBlur', _s.wallpaperBlur, _s.setWallpaperBlur,
+          'wallpaperBlur');
+      put('wallpaperBubbleGrad', _s.wallpaperBubbleGrad,
+          _s.setWallpaperBubbleGrad, 'wallpaperBubbleGrad');
+      final wc = settings['wallpaperColor'];
+      final wantedColor = wc is int && wc != 0 ? wc : null;
+      if (!keep('wallpaperColor') &&
+          !(merge &&
+              (wantedColor == null || wantedColor == _s.wallpaperColor)) &&
+          (wc is int ||
+              (settings.containsKey('wallpaperColor') && wc == null))) {
+        _s.setWallpaperColor(wantedColor);
+        n++;
+      }
+    }
+    return n;
+  }
+
+  @override
+  void upsertRestoredChat(Chat chat) {
+    final at = _s.chats.indexWhere((e) => e.id == chat.id);
+    if (at >= 0) {
+      _s.unlistenChat(_s.chats[at]);
+      _s.chats[at] = chat;
+    } else {
+      _s.chats.add(chat);
+    }
+    _s.listenChat(chat);
+  }
+
+  @override
+  void savePersonas() => _s.savePersonas();
+  @override
+  void chatsChanged() => _s.chatsChanged();
+  @override
+  void bump({bool dataChanged = true}) => _s.bump(dataChanged: dataChanged);
+}
+
+class StoreChatHost implements ChatRuntimeHost {
+  StoreChatHost(this._s);
+  final Store _s;
+
+  @override
+  void bump({bool dataChanged = true}) => _s.bump(dataChanged: dataChanged);
+  @override
+  void backupDirty() => _s.markBackupDirty();
+  @override
+  AiConfig? get ai => _s.aiOrNull;
+  @override
+  SpeechConfig? get speech => _s.speechOrNull;
+  @override
+  void noteServing(String model) => _s.lastServedBy = model;
+  @override
+  bool get humanOn => _s.humanOn;
+  @override
+  void humanInterrupt(Chat chat) => _s.humanInterrupt(chat);
+  @override
+  void humanOnUser(Chat chat, String text) => _s.humanOnUser(chat, text);
+  @override
+  Future<bool> humanReply(Chat chat) => _s.humanReply(chat);
+  @override
+  String humanDescribe(Msg message) => _s.humanDescribe(message);
+  @override
+  String stickerMeaning(String id) => _s.stickerMeaning(id);
+  @override
+  List<HTool> generationTools(Chat chat,
+          {required GenerationSend send, AiCancel? cancel}) =>
+      _s.generationToolsFor(chat, send: send, cancel: cancel);
+  @override
+  bool canSeeImages(Chat chat) => _s.canSeeImages(chat);
+  @override
+  Future<List<HTool>> workspaceTools(Chat chat, [ConversationRun? run]) =>
+      _s.wsTools(chat, run);
+  @override
+  Future<String?> workspacePrompt(Chat chat) => _s.wsPrompt(chat);
+  @override
+  int workspaceLocalToolCount(Chat chat) => _s.wsLocalToolCount(chat);
+  @override
+  void closeWorkspaceSessions(String chatId) =>
+      _s.closeWorkspaceSessions(chatId);
+  @override
+  Future<ToolResultPart> invokeTool(ToolCallPart call, Map<String, HTool> tools) {
+    final hub = _s.human;
+    return executeReplyTool(call, tools,
+        permFor: hub?.permFor, askHandler: hub?.askHandler);
+  }
+
+  @override
+  String mcpServerFor(Chat chat, ToolCallPart call) {
+    final hub = _s.human;
+    if (!_s.agentFor(chat) || !call.name.startsWith('mcp_')) return '';
+    return hub?.mcp.tools
+            .where((tool) => tool.key == call.name)
+            .firstOrNull
+            ?.serverName ??
+        '';
+  }
+
+  @override
+  void logTool(String line) => _s.human?.logTool(line);
+  @override
+  List<HTool> agentTools(Chat chat, ConversationRun run,
+          {required List<HTool> workspaceTools, required HTool? skillTool}) =>
+      _s.agentModeFor(chat, run).tools(
+          workspaceTools: workspaceTools, skillTool: skillTool);
+  @override
+  String agentSystemPrompt(Chat chat, String base,
+          {required String? workspacePrompt,
+          required int workspaceToolCount,
+          required HTool? skillTool}) =>
+      _s.agentModeFor(chat, ConversationRun()).systemPrompt(base,
+          workspacePrompt: workspacePrompt,
+          workspaceToolCount: workspaceToolCount,
+          skillTool: skillTool);
+}

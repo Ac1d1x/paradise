@@ -1,0 +1,145 @@
+import 'dart:async';
+
+import '../ai/content.dart' show ToolCallPart;
+import '../models.dart';
+import 'reply_run.dart';
+
+/// Trace rows and pending ask polls for one run.
+///
+/// The state is independent of a Store: callers supply id and clock functions,
+/// and the owning chat. That keeps both the transcript row shapes and the
+/// blocked-tool lifecycle testable on their own.
+class TraceStore {
+  TraceStore({required this.nextId, required this.nowMs});
+
+  final String Function() nextId;
+  final int Function() nowMs;
+
+  /// Pending ask polls by message id. Keyed by message id so a reloaded chat
+  /// cannot complete the wrong wait.
+  final Map<String, Completer<String>> askPending = {};
+
+  /// The reasoning row currently being written into, if the last row of this
+  /// run is still one.
+  Msg? openThink;
+
+  /// One step of the model's work, stored as a service message.
+  Msg trace(Chat c, Map<String, dynamic> data) {
+    final m = Msg(
+      id: nextId(),
+      out: false,
+      text: '',
+      time: nowMs(),
+      service: true,
+      kind: MsgKind.trace,
+      data: data,
+    );
+    c.msgs.add(m);
+    return m;
+  }
+
+  void traceThinking(Chat c, String delta) {
+    if (delta.isEmpty) return;
+    final open = openThink;
+    if (open == null || c.msgs.isEmpty || !identical(c.msgs.last, open)) {
+      openThink = trace(
+          c, {'type': 'think', 'body': '', 't0': nowMs(), 'state': 'run'});
+    }
+    final row = openThink!;
+    row.data['body'] = '${row.data['body'] ?? ''}$delta';
+    final last = row.data['painted'] as int? ?? 0;
+    if (nowMs() - last < 120) return;
+    row.data['painted'] = nowMs();
+    c.touch();
+  }
+
+  void endThinking(Chat c) {
+    final row = openThink;
+    openThink = null;
+    if (row == null) return;
+    row.data['state'] = 'ok';
+    row.data['ms'] = nowMs() - (row.data['t0'] as int? ?? nowMs());
+    c.touch();
+  }
+
+  Msg traceTool(Chat c, ToolCallPart call, {String mcp = ''}) {
+    endThinking(c);
+    return trace(c, {
+      'type': 'tool',
+      'tool': call.name,
+      'mcp': mcp,
+      'args': call.args,
+      'result': '',
+      'chatId': c.id,
+      't0': nowMs(),
+      'state': 'run',
+    });
+  }
+
+  void endTool(Chat c, Msg row, {required String result, required bool isError}) {
+    row.data['state'] = isError ? 'err' : 'ok';
+    row.data['result'] =
+        result.length > 4000 ? '${result.substring(0, 4000)}…' : result;
+    row.data['ms'] = nowMs() - (row.data['t0'] as int? ?? nowMs());
+    c.touch();
+  }
+
+  String askAnswerText(Msg m) {
+    final d = m.data;
+    if ('${d['skipped'] ?? ''}' == 'true' || d['skipped'] == true) {
+      return 'The user skipped the question.';
+    }
+    final opts = List<String>.from((d['opts'] as List?) ?? const []);
+    final mine = List<int>.from((d['mine'] as List?) ?? const []);
+    final picked = [for (final i in mine) if (i >= 0 && i < opts.length) opts[i]];
+    final custom = '${d['custom'] ?? ''}'.trim();
+    if (picked.isEmpty && custom.isEmpty) return 'The user gave no answer.';
+    final parts = <String>[];
+    if (picked.isNotEmpty) parts.add('chose: ${picked.join(', ')}');
+    if (custom.isNotEmpty) parts.add('wrote: $custom');
+    return 'The user answered "${d['q'] ?? ''}" — ${parts.join('; ')}.';
+  }
+
+  void completeAsk(Msg m) {
+    final waiter = askPending.remove(m.id);
+    if (waiter == null || waiter.isCompleted) return;
+    waiter.complete(askAnswerText(m));
+  }
+
+  Future<String> waitForPoll(Chat chat, Msg message, ConversationRun run) async {
+    final waiter = Completer<String>();
+    askPending[message.id] = waiter;
+    void wake() {
+      final pending = askPending.remove(message.id);
+      if (pending == null || pending.isCompleted) return;
+      message.data['closed'] = true;
+      pending.complete('The user did not answer (cancelled).');
+    }
+
+    run.token.addListener(wake);
+    try {
+      return await waiter.future;
+    } finally {
+      run.token.removeListener(wake);
+      askPending.remove(message.id);
+    }
+  }
+
+  /// Cancels every pending ask belonging to [chatId] in [chats].
+  void cancelForChat(Iterable<Chat> chats, String chatId) {
+    final ids = askPending.keys.toList();
+    if (ids.isEmpty) return;
+    final c = chats.where((e) => e.id == chatId).firstOrNull;
+    if (c == null) return;
+    final mine = {for (final m in c.msgs) m.id};
+    for (final id in ids) {
+      if (!mine.contains(id)) continue;
+      final waiter = askPending.remove(id);
+      if (waiter == null || waiter.isCompleted) continue;
+      final m = c.byId(id);
+      if (m != null) m.data['closed'] = true;
+      waiter.complete('The user did not answer (cancelled).');
+    }
+    c.touch();
+  }
+}
