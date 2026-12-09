@@ -109,6 +109,30 @@ void main() {
           unorderedEquals([FullBackup.prefsEntry, 'docs/backup/keep_me.txt']));
     });
 
+    test('the Linux environment is never folded into a snapshot', () async {
+      await File(p.join(docs.path, 'keep.txt')).writeAsString('keep');
+      await Directory(p.join(docs.path, 'environment', 'alpine', 'rootfs',
+              'bin'))
+          .create(recursive: true);
+      await File(p.join(docs.path, 'environment', 'alpine', 'rootfs', 'bin',
+              'sh'))
+          .writeAsString('busybox');
+      await File(p.join(docs.path, 'environment-notes.txt'))
+          .writeAsString('not the environment');
+
+      final zip = await FullBackup.buildToFile(
+          docs: docs, dbDir: dbDir, prefs: {}, tmp: tmp);
+
+      final archive = ZipDecoder().decodeBytes(await zip.readAsBytes());
+      expect(
+          archive.files.where((f) => f.isFile).map((f) => f.name),
+          unorderedEquals([
+            FullBackup.prefsEntry,
+            'docs/keep.txt',
+            'docs/environment-notes.txt',
+          ]));
+    });
+
     test('isBackupArtifact only matches our own outputs', () {
       expect(FullBackup.isBackupArtifact('backup/paradise_full.zip'), isTrue);
       expect(FullBackup.isBackupArtifact('backup/paradise_full-1700000000.zip'),
@@ -128,6 +152,15 @@ void main() {
           FullBackup.isBackupArtifact(
               'workspace/environments/arch/rootfs/libc.so'),
           isFalse);
+    });
+
+    test('isExcluded only matches the environment subtree', () {
+      expect(FullBackup.isExcluded('environment'), isTrue);
+      expect(FullBackup.isExcluded('environment/alpine/rootfs/bin/sh'), isTrue);
+      expect(FullBackup.isExcluded(r'environment\alpine\rootfs\bin\sh'),
+          isTrue);
+      expect(FullBackup.isExcluded('environment-notes.txt'), isFalse);
+      expect(FullBackup.isExcluded('workspace/environment/notes.txt'), isFalse);
     });
   });
 
@@ -164,6 +197,35 @@ void main() {
   });
 
   group('restore', () {
+    test('does not restore an environment from an older snapshot', () async {
+      final root =
+          await Directory.systemTemp.createTemp('fullbackup_restore_env');
+      addTearDown(() => root.delete(recursive: true));
+      final docs = await Directory(p.join(root.path, 'docs')).create();
+      final dbDir = await Directory(p.join(root.path, 'db')).create();
+      final archive = Archive()
+        ..addFile(ArchiveFile.bytes(
+            'docs/environment/alpine/rootfs/bin/sh', [1, 2, 3]))
+        ..addFile(ArchiveFile.bytes('docs/environment-notes.txt', [4]))
+        ..addFile(ArchiveFile.bytes('docs/keep.txt', [5]));
+      SharedPreferences.resetStatic();
+      SharedPreferences.setMockInitialValues({});
+      final sp = await SharedPreferences.getInstance();
+
+      final n = await FullBackup.restore(ZipEncoder().encodeBytes(archive),
+          docs: docs, dbDir: dbDir, sp: sp);
+
+      expect(n, 2);
+      expect(await File(p.join(docs.path, 'keep.txt')).readAsBytes(), [5]);
+      expect(await File(p.join(docs.path, 'environment-notes.txt')).readAsBytes(),
+          [4]);
+      expect(
+          await File(p.join(docs.path, 'environment', 'alpine', 'rootfs', 'bin',
+                  'sh'))
+              .exists(),
+          isFalse);
+    });
+
     test(
         'ignores unrelated and unsafe entries, and restores WAL before a reversed main entry',
         () async {

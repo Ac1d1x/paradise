@@ -79,6 +79,11 @@ class ConversationWorkspace {
       {void Function(WorkspaceToolMeta)? onMeta}) async {
     final ctx = await context(chat);
     if (ctx == null) return const [];
+    // The first agent turn that has a workspace prepares the bundled
+    // environment before the table is built. That is what lets the shell and
+    // image tools appear on that turn instead of only after the user has
+    // visited the settings page.
+    await _getStack()?.ensureEnvironment();
     return [
       for (final name in WorkspaceTools.toolNames)
         if (ctx.allows(name) && available(name))
@@ -143,6 +148,9 @@ class ConversationWorkspace {
     if (runtime == null) {
       throw HostFileException('no workspace runtime is registered');
     }
+    // A direct tool call can arrive without tools() having run (a retry, or a
+    // restored chat), so the same idempotent preparation is repeated here.
+    await stack!.ensureEnvironment();
     final status = await runtime.status();
     if (!status.ready) {
       throw HostFileException(status.reason.isEmpty

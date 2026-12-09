@@ -30,6 +30,7 @@ class _EnvironmentPageState extends State<EnvironmentPage> {
   String _abi = '';
   RootfsImage? _selected;
   bool _busyAction = false;
+  bool _legacy = false;
 
   EnvironmentInstaller? get _installer =>
       Store.of(context).workspaceStack?.installer;
@@ -53,8 +54,21 @@ class _EnvironmentPageState extends State<EnvironmentPage> {
       _arch = AndroidProotRuntime.rootfsArchForAbi(status.abi) ?? '';
       _selected ??= _availableImages().firstOrNull;
     });
-    final state = await stack.installer.refresh();
-    if (mounted) setState(() => _state = state);
+    var state = await stack.installer.refresh();
+    // Opening this page is also a request to prepare the bundled tree. The
+    // archive is local, so there is no download prompt; if preparation fails,
+    // the refreshed state carries the error into the page.
+    if (state.phase == EnvPhase.notInstalled && _arch.isNotEmpty) {
+      await stack.ensureEnvironment();
+      state = await stack.installer.refresh();
+    }
+    final legacy = await stack.installer.hasLegacy();
+    if (mounted) {
+      setState(() {
+        _state = state;
+        _legacy = legacy;
+      });
+    }
   }
 
   List<RootfsImage> _availableImages() => [
@@ -69,7 +83,7 @@ class _EnvironmentPageState extends State<EnvironmentPage> {
   }
 
   String _phaseLabel(AppLocalizations l) => switch (_state.phase) {
-        EnvPhase.downloading => l.envDownloading,
+        EnvPhase.downloading => l.envPreparing,
         EnvPhase.verifying => l.envVerifying,
         EnvPhase.extracting => l.envExtracting,
         EnvPhase.patching => l.envPatching,
@@ -131,6 +145,31 @@ class _EnvironmentPageState extends State<EnvironmentPage> {
     }
   }
 
+  void _keepLegacy() => setState(() => _legacy = false);
+
+  Future<void> _removeLegacy() async {
+    final installer = _installer;
+    if (installer == null || _busyAction) return;
+    final ok = await askTypeDelete(
+      context,
+      title: l10n.envLegacyRemove,
+      message: l10n.envLegacyRemoveConfirm,
+    );
+    if (!ok || !mounted) return;
+    setState(() => _busyAction = true);
+    try {
+      await installer.removeLegacy();
+      if (mounted) {
+        setState(() => _legacy = false);
+        showBulletin(context, l10n.envLegacyRemoved);
+      }
+    } catch (_) {
+      if (mounted) showBulletin(context, l10n.envUnknownError);
+    } finally {
+      if (mounted) setState(() => _busyAction = false);
+    }
+  }
+
   AppLocalizations get l10n => L10n.current;
 
   @override
@@ -181,6 +220,26 @@ class _EnvironmentPageState extends State<EnvironmentPage> {
                     divider: false),
             ],
           ),
+          if (_legacy)
+            TgSection(
+              header: l.envLegacyTitle,
+              footer: l.envLegacyBody,
+              children: [
+                TgTextCell(
+                  title: l.envLegacyKeep,
+                  icon: Ic.check2,
+                  onTap: busy ? null : _keepLegacy,
+                ),
+                TgTextCell(
+                  title: l.envLegacyRemove,
+                  icon: Ic.trash,
+                  color: p.danger,
+                  iconColor: p.danger,
+                  onTap: busy ? null : _removeLegacy,
+                  divider: false,
+                ),
+              ],
+            ),
           TgSection(
             header: l.envChoose,
             footer: _arch.isEmpty ? l.envUnsupportedDevice(_abi) : null,

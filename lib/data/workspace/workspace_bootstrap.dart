@@ -20,10 +20,74 @@ class WorkspaceStack {
   final EnvironmentDirs dirs;
 
   AndroidProotRuntime? _runtime;
+  Future<bool>? _preparing;
 
   /// Null when proot is not present, which is the flutter test case and a build
   /// made before the native side existed.
   AndroidProotRuntime runtime() => _runtime ??= AndroidProotRuntime(channel, envDir: dirs.root, tmpDir: dirs.tmp, rootfsDir: dirs.rootfs);
+
+  /// Prepares the bundled environment for any entry point that needs it.
+  ///
+  /// Safe to call from the terminal, the environment page and the first agent
+  /// workspace-tool use. Concurrent calls share one attempt; a ready tree is a
+  /// cheap no-op, so this can sit on a per-message path without re-probing the
+  /// native side every time.
+  Future<bool> ensureEnvironment() {
+    final pending = _preparing;
+    if (pending != null) return pending;
+    final future = _ensureEnvironment();
+    _preparing = future;
+    return future.whenComplete(() {
+      if (identical(_preparing, future)) _preparing = null;
+    });
+  }
+
+  Future<bool> _ensureEnvironment() async {
+    if (installer.state.phase == EnvPhase.ready &&
+        workspaceRuntimeProvider.lastStatus?.ready == true) {
+      return true;
+    }
+    // A manual install already owns the UI and the staging tree. Wait for it
+    // instead of racing it; if the user cancelled, report that rather than
+    // immediately starting a second install behind the dialog.
+    if (installer.state.busy) {
+      await _waitForInstaller();
+      return installer.state.phase == EnvPhase.ready;
+    }
+    try {
+      await installer.ensureBundled();
+    } catch (_) {
+      // ensureBundled records the reason in installer.state; the caller reads
+      // that state and the UI shows the mapped sentence.
+    }
+    // The provider may have no runtime in a widget test that pinned a status
+    // directly. Refreshing there would replace that status with "no runtime
+    // registered"; production always has one by this point.
+    if (workspaceRuntimeProvider.runtime != null) {
+      await workspaceRuntimeProvider.refresh();
+    }
+    return installer.state.phase == EnvPhase.ready;
+  }
+
+  Future<void> _waitForInstaller() {
+    if (!installer.state.busy) return Future.value();
+    final done = Completer<void>();
+    late StreamSubscription<EnvState> sub;
+    sub = installer.states.listen((s) {
+      if (!s.busy && !done.isCompleted) {
+        done.complete();
+        sub.cancel();
+      }
+    }, onDone: () {
+      if (!done.isCompleted) done.complete();
+    });
+    // Close the race between the check above and the subscription.
+    if (!installer.state.busy && !done.isCompleted) {
+      done.complete();
+      sub.cancel();
+    }
+    return done.future;
+  }
 
   /// Registers the runtime and recovers an interrupted install.
   ///

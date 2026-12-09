@@ -114,6 +114,8 @@ Implemented and verified on 2026-12-09; see "Phase 2 device verification".
 - Keep environment usage visible in the storage report.
 - Update all three ARB files and regenerate localizations.
 
+Implemented and verified on 2026-12-09; see "Phase 3 device verification".
+
 ### Phase 4: model guidance
 
 - State that the shell is Alpine with musl and BusyBox.
@@ -183,11 +185,16 @@ are marked 未验证 rather than done.
   `Python 3.12.16`).
 - [x] Each split APK grows by only about 4 MB. Measured growth is the archive
   size: armeabi-v7a +3.0 MiB, arm64-v8a +3.8 MiB, x86_64 +3.5 MiB.
-- [ ] An old Ubuntu install is untouched and its files remain; the removal
-  prompt works. 未验证 (Phase 3; no pre-existing Ubuntu tree on the test
-  device).
+- [x] An old Ubuntu install is untouched and its files remain; the removal
+  prompt works. Verified with a synthetic legacy `environment/downloads`
+  directory, because the test device had no pre-existing Ubuntu tree: the
+  "旧版 Ubuntu 环境" card appeared, the delete action required typing
+  `delete`, and only the legacy directory was removed while
+  `environment/alpine/rootfs` stayed intact.
 - [ ] Workspace files survive the upgrade. 未验证 (Phase 3).
-- [ ] Full backups do not contain `environment/`. 未验证 (Phase 3).
+- [ ] Full backups do not contain `environment/`. Covered by
+  `test/full_backup_test.dart`, but not exercised with a device-side backup.
+  未验证.
 - [ ] Android 15 / 16 KB-page devices can load proot and the PTY library.
   未验证 (only Android 12 was available).
 
@@ -251,6 +258,41 @@ Verified 2026-12-09 on the same `DCO-AL00`, serial `BLT0222A26018552`.
   cancel, and large-output paths. They are unchanged from Phase 1, where they
   passed on device, and are covered by `test/workspace_shell_test.dart`.
 
+## Phase 3 device verification
+
+Verified 2026-12-09 on the same `DCO-AL00`, serial `BLT0222A26018552`.
+
+- Automated checks: `flutter analyze --no-pub --no-fatal-infos` reported no
+  errors or warnings, and the full-backup plus environment plus shell suites
+  passed 54/54. The new tests cover concurrent `ensureEnvironment()` callers,
+  the environment being absent from a full snapshot, bundled-archive install
+  failure modes, and the existing shell-tool table.
+- The debug APK was rebuilt with all three ABIs and all three bundled archives.
+  After `pm clear`, Wi-Fi and mobile data were disabled and onboarding was
+  completed without any install step.
+- The workspace list's terminal action opened directly on
+  `localhost:/workspace#`, with no download or progress card. This is the
+  `ensureEnvironment()` path preparing the bundled tree on first use.
+- On a second fresh run, opening the environment page before the terminal did
+  the same: the page went from empty to `已就绪 Alpine 3.23.8 · arm64` without
+  the user tapping install, and `run-as` showed the `rootfs`, `staging`, and
+  `downloads` directories created under `environment/alpine`.
+- Inside that terminal, `uname -a` reported `aarch64 Linux` and
+  `cat /etc/os-release` reported `NAME="Alpine Linux"`,
+  `VERSION_ID=3.23.8`, and `PRETTY_NAME="Alpine Linux v3.23"`.
+- `run-as fan.x0.para` confirmed
+  `app_flutter/environment/alpine/rootfs/.paradise-version` contains
+  `alpine 3.23.8 arm64 v3.23`, and `/etc/apk/repositories` contains the pinned
+  Aliyun `v3.23/main` and `v3.23/community` repositories.
+- The environment page showed `已就绪 Alpine 3.23.8 · arm64` and no legacy
+  card on fresh data. After creating a synthetic legacy
+  `app_flutter/environment/downloads` directory, the "旧版 Ubuntu 环境" card
+  appeared with keep/remove actions; removal required typing `delete` and left
+  the Alpine tree untouched.
+- Not verified on device: a real upgrade from an old Ubuntu install, workspace
+  files surviving such an upgrade, and a full backup made after the migration.
+  The full-backup exclusion is covered by `test/full_backup_test.dart` only.
+
 ## Rollback
 
 - Phase 1 can be reverted without touching the legacy Ubuntu tree.
@@ -297,5 +339,14 @@ Updated 2026-12-09.
   terminal ran `uname -a`, `apk --version`, `apk add --no-cache bash`, and
   `bash --version` in the bundled tree. The non-PTY shell tool was not re-run
   against the bundled tree and remains 未验证 for Phase 2.
-- Phase 3 is not started. Its migration UX, backup exclusion, and legacy
-  Ubuntu handling remain 未验证.
+- Phase 3 is implemented: `WorkspaceStack.ensureEnvironment()` prepares the
+  bundled tree from the terminal and the first agent tool call, onboarding no
+  longer offers a download, the environment page reports preparation and shows
+  a keep/remove legacy-Ubuntu card, and the full backup excludes the
+  environment by path rules.
+- Phase 3 automated verification passed: the full-backup, environment, and
+  shell suites passed 54/54, and analysis had no errors or warnings.
+- Phase 3 is verified on a real device for first-use preparation, the terminal,
+  `/etc/os-release`, the pinned repositories, and the legacy keep/remove flow
+  (using a synthetic legacy tree). A real upgrade from Ubuntu, workspace-file
+  survival across an upgrade, and a device-side full backup remain 未验证.

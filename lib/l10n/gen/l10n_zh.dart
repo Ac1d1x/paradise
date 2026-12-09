@@ -3406,6 +3406,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get termNoEnvironment => '尚未安装 Linux 环境';
 
   @override
+  String get termPreparing => '正在准备 Linux 环境';
+
+  @override
   String get termOpenSettings => '打开环境设置';
 
   @override
@@ -3464,6 +3467,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get envDownloading => '正在下载';
+
+  @override
+  String get envPreparing => '正在准备';
 
   @override
   String get envVerifying => '正在校验压缩包';
@@ -3537,6 +3543,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get envErrorBundled => '此版本未包含内置的 Linux 环境包';
+
+  @override
+  String get envLegacyTitle => '旧版 Ubuntu 环境';
+
+  @override
+  String get envLegacyBody => '此设备上仍有旧的 Ubuntu 环境。应用现在使用 Alpine，不会自动改动它。';
+
+  @override
+  String get envLegacyKeep => '保留';
+
+  @override
+  String get envLegacyRemove => '删除';
+
+  @override
+  String get envLegacyRemoveConfirm => '删除旧的 Ubuntu 环境？这会释放其占用的空间，且无法恢复。';
+
+  @override
+  String get envLegacyRemoved => '已删除旧版 Ubuntu 环境';
 
   @override
   String get aiNetworkHeader => '网络';
@@ -8249,6 +8273,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get termNoEnvironment => '尚未安裝 Linux 環境';
 
   @override
+  String get termPreparing => '正在準備 Linux 環境';
+
+  @override
   String get termOpenSettings => '開啟環境設定';
 
   @override
@@ -8307,6 +8334,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get envDownloading => '正在下載';
+
+  @override
+  String get envPreparing => '正在準備';
 
   @override
   String get envVerifying => '正在驗證壓縮檔';
@@ -8380,6 +8410,24 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get envErrorBundled => '此版本未包含內建的 Linux 環境包';
+
+  @override
+  String get envLegacyTitle => '舊版 Ubuntu 環境';
+
+  @override
+  String get envLegacyBody => '此裝置上仍有舊的 Ubuntu 環境。應用程式現在使用 Alpine，不會自動更動它。';
+
+  @override
+  String get envLegacyKeep => '保留';
+
+  @override
+  String get envLegacyRemove => '刪除';
+
+  @override
+  String get envLegacyRemoveConfirm => '刪除舊的 Ubuntu 環境？這會釋放其佔用的空間，且無法復原。';
+
+  @override
+  String get envLegacyRemoved => '已刪除舊版 Ubuntu 環境';
 
   @override
   String get aiNetworkHeader => '網路';

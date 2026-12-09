@@ -4170,6 +4170,10 @@
   "@termNoEnvironment": {
     "description": "Terminal workspace UI"
   },
+  "termPreparing": "Preparing the Linux environment",
+  "@termPreparing": {
+    "description": "Terminal workspace UI"
+  },
   "termOpenSettings": "Open environment settings",
   "@termOpenSettings": {
     "description": "Terminal workspace UI"
@@ -4248,6 +4252,10 @@
   },
   "envDownloading": "Downloading",
   "@envDownloading": {
+    "description": "Linux environment settings"
+  },
+  "envPreparing": "Preparing",
+  "@envPreparing": {
     "description": "Linux environment settings"
   },
   "envVerifying": "Verifying archive",
@@ -4348,6 +4356,30 @@
   },
   "envErrorBundled": "This build does not contain the bundled Linux archive",
   "@envErrorBundled": {
+    "description": "Linux environment settings"
+  },
+  "envLegacyTitle": "Old Ubuntu environment",
+  "@envLegacyTitle": {
+    "description": "Linux environment settings"
+  },
+  "envLegacyBody": "The previous Ubuntu environment is still on this device. The app now uses Alpine and does not touch it.",
+  "@envLegacyBody": {
+    "description": "Linux environment settings"
+  },
+  "envLegacyKeep": "Keep it",
+  "@envLegacyKeep": {
+    "description": "Linux environment settings"
+  },
+  "envLegacyRemove": "Delete it",
+  "@envLegacyRemove": {
+    "description": "Linux environment settings"
+  },
+  "envLegacyRemoveConfirm": "Delete the old Ubuntu environment? This frees its storage and cannot be undone.",
+  "@envLegacyRemoveConfirm": {
+    "description": "Linux environment settings"
+  },
+  "envLegacyRemoved": "Old Ubuntu environment deleted",
+  "@envLegacyRemoved": {
     "description": "Linux environment settings"
   },
   "aiNetworkHeader": "Network",

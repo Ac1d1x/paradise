@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/workspace/android_proot_runtime.dart';
 import 'package:paradise/data/workspace/environment_installer.dart';
+import 'package:paradise/data/workspace/workspace_bootstrap.dart';
 import 'package:paradise/data/workspace/workspace_channel.dart';
 import 'package:paradise/data/workspace/workspace_runtime.dart';
 import 'package:path/path.dart' as p;
@@ -230,6 +231,48 @@ void main() {
     expect(installer.state.phase, EnvPhase.ready);
     expect(channel.extracts, 0);
   });
+
+  test('ensureEnvironment shares one install across concurrent callers',
+      () async {
+    final archive = File(p.join(docs.path, 'libalpine_rootfs.so'));
+    await archive.writeAsBytes([1, 2, 3, 4]);
+    final channel = _BundledChannel(archive: archive);
+    final installer = EnvironmentInstaller(channel: channel, dirs: canonical);
+    final stack =
+        WorkspaceStack(channel: channel, installer: installer, dirs: canonical);
+    addTearDown(installer.dispose);
+    workspaceRuntimeProvider.debugSetStatus(null);
+    addTearDown(() => workspaceRuntimeProvider.debugSetStatus(null));
+
+    final results = await Future.wait(
+        [stack.ensureEnvironment(), stack.ensureEnvironment()]);
+
+    expect(results, [true, true]);
+    expect(installer.state.phase, EnvPhase.ready);
+    expect(channel.extracts, 1);
+  });
+
+  test('legacy removal deletes only the old Ubuntu tree', () async {
+    await Directory(p.join(canonical.legacyRootfs, 'bin'))
+        .create(recursive: true);
+    await File(p.join(canonical.legacyRootfs, 'bin', 'bash'))
+        .writeAsString('old');
+    await Directory(canonical.legacyDownloads).create(recursive: true);
+    await putMarker(canonical.rootfs, 'alpine 3.23.8 arm64 v3.23');
+    final channel = _BundledChannel(archive: null);
+    final installer = EnvironmentInstaller(channel: channel, dirs: canonical);
+    addTearDown(installer.dispose);
+
+    expect(await installer.hasLegacy(), isTrue);
+    await installer.removeLegacy();
+
+    expect(await installer.hasLegacy(), isFalse);
+    expect(await Directory(canonical.legacyRootfs).exists(), isFalse);
+    expect(await Directory(canonical.legacyDownloads).exists(), isFalse);
+    expect(
+        await File(EnvironmentDirs.versionMarker(canonical.rootfs)).exists(),
+        isTrue);
+  });
 }
 
 class _PtyCloseChannel extends WorkspaceChannel {
@@ -276,9 +319,10 @@ class _RepairChannel extends WorkspaceChannel {
     String hostname = '',
   }) async {
     calls.add('patch:$distro:$codename:$packageMirrorBaseUrl');
-    if (fails)
+    if (fails) {
       throw WorkspaceChannelException(
           EnvError.patchFailed, 'test patch failure');
+    }
   }
 }
 

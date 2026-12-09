@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:terminal_view/terminal_view.dart';
 
+import '../../../data/store.dart';
 import '../../../data/workspace/workspace_runtime.dart' show Mount;
 import '../../../core/anim.dart';
 import '../../../core/overlays.dart';
@@ -56,6 +57,7 @@ class TerminalPageState extends State<TerminalPage> {
   String? _activeId;
   bool _opening = false;
   bool _checkingEnvironment = true;
+  bool _preparing = false;
   bool _environmentReady = false;
   String _statusReason = '';
   double _pinchBase = defaultTerminalFontSize;
@@ -75,7 +77,9 @@ class TerminalPageState extends State<TerminalPage> {
     super.initState();
     _manager = widget.sessionManager ?? TerminalSessionManager.shared;
     _manager.addListener(_onChanged);
-    unawaited(_checkEnvironment());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_checkEnvironment());
+    });
   }
 
   @override
@@ -101,6 +105,13 @@ class TerminalPageState extends State<TerminalPage> {
     if (runtime == null || !runtime.supportsPty) {
       if (mounted) setState(() => _checkingEnvironment = false);
       return;
+    }
+    final stack = Store.of(context).workspaceStack;
+    if (stack != null && !_environmentReady) {
+      setState(() => _preparing = true);
+      await stack.ensureEnvironment();
+      if (!mounted) return;
+      setState(() => _preparing = false);
     }
     final status = await runtime.status();
     if (!mounted) return;
@@ -337,35 +348,49 @@ class TerminalPageState extends State<TerminalPage> {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 TgIcon(Ic.terminal, color: p.subtitle, size: 42),
                 const SizedBox(height: 16),
-                Text(context.l.termNoEnvironment,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        color: p.title,
-                        fontSize: 17,
-                        decoration: TextDecoration.none)),
-                // the runtime's own refusal, shown verbatim: proot missing,
-                // wrong architecture or no marker each need a different fix
-                if (_statusReason.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text(_statusReason,
+                if (_checkingEnvironment || _preparing) ...[
+                  const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2)),
+                  const SizedBox(height: 16),
+                  Text(context.l.termPreparing,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          color: p.title,
+                          fontSize: 17,
+                          decoration: TextDecoration.none)),
+                ] else ...[
+                  Text(context.l.termNoEnvironment,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          color: p.title,
+                          fontSize: 17,
+                          decoration: TextDecoration.none)),
+                  // the runtime's own refusal, shown verbatim: proot missing,
+                  // wrong architecture or no marker each need a different fix
+                  if (_statusReason.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(_statusReason,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            color: p.subtitle,
+                            fontSize: 12,
+                            decoration: TextDecoration.none)),
+                  ],
+                  const SizedBox(height: 8),
+                  Text(context.l.termInstallEnvironment,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                           color: p.subtitle,
-                          fontSize: 12,
+                          fontSize: 14,
+                          height: 1.35,
                           decoration: TextDecoration.none)),
+                  const SizedBox(height: 20),
+                  TgButton(
+                      label: context.l.termOpenSettings,
+                      onTap: () => openEnvironmentSettings(context)),
                 ],
-                const SizedBox(height: 8),
-                Text(context.l.termInstallEnvironment,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        color: p.subtitle,
-                        fontSize: 14,
-                        height: 1.35,
-                        decoration: TextDecoration.none)),
-                const SizedBox(height: 20),
-                TgButton(
-                    label: context.l.termOpenSettings,
-                    onTap: () => openEnvironmentSettings(context)),
               ]),
             ),
           ),

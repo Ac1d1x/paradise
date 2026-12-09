@@ -6378,6 +6378,12 @@ abstract class AppLocalizations {
   /// Terminal workspace UI
   ///
   /// In en, this message translates to:
+  /// **'Preparing the Linux environment'**
+  String get termPreparing;
+
+  /// Terminal workspace UI
+  ///
+  /// In en, this message translates to:
   /// **'Open environment settings'**
   String get termOpenSettings;
 
@@ -6494,6 +6500,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Downloading'**
   String get envDownloading;
+
+  /// Linux environment settings
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing'**
+  String get envPreparing;
 
   /// Linux environment settings
   ///
@@ -6632,6 +6644,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This build does not contain the bundled Linux archive'**
   String get envErrorBundled;
+
+  /// Linux environment settings
+  ///
+  /// In en, this message translates to:
+  /// **'Old Ubuntu environment'**
+  String get envLegacyTitle;
+
+  /// Linux environment settings
+  ///
+  /// In en, this message translates to:
+  /// **'The previous Ubuntu environment is still on this device. The app now uses Alpine and does not touch it.'**
+  String get envLegacyBody;
+
+  /// Linux environment settings
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it'**
+  String get envLegacyKeep;
+
+  /// Linux environment settings
+  ///
+  /// In en, this message translates to:
+  /// **'Delete it'**
+  String get envLegacyRemove;
+
+  /// Linux environment settings
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the old Ubuntu environment? This frees its storage and cannot be undone.'**
+  String get envLegacyRemoveConfirm;
+
+  /// Linux environment settings
+  ///
+  /// In en, this message translates to:
+  /// **'Old Ubuntu environment deleted'**
+  String get envLegacyRemoved;
 
   /// Section header of the request wire settings
   ///

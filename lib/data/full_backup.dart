@@ -22,6 +22,11 @@ import 'auto_backup.dart' show autoBackupLegacyJson;
 /// puts the files back and restarts the app on top of them, so nothing has to
 /// translate between formats.
 ///
+/// The Linux environment is deliberately not part of the snapshot. It is a
+/// multi-gigabyte tree that the bundled archive can rebuild, and restoring an
+/// old rootfs over the current one would only make the installer replace it
+/// again.
+///
 /// Zip layout:
 ///   _prefs.json       every SharedPreferences entry (contains the API keys)
 ///   docs/<rel>        the whole documents directory, relative paths kept
@@ -47,6 +52,15 @@ class FullBackup {
     return base.endsWith('.zip') &&
         (base.startsWith('paradise_full') ||
             base.startsWith('paradise_autobackup'));
+  }
+
+  /// Top-level paths that are never written into or read out of a snapshot.
+  ///
+  /// The boundary matters: `environment` itself and everything below it are
+  /// excluded, while a user file named `environment-notes.txt` is not.
+  static bool isExcluded(String rel) {
+    final norm = rel.replaceAll('\\', '/');
+    return norm == 'environment' || norm.startsWith('environment/');
   }
 
   /// The databases directory as a path. Lives here rather than at the call
@@ -93,7 +107,7 @@ class FullBackup {
           if (entity is! File) continue;
           final rel =
               p.relative(entity.path, from: docs.path).replaceAll('\\', '/');
-          if (isBackupArtifact(rel)) continue;
+          if (isBackupArtifact(rel) || isExcluded(rel)) continue;
           await encoder.addFile(entity, '$docsPrefix$rel');
         }
       }
@@ -164,7 +178,9 @@ Future<(int, Map<String, dynamic>?)> _restoreFullBackupFiles(
       if (FullBackup.dbNames.contains(rel)) db[rel] = entry;
     } else if (name.startsWith(FullBackup.docsPrefix)) {
       final rel = name.substring(FullBackup.docsPrefix.length);
-      if (_isSafeDocsPath(rel)) documents[rel] = entry;
+      if (_isSafeDocsPath(rel) && !FullBackup.isExcluded(rel)) {
+        documents[rel] = entry;
+      }
     }
   }
 

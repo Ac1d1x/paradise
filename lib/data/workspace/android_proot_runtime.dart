@@ -447,6 +447,7 @@ class EnvironmentDirs {
   String get legacyRootfs => p.join(root, 'rootfs');
   String get legacyPreviousRootfs => p.join(root, 'previous-rootfs');
   String get legacyDownloads => p.join(root, 'downloads');
+  String get legacyStaging => p.join(root, 'staging');
 
   /// The two zone roots [AndroidProotRuntime.zoneMounts] binds as /chat and
   /// /skills. They have to exist before the first command: proot refuses a

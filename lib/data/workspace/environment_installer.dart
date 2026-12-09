@@ -547,6 +547,38 @@ class EnvironmentInstaller {
     }
   }
 
+  /// Whether the pre-Alpine Ubuntu tree or one of its caches is still on disk.
+  ///
+  /// Read-only. The legacy tree is never removed automatically: a user may
+  /// still want files from it, and the new Alpine tree lives beside it.
+  Future<bool> hasLegacy() async {
+    for (final path in [
+      dirs.legacyRootfs,
+      dirs.legacyPreviousRootfs,
+      dirs.legacyDownloads,
+      dirs.legacyStaging,
+    ]) {
+      if (await Directory(path).exists()) return true;
+    }
+    return false;
+  }
+
+  /// Deletes only the old Ubuntu tree and its caches.
+  ///
+  /// The live Alpine tree, the shared sessions/skills zones and the user's
+  /// workspace files are outside these paths. Callers must ask first; this is
+  /// the explicit user action, not a migration side effect.
+  Future<void> removeLegacy() async {
+    for (final path in [
+      dirs.legacyRootfs,
+      dirs.legacyPreviousRootfs,
+      dirs.legacyDownloads,
+      dirs.legacyStaging,
+    ]) {
+      await _removeTree(path);
+    }
+  }
+
   /// Re-runs the patch step on the installed tree. For a network change or a
   /// mirror move, which do not need the tree replaced.
   Future<void> repair(String arch, {String codename = ''}) => _run(() async {

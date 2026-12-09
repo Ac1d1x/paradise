@@ -3521,6 +3521,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get termNoEnvironment => 'No Linux environment is installed';
 
   @override
+  String get termPreparing => 'Preparing the Linux environment';
+
+  @override
   String get termOpenSettings => 'Open environment settings';
 
   @override
@@ -3581,6 +3584,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get envDownloading => 'Downloading';
+
+  @override
+  String get envPreparing => 'Preparing';
 
   @override
   String get envVerifying => 'Verifying archive';
@@ -3659,6 +3665,26 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get envErrorBundled =>
       'This build does not contain the bundled Linux archive';
+
+  @override
+  String get envLegacyTitle => 'Old Ubuntu environment';
+
+  @override
+  String get envLegacyBody =>
+      'The previous Ubuntu environment is still on this device. The app now uses Alpine and does not touch it.';
+
+  @override
+  String get envLegacyKeep => 'Keep it';
+
+  @override
+  String get envLegacyRemove => 'Delete it';
+
+  @override
+  String get envLegacyRemoveConfirm =>
+      'Delete the old Ubuntu environment? This frees its storage and cannot be undone.';
+
+  @override
+  String get envLegacyRemoved => 'Old Ubuntu environment deleted';
 
   @override
   String get aiNetworkHeader => 'Network';
