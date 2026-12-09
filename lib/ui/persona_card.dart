@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -10,6 +11,7 @@ import '../core/theme.dart';
 import '../core/ui_kit.dart';
 import '../data/ai/provider_model.dart';
 import '../data/models.dart';
+import '../data/picked_files.dart';
 import '../data/speech_config.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
@@ -92,6 +94,10 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
 
   /// local photo, empty falls back to the emoji or the initial
   late String _avatar = widget.chat?.persona.avatarPath ?? '';
+
+  /// A save waits for the picked photo to be copied out of the cache, so a
+  /// second tap while that runs must not create a second chat or a second file.
+  bool _saving = false;
   // model override, an empty provider means this persona follows the chain
   late String _modelProvider = widget.chat?.persona.modelProvider ?? '';
   late String _modelId = widget.chat?.persona.modelId ?? '';
@@ -204,8 +210,38 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
   }
 
   void _save() {
+    if (_saving) return;
     final name = _name.text.trim();
     if (name.isEmpty) return;
+    // The preview can point at the picker's cache file; the card may not be
+    // saved until a durable copy exists. Everything else stays synchronous.
+    _saving = true;
+    unawaited(_saveAfterPersist(name));
+  }
+
+  Future<void> _saveAfterPersist(String name) async {
+    try {
+      final source = _avatar;
+      final existing = widget.chat?.persona.avatarPath ?? '';
+      final stored = source == existing ? source : await persistAvatar(source);
+      if (!mounted || _avatar != source) {
+        if (stored != null && stored != source) await discardAvatarCopy(stored);
+        return;
+      }
+      if (stored == null) {
+        showBulletin(context, context.l.galleryUnavailable);
+        return;
+      }
+      _avatar = stored;
+      _commit(name);
+    } catch (_) {
+      if (mounted) showBulletin(context, context.l.galleryUnavailable);
+    } finally {
+      _saving = false;
+    }
+  }
+
+  void _commit(String name) {
     final prompt = _prompt.text.trim().isEmpty
         ? 'You are a helpful assistant.'
         : _prompt.text.trim();

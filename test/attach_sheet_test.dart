@@ -14,6 +14,9 @@ import 'package:paradise/l10n/x.dart';
 import 'package:paradise/ui/ai_model_picker.dart';
 import 'package:paradise/ui/attach_sheet.dart';
 import 'package:path/path.dart' as paths;
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+
+import 'fake_paths.dart';
 
 void main() {
   testWidgets('system picker media can be removed and sent with one caption',
@@ -143,6 +146,9 @@ _ImagePicker _installImagePicker(List<XFile> files, {XFile? captured}) {
 
 Future<_AttachmentStore> _openAttachSheet(WidgetTester tester,
     {ModelCaps caps = const ModelCaps()}) async {
+  final originalPaths = PathProviderPlatform.instance;
+  PathProviderPlatform.instance = FakePathProvider(paths.absolute('app-fixture'));
+  addTearDown(() => PathProviderPlatform.instance = originalPaths);
   final store = _AttachmentStore();
   final ai = _AttachmentConfig(caps);
   final chat =

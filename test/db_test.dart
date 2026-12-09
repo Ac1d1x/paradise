@@ -178,5 +178,32 @@ void main() {
       expect(await db.migrateFrom(blob), 1);
       expect((await db.page('c1', 0, 10)).map((m) => m.text), ['kept']);
     });
+
+    test('a retry after the transaction committed is idempotent', () async {
+      // the caller may die between the commit and dropping the preferences
+      // key; the next launch runs the same blob again and must neither throw
+      // nor duplicate a row
+      final blob = jsonEncode([
+        {
+          'id': 'c1',
+          'persona': {'name': 'p', 'prompt': 'x', 'color': 0},
+          'msgs': [
+            {'id': 'm1', 'out': false, 'text': 'hello', 'time': 1},
+            {'id': 'm2', 'out': true, 'text': 'hi', 'time': 2},
+          ],
+        },
+      ]);
+
+      expect(await db.migrateFrom(blob), 1);
+      expect(await db.migrateFrom(blob), 1);
+      expect(await db.loadChats(), hasLength(1));
+      expect(await db.count('c1'), 2);
+
+      final chat = (await db.loadChats()).single;
+      final kept = (await db.loadMsgs(chat.id)).take(1).toList();
+      await db.saveChat(chat, 0, msgs: kept);
+      expect(await db.migrateFrom(blob), 1);
+      expect((await db.loadMsgs(chat.id)).map((message) => message.id), ['m1']);
+    });
   });
 }

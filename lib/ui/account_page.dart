@@ -5,6 +5,7 @@ import '../core/anim.dart';
 import '../core/overlays.dart';
 import '../core/theme.dart';
 import '../core/ui_kit.dart';
+import '../data/picked_files.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
 import 'tg_cells.dart';
@@ -211,7 +212,19 @@ class _AccountPageState extends State<AccountPage> {
   Future<void> _pick() async {
     try {
       final x = await ip.ImagePicker().pickImage(source: ip.ImageSource.gallery, imageQuality: 92);
-      if (x != null && mounted) Store.read(context).setAvatar(x.path);
+      if (x == null) return;
+      // The picker leaves the photo in the OS cache; copy it before the
+      // persona starts pointing at it, or a cache sweep erases the face.
+      final stored = await persistAvatar(x.path);
+      if (!mounted) {
+        if (stored != null && stored != x.path) await discardAvatarCopy(stored);
+        return;
+      }
+      if (stored == null) {
+        showBulletin(context, context.l.galleryUnavailable);
+        return;
+      }
+      Store.read(context).setAvatar(stored);
     } catch (_) {
       if (mounted) showBulletin(context, context.l.galleryUnavailable);
     }

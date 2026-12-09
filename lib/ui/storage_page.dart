@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../core/overlays.dart';
 import '../data/models.dart';
+import '../data/picked_files.dart';
 import '../data/storage_report.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
@@ -61,7 +62,11 @@ class _StoragePageState extends State<StoragePage> {
       ],
     );
     if (ok != true || !mounted) return;
-    await clearCache();
+    final store = context.store;
+    // Older builds stored picked attachments and avatars in the cache, and the
+    // store still points at them. They must survive the explicit sweep until a
+    // later migration can move them.
+    await clearCache(keep: referencedMediaPaths(store));
     await _load();
     if (mounted) showBulletin(context, l.storageClearDone);
   }

@@ -138,14 +138,18 @@ class ChatDb {
   /// does not reshuffle itself the first time after the migration. A head that
   /// fails to parse is skipped rather than fatal: one bad row costs one chat,
   /// not the history, which is the failure that killed the blob loader.
-  Future<List<Chat>> loadChats() async {
+  /// [onSkipped] reports each skipped row so the caller can tell a complete
+  /// read from one that lost something and keep its backup guard closed.
+  Future<List<Chat>> loadChats({void Function(Object error)? onSkipped}) async {
     final rows = await _db.query('chats', orderBy: 'ord ASC');
     final out = <Chat>[];
     for (final r in rows) {
       try {
         final head = jsonDecode(r['head']! as String) as Map<String, dynamic>;
         out.add(Chat.fromJson({...head, 'msgs': <dynamic>[]}));
-      } catch (_) {}
+      } catch (e) {
+        onSkipped?.call(e);
+      }
     }
     return out;
   }
@@ -160,14 +164,17 @@ class ChatDb {
 
   /// Loads every message of a chat, oldest first. The store holds a chat's
   /// whole history in memory, so this is the load path rather than a paging
-  /// one; a row that does not parse is skipped, not fatal.
-  Future<List<Msg>> loadMsgs(String chatId) async {
+  /// one; a row that does not parse is skipped, not fatal. [onSkipped] is the
+  /// same completeness signal [loadChats] exposes.
+  Future<List<Msg>> loadMsgs(String chatId, {void Function(Object error)? onSkipped}) async {
     final rows = await _db.query('messages', columns: ['data'], where: 'chat_id = ?', whereArgs: [chatId], orderBy: 'ord ASC');
     final out = <Msg>[];
     for (final r in rows) {
       try {
         out.add(Msg.fromJson(jsonDecode(r['data']! as String) as Map<String, dynamic>));
-      } catch (_) {}
+      } catch (e) {
+        onSkipped?.call(e);
+      }
     }
     return out;
   }
@@ -334,7 +341,8 @@ class ChatDb {
   ///
   /// The blob is only removed by the caller once the migration has been
   /// verified, so an interrupted first run finds it still there rather than
-  /// discovering an empty database and an empty blob.
+  /// discovering an empty database and an empty blob. An existing chat and its
+  /// messages are kept together so a retry cannot reintroduce deleted rows.
   Future<int> migrateFrom(String blob) async {
     final List decoded;
     try {
@@ -346,12 +354,18 @@ class ChatDb {
     // one transaction for the lot: a half migrated history is worse than either
     // state, and this runs once on a cold start
     await _db.transaction((txn) async {
+      final existingIds = {
+        for (final row in await txn.query('chats', columns: ['id']))
+          row['id'] as String,
+      };
       for (var i = 0; i < decoded.length; i++) {
         final raw = decoded[i];
         if (raw is! Map) continue;
         final map = raw.cast<String, dynamic>();
         final id = map['id'];
-        if (id is! String) continue;
+        if (id is! String || id.isEmpty) continue;
+        moved++;
+        if (!existingIds.add(id)) continue;
         await txn.insert('chats', {
           'id': id,
           'ord': i,
@@ -368,7 +382,6 @@ class ChatDb {
             'data': jsonEncode(m.cast<String, dynamic>()),
           });
         }
-        moved++;
       }
     });
     return moved;

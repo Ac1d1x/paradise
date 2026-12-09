@@ -80,4 +80,27 @@ class Wallet {
       ..clear()
       ..addAll([for (final e in (j['txs'] as List? ?? const [])) WalletTx.fromJson(Map<String, dynamic>.from(e as Map))]);
   }
+
+  /// Adds the transactions this wallet does not already have, keyed by their
+  /// stable id, and returns how many were new. The local balance is kept: the
+  /// money a merge must not count is the money the ledger already represents.
+  /// A wallet with no ledger is handled by the caller, which loads the backup
+  /// wholesale so a first install still comes back with its balance.
+  int mergeJson(Map<String, dynamic> j) {
+    final known = txs.map((t) => t.id).toSet();
+    final added = <WalletTx>[];
+    for (final e in (j['txs'] as List? ?? const [])) {
+      try {
+        final tx = WalletTx.fromJson(Map<String, dynamic>.from(e as Map));
+        if (known.add(tx.id)) added.add(tx);
+      } catch (_) {
+        // one unreadable row costs itself, not the rest of the ledger
+      }
+    }
+    if (added.isEmpty) return 0;
+    txs
+      ..addAll(added)
+      ..sort((a, b) => b.at.compareTo(a.at));
+    return added.length;
+  }
 }

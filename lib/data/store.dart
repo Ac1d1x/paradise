@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' show Random, max, min;
+import 'dart:math' show Random;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -13,40 +13,39 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app_info.dart' show appVersion;
 import '../core/perf.dart';
-import '../core/speech.dart';
 import '../core/theme.dart';
-import '../l10n/errors.dart';
 import '../l10n/x.dart';
-import 'ai/chain.dart';
+import 'agent/agent_mode.dart';
 import 'ai/compaction.dart';
 import 'ai/content.dart';
+import 'ai/conversation_compaction.dart';
+import 'ai/conversation_model.dart';
 import 'ai/errors.dart';
-import 'ai/image_gen.dart';
-import 'ai/media_probe.dart';
 import 'ai/prompt.dart';
 import 'ai/provider_model.dart';
-import 'ai/segmenter.dart' show Segmenter, humanDelay, jitterMs, typingMs;
-import 'ai/tokenizer.dart';
 import 'ai/adapter.dart';
-import 'ai/tool_wire.dart';
 import 'ai_config.dart';
 import 'auto_backup.dart';
 import 'backup.dart';
 import 'backup_archive.dart';
 import 'backup_remote.dart';
+import 'conversation/conversation_history.dart';
+import 'conversation/plain_reply.dart';
+import 'conversation/reply_run.dart';
+import 'conversation/reply_tool.dart';
+import 'conversation/reply_tool_executor.dart';
 import 'db.dart';
-import 'file_text.dart';
-import 'full_backup.dart';
 import 'gen_prefs.dart';
 import 'speech_config.dart';
-import 'human/br_parser.dart';
+import 'human/companion_conversation.dart';
+import 'human/generation_tools.dart';
 import 'human/hub.dart';
 import 'human/human_models.dart';
-import 'human/mcp_client.dart';
 import 'human/memory.dart';
 import 'human/notifications.dart';
 import 'human/scheduler.dart';
 import 'human/sticker_lib.dart';
+import 'infrastructure/backup_service.dart';
 import 'models.dart';
 import 'skills/skill.dart';
 import 'skills/skill_prompt.dart';
@@ -55,95 +54,23 @@ import 'world_book/injector.dart';
 import 'world_book/migrate.dart';
 import 'world_book/world_book.dart';
 import 'world_book/world_store.dart';
-import 'workspace/host_file_tools.dart';
+import 'workspace/conversation_workspace.dart';
 import 'workspace/workspace.dart';
-import 'workspace/workspace_metadata.dart';
-import 'workspace/workspace_runtime.dart';
 import 'workspace/workspace_bootstrap.dart';
 import 'workspace/workspace_store.dart';
 import 'workspace/workspace_tools.dart';
 
-part 'store_human.dart';
-part 'store_agent.dart';
-part 'store_gen.dart';
-part 'store_workspace.dart';
+export 'conversation/reply_tool.dart' show HTool;
+export 'human/companion_conversation.dart' show cleanBubble, looksLikeTikz, shortId;
+
 part 'backup_store.dart';
-
-class _Run {
-  final AiCancel token = AiCancel();
-
-  /// the streaming break-tag parser of this run, so an interrupt can reach it
-  BrParser? parser;
-
-  /// bubbles that were cut but are still waiting for their pause
-  final List<String> queued = [];
-
-  /// The trace row the tool call currently running is writing into. A tool
-  /// handler cannot reach the row any other way: HTool.run only sees the
-  /// arguments, not the call. The workspace tools use this to attach a diff that
-  /// belongs on screen and must not go into the transcript.
-  Msg? row;
-
-  bool get cancelled => token.cancelled;
-}
-
-// Inline file injection ceilings, in characters. A single file never exceeds
-// _inlineFileMaxChars (over-budget files still go in as a head+tail excerpt,
-// see sampleTextFile), and the whole request never carries more than
-// _inlineFilesTotalChars of file content on top of the transcript. The request
-// builder also truncates against the context window afterwards, so even a
-// worst-case CJK file lands in a window that was sized for it.
-const _inlineFileMaxChars = 40000;
-const _inlineFilesTotalChars = 120000;
-
-// Mutable allowance handed across the per-message describe calls inside one
-// history build, so the newest files win when everything does not fit.
-class _InlineBudget {
-  _InlineBudget(this.left);
-  int left;
-}
-
-/// One media file, encoded and ready for a request: the base64 payload with no
-/// `data:` wrapper, because every adapter writes the mime beside it anyway.
-final class _Encoded {
-  const _Encoded({required this.payload, required this.mime, this.width, this.height});
-  final String payload;
-  final String mime;
-
-  /// Resolution, read from the encoded header. Only the context estimate reads
-  /// it: the wire payload is the base64 either way.
-  final int? width;
-  final int? height;
-}
-
-/// Encoded attachments, kept so a picture is read and base64 encoded once per
-/// file instead of once per reply.
-///
-/// Budgeted by what the value costs the heap rather than by the file on disk:
-/// base64 is four thirds of the file and a Dart string is two bytes a
-/// character, so one 5 MB photo sits here as about 13 MB. The budget is set to
-/// hold a default window of ordinary phone photos, and overrunning it costs
-/// nothing but a re-encode, so a stingier number would only be a different
-/// guess at the same thing.
-final ByteLruCache<String, _Encoded> _mediaCache = ByteLruCache<String, _Encoded>(
-  maxBytes: 32 * 1024 * 1024,
-  sizeOf: (_, v) => v.payload.length * 2,
-);
-
-/// Ceiling on one picture, above which the bytes are dropped rather than
-/// shrunk: a request the provider rejects costs the whole reply.
-const _maxImageBytes = 5 * 1024 * 1024;
-
-/// Same ceiling for a clip, which Gemini caps far higher than a picture but
-/// not without limit.
-const _maxVideoBytes = 15 * 1024 * 1024;
 
 // single source of truth for chats and settings
 class Store extends ChangeNotifier {
   Store._(this._sp);
   final SharedPreferences _sp;
   final List<Chat> chats = [];
-  final Map<String, _Run> _runs = {};
+  final Map<String, ConversationRun> _runs = {};
 
   /// Pending ask polls by message id. An `ask` tool call registers its
   /// completer here and blocks; voting on the poll completes it, and a
@@ -210,6 +137,33 @@ class Store extends ChangeNotifier {
   /// browser does not rebuild the chat list on every rename.
   late final WorkspaceStore workspace;
 
+  late final _conversationWorkspace = ConversationWorkspace(
+    workspace: workspace,
+    getStack: () => workspaceStack,
+    isCancelled: (chat) => _runs[chat.id]?.cancelled ?? false,
+    confirmWrite: (chat, write) async => wsReviewHandler == null ? true : wsReviewHandler!(write, chat),
+    scheduleSave: _scheduleSave,
+  );
+
+  Workspace? wsFor(Chat chat) => _conversationWorkspace.forChat(chat);
+  bool wsActive(Chat chat) => _conversationWorkspace.active(chat);
+  Future<WsContext?> wsContext(Chat chat, {Workspace? w}) => _conversationWorkspace.context(chat, w: w);
+  Future<String?> wsPrompt(Chat chat) => _conversationWorkspace.prompt(chat);
+  String wsSummary(Chat chat) => _conversationWorkspace.summary(chat);
+  int wsLocalToolCount(Chat chat) => _conversationWorkspace.localToolCount(chat);
+  bool wsAvailable(String name) => _conversationWorkspace.available(name);
+
+  Future<List<HTool>> wsTools(Chat chat, [ConversationRun? run]) => _conversationWorkspace.tools(
+    chat,
+    onMeta: run == null ? null : (meta) {
+      final row = run.toolRow;
+      if (row == null) return;
+      row.data['ws'] = meta.toJson();
+      chat.touch();
+      _scheduleSave();
+    },
+  );
+
   /// Installed skills and the per role selection. Its own notifier so the
   /// skills page does not rebuild the chat list on every toggle.
   late final SkillStore skills;
@@ -234,23 +188,24 @@ class Store extends ChangeNotifier {
   Timer? _humanTimer;
   Timer? _saveTimer;
 
-  /// Automatic backup policy and where it writes. Loaded at boot; the tick
-  /// rides the scheduler heartbeat in [startHuman].
-  AutoBackup autoBackup = AutoBackup();
+  late final _backups = BackupService(
+    _sp,
+    onboarded: () => onboarded,
+    loadReliable: () => loadReliable,
+    exportArchive: () => exportBackupArchive(),
+    notify: () => bump(dataChanged: false),
+    sink: MediaStoreBackupSink(),
+    fullSink: MediaStoreFullBackupSink(),
+  );
 
-  /// The remote target every automatic backup is also pushed to, when one is
-  /// configured. Holds credentials, so it is deliberately kept out of the
-  /// backup document: a restore must never be able to carry a secret.
-  RemoteConfig remoteBackup = RemoteConfig();
-
-  BackupSink? _backupSink;
-  FullBackupSink? _fullSink;
-  FullBackupSink? _debugFullSink;
-  int _dataVersion = 0;
-  bool _backupDirty = true;
-  Future<void>? _backupJob;
-  bool _fullBackupRunning = false;
-  Directory? _debugBackupDocsDir;
+  /// False when the chat list could not be read in full: the database failed
+  /// to open or answer, a record was skipped, or a legacy blob had to stand in
+  /// for a database that may already hold newer rows. The UI still receives
+  /// every readable chat; the automatic writers refuse to replace the last
+  /// archive from a state like that, so a bad launch cannot destroy the copy
+  /// that was written while the data was whole.
+  bool _loadReliable = true;
+  bool get loadReliable => _loadReliable;
   int _seq = 0;
 
   /// Provider list, fallback chain and API keys. Set once at startup.
@@ -261,7 +216,8 @@ class Store extends ChangeNotifier {
   SpeechConfig? _speech;
 
   /// The last node that actually answered, shown as a footer on the reply.
-  String? lastServedBy;  AiConfig get aiConfig => _ai!;
+  String? lastServedBy;
+  AiConfig get aiConfig => _ai!;
 
   /// The voice module. Attached during [load] rather than from main, so a
   /// widget test that only builds a [Store] still has one: the drawing and
@@ -271,30 +227,86 @@ class Store extends ChangeNotifier {
   /// The nodes a chat actually runs on. A persona model override goes in front
   /// of the global chain, or stands alone when the persona opted out of the
   /// fallback, so one bad model cannot quietly reroute an override.
-  List<ChainNode> chainFor(Chat c) {
-    final cfg = _ai;
-    if (cfg == null) return const [];
-    final global = cfg.settings.chain.where((node) => node.enabled).toList();
-    final persona = c.persona;
-    if (!persona.hasModelOverride) return global;
-    final providerId = persona.modelProvider.trim();
-    final modelId = persona.modelId.trim();
-    final defaults = global.where((node) => node.providerId == providerId && node.modelId == modelId).firstOrNull;
-    final node = ChainNode(
-      id: 'persona_${c.id}',
-      providerId: providerId,
-      modelId: modelId,
-      retries: 1,
-      enabled: true,
-      params: defaults?.params ?? ModelParams.none,
-      net: defaults?.net,
+  List<ChainNode> chainFor(Chat chat) {
+    final config = _ai;
+    if (config == null) return const [];
+    return conversationChain(
+      config.settings.chain,
+      conversationId: chat.id,
+      providerId: chat.persona.modelProvider,
+      modelId: chat.persona.modelId,
+      allowFallback: chat.persona.modelFallback,
     );
-    if (!persona.modelFallback) return [node];
-    // the very same pair already sits on the chain, trying it twice only
-    // burns a retry before reaching the node that works
-    final rest = global.where((n) => n.providerId != node.providerId || n.modelId != node.modelId);
-    return [node, ...rest];
   }
+
+  ConversationModel? _modelFor(Chat chat, {bool trackServing = true}) {
+    final config = _ai;
+    return config == null ? null : GatewayConversationModel(
+      gateway: config.gateway,
+      nodes: () => chainFor(chat),
+      sessionId: chat.id,
+      onServing: trackServing ? (model) => lastServedBy = model : null,
+    );
+  }
+
+  List<HTool> _generationTools(
+    Chat chat, {
+    required Future<Msg?> Function(String text, {MsgKind kind, Map<String, dynamic>? data}) send,
+    AiCancel? cancel,
+  }) => generationTools(chat, cfg: _ai, voice: _speech, send: send, cancel: cancel);
+
+  late final _companion = CompanionConversation(
+    hub: () => human,
+    chats: () => chats,
+    latestChat: () => sorted.firstOrNull,
+    activeRuns: _runs,
+    nextId: _id,
+    openChatId: () => openId,
+    hapticsEnabled: () => haptics,
+    advance: _advance,
+    save: _save,
+    service: _service,
+    describe: _describe,
+    systemPrompt: _systemPrompt,
+    history: _history,
+    preparedHistory: _preparedHistory,
+    compact: _compact,
+    modelFor: _modelFor,
+    thinkingFor: thinkingFor,
+    maxPasses: () => agentMaxPass,
+    canSeeImages: (chat) {
+      final config = _ai;
+      return config != null && chainCaps(config.settings, chainFor(chat)).vision;
+    },
+    traceThinking: traceThinking,
+    endThinking: endThinking,
+    workspaceTools: wsTools,
+    workspacePrompt: wsPrompt,
+    skillToolFor: skillToolFor,
+    genTools: _generationTools,
+    executeTool: _executeTool,
+    waitForPoll: _waitForPoll,
+    cancelAskForChat: cancelAskForChat,
+    worldBooks: worldBooks,
+  );
+
+  bool get humanOn => _companion.humanOn;
+  void humanInterrupt(Chat chat) => _companion.humanInterrupt(chat);
+  void humanOnUser(Chat chat, String text) => _companion.humanOnUser(chat, text);
+  String humanDescribe(Msg message) => _companion.humanDescribe(message);
+  Msg humanSay(Chat chat, String text, {MsgKind kind = MsgKind.text, Map<String, dynamic>? data, String? reply, bool proactive = false}) =>
+      _companion.humanSay(chat, text, kind: kind, data: data, reply: reply, proactive: proactive);
+  void humanEdit(Chat chat, Msg message, String text) => _companion.humanEdit(chat, message, text);
+  void humanPin(Chat chat, Msg message, [bool? on]) => _companion.humanPin(chat, message, on);
+  void humanAcceptTransfer(Chat chat, Msg message, {bool accept = true}) =>
+      _companion.humanAcceptTransfer(chat, message, accept: accept);
+  Future<bool> humanReply(Chat chat, {ScheduledTask? task}) => _companion.humanReply(chat, task: task);
+  Future<void> humanTick() => _companion.humanTick();
+  Future<void> triggerTaskNow(String id) => _companion.triggerTaskNow(id);
+  Future<void> runDueHeadless() => _companion.runDueHeadless();
+  Future<void> runClingyHeadless() => _companion.runClingyHeadless();
+
+  int get _nowMs => DateTime.now().millisecondsSinceEpoch;
 
   /// My own persona cards, the SillyTavern persona side of the app
   final List<UserPersona> personas = [];
@@ -404,11 +416,8 @@ class Store extends ChangeNotifier {
     s.localeTag = lang == null || lang.isEmpty ? null : lang;
     s.skippedRelease = s._sp.getString('skippedRelease') ?? '';
     await s._loadChats(dbPath: dbPath);
-    s._loadAutoBackup();
+    s._backups.load();
     s._watchHumanForBackup();
-    s._loadRemoteBackup();
-    s._backupSink = MediaStoreBackupSink();
-    s._fullSink = MediaStoreFullBackupSink();
     // the voice module rides along here rather than being handed in from main:
     // it reads the same SharedPreferences this store already holds, and every
     // path that builds a Store gets a working module without a second load.
@@ -422,54 +431,83 @@ class Store extends ChangeNotifier {
   ///
   /// Upgrading is automatic and safe to interrupt: a legacy blob is moved into
   /// the database in one transaction, and the blob key is removed only after
-  /// the chats read back out of the database match what went in. If anything
-  /// disagrees, the blob stays and remains the source of truth for every
-  /// later run.
+  /// every record that went in was readable and the migration committed. If
+  /// anything disagrees, the blob stays and remains the source of truth for a
+  /// later attempt.
   Future<void> _loadChats({String? dbPath}) async {
     final raw = _sp.getString('chats');
+    var reliable = true;
     try {
       _db = await ChatDb.open(path: dbPath);
     } catch (_) {
       _db = null;
+      reliable = false;
     }
 
     if (_db != null) {
-      await _migrateBlob(raw);
+      if (!await _migrateBlob(raw)) reliable = false;
       try {
-        chats.addAll(await _db!.loadChats());
-        final ords = await _db!.chatOrds();
-        // keep the positions the sidebar had, so new chats append after them
-        _chatOrd.addAll(ords);
+        chats.addAll(await _db!.loadChats(onSkipped: (_) => reliable = false));
+        try {
+          _chatOrd.addAll(await _db!.chatOrds());
+        } catch (_) {
+          // Positions are cosmetic; the chats themselves are still readable.
+          reliable = false;
+        }
         for (var i = 0; i < chats.length; i++) {
           _chatOrd.putIfAbsent(chats[i].id, () => i);
         }
-        // every chat's history back into memory: the ui reads c.msgs directly
-        // and a chat without its rows would render empty
+        // Read one history at a time. An error on one chat keeps every chat
+        // already loaded, and a head with only part of its rows is still more
+        // than the all-or-nothing fallback used to keep.
         for (final c in chats) {
-          c.msgs.addAll(await _db!.loadMsgs(c.id));
+          try {
+            c.msgs.addAll(await _db!.loadMsgs(c.id, onSkipped: (_) => reliable = false));
+          } catch (_) {
+            reliable = false;
+          }
         }
       } catch (_) {
-        // a database that opened but cannot be read falls back to the blob,
-        // which the migration above has not touched in that case
+        // a database that opened but cannot be read falls back to the blob.
+        // The fallback is not proof the load is complete, so the auto backup
+        // guard stays closed.
         _db = null;
         chats.clear();
         _chatOrd.clear();
+        reliable = false;
       }
     }
 
     // no database, or one that could not be read: the blob path, exactly as
-    // every build before this one
+    // every build before this one. Each record is read on its own so one bad
+    // chat no longer costs the rest.
     if (_db == null) {
       if (raw != null) {
         try {
-          for (final j in jsonDecode(raw) as List) {
-            chats.add(Chat.fromJson(j as Map<String, dynamic>));
+          final decoded = jsonDecode(raw);
+          if (decoded is! List) {
+            reliable = false;
+          } else {
+            for (final j in decoded) {
+              if (j is! Map) {
+                reliable = false;
+                continue;
+              }
+              try {
+                chats.add(Chat.fromJson(j.cast<String, dynamic>()));
+              } catch (_) {
+                reliable = false;
+              }
+            }
           }
         } catch (_) {
           chats.clear();
+          reliable = false;
         }
       }
     }
+
+    _loadReliable = reliable;
 
     for (var i = 0; i < chats.length; i++) {
       _chatOrd.putIfAbsent(chats[i].id, () => i);
@@ -522,26 +560,51 @@ class Store extends ChangeNotifier {
   }
 
   /// Moves the legacy chat blob into SQLite. Only runs while the blob key is
-  /// still present, so this is once per install. Migration runs in
-  /// [ChatDb.migrateFrom]'s transaction, and the key is dropped only when
-  /// what went in and what came back agree, so an interrupted upgrade finds
-  /// the blob still there rather than an empty database.
-  Future<void> _migrateBlob(String? raw) async {
-    if (raw is! String) return;
-    var migrated = 0;
-    var inBlob = 0;
+  /// still present, so this is once per install. Returns true only when every
+  /// record was readable, the migration committed, and the key was dropped.
+  /// A false result keeps the blob and marks the load unreliable, so a
+  /// partially readable history can never replace the last good archive.
+  Future<bool> _migrateBlob(String? raw) async {
+    if (raw is! String) return true;
+    List decoded;
     try {
-      inBlob = (jsonDecode(raw) as List).length;
+      decoded = jsonDecode(raw) as List;
     } catch (_) {
-      return; // an unreadable blob cannot be verified, leave it alone
+      return false; // an unreadable blob cannot be verified, leave it alone
     }
+    var valid = 0;
+    var readable = true;
+    final ids = <String>{};
+    for (final entry in decoded) {
+      if (entry is! Map) {
+        readable = false;
+        continue;
+      }
+      final id = entry['id'];
+      if (id is! String || id.isEmpty || !ids.add(id)) {
+        readable = false;
+        continue;
+      }
+      valid++;
+      try {
+        // Match the loader's tolerance: a chat without messages is still a
+        // chat, but a record the chat parser cannot rebuild stays in the blob.
+        final map = Map<String, dynamic>.from(entry);
+        map['msgs'] ??= <dynamic>[];
+        Chat.fromJson(map);
+      } catch (_) {
+        readable = false;
+      }
+    }
+    var migrated = 0;
     try {
       migrated = await _db!.migrateFrom(raw);
     } catch (_) {
-      return; // the blob stays, next run tries again
+      return false; // the blob stays, next run tries again
     }
-    if (migrated != inBlob) return; // unverifiable, keep the blob
-    await _sp.remove('chats');
+    if (!readable || migrated != valid) return false; // keep the blob
+    if (!await _sp.remove('chats')) return false;
+    return true;
   }
 
   static Store of(BuildContext c) => c.dependOnInheritedWidgetOfExactType<StoreScope>()!.notifier!;
@@ -576,7 +639,7 @@ class Store extends ChangeNotifier {
       humanTick();
       // the auto backup shares the scheduler heartbeat: no second timer, and
       // the tick itself decides per mode whether anything is due
-      unawaited(_autoBackupTick());
+      unawaited(_backups.tick());
     });
     unawaited(humanTick());
   }
@@ -591,7 +654,7 @@ class Store extends ChangeNotifier {
     _humanTimer = null;
     _saveTimer?.cancel();
     _saveTimer = null;
-    await _backupJob;
+    await _backups.waitForWrites();
     for (final c in chats) {
       _unlisten(c);
     }
@@ -795,7 +858,7 @@ class Store extends ChangeNotifier {
     _scheduleSave();
   }
 
-  void _markBackupDirty() => _dataVersion++;
+  void _markBackupDirty() => _backups.markDirty();
 
   /// Rebuilds listeners after a change. Backup bookkeeping does not change
   /// the exported data and should not schedule another backup.
@@ -1674,6 +1737,25 @@ void editPersona(Chat c, String name, String prompt, {String? bio, String? greet
     waiter.complete(_askAnswerText(m));
   }
 
+  Future<String> _waitForPoll(Chat chat, Msg message, ConversationRun run) async {
+    final waiter = Completer<String>();
+    _askPending[message.id] = waiter;
+    void wake() {
+      final pending = _askPending.remove(message.id);
+      if (pending == null || pending.isCompleted) return;
+      message.data['closed'] = true;
+      pending.complete('The user did not answer (cancelled).');
+    }
+
+    run.token.addListener(wake);
+    try {
+      return await waiter.future;
+    } finally {
+      run.token.removeListener(wake);
+      _askPending.remove(message.id);
+    }
+  }
+
   /// Cancels every pending ask of one chat. Called on interrupt / stop /
   /// regenerate / clear so a blocked tool call never hangs a dead run.
   void cancelAskForChat(String chatId) {
@@ -1815,6 +1897,25 @@ void editPersona(Chat c, String name, String prompt, {String? bio, String? greet
     c.touch();
   }
 
+  Future<ToolResultPart> _executeTool(Chat chat, ConversationRun run, ToolCallPart call, Map<String, HTool> tools) async {
+    final hub = human;
+    final show = agentFor(chat);
+    final server = show && call.name.startsWith('mcp_')
+        ? (hub?.mcp.tools.where((tool) => tool.key == call.name).firstOrNull?.serverName ?? '')
+        : '';
+    final row = show ? traceTool(chat, call, mcp: server) : null;
+    run.toolRow = row;
+    try {
+      final result = await executeReplyTool(call, tools, permFor: hub?.permFor, askHandler: hub?.askHandler);
+      final text = result.result;
+      hub?.logTool('${chat.persona.name}: ${call.name}(${jsonEncode(call.args)}) -> ${text.length > 160 ? '${text.substring(0, 160)}…' : text}');
+      if (row != null) endTool(chat, row, result: text, isError: result.isError);
+      return result;
+    } finally {
+      run.toolRow = null;
+    }
+  }
+
   // move every pending outgoing message forward one state
   void _advance(Chat c, int from, int to) {
     var any = false;
@@ -1827,155 +1928,36 @@ void editPersona(Chat c, String name, String prompt, {String? bio, String? greet
     if (any) c.touch();
   }
 
-  String _describe(Msg m, [_InlineBudget? budget]) {
-    final cap = m.text.isEmpty ? '' : '\n${m.text}';
-    switch (m.kind) {
-      case MsgKind.text:
-        return m.text;
-      case MsgKind.photo:
-        return '[Photo attached]$cap';
-      case MsgKind.video:
-        return '[Video: ${m.data['name'] ?? 'video'} (${fileSize((m.data['size'] as num?) ?? 0)})]$cap';
-      case MsgKind.file:
-        final name = '${m.data['name'] ?? 'file'}';
-        final size = (m.data['size'] as num?) ?? 0;
-        var body = '';
-        final path = m.data['path'] as String?;
-        // anything that decodes as mostly-printable text goes in, not just a
-        // fixed extension whitelist: unknown log formats and subtitles reach
-        // the model, while archives and documents are skipped by the sampler
-        if (path != null && size <= sampleMaxBytes && (budget == null || budget.left > 0)) {
-          final room = budget == null ? _inlineFileMaxChars : (budget.left < _inlineFileMaxChars ? budget.left : _inlineFileMaxChars);
-          final s = sampleTextFile(path, room);
-          if (s != null) {
-            budget?.left -= s.usedChars;
-            body = '\n```\n${s.text}\n```';
-          }
-        }
-        return '[File: $name (${fileSize(size)})]$body$cap';
-      case MsgKind.music:
-        return '[Audio file: ${m.data['name'] ?? 'audio'} (${fileSize((m.data['size'] as num?) ?? 0)})]$cap';
-      case MsgKind.location:
-        return '[Location: ${m.data['lat']}, ${m.data['lng']}]$cap';
-      case MsgKind.contact:
-        return '[Contact: ${m.data['name']}, ${m.data['phone']}]$cap';
-      case MsgKind.poll:
-        final opts = ((m.data['opts'] as List?) ?? const []).join(' / ');
-        final mine = List<int>.from((m.data['mine'] as List?) ?? const []);
-        final all = List<String>.from((m.data['opts'] as List?) ?? const []);
-        final picked = [for (final i in mine) if (i >= 0 && i < all.length) all[i]].join(', ');
-        final custom = '${m.data['custom'] ?? ''}'.trim();
-        final skipped = m.data['skipped'] == true || '${m.data['skipped'] ?? ''}' == 'true';
-        final extra = skipped
-            ? ' (skipped by the user)'
-            : (picked.isEmpty && custom.isEmpty ? '' : ' (answered: ${[if (picked.isNotEmpty) picked, if (custom.isNotEmpty) 'custom: $custom'].join('; ')})');
-        return '[Poll: ${m.data['q']} options: $opts]$extra';
-      case MsgKind.sticker:
-        final emoji = '${m.data['emoji'] ?? ''}';
-        final sid = m.data['sid'] == null ? '' : ' ${m.data['sid']}';
-        // an image or gif sticker carries no glyph, so without its library
-        // metadata the model only sees an opaque id and cannot learn what it
-        // means or pick a fitting one later; the emotion word and tags are
-        // the meaning it was saved under
-        var meaning = '';
-        final s = human?.stickers.byId('${m.data['sid'] ?? ''}');
-        if (s != null && s.kind != StickerKind.emoji) {
-          final emo = s.emotion.isEmpty ? '?' : s.emotion;
-          meaning = ' means $emo${s.tags.isEmpty ? '' : ' (${s.tags.take(4).join('/')})'}';
-        }
-        return '[Sticker$sid: ${emoji.isEmpty ? 'image sticker' : emoji}$meaning]';
-      case MsgKind.transfer:
-        return '[${m.data['kind'] == 'redpacket' ? 'Red packet' : 'Transfer'} ${m.data['amount']} (${m.data['status']}): ${m.data['note'] ?? ''}]';
-      case MsgKind.gift:
-        // the shop purchase is real: the effect already landed on the persona
-        // state, so the message tells the model plainly what arrived and asks
-        // it to respond in character instead of guessing what happened
-        return "[Gift: ${m.data['title'] ?? 'a gift'} — ${m.data['effect'] ?? 'a gift effect'} (already in effect, this is not hypothetical). The user spent their balance on this for you. Respond in character: acknowledge the gift and let it genuinely move you.]";
-      case MsgKind.trace:
-        // a trace row is a service message and never reaches this, the case
-        // exists so the switch stays total
-        return '';
-      case MsgKind.html:
-      case MsgKind.latex:
-        // the source already sits in the tool call that sent it, repeating it
-        // here would only burn context. A card the engine refused is marked on
-        // the message, so the model learns the syntax was wrong and can send a
-        // fixed one; the user only sees the small notice.
-        final what = m.kind == MsgKind.html ? 'HTML' : 'LaTeX';
-        final err = '${m.data['renderError'] ?? ''}';
-        if (err.isNotEmpty) return '[$what card render FAILED: $err. The user sees a small notice, not the source. Send a corrected version or move on.]$cap';
-        return '[$what card rendered]$cap';
-    }
+  String _stickerMeaning(String id) {
+    final sticker = human?.stickers.byId(id);
+    if (sticker == null || sticker.kind == StickerKind.emoji) return '';
+    final emotion = sticker.emotion.isEmpty ? '?' : sticker.emotion;
+    return ' means $emotion${sticker.tags.isEmpty ? '' : ' (${sticker.tags.take(4).join('/')})'}';
   }
 
-  /// The mime types named by extension. A picture that is not one of the three
-  /// still rides as a jpeg, which is what a phone camera and every gallery
-  /// picker hand over; a video has no such fallback, so an unknown container is
-  /// dropped rather than announced as something the provider cannot read.
-  ///
-  /// Gemini takes inline video but caps the whole request near 20 MB, and
-  /// base64 inflates by 4/3, so phone clips above 15 MB stay text-only rather
-  /// than failing the request.
-  static const _imageMimes = {'png': 'image/png', 'webp': 'image/webp', 'gif': 'image/gif'};
-  static const _videoMimes = {
-    'mp4': 'video/mp4',
-    'webm': 'video/webm',
-    'mov': 'video/quicktime',
-    'mkv': 'video/x-matroska',
-    'avi': 'video/x-msvideo',
-    '3gp': 'video/3gpp',
-    'm4v': 'video/mp4',
-    'mpeg': 'video/mpeg',
-    'mpg': 'video/mpeg',
-  };
+  String _describe(Msg message) => describeConversationMessage(message, stickerMeaning: _stickerMeaning);
 
-  /// Reads a media file, encodes it once, and hands back everything the request
-  /// needs from it.
-  ///
-  /// Chat Completions is stateless, so the same picture used to be read off the
-  /// disk and base64 encoded again for every single reply: once per turn the
-  /// user typed anything at all. [_mediaCache] keeps the encoding, so the second
-  /// and later replies over a picture cost nothing but the bytes on the wire.
-  Future<_Encoded?> _encoded(String? path, {required bool video}) async {
-    if (path == null) return null;
-    try {
-      final f = File(path);
-      final length = await f.length();
-      if (length > (video ? _maxVideoBytes : _maxImageBytes)) return null;
-      final ext = path.split('.').last.toLowerCase();
-      final mime = video ? _videoMimes[ext] : (_imageMimes[ext] ?? 'image/jpeg');
-      if (mime == null) return null;
-      // the key carries size and mtime, so a path the system later hands out
-      // for a different file cannot serve the previous file's bytes
-      final key = '$path|$length|${(await f.lastModified()).millisecondsSinceEpoch}';
-      final cached = _mediaCache.get(key);
-      if (cached != null) return cached;
-      final bytes = await f.readAsBytes();
-      final size = video ? null : imagePixelSize(bytes);
-      final hit = _Encoded(
-        payload: base64Encode(bytes),
-        mime: mime,
-        width: size?.width,
-        height: size?.height,
-      );
-      _mediaCache.put(key, hit);
-      return hit;
-    } catch (_) {
-      return null;
-    }
-  }
+  List<HistoryItem> _historyItems(Chat chat) => conversationHistoryItems(
+    chat.msgs,
+    stickerMeaning: _stickerMeaning,
+    describeCompanion: humanOn ? humanDescribe : null,
+  );
 
-  /// Flat transcript used for token estimation and compaction.
-  List<HistoryItem> _historyItems(Chat c) {
-    final real = c.msgs.where((m) => !m.service && (m.text.isNotEmpty || m.kind != MsgKind.text || m.recalled)).toList();
-    final budget = _InlineBudget(_inlineFilesTotalChars);
-    // spend the allowance newest first: a file in the current turn matters
-    // more than one fifty messages back, and the oldest ones drop to their
-    // placeholder line without it
-    final items = <HistoryItem>[
-      for (final m in real.reversed) HistoryItem(id: m.id, role: m.out ? 'user' : 'assistant', content: humanOn ? humanDescribe(m) : _describe(m, budget)),
-    ];
-    return items.reversed.toList();
+  Future<List<ChatTurn>> _history(Chat chat) {
+    final config = _ai;
+    return buildConversationTurns(
+      items: _historyItems(chat),
+      messages: chat.msgs,
+      checkpoint: config?.compactionOf(chat.id),
+      capabilities: config == null ? const ModelCaps() : chainCaps(config.settings, chainFor(chat)),
+      historyImages: config?.settings.historyImages ?? defaultHistoryImages,
+      injectDepth: (turns) => _injectDepth(chat, turns),
+      contextWindow: () {
+        if (config == null) return null;
+        final node = config.gateway.plan(nodes: chainFor(chat)).targets.firstOrNull?.node;
+        return node == null ? null : config.gateway.contextWindowFor(node);
+      },
+    );
   }
 
   String _systemPrompt(Chat c) {
@@ -2128,7 +2110,7 @@ void editPersona(Chat c, String name, String prompt, {String? bio, String? greet
       'read_skill',
       'Read an installed skill by its id and follow the returned instructions. Call it before doing a task that matches a skill description.',
       {
-        'skill': _p('string', 'Skill id as listed in <available_skills>, for example "pdf-tools".'),
+        'skill': {'type': 'string', 'description': 'Skill id as listed in <available_skills>, for example "pdf-tools".'},
       },
       (a) async {
         final raw = a['skill'] ?? a['id'] ?? a['name'] ?? '';
@@ -2183,617 +2165,156 @@ void editPersona(Chat c, String name, String prompt, {String? bio, String? greet
     }
   }
 
-  /// Rebuilds the request turns, carrying real attachments for the pictures
-  /// that are worth their bytes.
-  ///
-  /// The protocol is stateless, so the window goes up whole every turn; what
-  /// the client decides is how much of it is media. Every picture the user ever
-  /// sent used to be re-encoded into each request, which made one message cost
-  /// 1.33x every byte the chat had ever been shown and the bill grow with the
-  /// square of the photo count. Now only the newest few ride along and the rest
-  /// keep their `[Photo attached]` line.
-  Future<List<ChatTurn>> _history(Chat c) async {
-    final items = _historyItems(c);
-    final cfg = _ai;
-    final byItem = {for (final h in items) h.id: h};
-    final byMsg = {for (final m in c.msgs) m.id: m};
-    var turns = assembleTurns(items, cfg?.compactionOf(c.id));
+  ConversationCompaction _compactionFor(Chat chat) => ConversationCompaction(
+    chatId: chat.id,
+    config: () => _ai,
+    nodes: () => chainFor(chat),
+    systemPrompt: () => _systemPrompt(chat),
+    historyItems: () => _historyItems(chat),
+    history: () => _history(chat),
+  );
 
-    // sticker images ride the same path as photos but only into a chain that
-    // can see: handing an image part to a text model fails the whole request,
-    // and the same gate covers photos and videos or a fallback that answers
-    // blind brings the whole run down with a 400
-    final caps = cfg == null ? const ModelCaps() : chainCaps(cfg.settings, chainFor(c));
-    final media = await _loadMedia(turns, byMsg, vision: caps.vision, video: caps.video, limit: cfg?.settings.historyImages ?? defaultHistoryImages);
+  Future<List<ChatTurn>> _preparedHistory(Chat chat, String system, {AiCancel? cancel}) =>
+      _compactionFor(chat).prepare(system, cancel: cancel);
 
-    // rebuild the tail with the media that made the cut, the summary head stays
-    // text only and a picture that did not simply keeps its placeholder
-    final rebuilt = <ChatTurn>[];
-    for (final turn in turns) {
-      final source = turn.sourceId == null ? null : byItem[turn.sourceId];
-      final msg = turn.sourceId == null ? null : byMsg[turn.sourceId];
-      final encoded = msg == null ? null : media[msg.id];
-      // the assistant's own media never goes up: the provider already has it,
-      // and the describe line is what tells the model it is there
-      if (source == null || msg == null || !msg.out || encoded == null) {
-        rebuilt.add(turn);
-        continue;
-      }
-      final part = msg.kind == MsgKind.video
-          ? VideoPart(encoded.payload, encoded.mime, seconds: (msg.data['duration'] as num?)?.toInt())
-          : ImagePart(encoded.payload, encoded.mime, pixelWidth: encoded.width, pixelHeight: encoded.height);
-      rebuilt.add(ChatTurn(turn.role, [TextPart(source.content), part], sourceId: turn.sourceId));
-    }
-    turns = rebuilt;
+  Future<List<ChatTurn>?> _compact(Chat chat, ChainNode? fallback, {AiCancel? cancel}) =>
+      _compactionFor(chat).compact(fallback, cancel: cancel);
 
-    // the card goes in after the rebuild so an attachment never eats the slot
-    _injectDepth(c, turns);
+  Future<CompactionReport> compactForTest(Chat chat) => _compactionFor(chat).inspect();
 
-    // a last resort when compaction is off or has not run yet
-    if (cfg != null) {
-      // the persona override may be the node in front, and it is the one whose
-      // context window the transcript has to fit
-      final node = cfg.gateway.plan(nodes: chainFor(c)).targets.firstOrNull?.node;
-      if (node != null) turns = truncateHistory(turns, contextWindowOf(cfg.settings, node));
-    }
-    return turns;
-  }
-
-  /// The attachments one request carries, keyed by the message they came from.
-  ///
-  /// Newest first, and only [limit] of the answered ones: a picture the user is
-  /// replying to is the question rather than history, so a batch of ten photos
-  /// still all go up, but the tenth photo from last week does not. A file that
-  /// cannot be encoded hands its slot down to the next picture back instead of
-  /// wasting it, so one oversized original cannot starve the ones behind it.
-  Future<Map<String, _Encoded>> _loadMedia(
-    List<ChatTurn> turns,
-    Map<String, Msg> byMsg, {
-    required bool vision,
-    required bool video,
-    required int limit,
-  }) async {
-    final out = <String, _Encoded>{};
-    if (limit <= 0 || (!vision && !video)) return out;
-    // everything after the last thing the assistant said is still the pending
-    // turn, whatever the ceiling says
-    var lastAnswer = -1;
-    for (var i = 0; i < turns.length; i++) {
-      if (turns[i].role != 'user') lastAnswer = i;
-    }
-    var carried = 0;
-    for (var i = turns.length - 1; i >= 0; i--) {
-      final pending = i > lastAnswer;
-      if (!pending && carried >= limit) break;
-      final msg = turns[i].sourceId == null ? null : byMsg[turns[i].sourceId];
-      if (msg == null || !msg.out) continue;
-      final isVideo = msg.kind == MsgKind.video;
-      if (msg.kind != MsgKind.photo && !isVideo && msg.kind != MsgKind.sticker) continue;
-      // emoji stickers are already glyphs in the text, and nothing rides a
-      // chain that cannot see it
-      if (!isVideo && !vision) continue;
-      if (isVideo && !video) continue;
-      if (msg.kind == MsgKind.sticker && '${msg.data['emoji'] ?? ''}'.isNotEmpty) continue;
-      final hit = await _encoded(msg.data['path'] as String?, video: isVideo);
-      if (hit == null) continue;
-      if (!pending) carried++;
-      out[msg.id] = hit;
-    }
-    return out;
-  }
-
-  /// The history a reply goes out with, compacted first when the chat's own
-  /// accounting says the window is nearly full.
-  ///
-  /// Compaction used to run only as the answer to a provider refusing the
-  /// request, so the way a user found out their window was too small was by
-  /// being refused. [AiConfig.planFor] already knew when a chat was near its
-  /// limit and nothing called it.
-  Future<List<ChatTurn>> _preparedHistory(Chat c, String system, {AiCancel? cancel}) async {
-    final turns = await _history(c);
-    final cfg = _ai;
-    final node = cfg?.gateway.plan(nodes: chainFor(c)).targets.firstOrNull?.node;
-    if (cfg == null || node == null) return turns;
-    if (!cfg.planFor(turns: turns, system: system, node: node).needsCompaction) return turns;
-    return await _compact(c, node, cancel: cancel) ?? turns;
-  }
-
-  /// Summarises the head of a chat and rebuilds the request around it, or null
-  /// when no summary could be produced. Every compaction goes through here so
-  /// the proactive one and the one a provider 400 triggers cannot drift apart.
-  Future<List<ChatTurn>?> _compact(Chat c, ChainNode? fallback, {AiCancel? cancel}) async {
-    final cfg = _ai;
-    final node = cfg?.summaryNode(fallback);
-    if (cfg == null || node == null) return null;
-    try {
-      final result = await compactHistory(
-        gateway: cfg.gateway,
-        system: _systemPrompt(c),
-        history: _historyItems(c),
-        previous: cfg.compactionOf(c.id),
-        node: node,
-        targetChars: cfg.settings.compaction.targetChars,
-        cancel: cancel,
-      );
-      cfg.setCompaction(c.id, result);
-      return await _history(c);
-    } catch (_) {
-      // a summary that failed costs one re-encode of the request, never the
-      // reply the user is waiting for
-      return null;
-    }
-  }
-
-  /// Runs one compaction on demand and reports what it cost, for the test
-  /// screen behind Settings > AI.
-  ///
-  /// The same path a reply takes, not a simulation of it: the checkpoint it
-  /// writes is the one the next reply would use, and the numbers are the ones
-  /// that reply would have paid. A run that fails reports the failure and
-  /// leaves the chat exactly as it was.
-  Future<CompactionReport> compactForTest(Chat c) async {
-    final started = DateTime.now();
-    final cfg = _ai;
-    final system = _systemPrompt(c);
-    final items = _historyItems(c);
-    final before = await _history(c);
-    final node = cfg?.summaryNode(cfg.gateway.plan(nodes: chainFor(c)).targets.firstOrNull?.node);
-    final window = cfg == null || node == null ? unknownContext : contextWindowOf(cfg.settings, node);
-    final beforeTokens = estimateRequestTokens(before, system: system);
-    int ms() => DateTime.now().difference(started).inMilliseconds;
-
-    if (cfg == null || node == null) {
-      return CompactionReport(
-        chatId: c.id,
-        ok: false,
-        error: AiError(AiErrorKind.badRequest, L10n.current.aiSummaryNoNodes),
-        beforeTokens: beforeTokens,
-        afterTokens: beforeTokens,
-        beforeChars: _transcriptChars(before),
-        afterChars: _transcriptChars(before),
-        summaryChars: 0,
-        summaryTokens: 0,
-        targetChars: cfg?.settings.compaction.targetChars ?? 0,
-        folded: 0,
-        kept: items.length,
-        model: '',
-        contextWindow: window,
-        wouldFire: false,
-        ms: ms(),
-      );
-    }
-
-    CompactionReport fail(Object error) => CompactionReport(
-          chatId: c.id,
-          ok: false,
-          error: error,
-          beforeTokens: beforeTokens,
-          afterTokens: beforeTokens,
-          beforeChars: _transcriptChars(before),
-          afterChars: _transcriptChars(before),
-          summaryChars: 0,
-          summaryTokens: 0,
-          targetChars: cfg.settings.compaction.targetChars,
-          folded: 0,
-          kept: items.length,
-          model: node.modelId,
-          contextWindow: window,
-          wouldFire: needsCompaction(before, window, cfg.settings.compaction.triggerRatio, system: system),
-          ms: ms(),
-        );
-
-    try {
-      final result = await compactHistory(
-        gateway: cfg.gateway,
-        system: system,
-        history: items,
-        previous: cfg.compactionOf(c.id),
-        node: node,
-        targetChars: cfg.settings.compaction.targetChars,
-      );
-      cfg.setCompaction(c.id, result);
-      final after = await _history(c);
-      // the checkpoint names the last row it swallowed, so the split between
-      // what was summarized and what stayed is read back rather than guessed
-      final cut = items.indexWhere((h) => h.id == result.upToMessageId);
-      final folded = cut < 0 ? 0 : cut + 1;
-      return CompactionReport(
-        chatId: c.id,
-        ok: true,
-        beforeTokens: beforeTokens,
-        afterTokens: estimateRequestTokens(after, system: system),
-        beforeChars: _transcriptChars(before),
-        afterChars: _transcriptChars(after),
-        summaryChars: result.summary.length,
-        summaryTokens: estimateTokens(result.summary),
-        targetChars: cfg.settings.compaction.targetChars,
-        folded: folded,
-        kept: items.length - folded,
-        model: node.modelId,
-        contextWindow: window,
-        wouldFire: needsCompaction(before, window, cfg.settings.compaction.triggerRatio, system: system),
-        ms: ms(),
-        summary: result.summary,
-      );
-    } catch (e) {
-      return fail(e);
-    }
-  }
-
-  /// Characters the transcript contributes to a request, for the compaction
-  /// report. Pictures are counted by their pixels, not by a file size the model
-  /// never sees, so they sit out of this.
-  static int _transcriptChars(List<ChatTurn> turns) {
-    var total = 0;
-    for (final turn in turns) {
-      total += partsToText(turn.content).length;
-    }
-    return total;
-  }
-
-  Future<void> _reply(Chat c) async {
+  Future<void> _reply(Chat chat) async {
+    if (busy(chat)) return;
     if (humanOn) {
-      if (_runs.containsKey(c.id)) return;
-      await humanReply(c);
+      await humanReply(chat);
       return;
     }
-    if (_runs.containsKey(c.id)) return;
-    final cfg = _ai;
-    // a persona override can carry a chat on its own, the global chain does not
-    // have to hold anything
-    final initialPlan = cfg?.gateway.plan(nodes: chainFor(c));
-    if (cfg == null || initialPlan?.runnable != true) {
-      _advance(c, St.sending, St.failed);
-      _service(c, cfg?.gateway.unavailableMessage(initialPlan) ?? L10n.current.aiSummaryNoNodes);
+    final model = _modelFor(chat);
+    final unavailable = model == null ? L10n.current.aiSummaryNoNodes : model.unavailableReason();
+    if (unavailable != null || model == null) {
+      _advance(chat, St.sending, St.failed);
+      _service(chat, unavailable ?? L10n.current.aiSummaryNoNodes);
       return;
     }
 
-    final run = _Run();
-    _runs[c.id] = run;
-    c.touch();
-    // the message reached the server the moment the run exists, the clock is
-    // for undelivered mail not for a pending reply, so it goes straight to
-    // the sent check and only turns into the double check when the answer
-    // actually lands
-    _advance(c, St.sending, St.sent);
+    final run = ConversationRun();
+    _runs[chat.id] = run;
+    chat.touch();
+    _advance(chat, St.sending, St.sent);
 
-    final charMode = cfg.settings.replyMode == ReplyMode.character;
-    final segmenter = charMode ? Segmenter(strip: cfg.settings.stripMarkdownInCharacterMode) : null;
-
-    // the two switches of this chat, persona override already folded in. The
-    // humanize branch above already left, so agent mode here is the plain
-    // assistant getting a tool table of its own.
-    final showThink = thinkingFor(c);
-    final agent = agentFor(c);
-    final table = agent ? <String, HTool>{for (final t in await agentTools(c, _runs[c.id])) t.name: t} : <String, HTool>{};
-    final specs = [for (final t in table.values) t.spec];
-
-    // Deltas accumulate here and the string is only built when a frame asks for
-    // it. \`live.text += delta\` reallocated the whole reply per chunk, which is
-    // quadratic over an answer and was the largest single allocation source on
-    // the streaming path.
-    final buf = StreamTextBuffer();
-    var accepted = false;
-    var reported = false;
-    Msg? live;
-    // Painted at most this often, matching kelivo's 50 ms stream publish
-    // interval. A provider that bursts a screenful in one read now lands as a
-    // steady crawl rather than one jump.
-    var lastPaint = 0;
-    const paintIntervalMs = 50;
-
-    /// Pushes the accumulated buffer into the live bubble and repaints just it.
-    ///
-    /// The buffer holds the whole reply, not a tail, so this writes the full
-    /// text each time. That is one string build per *paint* rather than per
-    /// chunk: the throttle below is what keeps it from being quadratic in the
-    /// number of deltas.
-    void paint({bool force = false}) {
-      final current = live;
-      if (current == null) return;
-      final text = buf.value;
-      if (text == current.text) return;
-      if (!force) {
-        // Leading-edge throttle: the first delta after each window paints, so a
-        // delta rate above 20/s cannot starve the display — the next one past
-        // the boundary always gets through. This is kelivo's
-        // \`_streamThrottleInterval\`, 50 ms, the same 20 Hz ceiling.
-        final now = _nowMs;
-        if (now - lastPaint < paintIntervalMs) return;
-        lastPaint = now;
-      }
-      // The assignment runs [Msg.onChange], which is what marks the row dirty
-      // and bumps this bubble's revision. Nothing here calls \`c.touch()\`: that
-      // would rebuild the whole page — every message in the history — once per
-      // chunk, which is exactly what the per-message revision replaces.
-      current.text = text;
-    }
-
-    // each call appends finished text to the live bubble, opening it if needed.
-    // Only the plain path streams into one bubble; character mode hands every
-    // finished segment to placeSeg below instead.
-    void emit(List<String> texts) {
-      var opened = false;
-      for (final text in texts) {
-        if (text.isEmpty) continue;
-        final current = live;
-        if (current == null) {
-          final fresh = Msg(id: _id(), out: false, text: text, time: DateTime.now().millisecondsSinceEpoch, streaming: true);
-          live = fresh;
-          buf.value = text;
-          c.typing = false;
-          if (haptics) HapticFeedback.lightImpact();
-          _advance(c, St.sent, St.read);
-          c.msgs.add(fresh);
-          _watch(fresh, c, c.msgs.length - 1);
-          if (openId != c.id) c.unread++;
-          opened = true;
-        } else {
-          buf.add(text);
-        }
-      }
-      // Opening the bubble appends a row, which is a structural change the page
-      // and the list both have to see. A chunk that merely grew the bubble that
-      // already exists is not: that repaints the one bubble through its own
-      // revision and leaves the page alone.
-      if (opened) {
-        c.touch();
-      } else {
-        paint();
-      }
-    }
-
-    // Character mode owes the reader one bubble per segment with a human pause
-    // in between, and the segmenter only decides *where* to cut, never when to
-    // show. The chunk callback is synchronous so segments queue up here and a
-    // timer drains them in order. Without this the segments were concatenated
-    // into the single live bubble and splitting did nothing the reader could
-    // see, which is what "character mode does not split" looked like.
-    final segQueue = <String>[];
-    Timer? segTimer;
-    String? segHolding;
-    final segRandom = Random();
-    final jitter = cfg.settings.pacingJitter;
-    // the first bubble waits a read delay the same way the humanize layer does
-    // otherwise the opening line lands while the user is still watching their
-    // own message go out
-    var segNextAt = _nowMs + jitterMs(cfg.settings.firstBubbleDelayMs, segRandom, jitter);
-    var segAny = false;
-
-    void placeSeg(String text) {
-      if (run.cancelled) return;
-      final fresh = Msg(id: _id(), out: false, text: text, time: DateTime.now().millisecondsSinceEpoch);
-      if (haptics) HapticFeedback.lightImpact();
-      c.msgs.add(fresh);
-      _watch(fresh, c, c.msgs.length - 1);
-      if (openId != c.id) c.unread++;
-      c.typing = false;
-      segNextAt = _nowMs + humanDelay(text, random: segRandom, scale: cfg.settings.bubbleGapScale, spread: jitter);
-      c.touch();
-    }
-
-    // the bubble is typed out at keyboard pace, this is also where the double
-    // check lands: a reply being composed is proof the message was read
-    // three phases per bubble, hesitation dark, typing with the indicator up,
-    // then the bubble lands, one loop drives all of them
-    var segTypingUntil = 0;
-    void pumpSeg([Completer<void>? done]) {
-      segTimer?.cancel();
-      segTimer = null;
-      if (run.cancelled) {
-        if (done != null && !done.isCompleted) done.complete();
-        return;
-      }
-      // mid typing phase, the bubble lands when the keyboard work is done
-      if (segTypingUntil > _nowMs) {
-        segTimer = Timer(Duration(milliseconds: segTypingUntil - _nowMs), () {
-          segTypingUntil = 0;
-          final text = segHolding!;
-          segHolding = null;
-          placeSeg(text);
-          pumpSeg(done);
-        });
-        return;
-      }
-      if (segHolding == null) {
-        if (segQueue.isEmpty) {
-          if (done != null && !done.isCompleted) done.complete();
-          return;
-        }
-        final next = segQueue.removeAt(0);
-        if (next.trim().isEmpty) {
-          pumpSeg(done);
-          return;
-        }
-        segHolding = next;
-      }
-      // hesitation first, a persona thinking between bubbles shows nothing
-      final wait = segNextAt - _nowMs;
-      if (wait > 0) {
-        segTimer = Timer(Duration(milliseconds: wait), () => pumpSeg(done));
-        return;
-      }
-      final text = segHolding!;
-      // composing is proof the message was read, the flip happens once the
-      // first bubble reaches the keyboard
-      _advance(c, St.sent, St.read);
-      c.typing = true;
-      c.touch();
-      segTypingUntil = _nowMs + typingMs(text, random: segRandom, spread: jitter);
-      pumpSeg(done);
-    }
-
-    void queueSegs(List<String> texts) {
-      if (texts.isEmpty) return;
-      segAny = true;
-      segQueue.addAll(texts);
-      pumpSeg();
-    }
-
-    void onText(String delta) {
-      if (run.cancelled) return;
-      if (!accepted) {
-        accepted = true;
-        c.touch();
-      }
-      if (segmenter != null) {
-        // character mode cuts on newlines, on sentence ends, and on the
-        // segmenter's own length fallback when the model wrote no separator
-        queueSegs(segmenter.push(delta));
-        return;
-      }
-      buf.add(delta);
-      if (live == null) {
-        // Nothing on screen yet: open the bubble with everything buffered so
-        // the first paint is the whole opening line, not one character.
-        emit([buf.value]);
-      } else {
-        paint();
-      }
-    }
+    final settings = aiConfig.settings;
+    final agent = agentFor(chat);
+    final pacing = settings.replyMode == ReplyMode.character ? CharacterPacing(
+      stripMarkdown: settings.stripMarkdownInCharacterMode,
+      firstBubbleDelayMs: settings.firstBubbleDelayMs,
+      bubbleGapScale: settings.bubbleGapScale,
+      jitter: settings.pacingJitter,
+    ) : null;
 
     try {
-      final system = agent ? await agentSystem(c) : _systemPrompt(c);
-      final turns = await _preparedHistory(c, system, cancel: run.token);
-      // a plain reply is one pass, an agent reply keeps going while the model
-      // asks for tools. The cap is the agentMaxPass setting: a confused model
-      // cannot spin forever unless the user opened the cap to none.
-      final maxPass = agent ? agentMaxPass : 1;
-      for (var pass = 0; maxPass <= 0 || pass < maxPass; pass++) {
-        final plan = cfg.gateway.plan(nodes: chainFor(c));
-        ChainNode? attemptNode = plan.targets.firstOrNull?.node;
-        final outcome = await cfg.gateway.run(
-          plan: plan,
-          system: system,
-          messages: turns,
-          tools: specs,
-          options: ChainOptions(
-            cancel: run.token,
-            sessionId: c.id,
-            onChunk: (chunk) {
-              if (chunk.isText) {
-                onText(chunk.delta);
-              } else if (chunk.isReasoning) {
-                // the scratchpad is hidden unless the user asked for it, and
-                // when it is on it lands in a row of its own above the answer
-                if (showThink) traceThinking(c, chunk.delta);
-              }
-            },
-            onCompact: () async {
-              // the overflow path lands here too: a summary is written by the
-              // model the user picked for it, or by whatever is answering when
-              // they picked none
-              final rebuilt = await _compact(c, attemptNode, cancel: run.token);
-              if (rebuilt != null) turns..clear()..addAll(rebuilt);
-            },
-            onEvent: (e) {
-              // a node gave up, note which one answered instead
-              if (e.kind == ChainEventKind.node && e.node != null) {
-                attemptNode = e.node;
-                lastServedBy = e.node!.modelId;
-              }
-            },
-          ),
-        );
-
-        if (run.cancelled) return;
-        endThinking(c);
-        // drain whatever the segmenter still holds, plus the plain mode tail.
-        // Character mode has to wait for the queued bubbles to actually land,
-        // otherwise the pass would be scored on an empty transcript.
-        if (segmenter != null) {
-          queueSegs(segmenter.flush());
-          final drained = Completer<void>();
-          pumpSeg(drained);
-          await drained.future;
-        } else if (buf.isNotEmpty) {
-          // Forced: the reply is over, so the last chunk must land regardless
-          // of where the paint window happened to be.
-          if (live == null) {
-            emit([buf.value]);
-          } else {
-            paint(force: true);
-          }
-        }
-
-        // a pass that produced nothing at all is an empty answer, a pass that
-        // only asked for tools is a normal step of an agent reply
-        if (outcome.error != null && outcome.text.isEmpty && outcome.toolCalls.isEmpty) {
-          _advance(c, St.sending, St.failed);
-          // the reason is already in the active language, the provider's own
-          // wording rides along untranslated because it is not ours to rewrite
-          reported = true;
-          _service(c, plan.runnable ? describeErrorL10n(outcome.error!) : cfg.gateway.unavailableMessage(plan));
-          break;
-        } else if (live == null && !segAny && outcome.toolCalls.isEmpty) {
-          // text came back but character mode stripped all of it, same as an
-          // answer that was never written
-          _advance(c, St.sent, St.read);
-          reported = true;
-          _service(c, L10n.current.errorEmpty);
-          break;
-        } else if (outcome.error != null) {
-          // partial text already on screen, keep it and explain the tail
-          reported = true;
-          _service(c, L10n.current.errorStoppedEarly(describeErrorL10n(outcome.error!)));
-          break;
-        }
-
-        // no tools asked for, this pass was the answer
-        if (outcome.toolCalls.isEmpty) break;
-        // a model with no tools in front of it should never reach this line
-        if (table.isEmpty) break;
-
-        turns.add(ChatTurn('assistant', [if (outcome.text.trim().isNotEmpty) TextPart(outcome.text), ...outcome.toolCalls]));
-        final results = <ContentPart>[];
-        for (final call in outcome.toolCalls) {
-          if (run.cancelled) break;
-          results.add(await _execTool(call, table, c));
-        }
-        if (run.cancelled) break;
-        turns.add(ChatTurn('tool', results));
-      }
-
-      // the loop can also simply run out: a model that spent every pass on
-      // tools and never wrote a word. The user already saw the steps, but
-      // steps alone are not an answer.
-      if (live == null && !segAny && !reported && !run.cancelled) {
-        _advance(c, St.sent, St.read);
-        _service(c, L10n.current.errorEmpty);
-      }
-    } on AiError catch (e) {
-      _advance(c, St.sending, St.failed);
-      _service(c, describeErrorL10n(e));
-    } catch (e) {
-      _advance(c, St.sending, St.failed);
-      _service(c, '${L10n.current.errorUnknown}: $e');
+      await runPlainReply(
+        chat: chat,
+        model: model,
+        cancel: run.token,
+        maxPass: agent ? agentMaxPass : 1,
+        prepare: () => _preparePlainReply(chat, run, agent: agent),
+        compact: (node) => _compact(chat, node, cancel: run.token),
+        executeTool: (call, tool) => _executeTool(chat, run, call, tool),
+        append: (text, {required streaming}) => _appendReply(chat, text, streaming: streaming),
+        advance: (from, to) => _advance(chat, from, to),
+        notice: (text) => _service(chat, text),
+        endReasoning: () => endThinking(chat),
+        onReasoning: thinkingFor(chat) ? (delta) => traceThinking(chat, delta) : null,
+        pacing: pacing,
+      );
     } finally {
-      // even an abort or a crash must not leave a reasoning row spinning
-      endThinking(c);
-      // a queued character mode bubble belongs to a run that is over now. It
-      // would land after the transcript was saved, out of order and orphaned.
-      segTimer?.cancel();
-      segTimer = null;
-      segQueue.clear();
-      segHolding = null;
-      for (final m in c.msgs.where((m) => m.streaming)) {
-        m.streaming = false;
-        // The reply is over, so this bubble will never be repainted by a
-        // revision again. Releasing the notifier here keeps the bus from
-        // growing one entry per message of every conversation ever streamed,
-        // which is the same retention kelivo avoids by handing inactive rows an
-        // immutable listenable.
-        streams.drop(m.id);
+      for (final message in chat.msgs.where((message) => message.streaming)) {
+        message.streaming = false;
+        streams.drop(message.id);
       }
-      _advance(c, St.sending, St.sent);
-      c.typing = false;
-      _runs.remove(c.id);
-      c.touch();
-      // The terminal flush writes the finished reply, so it is the one place a
-      // whole-chat rewrite is cheap and certain.
-      _dirtyIdsFallback.add(c.id);
+      _advance(chat, St.sending, St.sent);
+      chat.typing = false;
+      _runs.remove(chat.id);
+      chat.touch();
+      _dirtyIdsFallback.add(chat.id);
       _save();
     }
+  }
+
+  Future<PreparedReply> _preparePlainReply(Chat chat, ConversationRun run, {required bool agent}) async {
+    var tools = const <HTool>[];
+    final String system;
+    if (agent) {
+      final mode = _agentForRun(chat, run);
+      final workspaceTools = await wsTools(chat, run);
+      final skillTool = skillToolFor(chat);
+      tools = mode.tools(workspaceTools: workspaceTools, skillTool: skillTool);
+      final workspacePrompt = await wsPrompt(chat);
+      system = mode.systemPrompt(
+        _systemPrompt(chat),
+        workspacePrompt: workspacePrompt,
+        workspaceToolCount: wsLocalToolCount(chat),
+        skillTool: skillTool,
+      );
+    } else {
+      system = _systemPrompt(chat);
+    }
+    final turns = await _preparedHistory(chat, system, cancel: run.token);
+    return (system: system, turns: turns, tools: tools);
+  }
+
+  AgentMode _agentForRun(Chat chat, ConversationRun run) => AgentMode(
+    clock: () => (nowMs: _nowMs, lastUserAt: chat.human.lastUserAt, lastAiAt: chat.human.lastAiAt),
+    askPoll: (question, options, {required multi}) {
+      final message = Msg(id: _id(), out: false, text: '', time: _nowMs, kind: MsgKind.poll, data: {
+        'q': question,
+        'opts': options,
+        'votes': List<int>.filled(options.length, 0),
+        'mine': <int>[],
+        'multi': multi,
+        'quiz': false,
+        'anon': true,
+        'ask': true,
+        'closed': false,
+      });
+      chat.msgs.add(message);
+      chat.touch();
+      return _waitForPoll(chat, message, run);
+    },
+    fetchPage: (url, {required headers}) async {
+      final response = await http.get(url, headers: headers);
+      return (statusCode: response.statusCode, body: response.body);
+    },
+    mcpTools: () {
+      final hub = human;
+      if (hub == null) return const [];
+      return [for (final tool in hub.mcp.tools) AgentMcpTool(
+        key: tool.key,
+        serverId: tool.serverId,
+        serverName: tool.serverName,
+        description: tool.description,
+        schema: tool.schema,
+        run: (args) => hub.mcp.call(tool, args),
+      )];
+    },
+    mcpServers: () {
+      final hub = human;
+      if (hub == null) return const [];
+      return [for (final server in hub.mcpServers) AgentMcpServerInfo(
+        id: server.id,
+        name: server.name,
+        enabled: server.enabled,
+        error: hub.mcp.errors[server.id],
+      )];
+    },
+  );
+
+  Msg _appendReply(Chat chat, String text, {required bool streaming}) {
+    final message = Msg(id: _id(), out: false, text: text, time: _nowMs, streaming: streaming);
+    if (haptics) HapticFeedback.lightImpact();
+    chat.msgs.add(message);
+    _watch(message, chat, chat.msgs.length - 1);
+    if (openId != chat.id) chat.unread++;
+    return message;
   }
 }
 

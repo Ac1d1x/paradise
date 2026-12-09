@@ -198,6 +198,13 @@ class AiConfig extends ChangeNotifier {
   late final gateway = AiGateway(this);
   int _seq = 0;
 
+  /// True once this install has saved an AI configuration. A blank device has
+  /// the built-in providers in memory but nothing on disk, which is what lets
+  /// a merge restore its first backup while an initialized device keeps the
+  /// providers, chain and keys it is already using.
+  bool _storedSettings = false;
+  bool get hasStoredSettings => _storedSettings;
+
   AiSettings get settings => _settings;
   Map<String, Compaction> get compactions => Map.unmodifiable(_compactions);
 
@@ -244,6 +251,7 @@ class AiConfig extends ChangeNotifier {
       try {
         final decoded = jsonDecode(raw);
         c._settings = sanitizeAiSettings(decoded);
+        c._storedSettings = true;
         olderSchema = decoded is Map && (decoded['schema'] == null ||
           (decoded['schema'] is int && (decoded['schema'] as int) < AiSettings.schemaVersion));
       } catch (_) {
@@ -347,7 +355,10 @@ class AiConfig extends ChangeNotifier {
     }
   }
 
-  Future<bool> _save() => _sp.setString(_settingsKey, jsonEncode(_settings.toJson()));
+  Future<bool> _save() {
+    _storedSettings = true;
+    return _sp.setString(_settingsKey, jsonEncode(_settings.toJson()));
+  }
 
   void _drop(Iterable<String> previousProviders) {
     // a provider gone from the list must not keep its secret around

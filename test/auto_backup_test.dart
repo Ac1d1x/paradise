@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/auto_backup.dart';
 import 'package:paradise/data/backup_archive.dart';
+import 'package:paradise/data/db.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/store.dart';
 import 'package:path/path.dart' as p;
@@ -379,6 +381,106 @@ void main() {
       await store.debugAutoBackupTick(now);
       expect(sink.writes, 2);
       expect(store.autoBackup.lastAt, now.millisecondsSinceEpoch);
+    });
+
+    /// A database with one readable chat and one head that cannot parse.
+    Future<void> dbWithBadHead(String path) async {
+      final seed = await ChatDb.open(path: path);
+      await seed.migrateFrom(jsonEncode([
+        {
+          'id': 'c1',
+          'persona': {'name': 'Her', 'prompt': 'x', 'color': 0},
+          'msgs': [
+            {'id': 'm1', 'out': false, 'text': 'readable', 'time': 1},
+          ],
+        },
+      ]));
+      await seed.close();
+      final raw = await databaseFactory.openDatabase(path);
+      await raw.insert('chats', {'id': 'bad', 'ord': 99, 'head': '{not json'});
+      await raw.close();
+    }
+
+    test('a degraded read keeps the readable chats and the previous archive',
+        () async {
+      await dbWithBadHead(p.join(device.path, 'paradise.db'));
+      final store = await boot();
+      expect(store.loadReliable, isFalse,
+          reason: 'a skipped head makes the load untrustworthy');
+      expect(store.chats.map((c) => c.id), ['c1']);
+      expect(store.chats.single.msgs.single.text, 'readable');
+
+      final dir = Directory(p.join(device.path, 'degraded-out'));
+      await dir.create();
+      final fixed = File(p.join(dir.path, autoBackupName));
+      await fixed.writeAsBytes([7, 7, 7]);
+      store.debugBackupSink = DirBackupSink(dir);
+      store.autoBackup.lastAt = 0;
+
+      await store.debugAutoBackupTick(DateTime.now());
+      expect(await fixed.readAsBytes(), [7, 7, 7],
+          reason: 'the automatic tick must not overwrite a good archive');
+      await store.backupNow();
+      expect(await fixed.readAsBytes(), [7, 7, 7],
+          reason: 'the immediate entry must not overwrite it either');
+    });
+
+    test('an unreadable database falls back to the blob but stays degraded',
+        () async {
+      final blocker = Directory(p.join(device.path, 'blocked-db'));
+      await blocker.create();
+      SharedPreferences.resetStatic();
+      SharedPreferences.setMockInitialValues({
+        'chats': jsonEncode([
+          {
+            'id': 'c1',
+            'persona': {'name': 'Her', 'prompt': 'x', 'color': 0},
+            'msgs': [
+              {'id': 'm1', 'out': false, 'text': 'from blob', 'time': 1},
+            ],
+          },
+        ]),
+        'onboarded': true,
+        'autoBackup.fullAt': DateTime.now().millisecondsSinceEpoch,
+      });
+      final store = await Store.load(dbPath: blocker.path);
+      addTearDown(store.shutdownForReplace);
+      expect(store.loadReliable, isFalse);
+      expect(store.chats.single.msgs.single.text, 'from blob');
+
+      final dir = Directory(p.join(device.path, 'blob-out'));
+      await dir.create();
+      final fixed = File(p.join(dir.path, autoBackupName));
+      await fixed.writeAsBytes([9]);
+      store.debugBackupSink = DirBackupSink(dir);
+      store.autoBackup.lastAt = 0;
+      await store.debugAutoBackupTick(DateTime.now());
+      expect(await fixed.readAsBytes(), [9]);
+    });
+
+    test('a healthy empty database is eligible and writes the archive',
+        () async {
+      final store = await boot();
+      expect(store.loadReliable, isTrue);
+      final sink = _RecordingSink();
+      store.debugBackupSink = sink;
+      await store.debugAutoBackupTick(DateTime.now());
+      expect(sink.writes, 1);
+      expect(looksLikeZip(sink.bytes!), isTrue);
+    });
+
+    test('a healthy database with a chat writes that chat into the archive',
+        () async {
+      final store = await boot();
+      final chat = store.createChat('Her', 'p');
+      chat.msgs.add(Msg(id: 'm1', out: false, text: 'hello', time: 1));
+      expect(store.loadReliable, isTrue);
+      final sink = _RecordingSink();
+      store.debugBackupSink = sink;
+      await store.debugAutoBackupTick(DateTime.now());
+      expect(sink.writes, 1);
+      final parsed = parseJsonBackupArchive(sink.bytes!);
+      expect(parsed.document.chats.single['id'], chat.id);
     });
   });
 }

@@ -7,6 +7,7 @@ import '../core/theme.dart';
 import '../core/ui_kit.dart';
 import '../data/ai/tokenizer.dart';
 import '../data/models.dart';
+import '../data/picked_files.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
 import 'ai_widgets.dart';
@@ -223,7 +224,17 @@ class _PersonaCardsSectionState extends State<PersonaCardsSection> {
     try {
       final x = await ip.ImagePicker()
           .pickImage(source: ip.ImageSource.gallery, imageQuality: 92);
-      if (x != null) _st.updatePersonaCard(id, (p) => p.avatarPath = x.path);
+      if (x == null) return;
+      final stored = await persistAvatar(x.path);
+      if (!mounted) {
+        if (stored != null && stored != x.path) await discardAvatarCopy(stored);
+        return;
+      }
+      if (stored == null) {
+        showBulletin(context, context.l.galleryUnavailable);
+        return;
+      }
+      _st.updatePersonaCard(id, (p) => p.avatarPath = stored);
     } catch (_) {
       if (mounted) showBulletin(context, context.l.galleryUnavailable);
     }

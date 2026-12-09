@@ -73,6 +73,8 @@ const _dirKinds = <String, StorageKind>{
   'ai_videos': StorageKind.media,
   'ai_files': StorageKind.media,
   'ai_voice': StorageKind.media,
+  'attachments': StorageKind.media,
+  'avatars': StorageKind.media,
   'restored_assets': StorageKind.media,
   'stickers': StorageKind.stickers,
   'stickers_thumbs': StorageKind.stickers,
@@ -150,18 +152,33 @@ Future<StorageReport> buildStorageReport(Store store) async {
 /// Only the temporary directory is touched. Chats, media, stickers, backups and
 /// the restored assets all survive: the last are not cache even though a restore
 /// wrote them, because a persona avatar or a sticker points at one.
-Future<int> clearCache() async {
+///
+/// [keep] holds paths the store still references. Older builds could leave an
+/// avatar or a sent picture in the cache, so a top level cache entry containing
+/// one of those paths is skipped whole rather than deleted. Once new picks are
+/// copied into the documents tree, this only matters for pre-existing data.
+Future<int> clearCache({Iterable<String> keep = const []}) async {
   var freed = 0;
   try {
     final tmp = await getTemporaryDirectory();
-    if (await tmp.exists()) {
-      await for (final e in tmp.list(followLinks: false)) {
-        freed += await _sizeOf(e);
-        try {
-          await e.delete(recursive: true);
-        } catch (_) {
-          // one item that refuses to go is not worth failing the sweep
-        }
+    if (!await tmp.exists()) return 0;
+    final tmpPath = p.normalize(tmp.path);
+    final protected = <String>{
+      for (final raw in keep)
+        if (raw.isNotEmpty && p.isAbsolute(raw))
+          if (_under(tmpPath, p.normalize(raw))) p.normalize(raw),
+    };
+    await for (final e in tmp.list(followLinks: false)) {
+      final entry = p.normalize(e.path);
+      // A referenced file can sit anywhere below the entry (image_picker puts
+      // each pick in its own uuid directory), so the whole entry stays.
+      if (protected.any((path) => _under(entry, path))) continue;
+      final size = await _sizeOf(e);
+      try {
+        await e.delete(recursive: true);
+        freed += size;
+      } catch (_) {
+        // one item that refuses to go is not worth failing the sweep
       }
     }
   } catch (_) {
@@ -169,6 +186,10 @@ Future<int> clearCache() async {
   }
   return freed;
 }
+
+/// [path] equals [root] or sits below it.
+bool _under(String root, String path) =>
+    p.equals(root, path) || p.isWithin(root, path);
 
 /// Bytes of a file or a whole directory tree. Links are not followed, so a loop
 /// cannot make this run forever.

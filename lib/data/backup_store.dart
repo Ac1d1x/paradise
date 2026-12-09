@@ -1,18 +1,11 @@
 part of 'store.dart';
 
-/// Snapshots Store state, applies decoded backup sections, and schedules writes.
+/// Maps between Store state and backup documents, and exposes backup controls.
 extension BackupStore on Store {
   // ---------------------------------------------------------- auto backup
 
-  void _loadAutoBackup() {
-    final sp = _sp;
-    autoBackup
-      ..mode = sp.getString('autoBackup.mode') ?? 'change'
-      ..intervalMin = sp.getInt('autoBackup.intervalMin') ?? 720
-      ..windowStart = sp.getInt('autoBackup.windowStart') ?? 180
-      ..windowEnd = sp.getInt('autoBackup.windowEnd') ?? 300
-      ..lastAt = sp.getInt('autoBackup.lastAt') ?? 0;
-  }
+  AutoBackup get autoBackup => _backups.autoBackup;
+  set autoBackup(AutoBackup policy) => _backups.autoBackup = policy;
 
   /// HumanHub already persists these sections before notifying. A heartbeat
   /// with no actual changes must not make change-mode backups due again.
@@ -39,185 +32,42 @@ extension BackupStore on Store {
       {String? mode,
       int? intervalMin,
       int? windowStart,
-      int? windowEnd}) async {
-    final ab = autoBackup;
-    if (mode != null) ab.mode = mode;
-    if (intervalMin != null) ab.intervalMin = intervalMin;
-    if (windowStart != null) ab.windowStart = windowStart;
-    if (windowEnd != null) ab.windowEnd = windowEnd;
-    final sp = _sp;
-    await sp.setString('autoBackup.mode', ab.mode);
-    await sp.setInt('autoBackup.intervalMin', ab.intervalMin);
-    await sp.setInt('autoBackup.windowStart', ab.windowStart);
-    await sp.setInt('autoBackup.windowEnd', ab.windowEnd);
-    if (ab.enabled) await backupNow();
-    bump(dataChanged: false);
-  }
-
-  /// This revision only makes sense within one Store's lifetime. On load the
-  /// first snapshot is eligible after the gap, even after an unclean exit.
-  int _backupFingerprint() => _dataVersion;
-
-  /// Cadence of the full snapshot, independent of the curated archive's
-  /// schedule: the zip is a directory-sized artifact, so it runs once a day
-  /// at most and never twice in a row from one editing burst.
-  static const _fullBackupGapMs = 24 * 60 * 60 * 1000;
-
-  Future<void> _autoBackupTick({DateTime? at, bool force = false}) async {
-    if (_backupJob != null || (!force && !onboarded)) return;
-    final ab = autoBackup;
-    final sink = _backupSink;
-    if (sink == null) return;
-    final now = at ?? DateTime.now();
-    final fp = _backupFingerprint();
-    final changed = _backupDirty || fp != ab.lastHash;
-    if (!force && !ab.shouldRun(now, dataChanged: changed)) return;
-    final job = _writeBackups(sink, now, fp, fullSnapshot: force);
-    _backupJob = job;
-    try {
-      await job;
-    } finally {
-      _backupJob = null;
-    }
-  }
-
-  Future<void> _writeBackups(BackupSink sink, DateTime now, int fingerprint,
-      {required bool fullSnapshot}) async {
-    final Uint8List bytes;
-    try {
-      bytes = await exportBackupArchive();
-      await sink.write(bytes);
-      autoBackup.noteSuccess(now, fingerprint);
-      _backupDirty = false;
-      await _sp.setInt('autoBackup.lastAt', autoBackup.lastAt);
-    } catch (_) {
-      _backupDirty = true;
-      return;
-    }
-    bump(dataChanged: false);
-    unawaited(_uploadRemote(bytes));
-    await _writeFullBackup(force: fullSnapshot);
-  }
+      int? windowEnd}) =>
+      _backups.setAutoBackup(
+        mode: mode,
+        intervalMin: intervalMin,
+        windowStart: windowStart,
+        windowEnd: windowEnd,
+      );
 
   /// Forces a write immediately, whatever the schedule says.
-  Future<void> backupNow() => _autoBackupTick(force: true);
+  Future<void> backupNow() => _backups.backupNow();
 
   @visibleForTesting
-  Future<void> debugAutoBackupTick(DateTime now) => _autoBackupTick(at: now);
+  Future<void> debugAutoBackupTick(DateTime now) => _backups.tick(at: now);
 
   /// The backup an onboarding restore can offer. Null when none exists.
-  Future<Uint8List?> readAutoBackup() async {
-    final sink = _backupSink;
-    if (sink == null) return null;
-    try {
-      final raw = await sink.read();
-      if (raw == null || raw.isEmpty) return null;
-      return raw is Uint8List ? raw : Uint8List.fromList(raw);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// Rebuilds the whole data directory snapshot and overwrites the shared
-  /// copy. Runs right after the archive write inside the same guard so the
-  /// two artifacts can never disagree about which schedule they follow.
-  ///
-  /// The build itself runs in a worker isolate and streams to a temp file:
-  /// on the main isolate it is a several-second freeze (the whole data
-  /// directory, zipped, with every file read into the heap on the way),
-  /// which is exactly the input-dispatch-timeout ANR a 15 second heartbeat
-  /// lands on while the user is mid-scroll. The path crosses the channel,
-  /// not the bytes: Binder caps one transaction near a megabyte and the
-  /// snapshot is routinely larger.
-  ///
-  /// [force] skips the daily cadence: the user pressing "backup now" asked
-  /// for both artifacts with their own hand. The heartbeat passes false.
-  Future<void> _writeFullBackup({bool force = false}) async {
-    final sink = _debugFullSink ?? _fullSink;
-    if (sink == null) return;
-    if (_fullBackupRunning) return;
-    // The curated archive follows the user's 45s/interval/window schedule;
-    // this one is a directory-sized artifact and must not: every keystroke
-    // flush would re-zip everything, and its own walk used to fold the
-    // previous zip into the next one.
-    final now = DateTime.now().millisecondsSinceEpoch;
-    if (!force &&
-        now - (_sp.getInt('autoBackup.fullAt') ?? 0) < _fullBackupGapMs) return;
-    _fullBackupRunning = true;
-    File? zip;
-    try {
-      final prefs = <String, Object?>{
-        for (final k in _sp.getKeys()) k: _sp.get(k)
-      };
-      zip = await compute(
-          runFullBackupJob,
-          FullBackupJob(
-            docsPath: (_debugBackupDocsDir ??
-                    await getApplicationDocumentsDirectory())
-                .path,
-            dbDirPath: await FullBackup.dbDirPath(),
-            tmpPath: (await getTemporaryDirectory()).path,
-            prefs: prefs,
-          ));
-      if (zip == null) return;
-      await sink.writeFile(zip);
-      await _sp.setInt('autoBackup.fullAt', now);
-    } catch (_) {
-      // A failed snapshot must never fail the curated archive's
-      // bookkeeping, and never marks the store dirty again either.
-    } finally {
-      _fullBackupRunning = false;
-      if (zip != null) {
-        try {
-          if (await zip.exists()) await zip.delete();
-        } catch (_) {}
-      }
-    }
-  }
+  Future<Uint8List?> readAutoBackup() => _backups.readAutoBackup();
 
   /// The full zip backup a reinstall can offer. Null when none exists.
-  Future<Uint8List?> readFullBackup() async {
-    final sink = _fullSink;
-    if (sink == null) return null;
-    try {
-      final raw = await sink.read();
-      return raw == null || raw.isEmpty ? null : raw;
-    } catch (_) {
-      return null;
-    }
-  }
+  Future<Uint8List?> readFullBackup() => _backups.readFullBackup();
 
   /// Whether a full zip backup file exists at all, readable or not.
-  Future<bool> hasFullBackupFile() async {
-    final sink = _fullSink;
-    if (sink == null) return false;
-    try {
-      return await sink.exists();
-    } catch (_) {
-      return false;
-    }
-  }
+  Future<bool> hasFullBackupFile() => _backups.hasFullBackupFile();
 
   /// Whether a backup file exists at all, even one this fresh install cannot
   /// read directly. Drives the manual-pick offer in onboarding.
-  Future<bool> hasAutoBackupFile() async {
-    final sink = _backupSink;
-    if (sink == null) return false;
-    try {
-      return await sink.exists();
-    } catch (_) {
-      return false;
-    }
-  }
+  Future<bool> hasAutoBackupFile() => _backups.hasAutoBackupFile();
 
   /// Test seam: point the auto backup at a directory sink so a tick can be
   /// verified end to end without the MediaStore channel.
   @visibleForTesting
-  set debugBackupSink(BackupSink? sink) => _backupSink = sink;
+  set debugBackupSink(BackupSink? sink) => _backups.debugBackupSink = sink;
 
   /// Test seam for the full zip backup, same idea as [debugBackupSink].
   @visibleForTesting
-  set debugFullBackupSink(FullBackupSink? sink) => _debugFullSink = sink;
+  set debugFullBackupSink(FullBackupSink? sink) =>
+      _backups.debugFullBackupSink = sink;
 
   // ----------------------------------------------------------------- archive
 
@@ -247,10 +97,10 @@ extension BackupStore on Store {
   }
 
   @visibleForTesting
-  set debugBackupDocsDir(Directory? dir) => _debugBackupDocsDir = dir;
+  set debugBackupDocsDir(Directory? dir) => _backups.debugBackupDocsDir = dir;
 
   @visibleForTesting
-  Directory? get debugBackupDocsDir => _debugBackupDocsDir;
+  Directory? get debugBackupDocsDir => _backups.debugBackupDocsDir;
 
   /// Restores an archive, or an old plain-json backup.
   ///
@@ -291,8 +141,8 @@ extension BackupStore on Store {
     if (assets.isEmpty) return moved;
     final Directory dir;
     try {
-      final base =
-          _debugBackupDocsDir ?? await getApplicationDocumentsDirectory();
+      final base = _backups.debugBackupDocsDir ??
+          await getApplicationDocumentsDirectory();
       final root = Directory(p.join(base.path, 'restored_assets'));
       if (await FileSystemEntity.type(root.path, followLinks: false) ==
           FileSystemEntityType.link) {
@@ -321,100 +171,31 @@ extension BackupStore on Store {
 
   // ------------------------------------------------------------------ remote
 
-  void _loadRemoteBackup() {
-    final raw = _sp.getString('backup.remote');
-    if (raw == null || raw.isEmpty) return;
-    try {
-      remoteBackup =
-          RemoteConfig.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    } catch (_) {
-      // a damaged blob reads as unset; never let it stop the app
-    }
-  }
+  RemoteConfig get remoteBackup => _backups.remoteBackup;
+  set remoteBackup(RemoteConfig config) => _backups.remoteBackup = config;
 
   /// Persists a remote target. Kept out of the exported document on purpose:
   /// the archive is a thing people hand around, and this holds credentials.
-  Future<void> setRemoteBackup(RemoteConfig config) async {
-    remoteBackup = config;
-    await _sp.setString('backup.remote', jsonEncode(config.toJson()));
-    bump(dataChanged: false);
-  }
+  Future<void> setRemoteBackup(RemoteConfig config) =>
+      _backups.setRemoteBackup(config);
 
   /// Probes the configured target. Never throws: the answer is the message.
-  Future<RemoteResult> testRemoteBackup() async {
-    final cfg = remoteBackup;
-    if (!cfg.isConfigured) return const RemoteResult(false, 'Not configured.');
-    try {
-      return await cfg.build().test();
-    } catch (e) {
-      return RemoteResult(false, '$e');
-    }
-  }
+  Future<RemoteResult> testRemoteBackup() => _backups.testRemoteBackup();
 
   /// Uploads the current archive right now. Throws so the UI can report a
   /// failure the user just asked for.
-  Future<void> backupToRemoteNow() async {
-    final cfg = remoteBackup;
-    if (!cfg.isConfigured) throw StateError('Remote backup is not configured.');
-    final at = DateTime.now();
-    await cfg
-        .build()
-        .upload(await exportBackupArchive(), remoteBackupFileName(at));
-    await _sp.setString('backup.remoteDate', _remoteDay(at));
-  }
+  Future<void> backupToRemoteNow() => _backups.backupToRemoteNow();
 
   /// The archives already on the remote, newest first. Only names this app
   /// understands are returned, so a folder shared with other files stays clean.
-  Future<List<RemoteEntry>> listRemoteBackups() async {
-    final cfg = remoteBackup;
-    if (!cfg.isConfigured) return const [];
-    final entries = await cfg.build().list();
-    return (entries
-        .where((e) =>
-            e.name.endsWith('.$autoBackupExt') || e.name.endsWith('.json'))
-        .toList()
-      ..sort((a, b) => b.name.compareTo(a.name)));
-  }
+  Future<List<RemoteEntry>> listRemoteBackups() => _backups.listRemoteBackups();
 
   /// Downloads one remote archive and restores it. [name] comes from
   /// [listRemoteBackups].
   Future<BackupReport> restoreFromRemote(String name,
       {required bool overwrite}) async {
-    final cfg = remoteBackup;
-    if (!cfg.isConfigured) throw StateError('Remote backup is not configured.');
-    final bytes = await cfg.build().download(name);
+    final bytes = await _backups.downloadRemoteBackup(name);
     return importBackupArchive(bytes, overwrite: overwrite);
-  }
-
-  /// The automatic remote copy: at most once a day, named by that day.
-  ///
-  /// The local sink runs after every editing burst; the remote must not, or a
-  /// few minutes of typing would push a dozen near-identical uploads. One dated
-  /// file per day keeps the folder readable and the traffic bounded, and a run
-  /// later the same day finds the marker set and does nothing.
-  Future<void> _uploadRemote(List<int> bytes) async {
-    final cfg = remoteBackup;
-    if (!cfg.enabled || !cfg.isConfigured) return;
-    final at = DateTime.now();
-    final day = _remoteDay(at);
-    if ((_sp.getString('backup.remoteDate') ?? '') == day) return;
-    try {
-      // Keep PR #15's once-per-day remote snapshots. Only the local automatic
-      // backup overwrites the previous file on every change.
-      await cfg.build().upload(
-          bytes is Uint8List ? bytes : Uint8List.fromList(bytes),
-          remoteBackupFileName(at));
-      await _sp.setString('backup.remoteDate', day);
-      bump(dataChanged: false);
-    } catch (_) {
-      // remote is best effort; the local copy already succeeded, and a failure
-      // leaves the date unset so the next tick tries again the same day
-    }
-  }
-
-  static String _remoteDay(DateTime at) {
-    String p(int v) => v.toString().padLeft(2, '0');
-    return '${at.year}-${p(at.month)}-${p(at.day)}';
   }
 
   /// The document to hand the user. Carries the provider keys in `secrets`:
@@ -531,34 +312,62 @@ extension BackupStore on Store {
       report.memories = _restoreItems(doc.memory, 'lib3.memory', h.memory.items,
           (item) => item.id, MemoryItem.fromJson, report,
           overwrite: overwrite);
-      // Wallet, assistant settings and scheduled messages use their own
-      // loaders. MCP headers may hold credentials, so retain this device's
-      // MCP entries rather than importing secrets from a shared backup.
-      var humanTouched = doc.stickers != null || doc.memory != null;
+      // A merge only writes the human section when something actually joined
+      // it. Overwrite still rewrites it even when the incoming list is empty,
+      // because clearing the local set is the point of that mode.
+      var humanTouched = report.stickers > 0 ||
+          report.memories > 0 ||
+          (overwrite && (doc.stickers != null || doc.memory != null));
       if (doc.wallet != null) {
         try {
-          h.wallet.loadJson(doc.wallet!);
-          report.wallet = true;
-          humanTouched = true;
+          if (overwrite || h.wallet.txs.isEmpty) {
+            // No local ledger to protect: the backup's balance and history are
+            // what a first install restores.
+            h.wallet.loadJson(doc.wallet!);
+            report.wallet = true;
+            humanTouched = true;
+          } else {
+            // Merge transactions by their stable id and keep the local balance,
+            // so the money already represented by both sides is not counted
+            // twice. A repeated import adds nothing.
+            final added = h.wallet.mergeJson(doc.wallet!);
+            if (added > 0) {
+              report.wallet = true;
+              humanTouched = true;
+            }
+          }
         } catch (_) {
           report.warnings.add('the wallet, could not be read');
         }
       }
       if (doc.human != null) {
         try {
-          h.settings = HumanSettings.fromJson(
-              {...doc.human!, 'mcp': h.settings.toJson()['mcp']});
-          report.human = true;
-          humanTouched = true;
+          // An initialized device keeps the assistant settings it is already
+          // using; a first install still gets the backup's settings. MCP
+          // entries never come from the file.
+          if (overwrite || !_humanInitialized(h)) {
+            h.settings = HumanSettings.fromJson(
+                {...doc.human!, 'mcp': h.settings.toJson()['mcp']});
+            report.human = true;
+            humanTouched = true;
+          }
         } catch (_) {
           report.warnings.add('the assistant settings, could not be read');
         }
       }
       if (doc.tasks != null) {
         try {
-          h.scheduler.loadJson(doc.tasks!);
-          report.tasks = doc.tasks!.length;
-          humanTouched = true;
+          if (overwrite) {
+            h.scheduler.loadJson(doc.tasks!);
+            report.tasks = doc.tasks!.length;
+            humanTouched = true;
+          } else {
+            final added = h.scheduler.mergeJson(doc.tasks!);
+            if (added > 0) {
+              report.tasks = added;
+              humanTouched = true;
+            }
+          }
         } catch (_) {
           report.warnings.add('the scheduled messages, could not be read');
         }
@@ -566,16 +375,36 @@ extension BackupStore on Store {
       if (humanTouched) h.changed();
     }
 
-    report.settings = _applySettings(doc.settings);
-    _restoreSpeech(doc.speech, report);
+    report.settings = _applySettings(doc.settings, merge: !overwrite);
+    _restoreSpeech(doc.speech, report, merge: !overwrite);
 
     final ai = _ai;
+    final aiInitialized = ai != null && (ai.hasStoredSettings || ai.hasAnyKey());
+    final mergeAi = !overwrite && aiInitialized;
+    final addedProviders = <String>{};
     if (ai != null && doc.ai != null) {
       try {
-        // providers and the chain come back together with the secrets below,
-        // so a restored provider is working, not just present
-        ai.update((_) => sanitizeAiSettings(doc.ai!));
-        report.ai = true;
+        final restored = sanitizeAiSettings(doc.ai!);
+        if (!mergeAi) {
+          // Explicit overwrite, or a first install with no saved AI state:
+          // the backup is the configuration.
+          ai.update((_) => restored);
+          report.ai = true;
+        } else {
+          // Restoring a provider must not enroll it in a working local chain.
+          final providerIds = ai.settings.providers.map((p) => p.id).toSet();
+          final providers = <Provider>[];
+          for (final provider in restored.providers) {
+            if (providerIds.add(provider.id)) providers.add(provider);
+          }
+          if (providers.isNotEmpty) {
+            ai.update((settings) => settings.copyWith(
+                  providers: [...settings.providers, ...providers],
+                ));
+            report.ai = true;
+          }
+          addedProviders.addAll(providers.map((p) => p.id));
+        }
       } catch (_) {
         report.warnings.add('the model configuration, could not be read');
       }
@@ -583,6 +412,10 @@ extension BackupStore on Store {
     final secrets = doc.secrets ?? const <String, dynamic>{};
     final pools = doc.secretPool ?? const <String, dynamic>{};
     for (final providerId in {...secrets.keys, ...pools.keys}) {
+      // An initialized device keeps its own key pools; a merge only supplies
+      // keys for a provider the backup just added, so importing the same file
+      // twice cannot duplicate or overwrite a secret.
+      if (mergeAi && !addedProviders.contains(providerId)) continue;
       if (ai?.restoreKeyPool(providerId, pools[providerId]) ?? false) {
         report.secrets++;
         continue;
@@ -594,13 +427,42 @@ extension BackupStore on Store {
       }
     }
 
-    chatsChanged();
+    final changed = report.chats > 0 ||
+        report.personas > 0 ||
+        report.stickers > 0 ||
+        report.memories > 0 ||
+        report.wallet ||
+        report.human ||
+        report.tasks > 0 ||
+        report.settings > 0 ||
+        report.ai ||
+        report.secrets > 0;
+    if (report.chats > 0) {
+      chatsChanged();
+    } else if (changed) {
+      // Personas, stickers or settings changed without a chat; repaint without
+      // dirtying every message row. A repeated import has nothing to do.
+      bump();
+    }
     return report;
   }
 
-  void _restoreSpeech(Map<String, dynamic>? speech, BackupReport report) {
+  void _restoreSpeech(Map<String, dynamic>? speech, BackupReport report,
+      {bool merge = false}) {
     final voice = _speech;
     if (voice == null || speech == null) return;
+    // A voice endpoint this device already configured is part of the local
+    // configuration too; a merge only fills a module that has never been set.
+    if (merge &&
+        (_sp.containsKey('speech.engine') ||
+            _sp.containsKey('speech.baseUrl') ||
+            _sp.containsKey('speech.model') ||
+            _sp.containsKey('speech.voice') ||
+            _sp.containsKey('speech.speed') ||
+            _sp.containsKey('speech.instructions') ||
+            _sp.containsKey('speech.authStyle'))) {
+      return;
+    }
     try {
       if (speech['engine'] case final String value)
         voice.setEngine(ttsEngineOf(value));
@@ -618,37 +480,72 @@ extension BackupStore on Store {
     }
   }
 
-  int _applySettings(Map<String, dynamic> s) {
+  /// Whether the assistant settings carry a choice this device made, rather
+  /// than only the defaults every install boots with. The startup MCP refresh
+  /// saves the defaults (and a generated device id) without the user changing
+  /// anything, so the presence of the preference alone would misread a fresh
+  /// install as configured.
+  bool _humanInitialized(HumanHub h) {
+    final current = Map<String, dynamic>.from(h.settings.toJson());
+    final fresh = HumanSettings().toJson();
+    current.remove('deviceId');
+    fresh.remove('deviceId');
+    return jsonEncode(current) != jsonEncode(fresh);
+  }
+
+  /// Applies the settings document. In merge mode a preference this device has
+  /// already stored keeps its value; only keys the device never wrote are
+  /// filled from the backup. Empty wallpaper/locale values are no-ops in merge
+  /// mode, so importing the same file twice has nothing left to do.
+  int _applySettings(Map<String, dynamic> s, {bool merge = false}) {
     var n = 0;
-    void put<T>(String key, T value, void Function(T) apply) {
+    bool keep(String pref) => merge && _sp.containsKey(pref);
+    void put<T>(String key, T value, void Function(T) apply, String pref) {
+      if (keep(pref)) return;
       final v = s[key];
-      if (v is T) {
+      // In merge mode an equal value is already the local state; skipping it
+      // keeps a repeated import from reporting (or writing) a change.
+      if (v is T && !(merge && v == value)) {
         apply(v);
         n++;
       }
     }
 
-    put('dark', dark, setDark);
-    put('textSize', textSize, setTextSize);
-    put('bubbleRadius', bubbleRadius, setRadius);
-    put('haptics', haptics, setHaptics);
-    put('countMuted', countMuted, setCountMuted);
-    put('showThinking', showThinking, setShowThinking);
-    put('agentMode', agentMode, setAgentMode);
-    put('agentMaxPass', agentMaxPass, setAgentMaxPass);
-    put('userBio', userBio, (v) => setProfile(bio: v));
+    put('dark', dark, setDark, 'dark');
+    put('textSize', textSize, setTextSize, 'textSize');
+    put('bubbleRadius', bubbleRadius, setRadius, 'radius');
+    put('haptics', haptics, setHaptics, 'haptics');
+    put('countMuted', countMuted, setCountMuted, 'countMuted');
+    put('showThinking', showThinking, setShowThinking, 'showThinking');
+    put('agentMode', agentMode, setAgentMode, 'agentMode');
+    put('agentMaxPass', agentMaxPass, setAgentMaxPass, 'agentMaxPass');
+    put('userBio', userBio, (v) => setProfile(bio: v), 'userBio');
     final locale = s['locale'];
-    if (locale is String || (s.containsKey('locale') && locale == null)) {
-      setLocale(locale is String && locale.isNotEmpty ? locale : null);
+    final wantedLocale = locale is String && locale.isNotEmpty ? locale : null;
+    if (!keep('locale') &&
+        !(merge && (wantedLocale == null || wantedLocale == localeTag)) &&
+        (locale is String || (s.containsKey('locale') && locale == null))) {
+      setLocale(wantedLocale);
       n++;
     }
-    put('wallpaperPath', wallpaperPath, setWallpaper);
-    put('wallpaperBlur', wallpaperBlur, setWallpaperBlur);
-    put('wallpaperBubbleGrad', wallpaperBubbleGrad, setWallpaperBubbleGrad);
-    final wc = s['wallpaperColor'];
-    if (wc is int || (s.containsKey('wallpaperColor') && wc == null)) {
-      setWallpaperColor(wc is int && wc != 0 ? wc : null);
-      n++;
+    // A wallpaper is one setting: a colour or blur lifted from a different
+    // picture is not a merge, it is a mismatch. If this device has a wallpaper,
+    // leave the whole group alone.
+    if (!keep('wallpaper')) {
+      final wallpaper = s['wallpaperPath'];
+      if (!(merge && wallpaper is String && wallpaper.isEmpty)) {
+        put('wallpaperPath', wallpaperPath, setWallpaper, 'wallpaper');
+      }
+      put('wallpaperBlur', wallpaperBlur, setWallpaperBlur, 'wallpaperBlur');
+      put('wallpaperBubbleGrad', wallpaperBubbleGrad, setWallpaperBubbleGrad, 'wallpaperBubbleGrad');
+      final wc = s['wallpaperColor'];
+      final wantedColor = wc is int && wc != 0 ? wc : null;
+      if (!keep('wallpaperColor') &&
+          !(merge && (wantedColor == null || wantedColor == wallpaperColor)) &&
+          (wc is int || (s.containsKey('wallpaperColor') && wc == null))) {
+        setWallpaperColor(wantedColor);
+        n++;
+      }
     }
     return n;
   }

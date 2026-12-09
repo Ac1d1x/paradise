@@ -94,16 +94,21 @@ void main() {
 
   test('an interrupted upgrade finds the blob again and finishes the job', () async {
     // the blob back in prefs, as if a first attempt moved the chats across
-    // and died before dropping the key: migrateFrom's replace inserts make
-    // the second pass idempotent, and only then is the key removed
+    // and died before dropping the key: the ignored inserts make the second
+    // pass idempotent, and only then is the key removed
     await boot(legacy);
     await flush();
-    SharedPreferences.getInstance().then((sp) => sp.setString('chats', legacy['chats']! as String));
+    final sp = await SharedPreferences.getInstance();
+    await sp.setString('chats', legacy['chats']! as String);
 
-    final second = await boot({});
+    final second = await restart();
     expect(second.chats.map((c) => c.id), containsAll(['c1', 'c2']));
     expect(second.chats.where((c) => c.id == 'c1'), hasLength(1));
     expect(second.chats.first.msgs, hasLength(2));
+    expect(second.loadReliable, isTrue,
+        reason: 'a completed retry is a reliable load');
+    expect((await SharedPreferences.getInstance()).getString('chats'), isNull,
+        reason: 'the retry drops the blob once the database has every chat');
   });
 
   test('edits after the upgrade reach the database, one chat at a time', () async {

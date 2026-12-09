@@ -1,8 +1,31 @@
-part of 'store.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' show max, min;
 
-// The humanized generation engine. It is a part of the store library so it can
-// reach the chat list, the run table and the history builder directly.
-//
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:http/http.dart' as http;
+
+import '../../l10n/errors.dart';
+import '../../l10n/x.dart';
+import '../ai/content.dart' show ContentPart, TextPart, ToolResultPart;
+import '../ai/conversation_model.dart';
+import '../ai/segmenter.dart' show typingMs;
+import '../conversation/ask_tool.dart' show askQuestionTool;
+import '../conversation/message_files.dart';
+import '../conversation/reply_run.dart';
+import '../conversation/reply_tool.dart';
+import '../models.dart';
+import '../world_book/world_store.dart';
+import 'br_parser.dart';
+import 'hub.dart';
+import 'human_models.dart';
+import 'memory.dart';
+import 'notifications.dart';
+import 'scheduler.dart';
+import 'sticker_lib.dart';
+
 // One generation = a loop of model passes. Each pass streams text through the
 // BrParser, every finished segment is queued for display, and any tool calls
 // are executed before the next pass. Timing rules, decided once:
@@ -23,35 +46,18 @@ part of 'store.dart';
 
 String shortId(String id) => id.length <= 6 ? id : id.substring(id.length - 6);
 
-/// One tool the model may call. `external` marks MCP tools, which default to
-/// "ask" instead of "allow".
-class HTool {
-  HTool(this.name, this.description, this.props, this.run, {this.required = const [], this.external = false});
-  final String name;
-  final String description;
-  final Map<String, dynamic> props;
-  final List<String> required;
-  final bool external;
-  final Future<String> Function(Map<String, dynamic> args) run;
-
-  ToolSpec get spec => ToolSpec(name: name, description: description, parameters: {'type': 'object', 'properties': props, if (required.isNotEmpty) 'required': required});
-}
+typedef CompanionToolSend = Future<Msg?> Function(String text, {MsgKind kind, Map<String, dynamic>? data});
 
 /// Per generation scratch shared between the engine and the tools.
 class ToolEnv {
   ToolEnv({required this.chat, required this.run, required this.rng, required this.proactive, required this.flush});
   final Chat chat;
-  final _Run run;
+  final ConversationRun run;
   final HumanRandom rng;
   final bool proactive;
 
   /// resolves when every queued bubble of this run has been shown
   final Future<void> Function() flush;
-
-  /// Null unless this chat has a workspace and the file tools are on. Built in
-  /// humanReply because resolving the roots needs the disk and this table is
-  /// assembled synchronously.
-  WsContext? ws;
 
   String? quote;
   int textSent = 0;
@@ -82,7 +88,7 @@ String _ago(int ms) {
   return '${h ~/ 24}d ${h % 24}h';
 }
 
-Future<void> _sleep(_Run run, int ms) {
+Future<void> _sleep(ConversationRun run, int ms) {
   if (ms <= 0 || run.cancelled) return Future.value();
   final c = Completer<void>();
   final timer = Timer(Duration(milliseconds: ms), () {
@@ -138,8 +144,98 @@ String cleanBubble(String text) {
   return out.join('\n').replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
 }
 
-extension StoreHuman on Store {
-  bool get humanOn => human?.settings.enabled ?? false;
+class CompanionConversation {
+  CompanionConversation({
+    required HumanHub? Function() hub,
+    required Iterable<Chat> Function() chats,
+    required Chat? Function() latestChat,
+    required Map<String, ConversationRun> activeRuns,
+    required String Function() nextId,
+    required String? Function() openChatId,
+    required bool Function() hapticsEnabled,
+    required void Function(Chat, int, int) advance,
+    required void Function() save,
+    required void Function(Chat, String) service,
+    required String Function(Msg) describe,
+    required String Function(Chat) systemPrompt,
+    required Future<List<ChatTurn>> Function(Chat) history,
+    required Future<List<ChatTurn>> Function(Chat, String, {AiCancel? cancel}) preparedHistory,
+    required Future<List<ChatTurn>?> Function(Chat, ChainNode?, {AiCancel? cancel}) compact,
+    required ConversationModel? Function(Chat, {bool trackServing}) modelFor,
+    required bool Function(Chat) thinkingFor,
+    required int Function() maxPasses,
+    required bool Function(Chat) canSeeImages,
+    required void Function(Chat, String) traceThinking,
+    required void Function(Chat) endThinking,
+    required Future<List<HTool>> Function(Chat, ConversationRun) workspaceTools,
+    required Future<String?> Function(Chat) workspacePrompt,
+    required HTool? Function(Chat) skillToolFor,
+    required List<HTool> Function(Chat, {required CompanionToolSend send, AiCancel? cancel}) genTools,
+    required Future<ToolResultPart> Function(Chat, ConversationRun, ToolCallPart, Map<String, HTool>) executeTool,
+    required Future<String> Function(Chat, Msg, ConversationRun) waitForPoll,
+    required void Function(String) cancelAskForChat,
+    required WorldStore worldBooks,
+  }) : _hub = hub,
+       _chats = chats,
+       _latestChat = latestChat,
+       _activeRuns = activeRuns,
+       _nextId = nextId,
+       _openChatId = openChatId,
+       _hapticsEnabled = hapticsEnabled,
+       _advance = advance,
+       _save = save,
+       _service = service,
+       _describe = describe,
+       _systemPrompt = systemPrompt,
+       _history = history,
+       _preparedHistory = preparedHistory,
+       _compact = compact,
+       _modelFor = modelFor,
+       _thinkingFor = thinkingFor,
+       _maxPasses = maxPasses,
+       _canSeeImages = canSeeImages,
+       _traceThinking = traceThinking,
+       _endThinking = endThinking,
+       _workspaceTools = workspaceTools,
+       _workspacePrompt = workspacePrompt,
+       _skillToolFor = skillToolFor,
+       _genTools = genTools,
+       _executeTool = executeTool,
+       _waitForPoll = waitForPoll,
+       _cancelAskForChat = cancelAskForChat,
+       _worldBooks = worldBooks;
+
+  final HumanHub? Function() _hub;
+  final Iterable<Chat> Function() _chats;
+  final Chat? Function() _latestChat;
+  final Map<String, ConversationRun> _activeRuns;
+  final String Function() _nextId;
+  final String? Function() _openChatId;
+  final bool Function() _hapticsEnabled;
+  final void Function(Chat, int, int) _advance;
+  final void Function() _save;
+  final void Function(Chat, String) _service;
+  final String Function(Msg) _describe;
+  final String Function(Chat) _systemPrompt;
+  final Future<List<ChatTurn>> Function(Chat) _history;
+  final Future<List<ChatTurn>> Function(Chat, String, {AiCancel? cancel}) _preparedHistory;
+  final Future<List<ChatTurn>?> Function(Chat, ChainNode?, {AiCancel? cancel}) _compact;
+  final ConversationModel? Function(Chat, {bool trackServing}) _modelFor;
+  final bool Function(Chat) _thinkingFor;
+  final int Function() _maxPasses;
+  final bool Function(Chat) _canSeeImages;
+  final void Function(Chat, String) _traceThinking;
+  final void Function(Chat) _endThinking;
+  final Future<List<HTool>> Function(Chat, ConversationRun) _workspaceTools;
+  final Future<String?> Function(Chat) _workspacePrompt;
+  final HTool? Function(Chat) _skillToolFor;
+  final List<HTool> Function(Chat, {required CompanionToolSend send, AiCancel? cancel}) _genTools;
+  final Future<ToolResultPart> Function(Chat, ConversationRun, ToolCallPart, Map<String, HTool>) _executeTool;
+  final Future<String> Function(Chat, Msg, ConversationRun) _waitForPoll;
+  final void Function(String) _cancelAskForChat;
+  final WorldStore _worldBooks;
+
+  bool get humanOn => _hub()?.settings.enabled ?? false;
   int get _nowMs => DateTime.now().millisecondsSinceEpoch;
   bool get _foreground => WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
@@ -156,24 +252,21 @@ extension StoreHuman on Store {
 
   /// A new message from the user arrived. Everything in flight stops now.
   void humanInterrupt(Chat c) {
-    final run = _runs[c.id];
-    cancelAskForChat(c.id);
-    if (run != null) {
-      final hh = human!;
-      final cut = run.parser?.abort();
-      final dropped = [...run.queued, if (cut != null && cut.droppedText.trim().isNotEmpty) cut.droppedText.trim()];
-      if (dropped.isNotEmpty) hh.interruptNotes[c.id] = dropped.join(' | ');
-      run.queued.clear();
-      run.token.cancel();
-      // free the slot at once so the new reply can start, the old run notices
-      // it was cancelled and only cleans up after itself
-      _runs.remove(c.id);
-      c.typing = false;
-    }
+    final run = _activeRuns[c.id];
+    _cancelAskForChat(c.id);
+    if (run == null) return;
+    run.onInterrupt?.call();
+    run.onInterrupt = null;
+    run.token.cancel();
+    if (!identical(_activeRuns[c.id], run)) return;
+    _endThinking(c);
+    _activeRuns.remove(c.id);
+    c.typing = false;
+    c.touch();
   }
 
   void humanOnUser(Chat c, String text) {
-    final hh = human;
+    final hh = _hub();
     if (hh == null) return;
     final now = _nowMs;
     final st = c.human;
@@ -209,7 +302,7 @@ extension StoreHuman on Store {
     final off = d.timeZoneOffset;
     final sign = off.isNegative ? '-' : '+';
     final tz = 'UTC$sign${off.inHours.abs().toString().padLeft(2, '0')}:${(off.inMinutes.abs() % 60).toString().padLeft(2, '0')} (${d.timeZoneName})';
-    final hs = human!.settings;
+    final hs = _hub()!.settings;
     final userGap = st.lastUserAt == 0 ? 'never' : '${_ago(now - st.lastUserAt)} ago';
     final aiGap = st.lastAiAt == 0 ? 'never' : '${_ago(now - st.lastAiAt)} ago';
     return [
@@ -222,7 +315,7 @@ extension StoreHuman on Store {
   static String _clock(int m) => '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
 
   String humanContext(Chat c, {required HumanRandom rng, ScheduledTask? task, required String lastUserText}) {
-    final hh = human!;
+    final hh = _hub()!;
     final hs = hh.settings;
     final st = c.human;
     final now = _nowMs;
@@ -376,19 +469,19 @@ extension StoreHuman on Store {
 
   /// One bubble from the assistant, with notification handling.
   Msg humanSay(Chat c, String text, {MsgKind kind = MsgKind.text, Map<String, dynamic>? data, String? reply, bool proactive = false}) {
-    final m = Msg(id: _id(), out: false, text: text, time: _nowMs, reply: reply, kind: kind, data: data, proactive: proactive);
+    final m = Msg(id: _nextId(), out: false, text: text, time: _nowMs, reply: reply, kind: kind, data: data, proactive: proactive);
     c.msgs.add(m);
     c.human.noteAi(m.time, proactive: proactive);
     c.human.adjust(energy: -0.15);
-    final seen = openId == c.id && _foreground;
+    final seen = _openChatId() == c.id && _foreground;
     if (seen) {
       m.data['seen'] = true;
       _advance(c, St.sent, St.read);
     } else {
       c.unread++;
-      human?.onNotify?.call(c.id, m.id, c.persona.name, m.preview);
+      _hub()?.onNotify?.call(c.id, m.id, c.persona.name, m.preview);
     }
-    if (haptics && seen) {
+    if (_hapticsEnabled() && seen) {
       try {
         HapticFeedback.lightImpact();
       } catch (_) {}
@@ -428,7 +521,7 @@ extension StoreHuman on Store {
   // -------------------------------------------------------------- recalling
 
   String humanRecall(Chat c, String keyword, {String reason = ''}) {
-    final hs = human!.settings;
+    final hs = _hub()!.settings;
     final st = c.human;
     final now = _nowMs;
     if (!hs.recall) return 'Error: the user disabled message recall.';
@@ -455,7 +548,7 @@ extension StoreHuman on Store {
     if (!best.recalledAfterRead && c.unread > 0) c.unread--;
     st.recallStamps.add(now);
     st.recallStamps.removeWhere((t) => now - t > 3600000);
-    human?.onCancelNotify?.call(best.id);
+    _hub()?.onCancelNotify?.call(best.id);
     c.touch();
     return 'Recalled message #${shortId(best.id)}${best.recalledAfterRead ? ' (the user had already seen it)' : ''}.';
   }
@@ -475,7 +568,7 @@ extension StoreHuman on Store {
         m.text = parts.first;
         final at = c.msgs.indexOf(m);
         for (var i = 1; i < parts.length; i++) {
-          c.msgs.insert(at + i, Msg(id: _id(), out: false, text: parts[i], time: m.time + i, edited: true, edits: [m.edits.last]));
+          c.msgs.insert(at + i, Msg(id: _nextId(), out: false, text: parts[i], time: m.time + i, edited: true, edits: [m.edits.last]));
         }
       }
     }
@@ -490,7 +583,7 @@ extension StoreHuman on Store {
   }
 
   void humanAcceptTransfer(Chat c, Msg m, {bool accept = true}) {
-    final hh = human;
+    final hh = _hub();
     if (hh == null) return;
     final id = m.data['txId'] as String? ?? '';
     final ok = accept ? hh.wallet.accept(id) : hh.wallet.decline(id);
@@ -504,30 +597,30 @@ extension StoreHuman on Store {
   // ------------------------------------------------------------ the engine
 
   Future<bool> humanReply(Chat c, {ScheduledTask? task}) async {
-    final cfg = _ai;
-    final hh = human!;
+    final hh = _hub();
+    if (hh == null || _activeRuns.containsKey(c.id)) return false;
     final hs = hh.settings;
-    final initialPlan = cfg?.gateway.plan(nodes: chainFor(c));
-    if (cfg == null || initialPlan?.runnable != true) {
+    final model = _modelFor(c);
+    final unavailable = model?.unavailableReason();
+    if (model == null || unavailable != null) {
       _advance(c, St.sending, St.failed);
-      final reason = cfg?.gateway.unavailableMessage(initialPlan) ?? L10n.current.aiSummaryNoNodes;
+      final reason = unavailable ?? L10n.current.aiSummaryNoNodes;
       if (task == null) _service(c, reason);
       task?.note = reason;
       return false;
     }
 
     final st = c.human;
-    final run = _Run();
-    _runs[c.id] = run;
+    final run = ConversationRun();
+    _activeRuns[c.id] = run;
     final startedAt = _nowMs;
     // the two reply switches, persona override already folded in
-    final showThink = thinkingFor(c);
+    final showThink = _thinkingFor(c);
     st.tick(startedAt);
     final rng = HumanRandom.forTurn(hs, c.id, st.turn++);
     // the no tag fallback cut wanders per turn like everything else here,
     // a fixed width would put every long bubble at the same size
     final parser = BrParser(defaultDelayMs: hs.brDefaultMs, enabled: hs.br, autoSplitChars: max(48, rng.jitter(72, hs.randomRange)));
-    run.parser = parser;
     final proactive = task != null;
     // a run that starts while a stale typing flag is up recovers to online,
     // the flag itself is owned by the show loop from here on
@@ -535,12 +628,15 @@ extension StoreHuman on Store {
     c.typing = false;
 
     var pipeline = Future<void>.value();
-    final env = ToolEnv(chat: c, run: run, rng: rng, proactive: proactive, flush: () => pipeline)..ws = await wsContext(c);
-    // read time before the first bubble, the same reason a person does not
-    // answer while the message is still whooshing away. The typing indicator
-    // stays off through the read and comes on only when the first segment
-    // starts waiting to be shown
-    env.nextAt = _nowMs + rng.jitter(hs.replyDelayMs, hs.randomRange);
+    final env = ToolEnv(chat: c, run: run, rng: rng, proactive: proactive, flush: () => pipeline);
+    final queued = <String>[];
+    run.onInterrupt = () {
+      final tail = parser.abort().droppedText.trim();
+      final dropped = [...queued, if (tail.isNotEmpty) tail];
+      if (dropped.isNotEmpty) hh.interruptNotes[c.id] = dropped.join(' | ');
+      queued.clear();
+      if (st.status == StatusKind.typing) st.status = restore;
+    };
     var accepted = false;
     var delivered = 0;
     var toolRuns = 0;
@@ -552,46 +648,46 @@ extension StoreHuman on Store {
       return rng.jitter((ms * slow * hs.paceScale).round(), hs.randomRange);
     }
 
-  Future<void> show(BrSegment seg) async {
-    if (run.cancelled) return;
-    // the double check lands when the reply starts being typed: composing
-    // is proof the message was read. Idempotent, later bubbles no-op it.
-    _advance(c, St.sent, St.read);
-    // the pause before this bubble is a hesitation between thoughts, not
-    // typing, so the indicator stays off through it
-    final hesitate = env.nextAt - _nowMs;
-    if (hesitate > 0) await _sleep(run, hesitate);
-    // now the typing itself, timed by the length of the bubble being typed
-    final typeMs = typingMs(seg.text, random: rng.raw, spread: hs.randomRange) * (st.energy < 50 ? 1.3 : 1.0);
-    if (!run.cancelled && typeMs > 0) {
-      c.typing = true;
-      st.status = StatusKind.typing;
-      c.touch();
-      await _sleep(run, typeMs.round());
+    Future<void> show(BrSegment seg) async {
+      if (run.cancelled) return;
+      // the double check lands when the reply starts being typed: composing
+      // is proof the message was read. Idempotent, later bubbles no-op it.
+      _advance(c, St.sent, St.read);
+      // the pause before this bubble is a hesitation between thoughts, not
+      // typing, so the indicator stays off through it
+      final hesitate = env.nextAt - _nowMs;
+      if (hesitate > 0) await _sleep(run, hesitate);
+      // now the typing itself, timed by the length of the bubble being typed
+      final typeMs = typingMs(seg.text, random: rng.raw, spread: hs.randomRange) * (st.energy < 50 ? 1.3 : 1.0);
+      if (!run.cancelled && typeMs > 0) {
+        c.typing = true;
+        st.status = StatusKind.typing;
+        c.touch();
+        await _sleep(run, typeMs.round());
+      }
+      queued.remove(seg.text);
+      if (run.cancelled) return;
+      final text = _styled(seg.text, hs);
+      if (text.isEmpty) return;
+      humanSay(c, text, reply: env.quote, proactive: proactive);
+      env.quote = null;
+      env.textSent++;
+      delivered++;
+      env.nextAt = _nowMs + (seg.delayMs > 0 ? pause(seg.delayMs) : 0);
+      // between bubbles the persona drops back to its baseline, the typing
+      // indicator comes back on with the next typing phase or never
+      if (!run.cancelled) {
+        st.status = restore;
+        c.touch();
+      }
     }
-    run.queued.remove(seg.text);
-    if (run.cancelled) return;
-    final text = _styled(seg.text, hs);
-    if (text.isEmpty) return;
-    humanSay(c, text, reply: env.quote, proactive: proactive);
-    env.quote = null;
-    env.textSent++;
-    delivered++;
-    env.nextAt = _nowMs + (seg.delayMs > 0 ? pause(seg.delayMs) : 0);
-    // between bubbles the persona drops back to its baseline, the typing
-    // indicator comes back on with the next typing phase or never
-    if (!run.cancelled) {
-      st.status = restore;
-      c.touch();
-    }
-  }
 
     void enqueue(List<BrSegment> segs) {
       for (final s in segs) {
         // the urgent quiet-hours check answers exactly <silent> when nothing
         // qualified; that answer is a decision, not a message
         if (s.text.trim() == '<silent>') continue;
-        run.queued.add(s.text);
+        queued.add(s.text);
         pipeline = pipeline.then((_) => show(s));
       }
     }
@@ -605,14 +701,20 @@ extension StoreHuman on Store {
       enqueue(parser.push(delta));
     }
 
-    // the outgoing side is already delivered the moment the run exists
-    _advance(c, St.sending, St.sent);
-
     try {
+      final workspace = await _workspaceTools(c, run);
+      if (run.cancelled) return false;
+      // read time before the first bubble, the same reason a person does not
+      // answer while the message is still whooshing away. The typing indicator
+      // stays off through the read and comes on only when the first segment
+      // starts waiting to be shown
+      env.nextAt = _nowMs + rng.jitter(hs.replyDelayMs, hs.randomRange);
+      _advance(c, St.sending, St.sent);
       final lastUser = c.msgs.lastWhere((m) => m.out && !m.service, orElse: () => Msg(id: 'x', out: true, text: '', time: 0)).text;
-      final table = <String, HTool>{for (final t in humanTools(c, env)) t.name: t};
+      final table = <String, HTool>{for (final t in humanTools(c, env, workspaceTools: workspace)) t.name: t};
       final specs = [for (final t in table.values) t.spec];
-      final wsBlock = await wsPrompt(c);
+      final wsBlock = await _workspacePrompt(c);
+      if (run.cancelled) return false;
       final system = [
         _systemPrompt(c),
         humanContext(c, rng: rng, task: task, lastUserText: lastUser),
@@ -620,63 +722,56 @@ extension StoreHuman on Store {
       ].join('\n\n');
       // a proactive turn adds its note after the history is built, so it is
       // never part of what the window check looks at
-      final turns = await _preparedHistory(c, system, cancel: run.token);
       final event = task == null ? null : ChatTurn('user', [TextPart('[system event: proactive turn] ${templateFor(task.type)}\nYour own note: ${task.prompt}')]);
-      if (event != null) turns.add(event);
+      final turns = <ChatTurn>[
+        ...await _preparedHistory(c, system, cancel: run.token),
+        if (event != null) event,
+      ];
 
       // the same cap the agent loop uses, read live so a change in the
       // settings lands on the next reply without a restart
-      final maxPass = agentMaxPass;
+      final maxPass = _maxPasses();
       for (var pass = 0; (maxPass <= 0 || pass < maxPass) && !run.cancelled; pass++) {
-        final plan = cfg.gateway.plan(nodes: chainFor(c));
-        ChainNode? attemptNode = plan.targets.firstOrNull?.node;
-        final outcome = await cfg.gateway.run(
-          plan: plan,
+        final outcome = await model.runPass(
           system: system,
           messages: turns,
           tools: specs,
-          options: ChainOptions(
-            cancel: run.token,
-            sessionId: c.id,
-            onChunk: (chunk) {
-              if (chunk.isText) {
-                onText(chunk.delta);
-              } else if (chunk.isReasoning && showThink) {
-                traceThinking(c, chunk.delta);
-              }
-            },
-            onCompact: () async {
-              final rebuilt = await _compact(c, attemptNode, cancel: run.token);
-              if (rebuilt != null) turns..clear()..addAll([...rebuilt, if (event != null) event]);
-            },
-            onEvent: (e) {
-              if (e.kind == ChainEventKind.node && e.node != null) {
-                attemptNode = e.node;
-                lastServedBy = e.node!.modelId;
-              }
-            },
-          ),
+          cancel: run.token,
+          onText: onText,
+          onReasoning: showThink ? (delta) {
+            if (!run.cancelled) _traceThinking(c, delta);
+          } : null,
+          onCompact: (attemptNode) async {
+            if (run.cancelled) return;
+            final rebuilt = await _compact(c, attemptNode, cancel: run.token);
+            if (rebuilt == null || run.cancelled) return;
+            turns
+              ..clear()
+              ..addAll([...rebuilt, if (event != null) event]);
+          },
         );
         if (run.cancelled) break;
         // the think of this pass is over, the next tool round opens its own row
-        endThinking(c);
+        _endThinking(c);
+        final error = outcome.error;
+        final passFailure = outcome.unavailableReason ?? (error == null ? null : describeErrorL10n(error));
         // Connection lost in the middle of a pass: the bubbles that were already
         // closed stay and the tail behind the last tag is shown as one more
         // bubble. It went unsent before and the model never learned what the
         // user had already been told.
-        if (outcome.error != null && outcome.text.isNotEmpty) {
+        if (passFailure != null && outcome.text.isNotEmpty) {
           enqueue(parser.release());
-          failure = describeErrorL10n(outcome.error!);
-          if (!proactive) _service(c, L10n.current.errorStoppedEarly(failure));
+          failure = passFailure;
+          if (!proactive) _service(c, L10n.current.errorStoppedEarly(passFailure));
           break;
         }
         // the model stopped talking for this pass, whatever is left is a bubble
         enqueue(parser.finish());
-        if (outcome.error != null && outcome.text.isEmpty && outcome.toolCalls.isEmpty) {
-          failure = plan.runnable ? describeErrorL10n(outcome.error!) : cfg.gateway.unavailableMessage(plan);
+        if (passFailure != null && outcome.toolCalls.isEmpty) {
+          failure = passFailure;
           if (!proactive) {
             _advance(c, St.sending, St.failed);
-            _service(c, failure);
+            _service(c, passFailure);
           }
           break;
         }
@@ -687,7 +782,7 @@ extension StoreHuman on Store {
         for (final call in outcome.toolCalls) {
           if (run.cancelled) break;
           toolRuns++;
-          results.add(await _execTool(call, table, c));
+          results.add(await _executeTool(c, run, call, table));
         }
         if (run.cancelled) break;
         turns.add(ChatTurn('tool', results));
@@ -706,95 +801,52 @@ extension StoreHuman on Store {
         }
         _advance(c, St.sent, St.read);
       }
-    } on AiError catch (e) {
-      failure = describeErrorL10n(e);
-      _advance(c, St.sending, St.failed);
-      if (!proactive) _service(c, failure);
-    } catch (e) {
-      failure = '$e';
-      _advance(c, St.sending, St.failed);
-      if (!proactive) _service(c, '${L10n.current.errorUnknown}: $e');
-    } finally {
-      final mine = identical(_runs[c.id], run);
-      if (mine) _runs.remove(c.id);
-      // an interrupt or a crash must not leave a reasoning row spinning
-      endThinking(c);
+    } catch (error) {
       if (!run.cancelled) {
-        for (final m in c.msgs.where((m) => m.streaming)) {
-          m.streaming = false;
-        }
+        enqueue(parser.release());
+        failure = error is AiError ? describeErrorL10n(error) : '$error';
+        _advance(c, St.sending, St.failed);
+        if (!proactive) _service(c, error is AiError ? failure : '${L10n.current.errorUnknown}: $error');
+      }
+      await pipeline.catchError((Object _) {});
+    } finally {
+      run.onInterrupt = null;
+      if (identical(_activeRuns[c.id], run)) {
+        _endThinking(c);
         c.typing = false;
         if (st.status == StatusKind.typing) st.status = restore;
-        if (!proactive) {
-          final n = hh.scheduler.settleSuspended(c.id);
-          if (n > 0) hh.logGate('${c.persona.name}: $n parked task(s) dropped after the reply');
-        }
-        st.adjust(energy: -0.6);
-        // a user who is satisfied slowly lifts affection
-        if (delivered > 0) {
-          st.adjust(affection: 0.05);
-          // the post reply dice: one more chance per turn that the assistant
-          // speaks on its own soon, so a forgetful model still feels alive.
-          // Only after a real reply to a real user turn, never on top of a
-          // proactive message, that chain is capped elsewhere.
-          if (!proactive && failure == null) {
-            final annoyed = hs.annoyScore >= 4.5;
-            final t2 = hh.scheduler.rollProactive(chatId: c.id, s: st, cfg: hs, now: _nowMs, rng: rng, userAnnoyed: annoyed, maxConsecutive: c.persona.clingyCap ? c.persona.clingyMax : null);
-            if (t2 != null) hh.logGate('${c.persona.name} ${t2.id} [${proactiveWire(t2.type)}] queued by the post reply dice, fires in ${_ago(t2.fireAt - _nowMs)}');
+        if (!run.cancelled) {
+          for (final m in c.msgs.where((m) => m.streaming)) {
+            m.streaming = false;
+          }
+          if (!proactive) {
+            final n = hh.scheduler.settleSuspended(c.id);
+            if (n > 0) hh.logGate('${c.persona.name}: $n parked task(s) dropped after the reply');
+          }
+          st.adjust(energy: -0.6);
+          // a user who is satisfied slowly lifts affection
+          if (delivered > 0) {
+            st.adjust(affection: 0.05);
+            // the post reply dice: one more chance per turn that the assistant
+            // speaks on its own soon, so a forgetful model still feels alive.
+            // Only after a real reply to a real user turn, never on top of a
+            // proactive message, that chain is capped elsewhere.
+            if (!proactive && failure == null) {
+              final annoyed = hs.annoyScore >= 4.5;
+              final t2 = hh.scheduler.rollProactive(chatId: c.id, s: st, cfg: hs, now: _nowMs, rng: rng, userAnnoyed: annoyed, maxConsecutive: c.persona.clingyCap ? c.persona.clingyMax : null);
+              if (t2 != null) hh.logGate('${c.persona.name} ${t2.id} [${proactiveWire(t2.type)}] queued by the post reply dice, fires in ${_ago(t2.fireAt - _nowMs)}');
+            }
           }
         }
-      } else if (mine) {
-        c.typing = false;
+        _advance(c, St.sending, St.sent);
+        _activeRuns.remove(c.id);
+        c.touch();
       }
-      _advance(c, St.sending, St.sent);
-      c.touch();
       hh.changed();
       _save();
+      task?.note = failure ?? (delivered == 0 && toolRuns == 0 ? 'the assistant chose to stay silent' : 'sent $delivered bubble(s)');
     }
-    task?.note = failure ?? (delivered == 0 && toolRuns == 0 ? 'the assistant chose to stay silent' : 'sent $delivered bubble(s)');
     return failure == null && !run.cancelled;
-  }
-
-  Future<ToolResultPart> _execTool(ToolCallPart call, Map<String, HTool> table, Chat c) async {
-    final hh = human!;
-    final t = table[call.name];
-    // the row is written before the call runs, so the user watches it happen
-    // instead of seeing the result appear out of nowhere
-    final show = agentFor(c);
-    final mcp = show && call.name.startsWith('mcp_') ? (hh.mcp.tools.where((e) => e.key == call.name).firstOrNull?.serverName ?? '') : '';
-    final row = show ? traceTool(c, call, mcp: mcp) : null;
-// the handler cannot see the call, only its arguments, so this is how a tool
-// that produced something worth showing finds the row to show it on
-_runs[c.id]?.row = row;
-
-    ToolResultPart res(String text, {bool err = false}) {
-      hh.logTool('${c.persona.name}: ${call.name}(${jsonEncode(call.args)}) -> ${text.length > 160 ? '${text.substring(0, 160)}…' : text}');
-      if (row != null) endTool(c, row, result: text, isError: err);
-      return ToolResultPart(callId: call.id, name: call.name, result: text, isError: err);
-    }
-
-    if (t == null) return res('Error: unknown tool ${call.name}.', err: true);
-    // cleared before the call so a tool that throws cannot leave the previous
-    // row's metadata on this one
-    row?.data.remove('ws');
-    final perm = hh.permFor(t.name, external: t.external);
-    if (perm == ToolPerm.deny) {
-      return res('Permission denied: the user has forbidden the tool "${t.name}". Do not call it again in this conversation, and if it matters tell the user you are not allowed to.', err: true);
-    }
-    if (perm == ToolPerm.ask) {
-      final ok = await (hh.askHandler?.call(t.name, call.args) ?? Future.value(false));
-      if (!ok) return res('The user did not approve the tool "${t.name}"${hh.askHandler == null ? ' (nobody is looking at the app right now)' : ''}. Do not retry it.', err: true);
-    }
-    try {
-      // shell gets an hour because an apt install or a build legitimately runs
-      // for minutes; everything else stays at a minute, which is already longer
-      // than any of the file tools can take. ask blocks until the user votes,
-      // so it gets the same hour rather than timing out mid wait.
-      final cap = (t.name == 'shell' || t.name == 'ask') ? const Duration(hours: 1) : const Duration(seconds: 60);
-      return res(await t.run(call.args).timeout(cap));
-    } catch (e) {
-      return res('Error: $e', err: true);
-    }
   }
 
   // ------------------------------------------------------------- scheduling
@@ -802,7 +854,7 @@ _runs[c.id]?.row = row;
   /// Foreground and background heartbeat. Creates automatic tasks, applies the
   /// gate to the due ones and lets the assistant write the messages.
   Future<void> humanTick() async {
-    final hh = human;
+    final hh = _hub();
     if (hh == null) {
       _clingyTick();
       return;
@@ -819,22 +871,22 @@ _runs[c.id]?.row = row;
       final hs = hh.settings;
       var now = _nowMs;
       hh.memory.decay(now: now);
-      for (final c in chats) {
+      for (final c in _chats()) {
         c.human.tick(now);
         hh.scheduler.autoTasks(chatId: c.id, s: c.human, cfg: hs, now: now, persona: c.persona);
       }
       // todos that came due become reminder tasks on the most recent chat
       final due = hh.memory.dueReminders(now);
-      if (due.isNotEmpty && chats.isNotEmpty) {
-        final c = sorted.first;
+      final recent = due.isEmpty ? null : _latestChat();
+      if (recent != null) {
         for (final m in due) {
           m.reminded = true;
-          hh.scheduler.schedule(chatId: c.id, delayMs: 0, prompt: 'Reminder due: ${m.content}', type: ProactiveType.reminder, urgent: true, now: now);
+          hh.scheduler.schedule(chatId: recent.id, delayMs: 0, prompt: 'Reminder due: ${m.content}', type: ProactiveType.reminder, urgent: true, now: now);
         }
       }
       for (final task in hh.scheduler.due(now)) {
-        if (_runs.containsKey(task.chatId)) continue;
-        final c = chats.where((e) => e.id == task.chatId).firstOrNull;
+        if (_activeRuns.containsKey(task.chatId)) continue;
+        final c = _chats().where((e) => e.id == task.chatId).firstOrNull;
         if (c == null) {
           task.status = TaskStatus.cancelled;
           task.note = 'chat is gone';
@@ -863,7 +915,7 @@ _runs[c.id]?.row = row;
   }
 
   Future<void> _fireTask(ScheduledTask task, Chat c) async {
-    final hh = human!;
+    final hh = _hub()!;
     task.status = TaskStatus.firing;
     unawaited(Notifier.instance.cancel('task_${task.id}'));
     final ok = await humanReply(c, task: task);
@@ -891,7 +943,7 @@ _runs[c.id]?.row = row;
   void _clingyTick() {
     if (humanOn) return;
     final now = _nowMs;
-    for (final c in chats) {
+    for (final c in _chats()) {
       final p = c.persona;
       if (!_clingyDue(c, p, now)) continue;
       unawaited(_clingyFire(c, p));
@@ -902,7 +954,7 @@ _runs[c.id]?.row = row;
   /// foreground heartbeat and the headless WorkManager sweep.
   bool _clingyDue(Chat c, Persona p, int now) {
     if (!p.clingy || p.clingySilentMin <= 0) return false;
-    if (c.muted || _runs.containsKey(c.id)) return false;
+    if (c.muted || _activeRuns.containsKey(c.id)) return false;
     if (c.msgs.isEmpty) return false;
     // silence counts from the newest message on either side, so a check-in
     // that just went out restarts the wait instead of chaining forever
@@ -928,7 +980,7 @@ _runs[c.id]?.row = row;
   /// the app is swiped away, not only once it comes back to the front.
   Future<void> runClingyHeadless() async {
     final now = _nowMs;
-    for (final c in chats) {
+    for (final c in _chats()) {
       if (!_clingyDue(c, c.persona, now)) continue;
       await _clingyFire(c, c.persona, notify: true);
     }
@@ -937,14 +989,12 @@ _runs[c.id]?.row = row;
   Future<void> _clingyFire(Chat c, Persona p, {bool notify = false}) async {
     // the config check comes first: marking the chat as spoken before knowing
     // we can actually speak would silently swallow a whole silence period
-    final cfg = _ai;
-    final plan = cfg?.gateway.plan(nodes: chainFor(c));
-    if (cfg == null || plan == null || !plan.runnable) return;
+    final model = _modelFor(c, trackServing: false);
+    if (model == null || model.unavailableReason() != null) return;
+    final run = ConversationRun();
+    _activeRuns[c.id] = run;
     // mark before the request so a slow model cannot retrigger on the next tick
     c.human.noteAi(_nowMs, proactive: true);
-    c.touch();
-    final run = _Run();
-    _runs[c.id] = run;
     c.typing = true;
     c.touch();
     final buf = StringBuffer();
@@ -955,24 +1005,20 @@ _runs[c.id]?.row = row;
           TextPart('[The user has been quiet for about ${p.clingySilentMin} minutes. You miss them. Send one short, natural message to check in, in your own tone. Do not nag and do not mention this note.]'),
         ]),
       ];
-      await cfg.gateway.run(
-        plan: plan,
+      if (run.cancelled) return;
+      await model.runPass(
         system: _systemPrompt(c),
         messages: turns,
-        tools: const [],
-        options: ChainOptions(
-          cancel: run.token,
-          sessionId: c.id,
-          onChunk: (chunk) {
-            if (chunk.isText) buf.write(chunk.delta);
-          },
-        ),
+        cancel: run.token,
+        onText: (delta) {
+          if (!run.cancelled) buf.write(delta);
+        },
       );
       if (run.cancelled) return;
       final text = buf.toString().trim();
       if (text.isNotEmpty) {
-        c.msgs.add(Msg(id: _id(), out: false, text: text, time: _nowMs));
-        if (openId != c.id) c.unread++;
+        c.msgs.add(Msg(id: _nextId(), out: false, text: text, time: _nowMs));
+        if (_openChatId() != c.id) c.unread++;
         // headless send: the user is not inside the app, so the check-in
         // would sit unread forever without a nudge in the shade
         if (notify) unawaited(Notifier.instance.show('clingy_${c.id}', c.persona.name, text));
@@ -982,19 +1028,22 @@ _runs[c.id]?.row = row;
     } catch (_) {
       // same reasoning: silence is the right failure mode for a nudge
     } finally {
-      _runs.remove(c.id);
-      c.typing = false;
-      c.touch();
+      if (identical(_activeRuns[c.id], run)) {
+        _activeRuns.remove(c.id);
+        c.typing = false;
+        c.touch();
+      }
       _save();
     }
   }
 
   /// Debug panel button: run a task right now, ignoring time and gate.
-  Future<void> triggerTaskNow(String id) async {    final hh = human;
+  Future<void> triggerTaskNow(String id) async {
+    final hh = _hub();
     final task = hh?.scheduler.byId(id);
     if (hh == null || task == null || !task.open) return;
-    final c = chats.where((e) => e.id == task.chatId).firstOrNull;
-    if (c == null || _runs.containsKey(c.id)) return;
+    final c = _chats().where((e) => e.id == task.chatId).firstOrNull;
+    if (c == null || _activeRuns.containsKey(c.id)) return;
     hh.logGate('manual trigger of ${task.id}');
     await _fireTask(task, c);
   }
@@ -1002,7 +1051,7 @@ _runs[c.id]?.row = row;
   /// WorkManager entry: runs everything that is due without a UI.
   Future<void> runDueHeadless() async {
     await Notifier.instance.init();
-    final hh = human;
+    final hh = _hub();
     if (hh == null) {
       // no humanize pipeline: persona clinginess is a standalone switch and
       // still owes its check-ins, the foreground must not be a requirement
@@ -1011,18 +1060,22 @@ _runs[c.id]?.row = row;
     }
     hh.onNotify = (chatId, msgId, title, body) => unawaited(Notifier.instance.show(msgId, title, body));
     hh.onCancelNotify = (msgId) => unawaited(Notifier.instance.cancel(msgId));
-    await humanTick();
+    if (hh.settings.enabled) {
+      await humanTick();
+    } else {
+      await runClingyHeadless();
+    }
     await syncNudges();
   }
 
   /// Keeps one OS alarm per open task, so a killed app still nudges the user.
   Future<void> syncNudges() async {
-    final hh = human;
+    final hh = _hub();
     if (hh == null) return;
     for (final t in hh.scheduler.tasks) {
       final key = 'task_${t.id}';
       if (t.open) {
-        final c = chats.where((e) => e.id == t.chatId).firstOrNull;
+        final c = _chats().where((e) => e.id == t.chatId).firstOrNull;
         await Notifier.instance.schedule(key, t.fireAt + 20000, c?.persona.name ?? 'Message', 'tap to open the chat');
       } else if (t.status != TaskStatus.firing) {
         await Notifier.instance.cancel(key);
@@ -1034,7 +1087,7 @@ _runs[c.id]?.row = row;
   /// Server side fallback: mirror the queue to the backend and ask it which
   /// tasks it considers due, a device that was asleep catches up that way.
   Future<void> syncServer() async {
-    final hh = human;
+    final hh = _hub();
     final url = hh?.settings.serverUrl.trim() ?? '';
     if (hh == null || url.isEmpty) return;
     try {
@@ -1043,11 +1096,11 @@ _runs[c.id]?.row = row;
         'deviceId': hh.settings.deviceId,
         'tasks': [
           for (final t in hh.scheduler.tasks.where((t) => t.open || t.status == TaskStatus.done))
-            {'id': t.id, 'chatId': t.chatId, 'fireAt': t.fireAt, 'title': chats.where((e) => e.id == t.chatId).firstOrNull?.persona.name ?? 'Message', 'status': t.open ? 'pending' : 'done'},
+            {'id': t.id, 'chatId': t.chatId, 'fireAt': t.fireAt, 'title': _chats().where((e) => e.id == t.chatId).firstOrNull?.persona.name ?? 'Message', 'status': t.open ? 'pending' : 'done'},
         ],
       });
-      await http_post('$base/api/schedule/sync', body);
-      final res = await http_get('$base/api/schedule/due?deviceId=${Uri.encodeComponent(hh.settings.deviceId)}');
+      await _httpPost('$base/api/schedule/sync', body);
+      final res = await _httpGet('$base/api/schedule/due?deviceId=${Uri.encodeComponent(hh.settings.deviceId)}');
       final j = jsonDecode(res);
       for (final e in (j['due'] as List? ?? const [])) {
         final t = hh.scheduler.byId('${(e as Map)['id']}');
@@ -1060,15 +1113,8 @@ _runs[c.id]?.row = row;
 
   // ------------------------------------------------------------------ tools
 
-  Future<File> _docFile(String dir, String name) async {
-    final base = await getApplicationDocumentsDirectory();
-    final d = Directory('${base.path}/$dir');
-    if (!d.existsSync()) d.createSync(recursive: true);
-    return File('${d.path}/${DateTime.now().millisecondsSinceEpoch}_${name.replaceAll(RegExp(r'[^\w.\-]'), '_')}');
-  }
-
-  List<HTool> humanTools(Chat c, ToolEnv env) {
-    final hh = human!;
+  List<HTool> humanTools(Chat c, ToolEnv env, {List<HTool> workspaceTools = const []}) {
+    final hh = _hub()!;
     final hs = hh.settings;
     final st = c.human;
 
@@ -1203,13 +1249,13 @@ _runs[c.id]?.row = row;
         if (id.isEmpty) return 'Error: entry_id is required.';
         if (v.isEmpty) return 'Error: the new body must not be empty.';
         for (final bookId in c.persona.worldBookIds ?? const <String>[]) {
-          final book = worldBooks.byId(bookId);
+          final book = _worldBooks.byId(bookId);
           if (book == null) continue;
           final e = book.entryById(id);
           if (e == null) continue;
           if (!e.aiEditable) return 'Error: that entry is yours to read, not to edit.';
           e.content = v;
-          await worldBooks.upsertEntry(book.id, e);
+          await _worldBooks.upsertEntry(book.id, e);
           return 'Entry updated.';
         }
         return 'Error: no entry with that id is editable by you.';
@@ -1265,9 +1311,7 @@ _runs[c.id]?.row = row;
           if (!isEmoji) {
             // an image the model cannot see can only be saved blind, and blind
             // saves are how junk piles up in the library
-            final settings = _ai?.settings;
-            final canSee = settings != null && chainCaps(settings, chainFor(c)).vision;
-            if (!canSee) return 'Error: your current model cannot see images, so you would be saving something you do not understand. Ask the user what it means, or save it once a vision model is on the chain.';
+            if (!_canSeeImages(c)) return 'Error: your current model cannot see images, so you would be saving something you do not understand. Ask the user what it means, or save it once a vision model is on the chain.';
             if (hh.stickers.items.length >= 150) return 'Error: the sticker library is full (150). Do not save more until the user removes some.';
           }
           final desc = _str(a, 'desc');
@@ -1285,10 +1329,10 @@ _runs[c.id]?.row = row;
             var keep = path;
             var thumb = '';
             try {
-              final f = await _docFile('stickers', 'meme.jpg');
+              final f = await chatDocumentFile('stickers', 'meme.jpg');
               await File(path).copy(f.path);
               keep = f.path;
-              final t = await _docFile('stickers_thumbs', 'thumb.png');
+              final t = await chatDocumentFile('stickers_thumbs', 'thumb.png');
               thumb = await makeStickerThumb(f.path, t.path) ?? '';
             } catch (_) {}
             final s = hh.stickers.add(kind: StickerKind.image, value: keep, name: name, tags: tags, emotion: _str(a, 'emotion'), source: 'ai', thumb: thumb);
@@ -1329,7 +1373,7 @@ _runs[c.id]?.row = row;
       HTool('send_image', 'Send a picture from an https url with an optional caption.', {'url': _p('string', 'image url'), 'caption': _p('string', 'caption')}, (a) async {
         final res = await http.get(Uri.parse(_str(a, 'url'))).timeout(const Duration(seconds: 25));
         if (res.statusCode != 200 || res.bodyBytes.isEmpty) return 'Error: could not download the image (${res.statusCode}).';
-        final f = await _docFile('ai_images', 'image.jpg');
+        final f = await chatDocumentFile('ai_images', 'image.jpg');
         await f.writeAsBytes(res.bodyBytes);
         final m = await sendNow(_str(a, 'caption'), kind: MsgKind.photo, data: {'path': f.path, 'name': 'image.jpg', 'size': res.bodyBytes.length});
         return m == null ? 'Interrupted.' : 'Image sent.';
@@ -1339,13 +1383,13 @@ _runs[c.id]?.row = row;
         if (res.statusCode != 200 || res.bodyBytes.isEmpty) return 'Error: could not download the video (${res.statusCode}).';
         if (res.bodyBytes.length > 64 * 1024 * 1024) return 'Error: the clip is over 64 MB, too large to send.';
         final name = _str(a, 'url').split('?').first.split('/').last;
-        final f = await _docFile('ai_videos', name.isEmpty ? 'clip.mp4' : name);
+        final f = await chatDocumentFile('ai_videos', name.isEmpty ? 'clip.mp4' : name);
         await f.writeAsBytes(res.bodyBytes);
         final m = await sendNow(_str(a, 'caption'), kind: MsgKind.video, data: {'path': f.path, 'name': f.path.split('/').last, 'size': res.bodyBytes.length, 'duration': 0});
         return m == null ? 'Interrupted.' : 'Video sent.';
       }, required: ['url']),
       HTool('send_file', 'Create a text file with the given content and send it to the user as a file card they can tap to preview. Use this to share code, a note, or a standalone .html / .svg document, which the user can render directly.', {'name': _p('string', 'file name with extension, e.g. sketch.html or plot.svg'), 'content': _p('string', 'file content'), 'caption': _p('string', 'caption')}, (a) async {
-        final f = await _docFile('ai_files', _str(a, 'name', 'note.txt'));
+        final f = await chatDocumentFile('ai_files', _str(a, 'name', 'note.txt'));
         await f.writeAsString(_str(a, 'content'));
         final m = await sendNow(_str(a, 'caption'), kind: MsgKind.file, data: {'path': f.path, 'name': _str(a, 'name', 'note.txt'), 'size': f.lengthSync()});
         return m == null ? 'Interrupted.' : 'File sent.';
@@ -1353,7 +1397,7 @@ _runs[c.id]?.row = row;
       HTool('send_svg', 'Draw a small vector picture and send it as an image card. Supply raw svg markup (the whole <svg>...</svg> document) with an optional caption.', {'svg': _p('string', 'complete svg markup'), 'caption': _p('string', 'caption')}, (a) async {
         final svg = _str(a, 'svg').trim();
         if (!svg.startsWith('<')) return 'Error: that does not look like svg markup.';
-        final f = await _docFile('ai_images', 'picture.svg');
+        final f = await chatDocumentFile('ai_images', 'picture.svg');
         await f.writeAsString(svg);
         final m = await sendNow(_str(a, 'caption'), kind: MsgKind.photo, data: {'path': f.path, 'name': 'picture.svg', 'size': f.lengthSync(), 'svg': true});
         return m == null ? 'Interrupted.' : 'Picture sent.';
@@ -1396,58 +1440,28 @@ _runs[c.id]?.row = row;
       }, required: ['amount']));
     }
 
-    // ---- ask: one question with tappable options, sent as a poll card. The
-    // call blocks until the user votes; the vote closes the card and the
-    // answer returns as the tool result so the next pass can continue with
-    // it. Single completes on the first tap, multi on the first tap too for
-    // now (a submit step for multi comes with the custom/skip UI next).
-    tools.add(HTool('ask', 'Ask the user a question with tappable options when you need a decision or clarification before continuing. Sends a poll card and waits for the answer. Use single for one choice, multi when several may apply.', {
-      'question': _p('string', 'The question shown on the card.'),
-      'options': _arr('2-10 short options the user can tap.'),
-      'type': _p('string', 'single (default) or multi.', values: ['single', 'multi']),
-    }, (a) async {
-      final q = _str(a, 'question').trim();
-      final opts = [for (final o in (a['options'] as List? ?? const [])) '$o'.trim()].where((e) => e.isNotEmpty).take(10).toList();
-      if (q.isEmpty) return 'Error: question is required.';
-      if (opts.length < 2) return 'Error: give at least 2 options.';
-      final multi = _str(a, 'type').trim().toLowerCase() == 'multi';
-      final m = await sendNow('', kind: MsgKind.poll, data: {'q': q, 'opts': opts, 'votes': List<int>.filled(opts.length, 0), 'mine': <int>[], 'multi': multi, 'quiz': false, 'anon': true, 'ask': true, 'closed': false});
-      if (m == null) return 'Interrupted.';
-      final waiter = Completer<String>();
-      _askPending[m.id] = waiter;
-      void wake() {
-        final w = _askPending.remove(m.id);
-        if (w == null || w.isCompleted) return;
-        m.data['closed'] = true;
-        w.complete('The user did not answer (cancelled).');
-      }
+    tools.add(askQuestionTool((question, options, {required multi}) async {
+      final message = await sendNow('', kind: MsgKind.poll, data: {
+        'q': question,
+        'opts': options,
+        'votes': List<int>.filled(options.length, 0),
+        'mine': <int>[],
+        'multi': multi,
+        'quiz': false,
+        'anon': true,
+        'ask': true,
+        'closed': false,
+      });
+      if (message == null) return 'Interrupted.';
+      return _waitForPoll(c, message, env.run);
+    }));
 
-      env.run.token.addListener(wake);
-      try {
-        return await waiter.future;
-      } finally {
-        env.run.token.removeListener(wake);
-        _askPending.remove(m.id);
-      }
-    }, required: ['question', 'options']));
-
-    // ---- workspace. Absent unless the chat is bound and the switch is on, so the
-    // twenty four tools below stay the whole table for everyone else. Built from
-    // env.ws rather than wsTools because that context was resolved before the
-    // table was and asking again would touch the disk a second time
-    final ws = env.ws;
-    if (ws != null) {
-      tools.addAll([
-        for (final name in WorkspaceTools.toolNames)
-          if (ws.allows(name) && wsAvailable(name))
-            HTool(name, _wsDescription(name), WorkspaceTools.schemaFor(name), (a) => _wsRun(c, env.run, ws, name, a), required: _wsRequired(name)),
-      ]);
-    }
+    tools.addAll(workspaceTools);
 
     // ---- installed skills. Needs no binding: the reader serves the files
     // straight from the app directory, which is also why the listing is
     // injected even into chats that never picked a workspace.
-    final skillTool = skillToolFor(c);
+    final skillTool = _skillToolFor(c);
     if (skillTool != null) tools.add(skillTool);
 
     // ---- MCP servers
@@ -1458,7 +1472,7 @@ _runs[c.id]?.row = row;
 
     // ---- the drawing and speaking channels, when this role has one on.
     // They go through sendNow so a card obeys the same pacing as a bubble.
-    tools.addAll(genTools(
+    tools.addAll(_genTools(
       c,
       send: (text, {kind = MsgKind.text, data}) => sendNow(text, kind: kind, data: data),
       cancel: env.run.token,
@@ -1466,8 +1480,8 @@ _runs[c.id]?.row = row;
     return tools;
   }
 
-  Future<String> http_get(String url) async => (await http.get(Uri.parse(url)).timeout(const Duration(seconds: 15))).body;
-  Future<void> http_post(String url, String body) async {
+  Future<String> _httpGet(String url) async => (await http.get(Uri.parse(url)).timeout(const Duration(seconds: 15))).body;
+  Future<void> _httpPost(String url, String body) async {
     await http.post(Uri.parse(url), headers: {'Content-Type': 'application/json'}, body: body).timeout(const Duration(seconds: 15));
   }
 }

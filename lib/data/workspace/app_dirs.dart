@@ -42,6 +42,14 @@ class AppDirs {
 
   static Future<Directory> skills() => _sub('skills');
 
+  /// Chat attachments picked from the gallery, the camera or the file picker.
+  /// The picker only hands back a file in the OS cache, which is free for the
+  /// system to reclaim, so a sent attachment is copied here first.
+  static Future<Directory> attachments() => _sub('attachments');
+
+  /// Persona and account photos, for the same reason as [attachments].
+  static Future<Directory> avatars() => _sub('avatars');
+
   /// The Linux environment, which is large and so kept beside the rest rather
   /// than inside any one workspace.
   static Future<Directory> environment() => _sub('environment');

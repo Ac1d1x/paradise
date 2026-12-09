@@ -445,4 +445,24 @@ class Scheduler {
       if (t.status == TaskStatus.firing) t.status = TaskStatus.pending;
     }
   }
+
+  /// Adds the tasks this queue does not already have, keyed by their stable id,
+  /// and returns how many were new. Local tasks keep their state, so importing
+  /// the same backup twice adds nothing the second time.
+  int mergeJson(List<dynamic> raw) {
+    final known = tasks.map((t) => t.id).toSet();
+    var added = 0;
+    for (final e in raw) {
+      try {
+        final task = ScheduledTask.fromJson(Map<String, dynamic>.from(e as Map));
+        if (!known.add(task.id)) continue;
+        // a task caught in the middle of firing when the backup was taken is
+        // retried here for the same reason loadJson retries it
+        if (task.status == TaskStatus.firing) task.status = TaskStatus.pending;
+        tasks.add(task);
+        added++;
+      } catch (_) {}
+    }
+    return added;
+  }
 }

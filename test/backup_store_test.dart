@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paradise/data/ai/provider_model.dart' show Provider;
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/store.dart';
@@ -238,5 +239,193 @@ void main() {
     expect(fresh.human!.wallet.balance, 4321);
     expect(fresh.human!.settings.enabled, isFalse,
         reason: 'the assistant settings came back too');
+  });
+
+  test('a merge keeps local config, providers, chain, keys and balance', () async {
+    final (source, sourceAi) = await boot();
+    sourceAi.saveApiKey('openai', 'sk-source');
+    sourceAi.addChainNode('openai', 'gpt-source');
+    sourceAi.addProvider(Provider.defaults(
+        id: 'custom', name: 'Custom', baseUrl: 'https://custom.example/v1'));
+    sourceAi.saveApiKey('custom', 'sk-custom');
+    source.setTextSize(22);
+    source.setLocale('en');
+    source.human!.settings.dnd = true;
+    source.human!.settings.annoyScore = 4.5;
+    source.human!.wallet.balance = 4321;
+    source.human!.wallet
+        .offer(chatId: 'c', amount: 12.5, title: 'source tx', kind: 'transfer', now: 1);
+    source.human!.scheduler
+        .schedule(chatId: 'c', delayMs: 60000, prompt: 'source task', now: 1000);
+    source.createPersonaCard(name: 'Source Card');
+    source.createChat('Source Chat', 'p');
+    source.human!.changed();
+    final raw = source.exportBackupString();
+
+    final (local, localAi) = await boot();
+    localAi.saveApiKey('openai', 'sk-local');
+    localAi.addChainNode('openai', 'gpt-local');
+    localAi.patchProvider(
+        'openai', (p) => p.baseUrl = 'https://local.example/v1');
+    localAi.addProvider(Provider.defaults(
+        id: 'local_only',
+        name: 'Local Only',
+        baseUrl: 'https://local.example/v1'));
+    localAi.saveApiKey('local_only', 'sk-local-only');
+    local.setTextSize(18);
+    local.setLocale('zh');
+    local.setDark(false);
+    local.human!.settings.dnd = false;
+    local.human!.settings.annoyScore = 1.5;
+    local.human!.settings.mcp.add({'name': 'local mcp'});
+    local.human!.wallet.balance = 500;
+    local.human!.wallet
+        .offer(chatId: 'c', amount: 5, title: 'local tx', kind: 'transfer', now: 2);
+    local.human!.scheduler
+        .schedule(chatId: 'c', delayMs: 60000, prompt: 'local task', now: 2000);
+    local.human!.changed();
+
+    final report = local.importBackupString(raw, overwrite: false);
+    expect(report.chats, 1);
+    expect(report.personas, 1);
+    expect(report.wallet, isTrue);
+    expect(report.tasks, 1);
+    expect(report.ai, isTrue);
+    expect(report.secrets, 1,
+        reason: 'only the provider the backup added needs a key');
+
+    expect(local.textSize, 18);
+    expect(local.localeTag, 'zh');
+    expect(local.human!.settings.dnd, isFalse);
+    expect(local.human!.settings.annoyScore, 1.5);
+    expect(local.human!.settings.mcp.single['name'], 'local mcp');
+
+    final openai = localAi.providerOf('openai')!;
+    expect(openai.baseUrl, 'https://local.example/v1');
+    expect(localAi.keyOf('openai'), 'sk-local');
+    expect(localAi.settings.chain.map((node) => node.modelId), ['gpt-local'],
+        reason: 'a merge does not change the active fallback chain');
+    expect(localAi.providerOf('local_only'), isNotNull,
+        reason: 'a local provider is never removed by a merge');
+    expect(localAi.keyOf('local_only'), 'sk-local-only');
+    expect(localAi.providerOf('custom'), isNotNull);
+    expect(localAi.keyOf('custom'), 'sk-custom');
+
+    expect(local.human!.wallet.balance, 500, reason: 'the local balance wins');
+    expect(local.human!.wallet.txs.map((t) => t.title),
+        containsAll(['local tx', 'source tx']));
+    expect(local.human!.scheduler.tasks.map((t) => t.prompt),
+        containsAll(['local task', 'source task']));
+
+    final providers = localAi.settings.providers.length;
+    final nodes = localAi.settings.chain.length;
+    final keys = localAi.keysOf('openai').length;
+    final txs = local.human!.wallet.txs.length;
+    final tasks = local.human!.scheduler.tasks.length;
+    final second = local.importBackupString(raw, overwrite: false);
+    expect(second.chats, 0);
+    expect(second.personas, 0);
+    expect(second.wallet, isFalse);
+    expect(second.human, isFalse);
+    expect(second.tasks, 0);
+    expect(second.settings, 0);
+    expect(second.ai, isFalse);
+    expect(second.secrets, 0);
+    expect(localAi.settings.providers.length, providers);
+    expect(localAi.settings.chain.length, nodes);
+    expect(localAi.keysOf('openai').length, keys);
+    expect(local.human!.wallet.txs.length, txs);
+    expect(local.human!.scheduler.tasks.length, tasks);
+  });
+
+  test('an explicit overwrite replaces the local configuration', () async {
+    final (source, sourceAi) = await boot();
+    sourceAi.saveApiKey('openai', 'sk-source');
+    sourceAi.addChainNode('openai', 'gpt-source');
+    source.setTextSize(22);
+    source.setLocale('en');
+    source.human!.settings.dnd = true;
+    source.human!.wallet.balance = 4321;
+    source.human!.wallet
+        .offer(chatId: 'c', amount: 12.5, title: 'source tx', kind: 'transfer', now: 1);
+    source.human!.scheduler
+        .schedule(chatId: 'c', delayMs: 60000, prompt: 'source task', now: 1000);
+    source.human!.changed();
+    final raw = source.exportBackupString();
+
+    final (local, localAi) = await boot();
+    localAi.saveApiKey('openai', 'sk-local');
+    localAi.addChainNode('openai', 'gpt-local');
+    localAi.addProvider(Provider.defaults(
+        id: 'local_only',
+        name: 'Local Only',
+        baseUrl: 'https://local.example/v1'));
+    localAi.saveApiKey('local_only', 'sk-local-only');
+    local.setTextSize(18);
+    local.setLocale('zh');
+    local.human!.settings.dnd = false;
+    local.human!.settings.mcp.add({'name': 'local mcp'});
+    local.human!.wallet.balance = 500;
+    local.human!.wallet
+        .offer(chatId: 'c', amount: 5, title: 'local tx', kind: 'transfer', now: 2);
+    local.human!.scheduler
+        .schedule(chatId: 'c', delayMs: 60000, prompt: 'local task', now: 2000);
+    local.human!.changed();
+
+    local.importBackupString(raw, overwrite: true);
+
+    expect(localAi.keyOf('openai'), 'sk-source');
+    expect(localAi.providerOf('openai')!.baseUrl,
+        sourceAi.providerOf('openai')!.baseUrl);
+    expect(localAi.settings.chain.map((n) => n.modelId),
+        sourceAi.settings.chain.map((n) => n.modelId));
+    expect(localAi.providerOf('local_only'), isNull);
+    expect(localAi.keysOf('local_only'), isEmpty);
+    expect(local.textSize, 22);
+    expect(local.localeTag, 'en');
+    expect(local.human!.settings.dnd, isTrue);
+    expect(local.human!.settings.mcp.single['name'], 'local mcp',
+        reason: 'MCP credentials never come from a file');
+    expect(local.human!.wallet.balance, 4321);
+    expect(local.human!.wallet.txs.map((t) => t.title), ['source tx']);
+    expect(local.human!.scheduler.tasks.map((t) => t.prompt), ['source task']);
+  });
+
+  test('a merge on a blank install still restores the whole account', () async {
+    final (source, sourceAi) = await boot();
+    final sourceChat = source.createChat('Her', 'p');
+    sourceChat.msgs.add(Msg(id: 'm1', out: false, text: 'hello', time: 1));
+    source.createPersonaCard(name: 'Ada', description: 'from backup');
+    sourceAi.saveApiKey('openai', 'sk-source');
+    sourceAi.addChainNode('openai', 'gpt-source');
+    sourceAi.addProvider(Provider.defaults(
+        id: 'custom', name: 'Custom', baseUrl: 'https://custom.example/v1'));
+    sourceAi.saveApiKey('custom', 'sk-custom');
+    source.setTextSize(21);
+    source.setDark(true);
+    source.human!.wallet.balance = 4321;
+    source.human!.wallet
+        .offer(chatId: sourceChat.id, amount: 10, title: 'source tx', kind: 'transfer', now: 1);
+    source.human!.scheduler
+        .schedule(chatId: sourceChat.id, delayMs: 60000, prompt: 'source task', now: 1000);
+    source.human!.settings.dnd = true;
+    source.human!.changed();
+    final raw = source.exportBackupString();
+
+    final (blank, blankAi) = await boot();
+    final report = blank.importBackupString(raw, overwrite: false);
+    expect(report.chats, 1);
+    expect(blank.chats.single.msgs.single.text, 'hello');
+    expect(blank.personas.single.name, 'Ada');
+    expect(blankAi.keyOf('openai'), 'sk-source');
+    expect(blankAi.keyOf('custom'), 'sk-custom');
+    expect(blankAi.settings.chain.any((n) => n.modelId == 'gpt-source'), isTrue);
+    expect(blank.textSize, 21);
+    expect(blank.dark, isTrue);
+    expect(blank.human!.wallet.balance, 4321);
+    expect(blank.human!.wallet.txs.any((t) => t.title == 'source tx'), isTrue);
+    expect(blank.human!.scheduler.tasks.any((t) => t.prompt == 'source task'),
+        isTrue);
+    expect(blank.human!.settings.dnd, isTrue);
   });
 }

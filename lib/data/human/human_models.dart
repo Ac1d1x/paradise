@@ -1,10 +1,8 @@
 import 'dart:math';
 
+export '../conversation/tool_permission.dart' show ToolPerm, permOf;
+
 // Settings, randomness and the per chat state of the humanized assistant.
-
-enum ToolPerm { allow, ask, deny }
-
-ToolPerm permOf(String? raw) => ToolPerm.values.firstWhere((e) => e.name == raw, orElse: () => ToolPerm.allow);
 
 T _enum<T extends Enum>(List<T> values, Object? raw, T fallback) => values.firstWhere((e) => e.name == raw, orElse: () => fallback);
 

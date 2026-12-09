@@ -13,6 +13,7 @@ import '../core/theme.dart';
 import '../core/ui_kit.dart';
 import '../data/ai/provider_model.dart';
 import '../data/models.dart';
+import '../data/picked_files.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
 import 'ai_model_picker.dart' show AiScope;
@@ -227,21 +228,51 @@ class _AttachSheetState extends State<_AttachSheet> {
         }
         final caption = _caption.text;
         final items = <_Item>[];
-        for (final pick in _selection) {
-          final size = await pick.length();
-          if (!_active) return;
-          items.add((
-            kind: pick.kind,
-            data: {
-              'path': pick.path,
-              'name': pick.name,
-              'size': size ?? 0,
-              if (pick.kind == MsgKind.video) 'duration': 0,
-            },
-            text: items.isEmpty ? caption : '',
-          ));
+        // Copies made for this send, so a failure part way through can remove
+        // them instead of leaving unreferenced files in documents.
+        final made = <String>[];
+        try {
+          for (final pick in _selection) {
+            final stored = await persistAttachment(pick.path);
+            if (stored == null) {
+              throw FileSystemException('could not persist attachment', pick.path);
+            }
+            final copied = stored != pick.path;
+            if (copied) made.add(stored);
+            // A copied file is read back for its real size; a path that was
+            // already persistent keeps using the picker's own length the way
+            // the sheet always did.
+            final size = copied
+                ? await File(stored).length()
+                : await pick.length() ?? 0;
+            if (!_active) break;
+            items.add((
+              kind: pick.kind,
+              data: {
+                'path': stored,
+                'name': pick.name,
+                'size': size,
+                if (pick.kind == MsgKind.video) 'duration': 0,
+              },
+              text: items.isEmpty ? caption : '',
+            ));
+          }
+        } catch (_) {
+          for (final path in made) {
+            await discardAttachmentCopy(path);
+          }
+          rethrow;
+        }
+        if (!_active || items.length != _selection.length) {
+          // The sheet closed while the copies were running; nothing was sent,
+          // so the copies are not referenced by any message.
+          for (final path in made) {
+            await discardAttachmentCopy(path);
+          }
+          return;
         }
         if (items.isEmpty) return;
+        if (!mounted) return;
         Store.read(context)
             .sendBatch(widget.chat, items, reply: widget.replyId);
         Navigator.of(context).pop();
