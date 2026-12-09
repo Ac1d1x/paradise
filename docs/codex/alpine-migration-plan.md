@@ -292,6 +292,11 @@ Verified 2026-12-09 on the same `DCO-AL00`, serial `BLT0222A26018552`.
   `app_flutter/environment/downloads` directory, the "旧版 Ubuntu 环境" card
   appeared with keep/remove actions; removal required typing `delete` and left
   the Alpine tree untouched.
+- `tool/format_arb.py` was not run. In this checkout it rewrites the whole ARB
+  file instead of matching the checked-in multi-line layout, so the new keys
+  were added by hand in the existing style and `flutter gen-l10n` regenerated
+  the outputs. The generated files are in sync; this is the one place the
+  migration guide's suggested command conflicts with the checked-in layout.
 - Not verified on device: a real upgrade from an old Ubuntu install, workspace
   files surviving such an upgrade, and a full backup made after the migration.
   The full-backup exclusion is covered by `test/full_backup_test.dart` only.
@@ -314,6 +319,18 @@ Implemented 2026-12-09.
   environment, and shell suites passed 54/54. `test/workspace_shell_test.dart`
   asserts the prompt and tool description contain Alpine, `apk add --no-cache`,
   BusyBox, and "not apt".
+- Checked the guest environment while making the prompt change:
+  `WorkspaceTools.guestEnv` exports `HOME`, `PATH`, `LANG`, `TERM`, `PAGER`,
+  and `NO_COLOR`; `ProotCommand` selects `/bin/bash` when it is installed and
+  executable, otherwise `/bin/sh` (BusyBox ash). No code change was needed.
+- A final split-APK build after Phases 3-4 produced armeabi-v7a 16,380,580 B,
+  arm64-v8a 17,420,296 B, and x86_64 17,323,854 B. Each APK still contains the
+  pinned `libalpine_rootfs.so` hash, and the sizes differ from the Phase 2
+  build by less than 2 KB.
+- Full `flutter test --no-pub`: 1052 passed, 3 skipped, 2 failed. Both failures
+  are the pre-existing `test/workspace_paths_test.dart` Windows short-path
+  mismatch (`ADMINI~1` in the expected value versus `Administrator` in the
+  actual value) and are unrelated to the workspace changes.
 - Not verified on device: the rendered tools-page subtitle and the prompt as
   read by a live model. The test device has no AI provider configured, and the
   changed text is deterministic and covered by the tests. 未验证.
@@ -383,3 +400,7 @@ Updated 2026-12-09.
 - Phase 4 automated verification passed (54/54 tests, analysis clean). The
   on-device rendered subtitle and live-model prompt remain 未验证 because no AI
   provider is configured on the test device.
+- Final release build after Phases 3-4: the three split APKs are within 2 KB
+  of the Phase 2 sizes and still carry the pinned archive hashes. The full
+  suite passed 1052 tests with 3 skipped; the only 2 failures are the
+  pre-existing Windows short-path assertions in `workspace_paths_test.dart`.
