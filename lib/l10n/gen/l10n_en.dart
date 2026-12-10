@@ -2048,27 +2048,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get walletNoNote => 'No note';
 
   @override
-  String get walletBalance => 'Balance';
-
-  @override
-  String get walletPretendNote => 'Pretend money, for the mood only';
-
-  @override
-  String get walletRecords => 'Records';
-
-  @override
-  String get walletEmpty => 'No transfers yet. Be nice to the assistant.';
-
-  @override
-  String get walletReset => 'Reset wallet';
-
-  @override
-  String get walletResetTitle => 'Reset wallet?';
-
-  @override
-  String get walletResetAction => 'Reset';
-
-  @override
   String get stickerSettingsTitle => 'Stickers';
 
   @override
@@ -2175,12 +2154,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get humanEnabled => 'Humanized mode';
 
   @override
-  String get humanBehaviour => 'Behaviour';
-
-  @override
-  String get humanBehaviourRow => 'Typing, randomness and recall';
-
-  @override
   String get humanProactive => 'Proactive messages';
 
   @override
@@ -2199,22 +2172,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get humanToolsRow => 'Tools, MCP servers and permissions';
 
   @override
-  String get humanWalletRow => 'Wallet';
-
-  @override
-  String get humanDataHeader => 'Feedback and data';
-
-  @override
-  String get humanRatingsRow => 'Ratings and tuning';
+  String get humanDataHeader => 'Data and advanced';
 
   @override
   String get humanBackupRow => 'Backup and import';
 
   @override
   String get humanSchedDebugRow => 'Scheduler debug panel';
-
-  @override
-  String get humanBehaviourTitle => 'Typing and randomness';
 
   @override
   String get humanBrHeader => 'Multiple bubbles';
@@ -2362,16 +2326,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get proactiveServer => 'Server fallback';
-
-  @override
-  String get proactiveServerFooter =>
-      'Optional. The queue is mirrored to this backend (POST /api/schedule/sync, GET /api/schedule/due) so tasks survive a killed app. Local alarms and a 15 minute background job always run.';
-
-  @override
-  String get proactiveServerUrl => 'Server URL';
-
-  @override
   String get humanNotSet => 'Not set';
 
   @override
@@ -2423,28 +2377,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String schedRemaining(int minutes, int seconds) {
     return '$minutes min ${seconds}s';
   }
-
-  @override
-  String get humanRatingsTitle => 'Ratings';
-
-  @override
-  String get humanRatingsFooter =>
-      'Your scores tune the assistant: annoyance lowers how often it writes first, human-likeness and satisfaction nudge style. With automatic rating on, the assistant also infers them from how you behave.';
-
-  @override
-  String get humanRatingHuman => 'How human it feels';
-
-  @override
-  String get humanRatingAnnoy => 'How much it disturbs you';
-
-  @override
-  String get humanRatingSatisfaction => 'Overall satisfaction';
-
-  @override
-  String get humanRatingAuto => 'Infer ratings automatically';
-
-  @override
-  String get humanRatingTuning => 'Proactive frequency multiplier';
 
   @override
   String get humanBackupTitle => 'Backup and import';
@@ -3043,60 +2975,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get personaClingyNeedsProactive =>
       'The global proactive messages switch is off, so this stays quiet until it is turned on.';
-
-  @override
-  String get shopTitle => 'Shop';
-
-  @override
-  String get shopEntry => 'Shop';
-
-  @override
-  String get shopEntrySub => 'Spend balance on boosts for your personas';
-
-  @override
-  String get shopBalance => 'Current balance';
-
-  @override
-  String get shopItemAffection => 'Affection boost';
-
-  @override
-  String get shopItemAffectionSub => '+10 affection for the persona you pick';
-
-  @override
-  String get shopItemEnergy => 'Energy refill';
-
-  @override
-  String get shopItemEnergySub => '+30 energy for the persona you pick';
-
-  @override
-  String get shopItemMood => 'Mood lift';
-
-  @override
-  String get shopItemMoodSub => '+20 mood for the persona you pick';
-
-  @override
-  String get shopChoose => 'Choose who it goes to';
-
-  @override
-  String get shopNoChat => 'No chats yet, create a persona first';
-
-  @override
-  String get shopNotEnough => 'Not enough balance';
-
-  @override
-  String get shopDone => 'Redeemed, it is already in effect';
-
-  @override
-  String shopDeduct(String price) {
-    return 'Deducts ¥$price from your balance';
-  }
-
-  @override
-  String get shopItemApology => 'Apology card';
-
-  @override
-  String get shopItemApologySub =>
-      'Drops the cold war dial to its minimum, nobody to pick';
 
   @override
   String whatsNewTitle(String version) {
@@ -5105,9 +4983,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsGroupGeneral => 'General and data';
 
   @override
-  String get humanExtrasHeader => 'Extras';
-
-  @override
   String get toolCoreHeader => 'Resident tools';
 
   @override
@@ -5298,4 +5173,90 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get humanToolsOffShort => 'tools off';
+
+  @override
+  String get humanQuickHeader => 'Quick feel';
+
+  @override
+  String get humanQuickFooter =>
+      'Pick a starting point, then fine-tune only what you care about.';
+
+  @override
+  String get humanPresetNatural => 'Natural';
+
+  @override
+  String get humanPresetNaturalSub =>
+      'Several short bubbles, a natural read delay and a 1.5s collection wait.';
+
+  @override
+  String get humanPresetCrisp => 'Crisp';
+
+  @override
+  String get humanPresetCrispSub =>
+      'Fast replies, short pauses and no collection wait.';
+
+  @override
+  String get humanPresetGentle => 'Slow and gentle';
+
+  @override
+  String get humanPresetGentleSub =>
+      'Longer pauses, a slower reply and lower interruption.';
+
+  @override
+  String get humanPresetCustom => 'Custom';
+
+  @override
+  String get humanPresetCustomSub => 'Your own advanced settings.';
+
+  @override
+  String get humanInboundWait => 'Message collection wait';
+
+  @override
+  String get humanInboundWaitSub =>
+      'Rapid-fire messages become one request after this wait.';
+
+  @override
+  String get humanInboundOff => 'Off';
+
+  @override
+  String get humanStageMode => 'Relationship stage';
+
+  @override
+  String get humanStageModeSub =>
+      'Persona-only keeps the character card in charge. Milestones only change the static prefix.';
+
+  @override
+  String get humanStagePersona => 'Follow character card';
+
+  @override
+  String get humanStageMilestone => 'Milestone progression';
+
+  @override
+  String get humanAdvancedRow => 'Advanced fine-tuning';
+
+  @override
+  String get humanAdvancedSub =>
+      'Pacing, recall, stickers and tool permissions';
+
+  @override
+  String get humanAdvancedTitle => 'Advanced fine-tuning';
+
+  @override
+  String get humanInteractionHeader => 'Interaction and expression';
+
+  @override
+  String get humanTransferCards => 'Transfer and red-packet cards';
+
+  @override
+  String get humanTransferCardsSub =>
+      'Offer the pretty card without any fake balance.';
+
+  @override
+  String get memoryFilter => 'Showing';
+
+  @override
+  String get memoryAllRoles => 'All roles';
+
+  @override
+  String get memoryGlobalProfile => 'Global profile';
 }

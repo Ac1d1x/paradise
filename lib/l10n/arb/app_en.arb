@@ -2413,34 +2413,6 @@
   "@walletNoNote": {
     "description": "Shown when a transfer carries no note"
   },
-  "walletBalance": "Balance",
-  "@walletBalance": {
-    "description": "Wallet card label"
-  },
-  "walletPretendNote": "Pretend money, for the mood only",
-  "@walletPretendNote": {
-    "description": "Small print under the balance"
-  },
-  "walletRecords": "Records",
-  "@walletRecords": {
-    "description": "Section header of the transaction list"
-  },
-  "walletEmpty": "No transfers yet. Be nice to the assistant.",
-  "@walletEmpty": {
-    "description": "Empty transaction list"
-  },
-  "walletReset": "Reset wallet",
-  "@walletReset": {
-    "description": "Row that empties the transaction list"
-  },
-  "walletResetTitle": "Reset wallet?",
-  "@walletResetTitle": {
-    "description": "Confirmation title"
-  },
-  "walletResetAction": "Reset",
-  "@walletResetAction": {
-    "description": "Confirmation button"
-  },
   "stickerSettingsTitle": "Stickers",
   "@stickerSettingsTitle": {
     "description": "Title of the sticker library page"
@@ -2584,14 +2556,6 @@
   "@humanEnabled": {
     "description": "Master switch of the humanize layer"
   },
-  "humanBehaviour": "Behaviour",
-  "@humanBehaviour": {
-    "description": "Section header"
-  },
-  "humanBehaviourRow": "Typing, randomness and recall",
-  "@humanBehaviourRow": {
-    "description": "Row that opens the behaviour page"
-  },
   "humanProactive": "Proactive messages",
   "@humanProactive": {
     "description": "Row and page title of the proactive settings"
@@ -2616,17 +2580,9 @@
   "@humanToolsRow": {
     "description": "Row that opens the tools page"
   },
-  "humanWalletRow": "Wallet",
-  "@humanWalletRow": {
-    "description": "Row that opens the wallet page"
-  },
   "humanDataHeader": "Feedback and data",
   "@humanDataHeader": {
     "description": "Section header"
-  },
-  "humanRatingsRow": "Ratings and tuning",
-  "@humanRatingsRow": {
-    "description": "Row that opens the ratings page"
   },
   "humanBackupRow": "Backup and import",
   "@humanBackupRow": {
@@ -2635,10 +2591,6 @@
   "humanSchedDebugRow": "Scheduler debug panel",
   "@humanSchedDebugRow": {
     "description": "Row that opens the scheduler debug page"
-  },
-  "humanBehaviourTitle": "Typing and randomness",
-  "@humanBehaviourTitle": {
-    "description": "Title of the behaviour page"
   },
   "humanBrHeader": "Multiple bubbles",
   "@humanBrHeader": {
@@ -2829,18 +2781,6 @@
       }
     }
   },
-  "proactiveServer": "Server fallback",
-  "@proactiveServer": {
-    "description": "Section header"
-  },
-  "proactiveServerFooter": "Optional. The queue is mirrored to this backend (POST /api/schedule/sync, GET /api/schedule/due) so tasks survive a killed app. Local alarms and a 15 minute background job always run.",
-  "@proactiveServerFooter": {
-    "description": "Section footer"
-  },
-  "proactiveServerUrl": "Server URL",
-  "@proactiveServerUrl": {
-    "description": "Row and prompt title of the backend address"
-  },
   "humanNotSet": "Not set",
   "@humanNotSet": {
     "description": "Value of an empty optional field"
@@ -2917,34 +2857,6 @@
         "type": "int"
       }
     }
-  },
-  "humanRatingsTitle": "Ratings",
-  "@humanRatingsTitle": {
-    "description": "Title of the ratings page"
-  },
-  "humanRatingsFooter": "Your scores tune the assistant: annoyance lowers how often it writes first, human-likeness and satisfaction nudge style. With automatic rating on, the assistant also infers them from how you behave.",
-  "@humanRatingsFooter": {
-    "description": "Note at the top of the ratings page"
-  },
-  "humanRatingHuman": "How human it feels",
-  "@humanRatingHuman": {
-    "description": "Slider row label"
-  },
-  "humanRatingAnnoy": "How much it disturbs you",
-  "@humanRatingAnnoy": {
-    "description": "Slider row label"
-  },
-  "humanRatingSatisfaction": "Overall satisfaction",
-  "@humanRatingSatisfaction": {
-    "description": "Slider row label"
-  },
-  "humanRatingAuto": "Infer ratings automatically",
-  "@humanRatingAuto": {
-    "description": "Checkbox row"
-  },
-  "humanRatingTuning": "Proactive frequency multiplier",
-  "@humanRatingTuning": {
-    "description": "Info cell label of the tuning multiplier"
   },
   "humanBackupTitle": "Backup and import",
   "@humanBackupTitle": {
@@ -3649,79 +3561,6 @@
   "personaClingyNeedsProactive": "The global proactive messages switch is off, so this stays quiet until it is turned on.",
   "@personaClingyNeedsProactive": {
     "description": "Warning under the clinginess section while the global proactive switch is off"
-  },
-  "shopTitle": "Shop",
-  "@shopTitle": {
-    "description": "Title of the shop page"
-  },
-  "shopEntry": "Shop",
-  "@shopEntry": {
-    "description": "Row in the wallet page that opens the shop"
-  },
-  "shopEntrySub": "Spend balance on boosts for your personas",
-  "@shopEntrySub": {
-    "description": "Subtitle of the shop row in the wallet page"
-  },
-  "shopBalance": "Current balance",
-  "@shopBalance": {
-    "description": "Balance line at the top of the shop page"
-  },
-  "shopItemAffection": "Affection boost",
-  "@shopItemAffection": {
-    "description": "Shop item: +10 affection"
-  },
-  "shopItemAffectionSub": "+10 affection for the persona you pick",
-  "@shopItemAffectionSub": {
-    "description": "Subtitle of the affection boost item"
-  },
-  "shopItemEnergy": "Energy refill",
-  "@shopItemEnergy": {
-    "description": "Shop item: +30 energy"
-  },
-  "shopItemEnergySub": "+30 energy for the persona you pick",
-  "@shopItemEnergySub": {
-    "description": "Subtitle of the energy refill item"
-  },
-  "shopItemMood": "Mood lift",
-  "@shopItemMood": {
-    "description": "Shop item: +20 mood"
-  },
-  "shopItemMoodSub": "+20 mood for the persona you pick",
-  "@shopItemMoodSub": {
-    "description": "Subtitle of the mood lift item"
-  },
-  "shopChoose": "Choose who it goes to",
-  "@shopChoose": {
-    "description": "Title of the target picker in the shop"
-  },
-  "shopNoChat": "No chats yet, create a persona first",
-  "@shopNoChat": {
-    "description": "Message when the shop has nobody to boost"
-  },
-  "shopNotEnough": "Not enough balance",
-  "@shopNotEnough": {
-    "description": "Message when a purchase exceeds the balance"
-  },
-  "shopDone": "Redeemed, it is already in effect",
-  "@shopDone": {
-    "description": "Confirmation after a shop purchase"
-  },
-  "shopDeduct": "Deducts ¥{price} from your balance",
-  "@shopDeduct": {
-    "description": "Confirm dialog message naming the price",
-    "placeholders": {
-      "price": {
-        "type": "String"
-      }
-    }
-  },
-  "shopItemApology": "Apology card",
-  "@shopItemApology": {
-    "description": "Shop item: cools the global annoyance to the minimum"
-  },
-  "shopItemApologySub": "Drops the cold war dial to its minimum, nobody to pick",
-  "@shopItemApologySub": {
-    "description": "Subtitle of the apology card"
   },
   "whatsNewTitle": "What's new in v{version}",
   "@whatsNewTitle": {
@@ -5947,7 +5786,6 @@
   "settingsGroupCompanion": "Companion and knowledge",
   "settingsGroupPlugins": "Pluggable packs",
   "settingsGroupGeneral": "General and data",
-  "humanExtrasHeader": "Extras",
   "toolCoreHeader": "Resident tools",
   "toolCoreFooter": "Always available in both modes: rich cards, questions, web and time fallbacks, and skill reading.",
   "toolCompanionHeader": "Companion tools",
@@ -6016,5 +5854,32 @@
   "personaProcessTools": "Tool calls",
   "personaProcessFollowing": "Following global",
   "humanToolsOnShort": "tools on",
-  "humanToolsOffShort": "tools off"
+  "humanToolsOffShort": "tools off",
+  "humanQuickHeader": "Quick feel",
+  "humanQuickFooter": "Pick a starting point, then fine-tune only what you care about.",
+  "humanPresetNatural": "Natural",
+  "humanPresetNaturalSub": "Several short bubbles, a natural read delay and a 1.5s collection wait.",
+  "humanPresetCrisp": "Crisp",
+  "humanPresetCrispSub": "Fast replies, short pauses and no collection wait.",
+  "humanPresetGentle": "Slow and gentle",
+  "humanPresetGentleSub": "Longer pauses, a slower reply and lower interruption.",
+  "humanPresetCustom": "Custom",
+  "humanPresetCustomSub": "Your own advanced settings.",
+  "humanInboundWait": "Message collection wait",
+  "humanInboundWaitSub": "Rapid-fire messages become one request after this wait.",
+  "humanInboundOff": "Off",
+  "humanStageMode": "Relationship stage",
+  "humanStageModeSub": "Persona-only keeps the character card in charge. Milestones only change the static prefix.",
+  "humanStagePersona": "Follow character card",
+  "humanStageMilestone": "Milestone progression",
+  "humanDataHeader": "Data and advanced",
+  "humanAdvancedRow": "Advanced fine-tuning",
+  "humanAdvancedSub": "Pacing, recall, stickers and tool permissions",
+  "humanAdvancedTitle": "Advanced fine-tuning",
+  "humanInteractionHeader": "Interaction and expression",
+  "humanTransferCards": "Transfer and red-packet cards",
+  "humanTransferCardsSub": "Offer the pretty card without any fake balance.",
+  "memoryFilter": "Showing",
+  "memoryAllRoles": "All roles",
+  "memoryGlobalProfile": "Global profile"
 }

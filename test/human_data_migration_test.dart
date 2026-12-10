@@ -51,6 +51,23 @@ void main() {
         4000);
   });
 
+  test('modern presets write only live feel fields', () {
+    final s = HumanSettings()
+      ..toolsEnabled = false
+      ..mcp = [
+        {'id': 'server', 'name': 'keep me'}
+      ];
+    expect(presetOf(s), HumanPreset.natural);
+    applyPreset(s, HumanPreset.crisp);
+    expect(s.inboundDebounceMs, 0);
+    expect(s.brDefaultMs, 320);
+    expect(s.toolsEnabled, isFalse);
+    expect(s.mcp.single['name'], 'keep me');
+    expect(presetOf(s), HumanPreset.crisp);
+    s.replyDelayMs++;
+    expect(presetOf(s), HumanPreset.custom);
+  });
+
   test('old memory rows without a chat id stay global', () {
     final bank = MemoryBank();
     bank.importJson([

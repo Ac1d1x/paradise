@@ -1982,27 +1982,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get walletNoNote => '暂无留言';
 
   @override
-  String get walletBalance => '余额';
-
-  @override
-  String get walletPretendNote => '假装的钱，只是为了助兴';
-
-  @override
-  String get walletRecords => '记录';
-
-  @override
-  String get walletEmpty => '还没有转账记录。对 AI 好一点吧。';
-
-  @override
-  String get walletReset => '重置钱包';
-
-  @override
-  String get walletResetTitle => '重置钱包？';
-
-  @override
-  String get walletResetAction => '重置';
-
-  @override
   String get stickerSettingsTitle => '表情';
 
   @override
@@ -2106,12 +2085,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get humanEnabled => '拟人化模式';
 
   @override
-  String get humanBehaviour => '行为';
-
-  @override
-  String get humanBehaviourRow => '正在输入、随机与撤回';
-
-  @override
   String get humanProactive => '主动发信';
 
   @override
@@ -2130,22 +2103,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get humanToolsRow => '工具、MCP 服务器与权限';
 
   @override
-  String get humanWalletRow => '钱包';
-
-  @override
-  String get humanDataHeader => '反馈与数据';
-
-  @override
-  String get humanRatingsRow => '评分与调校';
+  String get humanDataHeader => '数据与进阶';
 
   @override
   String get humanBackupRow => '备份与导入';
 
   @override
   String get humanSchedDebugRow => '调度器调试面板';
-
-  @override
-  String get humanBehaviourTitle => '正在输入与随机性';
 
   @override
   String get humanBrHeader => '多气泡拆分';
@@ -2288,16 +2252,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get proactiveServer => '服务器兜底';
-
-  @override
-  String get proactiveServerFooter =>
-      '可选。任务队列会同步到这个后端（POST /api/schedule/sync, GET /api/schedule/due），这样即使应用被杀，任务也不会丢失。本地闹钟和每 15 分钟的后台任务始终会运行。';
-
-  @override
-  String get proactiveServerUrl => '服务器地址';
-
-  @override
   String get humanNotSet => '未设置';
 
   @override
@@ -2348,28 +2302,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String schedRemaining(int minutes, int seconds) {
     return '$minutes 分 $seconds 秒';
   }
-
-  @override
-  String get humanRatingsTitle => '评分';
-
-  @override
-  String get humanRatingsFooter =>
-      '你的评分会用来调整助手：烦躁会降低它主动发信的频率，像真人的程度与满意度则会微调风格。开启自动评分后，助手也会从你的行为中推断这些分数。';
-
-  @override
-  String get humanRatingHuman => '有多像真人';
-
-  @override
-  String get humanRatingAnnoy => '它有多打扰你';
-
-  @override
-  String get humanRatingSatisfaction => '整体满意度';
-
-  @override
-  String get humanRatingAuto => '自动推断评分';
-
-  @override
-  String get humanRatingTuning => '主动发信频率倍率';
 
   @override
   String get humanBackupTitle => '备份与导入';
@@ -2949,59 +2881,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get personaClingyNeedsProactive => '全局主动消息开关处于关闭状态，打开前粘人设置不会生效。';
-
-  @override
-  String get shopTitle => '商城';
-
-  @override
-  String get shopEntry => '商城';
-
-  @override
-  String get shopEntrySub => '用余额给 AI 兑换好感、体力';
-
-  @override
-  String get shopBalance => '当前余额';
-
-  @override
-  String get shopItemAffection => '好感度提升';
-
-  @override
-  String get shopItemAffectionSub => '指定一位 AI，好感度 +10';
-
-  @override
-  String get shopItemEnergy => '体力补充';
-
-  @override
-  String get shopItemEnergySub => '指定一位 AI，体力 +30';
-
-  @override
-  String get shopItemMood => '心情提振';
-
-  @override
-  String get shopItemMoodSub => '指定一位 AI，心情 +20';
-
-  @override
-  String get shopChoose => '选择送给哪位 AI';
-
-  @override
-  String get shopNoChat => '还没有会话，先创建一个人设';
-
-  @override
-  String get shopNotEnough => '余额不足';
-
-  @override
-  String get shopDone => '兑换成功，已生效';
-
-  @override
-  String shopDeduct(String price) {
-    return '将从余额中扣除 ¥$price';
-  }
-
-  @override
-  String get shopItemApology => '道歉卡';
-
-  @override
-  String get shopItemApologySub => '立刻平息 AI 的赌气情绪，无需选择对象';
 
   @override
   String whatsNewTitle(String version) {
@@ -4877,9 +4756,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsGroupGeneral => '通用与数据';
 
   @override
-  String get humanExtrasHeader => '更多';
-
-  @override
   String get toolCoreHeader => '常驻工具';
 
   @override
@@ -5049,6 +4925,84 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get humanToolsOffShort => '工具关';
+
+  @override
+  String get humanQuickHeader => '快速手感';
+
+  @override
+  String get humanQuickFooter => '先选一个起点，再只调你真正在意的细节。';
+
+  @override
+  String get humanPresetNatural => '自然真人';
+
+  @override
+  String get humanPresetNaturalSub => '多条短气泡，自然的阅读延迟，1.5 秒连发等待。';
+
+  @override
+  String get humanPresetCrisp => '干脆利落';
+
+  @override
+  String get humanPresetCrispSub => '回复快、停顿短，不做连发等待。';
+
+  @override
+  String get humanPresetGentle => '慢热克制';
+
+  @override
+  String get humanPresetGentleSub => '停顿更长，回复更慢，打扰更少。';
+
+  @override
+  String get humanPresetCustom => '自定义';
+
+  @override
+  String get humanPresetCustomSub => '使用你自己的高级参数。';
+
+  @override
+  String get humanInboundWait => '连发攒消息等待';
+
+  @override
+  String get humanInboundWaitSub => '短时间连续发送的消息会在等待后合并成一次请求。';
+
+  @override
+  String get humanInboundOff => '关闭';
+
+  @override
+  String get humanStageMode => '关系阶段';
+
+  @override
+  String get humanStageModeSub => '仅角色卡时由人设决定关系；里程碑只在跨阶段时更新静态前缀。';
+
+  @override
+  String get humanStagePersona => '遵从角色卡';
+
+  @override
+  String get humanStageMilestone => '按互动里程碑演进';
+
+  @override
+  String get humanAdvancedRow => '高级微调';
+
+  @override
+  String get humanAdvancedSub => '节奏、撤回、表情与工具权限';
+
+  @override
+  String get humanAdvancedTitle => '高级微调';
+
+  @override
+  String get humanInteractionHeader => '互动与表达';
+
+  @override
+  String get humanTransferCards => '红包 / 转账卡片';
+
+  @override
+  String get humanTransferCardsSub => '只发漂亮的卡片，不再维护假余额。';
+
+  @override
+  String get memoryFilter => '筛选范围';
+
+  @override
+  String get memoryAllRoles => '全部角色';
+
+  @override
+  String get memoryGlobalProfile => '全局画像';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -7029,27 +6983,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get walletNoNote => '暫無留言';
 
   @override
-  String get walletBalance => '餘額';
-
-  @override
-  String get walletPretendNote => '假裝的錢，只是為了應景';
-
-  @override
-  String get walletRecords => '記錄';
-
-  @override
-  String get walletEmpty => '還沒有轉帳紀錄。對 AI 好一點吧。';
-
-  @override
-  String get walletReset => '重設錢包';
-
-  @override
-  String get walletResetTitle => '重設錢包？';
-
-  @override
-  String get walletResetAction => '重設';
-
-  @override
   String get stickerSettingsTitle => '表情';
 
   @override
@@ -7153,12 +7086,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get humanEnabled => '擬人化模式';
 
   @override
-  String get humanBehaviour => '行為';
-
-  @override
-  String get humanBehaviourRow => '正在輸入、隨機與撤回';
-
-  @override
   String get humanProactive => '主動發信';
 
   @override
@@ -7177,22 +7104,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get humanToolsRow => '工具、MCP 伺服器與權限';
 
   @override
-  String get humanWalletRow => '錢包';
-
-  @override
-  String get humanDataHeader => '反饋與資料';
-
-  @override
-  String get humanRatingsRow => '評分與調校';
+  String get humanDataHeader => '資料與進階';
 
   @override
   String get humanBackupRow => '備份與匯入';
 
   @override
   String get humanSchedDebugRow => '排程器除錯面板';
-
-  @override
-  String get humanBehaviourTitle => '正在輸入與隨機性';
 
   @override
   String get humanBrHeader => '多氣泡拆分';
@@ -7335,16 +7253,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get proactiveServer => '伺服器兜底';
-
-  @override
-  String get proactiveServerFooter =>
-      '選填。工作佇列會同步到這個後端（POST /api/schedule/sync, GET /api/schedule/due），這樣即使應用被關閉，工作也不會遺失。本機鬧鐘與每 15 分鐘的背景工作一律會執行。';
-
-  @override
-  String get proactiveServerUrl => '伺服器網址';
-
-  @override
   String get humanNotSet => '未設定';
 
   @override
@@ -7395,28 +7303,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String schedRemaining(int minutes, int seconds) {
     return '$minutes 分 $seconds 秒';
   }
-
-  @override
-  String get humanRatingsTitle => '評分';
-
-  @override
-  String get humanRatingsFooter =>
-      '你的評分會用來調整助理：煩躁會降低它主動發信的頻率，擬真程度與滿意度則會微調風格。開啟自動評分後，助理也會從你的行為中推測這些分數。';
-
-  @override
-  String get humanRatingHuman => '有多像真人';
-
-  @override
-  String get humanRatingAnnoy => '它有多打擾你';
-
-  @override
-  String get humanRatingSatisfaction => '整體滿意度';
-
-  @override
-  String get humanRatingAuto => '自動推測評分';
-
-  @override
-  String get humanRatingTuning => '主動發信頻率倍率';
 
   @override
   String get humanBackupTitle => '備份與匯入';
@@ -7996,59 +7882,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get personaClingyNeedsProactive => '全域主動訊息開關處於關閉狀態，打開前黏人設定不會生效。';
-
-  @override
-  String get shopTitle => '商城';
-
-  @override
-  String get shopEntry => '商城';
-
-  @override
-  String get shopEntrySub => '用餘額給 AI 兌換好感、體力';
-
-  @override
-  String get shopBalance => '目前餘額';
-
-  @override
-  String get shopItemAffection => '好感度提升';
-
-  @override
-  String get shopItemAffectionSub => '指定一位 AI，好感度 +10';
-
-  @override
-  String get shopItemEnergy => '體力補充';
-
-  @override
-  String get shopItemEnergySub => '指定一位 AI，體力 +30';
-
-  @override
-  String get shopItemMood => '心情提振';
-
-  @override
-  String get shopItemMoodSub => '指定一位 AI，心情 +20';
-
-  @override
-  String get shopChoose => '選擇送給哪位 AI';
-
-  @override
-  String get shopNoChat => '還沒有會話，先建立一個人設';
-
-  @override
-  String get shopNotEnough => '餘額不足';
-
-  @override
-  String get shopDone => '兌換成功，已生效';
-
-  @override
-  String shopDeduct(String price) {
-    return '將從餘額中扣除 ¥$price';
-  }
-
-  @override
-  String get shopItemApology => '道歉卡';
-
-  @override
-  String get shopItemApologySub => '立刻平息 AI 的賭氣情緒，無需選擇對象';
 
   @override
   String whatsNewTitle(String version) {
@@ -9923,9 +9756,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsGroupGeneral => '通用與資料';
 
   @override
-  String get humanExtrasHeader => '更多';
-
-  @override
   String get toolCoreHeader => '常駐工具';
 
   @override
@@ -10096,4 +9926,82 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get humanToolsOffShort => '工具關';
+
+  @override
+  String get humanQuickHeader => '快速手感';
+
+  @override
+  String get humanQuickFooter => '先選一個起點，再只調你真正在意的細節。';
+
+  @override
+  String get humanPresetNatural => '自然真人';
+
+  @override
+  String get humanPresetNaturalSub => '多條短氣泡，自然的閱讀延遲，1.5 秒連發等待。';
+
+  @override
+  String get humanPresetCrisp => '乾淨俐落';
+
+  @override
+  String get humanPresetCrispSub => '回覆快、停頓短，不做連發等待。';
+
+  @override
+  String get humanPresetGentle => '慢熱克制';
+
+  @override
+  String get humanPresetGentleSub => '停頓更長，回覆更慢，打擾更少。';
+
+  @override
+  String get humanPresetCustom => '自訂';
+
+  @override
+  String get humanPresetCustomSub => '使用你自己的進階參數。';
+
+  @override
+  String get humanInboundWait => '連發攢訊息等待';
+
+  @override
+  String get humanInboundWaitSub => '短時間連續發送的訊息會在等待後合併成一次請求。';
+
+  @override
+  String get humanInboundOff => '關閉';
+
+  @override
+  String get humanStageMode => '關係階段';
+
+  @override
+  String get humanStageModeSub => '僅角色卡時由人設決定關係；里程碑只在跨階段時更新靜態前綴。';
+
+  @override
+  String get humanStagePersona => '遵從角色卡';
+
+  @override
+  String get humanStageMilestone => '按互動里程碑演進';
+
+  @override
+  String get humanAdvancedRow => '進階微調';
+
+  @override
+  String get humanAdvancedSub => '節奏、撤回、表情與工具權限';
+
+  @override
+  String get humanAdvancedTitle => '進階微調';
+
+  @override
+  String get humanInteractionHeader => '互動與表達';
+
+  @override
+  String get humanTransferCards => '紅包 / 轉帳卡片';
+
+  @override
+  String get humanTransferCardsSub => '只發漂亮的卡片，不再維護假餘額。';
+
+  @override
+  String get memoryFilter => '篩選範圍';
+
+  @override
+  String get memoryAllRoles => '全部角色';
+
+  @override
+  String get memoryGlobalProfile => '全域畫像';
 }

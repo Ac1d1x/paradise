@@ -177,6 +177,109 @@ class HumanSettings {
   }
 }
 
+/// Four honest starting points. Selecting one only writes the fields that
+/// actually drive the engine; tool switches, MCP servers and quiet-hour times
+/// survive untouched.
+enum HumanPreset { natural, crisp, gentle, custom }
+
+HumanPreset presetOf(HumanSettings s) {
+  for (final preset in const [HumanPreset.natural, HumanPreset.crisp, HumanPreset.gentle]) {
+    final v = _presetValues[preset]!;
+    if (s.br == v.br &&
+        s.pauseMode == v.pauseMode &&
+        s.brDefaultMs == v.brDefaultMs &&
+        s.replyDelayMs == v.replyDelayMs &&
+        s.paceScale == v.paceScale &&
+        s.randomRange == v.randomRange &&
+        s.inboundDebounceMs == v.inboundDebounceMs &&
+        s.proactive == v.proactive &&
+        s.maxConsecutive == v.maxConsecutive &&
+        s.stickerFreq == v.stickerFreq) {
+      return preset;
+    }
+  }
+  return HumanPreset.custom;
+}
+
+void applyPreset(HumanSettings s, HumanPreset preset) {
+  final v = _presetValues[preset];
+  if (v == null) return;
+  s.br = v.br;
+  s.pauseMode = v.pauseMode;
+  s.brDefaultMs = v.brDefaultMs;
+  s.replyDelayMs = v.replyDelayMs;
+  s.paceScale = v.paceScale;
+  s.randomRange = v.randomRange;
+  s.inboundDebounceMs = v.inboundDebounceMs;
+  s.proactive = v.proactive;
+  s.maxConsecutive = v.maxConsecutive;
+  s.stickerFreq = v.stickerFreq;
+}
+
+class _Preset {
+  const _Preset({
+    required this.br,
+    required this.pauseMode,
+    required this.brDefaultMs,
+    required this.replyDelayMs,
+    required this.paceScale,
+    required this.randomRange,
+    required this.inboundDebounceMs,
+    required this.proactive,
+    required this.maxConsecutive,
+    required this.stickerFreq,
+  });
+  final bool br;
+  final String pauseMode;
+  final int brDefaultMs;
+  final int replyDelayMs;
+  final double paceScale;
+  final double randomRange;
+  final int inboundDebounceMs;
+  final bool proactive;
+  final int maxConsecutive;
+  final double stickerFreq;
+}
+
+const _presetValues = <HumanPreset, _Preset>{
+  HumanPreset.natural: _Preset(
+    br: true,
+    pauseMode: 'byLength',
+    brDefaultMs: 600,
+    replyDelayMs: 1500,
+    paceScale: 1,
+    randomRange: 0.2,
+    inboundDebounceMs: 1500,
+    proactive: true,
+    maxConsecutive: 3,
+    stickerFreq: 0.35,
+  ),
+  HumanPreset.crisp: _Preset(
+    br: true,
+    pauseMode: 'byLength',
+    brDefaultMs: 320,
+    replyDelayMs: 700,
+    paceScale: 0.8,
+    randomRange: 0.12,
+    inboundDebounceMs: 0,
+    proactive: true,
+    maxConsecutive: 3,
+    stickerFreq: 0.2,
+  ),
+  HumanPreset.gentle: _Preset(
+    br: true,
+    pauseMode: 'byLength',
+    brDefaultMs: 900,
+    replyDelayMs: 2600,
+    paceScale: 1.3,
+    randomRange: 0.25,
+    inboundDebounceMs: 2500,
+    proactive: true,
+    maxConsecutive: 2,
+    stickerFreq: 0.25,
+  ),
+};
+
 /// All dice go through here. With a fixed seed the sequence depends on the chat
 /// and on how many turns it has seen, so the same conversation replays alike.
 class HumanRandom {

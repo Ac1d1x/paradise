@@ -37,61 +37,108 @@ class HumanSettingsPage extends StatelessWidget {
       title: l.humanTitle,
       body: (c, h, p) {
         final s = h.settings;
-        String permLabel(ToolPerm perm) => switch (perm) {
-              ToolPerm.allow => l.toolPermAllow,
-              ToolPerm.ask => l.toolPermAsk,
-              ToolPerm.deny => l.toolPermDeny,
-            };
-        Widget permCell(String name, {required bool last}) {
-          final perm = h.permFor(name, external: false);
-          return TgTextCell(
-            title: name,
-            subtitle: toolDescription(l, name) ?? name,
-            value: permLabel(perm),
-            divider: !last,
-            color: perm == ToolPerm.deny ? p.danger : null,
-            onTap: () {
-              h.setPerm(name, ToolPerm.values[(perm.index + 1) % 3]);
-            },
-          );
+        final activePreset = presetOf(s);
+        final waits = const [0, 1000, 1500, 2500];
+        void set(void Function() f) {
+          f();
+          h.changed();
         }
+
+        String presetTitle(HumanPreset preset) => switch (preset) {
+              HumanPreset.natural => l.humanPresetNatural,
+              HumanPreset.crisp => l.humanPresetCrisp,
+              HumanPreset.gentle => l.humanPresetGentle,
+              HumanPreset.custom => l.humanPresetCustom,
+            };
+        String presetSub(HumanPreset preset) => switch (preset) {
+              HumanPreset.natural => l.humanPresetNaturalSub,
+              HumanPreset.crisp => l.humanPresetCrispSub,
+              HumanPreset.gentle => l.humanPresetGentleSub,
+              HumanPreset.custom => l.humanPresetCustomSub,
+            };
 
         return [
           TgSection(footer: l.humanFooter, children: [
-            TgCheckCell(title: l.humanEnabled, icon: Ic.ai, value: s.enabled, divider: false, onChanged: (v) {
-              s.enabled = v;
-              h.changed();
-            }),
+            TgCheckCell(
+              title: l.humanEnabled,
+              icon: Ic.ai,
+              value: s.enabled,
+              onChanged: (v) => set(() => s.enabled = v),
+            ),
+            TgCheckCell(
+              title: l.humanToolsEnabled,
+              subtitle: l.humanToolsEnabledSub,
+              icon: Ic.gear,
+              value: s.toolsEnabled,
+              divider: false,
+              onChanged: (v) => set(() => s.toolsEnabled = v),
+            ),
           ]),
-          TgSection(
-            header: l.humanToolsHeader,
-            footer: l.humanToolsFooter,
-            children: [
-              TgCheckCell(
-                title: l.humanToolsEnabled,
-                subtitle: l.humanToolsEnabledSub,
-                icon: Ic.gear,
-                value: s.toolsEnabled,
-                divider: false,
-                onChanged: (v) {
-                  s.toolsEnabled = v;
+          TgSection(header: l.humanQuickHeader, footer: l.humanQuickFooter, children: [
+            for (final preset in HumanPreset.values)
+              TgTextCell(
+                title: presetTitle(preset),
+                subtitle: presetSub(preset),
+                value: activePreset == preset ? l.profileOn : null,
+                color: activePreset == preset ? p.accent : null,
+                onTap: () {
+                  if (preset == HumanPreset.custom) {
+                    hOpen(c, const HumanAdvancedPage());
+                    return;
+                  }
+                  applyPreset(s, preset);
                   h.changed();
                 },
               ),
-              if (s.enabled && s.toolsEnabled)
-                for (var i = 0; i < kCompanionTools.length; i++)
-                  permCell(kCompanionTools[i],
-                      last: i == kCompanionTools.length - 1),
-            ],
-          ),
-          TgSection(header: l.humanBehaviour, children: [
-            TgTextCell(title: l.humanBehaviourRow, icon: Ic.pencil, onTap: () => hOpen(c, const HumanBehaviorPage())),
-            TgTextCell(title: l.humanProactive, icon: Ic.send, value: s.proactive ? l.profileOn : l.profileOff, onTap: () => hOpen(c, const HumanProactivePage())),
-            TgTextCell(title: l.humanStickersRow, icon: Ic.sticker, value: '${h.stickers.items.length}', onTap: () => hOpen(c, const StickerSettingsPage())),
-            TgTextCell(title: l.humanMemoryRow, icon: Ic.list, value: '${h.memory.items.where((m) => !m.forgotten).length}', onTap: () => hOpen(c, const MemoryPage())),
-            TgTextCell(title: l.humanChatsRow, icon: Ic.user, divider: false, onTap: () => hOpen(c, const HumanChatsPage())),
+            TgCheckCell(
+              title: l.humanBrToggle,
+              value: s.br,
+              onChanged: (v) => set(() => s.br = v),
+            ),
+            TgTextCell(
+              title: l.humanInboundWait,
+              subtitle: l.humanInboundWaitSub,
+              value: s.inboundDebounceMs == 0
+                  ? l.humanInboundOff
+                  : '${(s.inboundDebounceMs / 1000).toStringAsFixed(1)}s',
+              onTap: () {
+                final at = waits.indexOf(s.inboundDebounceMs);
+                final next = waits[(at < 0 ? 2 : at + 1) % waits.length];
+                set(() => s.inboundDebounceMs = next);
+              },
+            ),
+            TgTextCell(
+              title: l.humanProactive,
+              icon: Ic.send,
+              value: s.proactive ? l.profileOn : l.profileOff,
+              onTap: () => hOpen(c, const HumanProactivePage()),
+            ),
+            TgTextCell(
+              title: l.humanStageMode,
+              subtitle: l.humanStageModeSub,
+              value: s.stageMode == StageMode.personaOnly
+                  ? l.humanStagePersona
+                  : l.humanStageMilestone,
+              divider: false,
+              onTap: () => set(() => s.stageMode =
+                  s.stageMode == StageMode.personaOnly
+                      ? StageMode.milestone
+                      : StageMode.personaOnly),
+            ),
           ]),
-          TgSection(header: l.humanExtrasHeader, children: [
+          TgSection(header: l.humanDataHeader, children: [
+            TgTextCell(title: l.humanMemoryRow, icon: Ic.list, value: '${h.memory.items.where((m) => !m.forgotten).length}', onTap: () => hOpen(c, const MemoryPage())),
+            TgTextCell(title: l.humanStickersRow, icon: Ic.sticker, value: '${h.stickers.items.length}', onTap: () => hOpen(c, const StickerSettingsPage())),
+            TgTextCell(title: l.humanChatsRow, icon: Ic.user, onTap: () => hOpen(c, const HumanChatsPage())),
+            TgTextCell(
+              title: l.humanAdvancedRow,
+              subtitle: l.humanAdvancedSub,
+              icon: Ic.gear,
+              divider: false,
+              onTap: () => hOpen(c, const HumanAdvancedPage()),
+            ),
+          ]),
+          TgSection(children: [
             TgTextCell(title: l.humanSchedDebugRow, icon: Ic.list, divider: false, onTap: () => hOpen(c, const SchedulerDebugPage())),
           ]),
         ];
@@ -100,15 +147,15 @@ class HumanSettingsPage extends StatelessWidget {
   }
 }
 
-// -------------------------------------------------------------- behaviour
+// --------------------------------------------------------------- advanced
 
-class HumanBehaviorPage extends StatefulWidget {
-  const HumanBehaviorPage({super.key});
+class HumanAdvancedPage extends StatefulWidget {
+  const HumanAdvancedPage({super.key});
   @override
-  State<HumanBehaviorPage> createState() => _BehaviorState();
+  State<HumanAdvancedPage> createState() => _AdvancedState();
 }
 
-class _BehaviorState extends State<HumanBehaviorPage> {
+class _AdvancedState extends State<HumanAdvancedPage> {
   final _seed = TextEditingController();
 
   @override
@@ -134,12 +181,30 @@ class _BehaviorState extends State<HumanBehaviorPage> {
   Widget build(BuildContext context) {
     final l = context.l;
     return HPage(
-      title: l.humanBehaviourTitle,
+      title: l.humanAdvancedTitle,
       body: (c, h, p) {
         final s = h.settings;
         void set(void Function() f) {
           f();
           h.changed();
+        }
+        String permLabel(ToolPerm perm) => switch (perm) {
+              ToolPerm.allow => l.toolPermAllow,
+              ToolPerm.ask => l.toolPermAsk,
+              ToolPerm.deny => l.toolPermDeny,
+            };
+        Widget permCell(String name, {required bool last}) {
+          final perm = h.permFor(name, external: false);
+          return TgTextCell(
+            title: name,
+            subtitle: toolDescription(l, name) ?? name,
+            value: permLabel(perm),
+            divider: !last,
+            color: perm == ToolPerm.deny ? p.danger : null,
+            onTap: () {
+              h.setPerm(name, ToolPerm.values[(perm.index + 1) % 3]);
+            },
+          );
         }
 
         return [
@@ -155,6 +220,7 @@ class _BehaviorState extends State<HumanBehaviorPage> {
             ),
             hSlider(p, l.humanBrPause, s.brDefaultMs.toDouble(), 100, 3000, (v) => set(() => s.brDefaultMs = (v / 50).round() * 50), fmt: (v) => '${v.round()} ms'),
             hSlider(p, l.humanReplyDelay, s.replyDelayMs.toDouble(), 0, 8000, (v) => set(() => s.replyDelayMs = (v / 100).round() * 100), fmt: (v) => '${v.round()} ms'),
+            hSlider(p, l.humanInboundWait, s.inboundDebounceMs.toDouble(), 0, 4000, (v) => set(() => s.inboundDebounceMs = (v / 100).round() * 100), fmt: (v) => v <= 0 ? l.humanInboundOff : '${(v / 1000).toStringAsFixed(1)}s'),
           ]),
           TgSection(header: l.humanRandomHeader, footer: l.humanRandomFooter, children: [
             hSlider(p, l.humanPaceScale, s.paceScale, 0.5, 3, (v) => set(() => s.paceScale = (v * 20).round() / 20), fmt: (v) => '×${v.toStringAsFixed(2)}'),
@@ -171,6 +237,17 @@ class _BehaviorState extends State<HumanBehaviorPage> {
             hSlider(p, l.humanStickerFreq, s.stickerFreq, 0, 1, (v) => set(() => s.stickerFreq = v), fmt: _pct),
             TgCheckCell(title: l.humanAiSaveSticker, value: s.aiSaveSticker, onChanged: (v) => set(() => s.aiSaveSticker = v)),
             TgCheckCell(title: l.humanStickerOnly, value: s.stickerOnly, divider: false, onChanged: (v) => set(() => s.stickerOnly = v)),
+          ]),
+          TgSection(header: l.humanInteractionHeader, children: [
+            TgCheckCell(title: l.humanTransferCards, subtitle: l.humanTransferCardsSub, value: s.transferCards, divider: false, onChanged: (v) => set(() => s.transferCards = v)),
+          ]),
+          if (s.enabled && s.toolsEnabled)
+            TgSection(header: l.humanToolsHeader, footer: l.humanToolsFooter, children: [
+              for (var i = 0; i < kCompanionTools.length; i++)
+                permCell(kCompanionTools[i], last: i == kCompanionTools.length - 1),
+            ]),
+          TgSection(children: [
+            TgTextCell(title: l.humanSchedDebugRow, icon: Ic.list, divider: false, onTap: () => hOpen(c, const SchedulerDebugPage())),
           ]),
         ];
       },

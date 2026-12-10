@@ -1,8 +1,10 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paradise/core/overlays.dart';
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/store.dart';
 import 'package:paradise/main.dart';
+import 'package:paradise/ui/human_pages.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> settle(WidgetTester tester, [int ms = 700]) async {
@@ -23,21 +25,23 @@ void main() {
     await tester.pumpWidget(TgApp(store: store, ai: ai));
     await settle(tester);
 
-    await tester.tap(find.text('Settings').last);
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(TgRoute(builder: (_) => const HumanSettingsPage()));
     await settle(tester);
-    final human = find.text('Humanize');
-    await tester.ensureVisible(human);
-    await tester.tap(human);
-    await settle(tester);
-    final behaviour = find.text('Typing, randomness and recall');
-    await tester.ensureVisible(behaviour);
-    await tester.tap(behaviour);
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -420));
+    await settle(tester, 300);
+    final advanced = find.text('Advanced fine-tuning');
+    await tester.ensureVisible(advanced);
+    await settle(tester, 300);
+    await tester.tap(advanced);
     await settle(tester);
 
     expect(find.text('Multiple bubbles'), findsOneWidget);
-    expect(find.text('Pause calculation'), findsOneWidget);
+    final pause = find.text('Pause calculation');
+    await tester.ensureVisible(pause);
+    expect(pause, findsOneWidget);
     expect(find.text('Estimate by length'), findsOneWidget);
-    await tester.tap(find.text('Pause calculation'));
+    await tester.tap(pause);
     await settle(tester, 300);
     expect(store.human!.settings.pauseMode, 'fixed');
     expect(find.text('Fixed interval'), findsOneWidget);

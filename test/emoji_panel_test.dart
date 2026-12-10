@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:paradise/core/ui_kit.dart';
+import 'package:paradise/core/overlays.dart';
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/human/sticker_lib.dart';
 import 'package:paradise/data/models.dart';
@@ -134,14 +135,8 @@ void main() {
   group('the sticker library in settings', () {
     Future<Store> openStickers(WidgetTester t) async {
       final (store, _) = await boot(t);
-      await t.tap(find.text('Settings').last);
-      await settle(t, 700);
-      await t.tap(find.text('Humanize'));
-      await settle(t, 700);
-      final stickers = find.text('Stickers');
-      await t.ensureVisible(stickers);
-      await settle(t, 300);
-      await t.tap(stickers);
+      final nav = t.state<NavigatorState>(find.byType(Navigator).first);
+      nav.push(TgRoute(builder: (_) => const StickerSettingsPage()));
       await settle(t, 700);
       expect(find.byType(StickerSettingsPage), findsOneWidget);
       return store;

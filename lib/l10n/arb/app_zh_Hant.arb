@@ -2260,34 +2260,6 @@
   "@walletNoNote": {
     "description": "Shown when a transfer carries no note"
   },
-  "walletBalance": "餘額",
-  "@walletBalance": {
-    "description": "Wallet card label"
-  },
-  "walletPretendNote": "假裝的錢，只是為了應景",
-  "@walletPretendNote": {
-    "description": "Small print under the balance"
-  },
-  "walletRecords": "記錄",
-  "@walletRecords": {
-    "description": "Section header of the transaction list"
-  },
-  "walletEmpty": "還沒有轉帳紀錄。對 AI 好一點吧。",
-  "@walletEmpty": {
-    "description": "Empty transaction list"
-  },
-  "walletReset": "重設錢包",
-  "@walletReset": {
-    "description": "Row that empties the transaction list"
-  },
-  "walletResetTitle": "重設錢包？",
-  "@walletResetTitle": {
-    "description": "Confirmation title"
-  },
-  "walletResetAction": "重設",
-  "@walletResetAction": {
-    "description": "Confirmation button"
-  },
   "stickerSettingsTitle": "表情",
   "@stickerSettingsTitle": {
     "description": "Title of the sticker library page"
@@ -2416,14 +2388,6 @@
   "@humanEnabled": {
     "description": "Master switch of the humanize layer"
   },
-  "humanBehaviour": "行為",
-  "@humanBehaviour": {
-    "description": "Section header"
-  },
-  "humanBehaviourRow": "正在輸入、隨機與撤回",
-  "@humanBehaviourRow": {
-    "description": "Row that opens the behaviour page"
-  },
   "humanProactive": "主動發信",
   "@humanProactive": {
     "description": "Row and page title of the proactive settings"
@@ -2448,17 +2412,9 @@
   "@humanToolsRow": {
     "description": "Row that opens the tools page"
   },
-  "humanWalletRow": "錢包",
-  "@humanWalletRow": {
-    "description": "Row that opens the wallet page"
-  },
   "humanDataHeader": "反饋與資料",
   "@humanDataHeader": {
     "description": "Section header"
-  },
-  "humanRatingsRow": "評分與調校",
-  "@humanRatingsRow": {
-    "description": "Row that opens the ratings page"
   },
   "humanBackupRow": "備份與匯入",
   "@humanBackupRow": {
@@ -2467,10 +2423,6 @@
   "humanSchedDebugRow": "排程器除錯面板",
   "@humanSchedDebugRow": {
     "description": "Row that opens the scheduler debug page"
-  },
-  "humanBehaviourTitle": "正在輸入與隨機性",
-  "@humanBehaviourTitle": {
-    "description": "Title of the behaviour page"
   },
   "humanBrHeader": "多氣泡拆分",
   "@humanBrHeader": {
@@ -2656,18 +2608,6 @@
   "@proactiveIcebreakUnit": {
     "description": "Value of the icebreaker slider"
   },
-  "proactiveServer": "伺服器兜底",
-  "@proactiveServer": {
-    "description": "Section header"
-  },
-  "proactiveServerFooter": "選填。工作佇列會同步到這個後端（POST /api/schedule/sync, GET /api/schedule/due），這樣即使應用被關閉，工作也不會遺失。本機鬧鐘與每 15 分鐘的背景工作一律會執行。",
-  "@proactiveServerFooter": {
-    "description": "Section footer"
-  },
-  "proactiveServerUrl": "伺服器網址",
-  "@proactiveServerUrl": {
-    "description": "Row and prompt title of the backend address"
-  },
   "humanNotSet": "未設定",
   "@humanNotSet": {
     "description": "Value of an empty optional field"
@@ -2731,34 +2671,6 @@
   "schedRemaining": "{minutes} 分 {seconds} 秒",
   "@schedRemaining": {
     "description": "Time left until a task fires"
-  },
-  "humanRatingsTitle": "評分",
-  "@humanRatingsTitle": {
-    "description": "Title of the ratings page"
-  },
-  "humanRatingsFooter": "你的評分會用來調整助理：煩躁會降低它主動發信的頻率，擬真程度與滿意度則會微調風格。開啟自動評分後，助理也會從你的行為中推測這些分數。",
-  "@humanRatingsFooter": {
-    "description": "Note at the top of the ratings page"
-  },
-  "humanRatingHuman": "有多像真人",
-  "@humanRatingHuman": {
-    "description": "Slider row label"
-  },
-  "humanRatingAnnoy": "它有多打擾你",
-  "@humanRatingAnnoy": {
-    "description": "Slider row label"
-  },
-  "humanRatingSatisfaction": "整體滿意度",
-  "@humanRatingSatisfaction": {
-    "description": "Slider row label"
-  },
-  "humanRatingAuto": "自動推測評分",
-  "@humanRatingAuto": {
-    "description": "Checkbox row"
-  },
-  "humanRatingTuning": "主動發信頻率倍率",
-  "@humanRatingTuning": {
-    "description": "Info cell label of the tuning multiplier"
   },
   "humanBackupTitle": "備份與匯入",
   "@humanBackupTitle": {
@@ -3492,79 +3404,6 @@
   "personaClingyNeedsProactive": "全域主動訊息開關處於關閉狀態，打開前黏人設定不會生效。",
   "@personaClingyNeedsProactive": {
     "description": "Warning under the clinginess section while the global proactive switch is off"
-  },
-  "shopTitle": "商城",
-  "@shopTitle": {
-    "description": "Title of the shop page"
-  },
-  "shopEntry": "商城",
-  "@shopEntry": {
-    "description": "Row in the wallet page that opens the shop"
-  },
-  "shopEntrySub": "用餘額給 AI 兌換好感、體力",
-  "@shopEntrySub": {
-    "description": "Subtitle of the shop row in the wallet page"
-  },
-  "shopBalance": "目前餘額",
-  "@shopBalance": {
-    "description": "Balance line at the top of the shop page"
-  },
-  "shopItemAffection": "好感度提升",
-  "@shopItemAffection": {
-    "description": "Shop item: +10 affection"
-  },
-  "shopItemAffectionSub": "指定一位 AI，好感度 +10",
-  "@shopItemAffectionSub": {
-    "description": "Subtitle of the affection boost item"
-  },
-  "shopItemEnergy": "體力補充",
-  "@shopItemEnergy": {
-    "description": "Shop item: +30 energy"
-  },
-  "shopItemEnergySub": "指定一位 AI，體力 +30",
-  "@shopItemEnergySub": {
-    "description": "Subtitle of the energy refill item"
-  },
-  "shopItemMood": "心情提振",
-  "@shopItemMood": {
-    "description": "Shop item: +20 mood"
-  },
-  "shopItemMoodSub": "指定一位 AI，心情 +20",
-  "@shopItemMoodSub": {
-    "description": "Subtitle of the mood lift item"
-  },
-  "shopChoose": "選擇送給哪位 AI",
-  "@shopChoose": {
-    "description": "Title of the target picker in the shop"
-  },
-  "shopNoChat": "還沒有會話，先建立一個人設",
-  "@shopNoChat": {
-    "description": "Message when the shop has nobody to boost"
-  },
-  "shopNotEnough": "餘額不足",
-  "@shopNotEnough": {
-    "description": "Message when a purchase exceeds the balance"
-  },
-  "shopDone": "兌換成功，已生效",
-  "@shopDone": {
-    "description": "Confirmation after a shop purchase"
-  },
-  "shopDeduct": "將從餘額中扣除 ¥{price}",
-  "@shopDeduct": {
-    "description": "Confirm dialog message naming the price",
-    "placeholders": {
-      "price": {
-        "type": "String"
-      }
-    }
-  },
-  "shopItemApology": "道歉卡",
-  "@shopItemApology": {
-    "description": "Shop item: cools the global annoyance to the minimum"
-  },
-  "shopItemApologySub": "立刻平息 AI 的賭氣情緒，無需選擇對象",
-  "@shopItemApologySub": {
-    "description": "Subtitle of the apology card"
   },
   "whatsNewTitle": "更新內容（v{version}）",
   "@whatsNewTitle": {
@@ -4819,7 +4658,6 @@
   "settingsGroupCompanion": "伴侶與知識",
   "settingsGroupPlugins": "可插拔外掛",
   "settingsGroupGeneral": "通用與資料",
-  "humanExtrasHeader": "更多",
   "toolCoreHeader": "常駐工具",
   "toolCoreFooter": "兩種模式始終可用：豐富內容卡片、提問、網頁與時間備援、技能讀取。",
   "toolCompanionHeader": "伴侶專屬",
@@ -4888,5 +4726,32 @@
   "personaProcessTools": "工具呼叫",
   "personaProcessFollowing": "跟隨全域",
   "humanToolsOnShort": "工具開",
-  "humanToolsOffShort": "工具關"
+  "humanToolsOffShort": "工具關",
+  "humanQuickHeader": "快速手感",
+  "humanQuickFooter": "先選一個起點，再只調你真正在意的細節。",
+  "humanPresetNatural": "自然真人",
+  "humanPresetNaturalSub": "多條短氣泡，自然的閱讀延遲，1.5 秒連發等待。",
+  "humanPresetCrisp": "乾淨俐落",
+  "humanPresetCrispSub": "回覆快、停頓短，不做連發等待。",
+  "humanPresetGentle": "慢熱克制",
+  "humanPresetGentleSub": "停頓更長，回覆更慢，打擾更少。",
+  "humanPresetCustom": "自訂",
+  "humanPresetCustomSub": "使用你自己的進階參數。",
+  "humanInboundWait": "連發攢訊息等待",
+  "humanInboundWaitSub": "短時間連續發送的訊息會在等待後合併成一次請求。",
+  "humanInboundOff": "關閉",
+  "humanStageMode": "關係階段",
+  "humanStageModeSub": "僅角色卡時由人設決定關係；里程碑只在跨階段時更新靜態前綴。",
+  "humanStagePersona": "遵從角色卡",
+  "humanStageMilestone": "按互動里程碑演進",
+  "humanDataHeader": "資料與進階",
+  "humanAdvancedRow": "進階微調",
+  "humanAdvancedSub": "節奏、撤回、表情與工具權限",
+  "humanAdvancedTitle": "進階微調",
+  "humanInteractionHeader": "互動與表達",
+  "humanTransferCards": "紅包 / 轉帳卡片",
+  "humanTransferCardsSub": "只發漂亮的卡片，不再維護假餘額。",
+  "memoryFilter": "篩選範圍",
+  "memoryAllRoles": "全部角色",
+  "memoryGlobalProfile": "全域畫像"
 }

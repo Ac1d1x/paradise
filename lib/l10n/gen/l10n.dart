@@ -3675,48 +3675,6 @@ abstract class AppLocalizations {
   /// **'No note'**
   String get walletNoNote;
 
-  /// Wallet card label
-  ///
-  /// In en, this message translates to:
-  /// **'Balance'**
-  String get walletBalance;
-
-  /// Small print under the balance
-  ///
-  /// In en, this message translates to:
-  /// **'Pretend money, for the mood only'**
-  String get walletPretendNote;
-
-  /// Section header of the transaction list
-  ///
-  /// In en, this message translates to:
-  /// **'Records'**
-  String get walletRecords;
-
-  /// Empty transaction list
-  ///
-  /// In en, this message translates to:
-  /// **'No transfers yet. Be nice to the assistant.'**
-  String get walletEmpty;
-
-  /// Row that empties the transaction list
-  ///
-  /// In en, this message translates to:
-  /// **'Reset wallet'**
-  String get walletReset;
-
-  /// Confirmation title
-  ///
-  /// In en, this message translates to:
-  /// **'Reset wallet?'**
-  String get walletResetTitle;
-
-  /// Confirmation button
-  ///
-  /// In en, this message translates to:
-  /// **'Reset'**
-  String get walletResetAction;
-
   /// Title of the sticker library page
   ///
   /// In en, this message translates to:
@@ -3909,18 +3867,6 @@ abstract class AppLocalizations {
   /// **'Humanized mode'**
   String get humanEnabled;
 
-  /// Section header
-  ///
-  /// In en, this message translates to:
-  /// **'Behaviour'**
-  String get humanBehaviour;
-
-  /// Row that opens the behaviour page
-  ///
-  /// In en, this message translates to:
-  /// **'Typing, randomness and recall'**
-  String get humanBehaviourRow;
-
   /// Row and page title of the proactive settings
   ///
   /// In en, this message translates to:
@@ -3957,23 +3903,11 @@ abstract class AppLocalizations {
   /// **'Tools, MCP servers and permissions'**
   String get humanToolsRow;
 
-  /// Row that opens the wallet page
-  ///
-  /// In en, this message translates to:
-  /// **'Wallet'**
-  String get humanWalletRow;
-
   /// Section header
   ///
   /// In en, this message translates to:
-  /// **'Feedback and data'**
+  /// **'Data and advanced'**
   String get humanDataHeader;
-
-  /// Row that opens the ratings page
-  ///
-  /// In en, this message translates to:
-  /// **'Ratings and tuning'**
-  String get humanRatingsRow;
 
   /// Row that opens the backup page
   ///
@@ -3986,12 +3920,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scheduler debug panel'**
   String get humanSchedDebugRow;
-
-  /// Title of the behaviour page
-  ///
-  /// In en, this message translates to:
-  /// **'Typing and randomness'**
-  String get humanBehaviourTitle;
 
   /// Section header of the break tag settings
   ///
@@ -4269,24 +4197,6 @@ abstract class AppLocalizations {
   /// **'{days} days'**
   String proactiveIcebreakUnit(int days);
 
-  /// Section header
-  ///
-  /// In en, this message translates to:
-  /// **'Server fallback'**
-  String get proactiveServer;
-
-  /// Section footer
-  ///
-  /// In en, this message translates to:
-  /// **'Optional. The queue is mirrored to this backend (POST /api/schedule/sync, GET /api/schedule/due) so tasks survive a killed app. Local alarms and a 15 minute background job always run.'**
-  String get proactiveServerFooter;
-
-  /// Row and prompt title of the backend address
-  ///
-  /// In en, this message translates to:
-  /// **'Server URL'**
-  String get proactiveServerUrl;
-
   /// Value of an empty optional field
   ///
   /// In en, this message translates to:
@@ -4382,48 +4292,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{minutes} min {seconds}s'**
   String schedRemaining(int minutes, int seconds);
-
-  /// Title of the ratings page
-  ///
-  /// In en, this message translates to:
-  /// **'Ratings'**
-  String get humanRatingsTitle;
-
-  /// Note at the top of the ratings page
-  ///
-  /// In en, this message translates to:
-  /// **'Your scores tune the assistant: annoyance lowers how often it writes first, human-likeness and satisfaction nudge style. With automatic rating on, the assistant also infers them from how you behave.'**
-  String get humanRatingsFooter;
-
-  /// Slider row label
-  ///
-  /// In en, this message translates to:
-  /// **'How human it feels'**
-  String get humanRatingHuman;
-
-  /// Slider row label
-  ///
-  /// In en, this message translates to:
-  /// **'How much it disturbs you'**
-  String get humanRatingAnnoy;
-
-  /// Slider row label
-  ///
-  /// In en, this message translates to:
-  /// **'Overall satisfaction'**
-  String get humanRatingSatisfaction;
-
-  /// Checkbox row
-  ///
-  /// In en, this message translates to:
-  /// **'Infer ratings automatically'**
-  String get humanRatingAuto;
-
-  /// Info cell label of the tuning multiplier
-  ///
-  /// In en, this message translates to:
-  /// **'Proactive frequency multiplier'**
-  String get humanRatingTuning;
 
   /// Title of the backup page
   ///
@@ -5498,108 +5366,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The global proactive messages switch is off, so this stays quiet until it is turned on.'**
   String get personaClingyNeedsProactive;
-
-  /// Title of the shop page
-  ///
-  /// In en, this message translates to:
-  /// **'Shop'**
-  String get shopTitle;
-
-  /// Row in the wallet page that opens the shop
-  ///
-  /// In en, this message translates to:
-  /// **'Shop'**
-  String get shopEntry;
-
-  /// Subtitle of the shop row in the wallet page
-  ///
-  /// In en, this message translates to:
-  /// **'Spend balance on boosts for your personas'**
-  String get shopEntrySub;
-
-  /// Balance line at the top of the shop page
-  ///
-  /// In en, this message translates to:
-  /// **'Current balance'**
-  String get shopBalance;
-
-  /// Shop item: +10 affection
-  ///
-  /// In en, this message translates to:
-  /// **'Affection boost'**
-  String get shopItemAffection;
-
-  /// Subtitle of the affection boost item
-  ///
-  /// In en, this message translates to:
-  /// **'+10 affection for the persona you pick'**
-  String get shopItemAffectionSub;
-
-  /// Shop item: +30 energy
-  ///
-  /// In en, this message translates to:
-  /// **'Energy refill'**
-  String get shopItemEnergy;
-
-  /// Subtitle of the energy refill item
-  ///
-  /// In en, this message translates to:
-  /// **'+30 energy for the persona you pick'**
-  String get shopItemEnergySub;
-
-  /// Shop item: +20 mood
-  ///
-  /// In en, this message translates to:
-  /// **'Mood lift'**
-  String get shopItemMood;
-
-  /// Subtitle of the mood lift item
-  ///
-  /// In en, this message translates to:
-  /// **'+20 mood for the persona you pick'**
-  String get shopItemMoodSub;
-
-  /// Title of the target picker in the shop
-  ///
-  /// In en, this message translates to:
-  /// **'Choose who it goes to'**
-  String get shopChoose;
-
-  /// Message when the shop has nobody to boost
-  ///
-  /// In en, this message translates to:
-  /// **'No chats yet, create a persona first'**
-  String get shopNoChat;
-
-  /// Message when a purchase exceeds the balance
-  ///
-  /// In en, this message translates to:
-  /// **'Not enough balance'**
-  String get shopNotEnough;
-
-  /// Confirmation after a shop purchase
-  ///
-  /// In en, this message translates to:
-  /// **'Redeemed, it is already in effect'**
-  String get shopDone;
-
-  /// Confirm dialog message naming the price
-  ///
-  /// In en, this message translates to:
-  /// **'Deducts ¥{price} from your balance'**
-  String shopDeduct(String price);
-
-  /// Shop item: cools the global annoyance to the minimum
-  ///
-  /// In en, this message translates to:
-  /// **'Apology card'**
-  String get shopItemApology;
-
-  /// Subtitle of the apology card
-  ///
-  /// In en, this message translates to:
-  /// **'Drops the cold war dial to its minimum, nobody to pick'**
-  String get shopItemApologySub;
 
   /// Title of the one-time whats-new dialog
   ///
@@ -9201,12 +8967,6 @@ abstract class AppLocalizations {
   /// **'General and data'**
   String get settingsGroupGeneral;
 
-  /// No description provided for @humanExtrasHeader.
-  ///
-  /// In en, this message translates to:
-  /// **'Extras'**
-  String get humanExtrasHeader;
-
   /// No description provided for @toolCoreHeader.
   ///
   /// In en, this message translates to:
@@ -9536,6 +9296,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'tools off'**
   String get humanToolsOffShort;
+
+  /// No description provided for @humanQuickHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick feel'**
+  String get humanQuickHeader;
+
+  /// No description provided for @humanQuickFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a starting point, then fine-tune only what you care about.'**
+  String get humanQuickFooter;
+
+  /// No description provided for @humanPresetNatural.
+  ///
+  /// In en, this message translates to:
+  /// **'Natural'**
+  String get humanPresetNatural;
+
+  /// No description provided for @humanPresetNaturalSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Several short bubbles, a natural read delay and a 1.5s collection wait.'**
+  String get humanPresetNaturalSub;
+
+  /// No description provided for @humanPresetCrisp.
+  ///
+  /// In en, this message translates to:
+  /// **'Crisp'**
+  String get humanPresetCrisp;
+
+  /// No description provided for @humanPresetCrispSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast replies, short pauses and no collection wait.'**
+  String get humanPresetCrispSub;
+
+  /// No description provided for @humanPresetGentle.
+  ///
+  /// In en, this message translates to:
+  /// **'Slow and gentle'**
+  String get humanPresetGentle;
+
+  /// No description provided for @humanPresetGentleSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Longer pauses, a slower reply and lower interruption.'**
+  String get humanPresetGentleSub;
+
+  /// No description provided for @humanPresetCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get humanPresetCustom;
+
+  /// No description provided for @humanPresetCustomSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own advanced settings.'**
+  String get humanPresetCustomSub;
+
+  /// No description provided for @humanInboundWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Message collection wait'**
+  String get humanInboundWait;
+
+  /// No description provided for @humanInboundWaitSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Rapid-fire messages become one request after this wait.'**
+  String get humanInboundWaitSub;
+
+  /// No description provided for @humanInboundOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get humanInboundOff;
+
+  /// No description provided for @humanStageMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Relationship stage'**
+  String get humanStageMode;
+
+  /// No description provided for @humanStageModeSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Persona-only keeps the character card in charge. Milestones only change the static prefix.'**
+  String get humanStageModeSub;
+
+  /// No description provided for @humanStagePersona.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow character card'**
+  String get humanStagePersona;
+
+  /// No description provided for @humanStageMilestone.
+  ///
+  /// In en, this message translates to:
+  /// **'Milestone progression'**
+  String get humanStageMilestone;
+
+  /// No description provided for @humanAdvancedRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced fine-tuning'**
+  String get humanAdvancedRow;
+
+  /// No description provided for @humanAdvancedSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Pacing, recall, stickers and tool permissions'**
+  String get humanAdvancedSub;
+
+  /// No description provided for @humanAdvancedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced fine-tuning'**
+  String get humanAdvancedTitle;
+
+  /// No description provided for @humanInteractionHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Interaction and expression'**
+  String get humanInteractionHeader;
+
+  /// No description provided for @humanTransferCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer and red-packet cards'**
+  String get humanTransferCards;
+
+  /// No description provided for @humanTransferCardsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Offer the pretty card without any fake balance.'**
+  String get humanTransferCardsSub;
+
+  /// No description provided for @memoryFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing'**
+  String get memoryFilter;
+
+  /// No description provided for @memoryAllRoles.
+  ///
+  /// In en, this message translates to:
+  /// **'All roles'**
+  String get memoryAllRoles;
+
+  /// No description provided for @memoryGlobalProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Global profile'**
+  String get memoryGlobalProfile;
 }
 
 class _AppLocalizationsDelegate

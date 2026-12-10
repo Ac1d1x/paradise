@@ -461,12 +461,19 @@ class _StickerSettingsState extends State<StickerSettingsPage> {
 
 // ------------------------------------------------------------------ memory
 
-class MemoryPage extends StatelessWidget {
+class MemoryPage extends StatefulWidget {
   const MemoryPage({super.key});
+  @override
+  State<MemoryPage> createState() => _MemoryState();
+}
+
+class _MemoryState extends State<MemoryPage> {
+  String? _scope;
 
   @override
   Widget build(BuildContext context) {
     final l = context.l;
+    final store = Store.of(context);
     return HPage(
       title: l.memoryTitle,
       actions: [
@@ -484,7 +491,12 @@ class MemoryPage extends StatelessWidget {
                   for (final k in MemType.values) DialogAction(k.name, k.name),
                 ]);
             if (t == null) return;
-            h.memory.write(memTypeOf(t), text, weight: 2);
+            h.memory.write(
+              memTypeOf(t),
+              text,
+              weight: 2,
+              chatId: _scope == null || _scope == 'global' ? null : _scope,
+            );
             h.changed();
           },
           child: Padding(
@@ -493,17 +505,46 @@ class MemoryPage extends StatelessWidget {
         ),
       ],
       body: (c, h, p) {
-        final items = [...h.memory.items]
+        final scopes = <String?>[null, 'global', ...store.sorted.map((e) => e.id)];
+        final at = scopes.indexOf(_scope);
+        String scopeLabel(String? id) {
+          if (id == null) return l.memoryAllRoles;
+          if (id == 'global') return l.memoryGlobalProfile;
+          return store.chats.where((e) => e.id == id).firstOrNull?.persona.name ??
+              id;
+        }
+        String itemScope(String? id) {
+          if (id == null) return l.memoryGlobalProfile;
+          return store.chats.where((e) => e.id == id).firstOrNull?.persona.name ??
+              id;
+        }
+        final items = [
+          for (final m in h.memory.items)
+            if (_scope == null ||
+                (_scope == 'global' ? m.chatId == null : m.chatId == _scope))
+              m
+        ]
           ..sort((a, b) => b.weight.compareTo(a.weight));
         final now = DateTime.now().millisecondsSinceEpoch;
         return [
+          TgSection(children: [
+            TgTextCell(
+              title: l.memoryFilter,
+              value: scopeLabel(_scope),
+              icon: Ic.list,
+              divider: false,
+              onTap: () {
+                setState(() => _scope = scopes[(at + 1) % scopes.length]);
+              },
+            ),
+          ]),
           TgSection(footer: l.memoryFooter, children: [
             if (items.isEmpty) TgTextCell(title: l.memoryEmpty, divider: false),
             for (final m in items)
               TgTextCell(
                 title: m.content,
                 subtitle:
-                    '${m.type.name} · w ${m.weight.toStringAsFixed(2)}${m.done ? ' · done' : ''}${m.forgotten ? ' · ${l.memoryForgotten}' : ''}${m.dueAt > 0 ? ' · ${l.memoryDue} ${DateTime.fromMillisecondsSinceEpoch(m.dueAt).toIso8601String().substring(0, 16)}' : ''}',
+                    '${m.type.name} · ${itemScope(m.chatId)} · w ${m.weight.toStringAsFixed(2)}${m.done ? ' · done' : ''}${m.forgotten ? ' · ${l.memoryForgotten}' : ''}${m.dueAt > 0 ? ' · ${l.memoryDue} ${DateTime.fromMillisecondsSinceEpoch(m.dueAt).toIso8601String().substring(0, 16)}' : ''}',
                 subtitleColor: m.forgotten || m.done ? p.hint : null,
                 onTap: () async {
                   final r = await showTgDialog<String>(c,
