@@ -29,7 +29,7 @@ dependency of a runtime module.
 | Composition facade | [`Store`](../../lib/data/store.dart) | Construction of domain services, UI-facing forwarding, persistence flushes, and reply-path selection. It does not own chat/persona/settings/trace implementations. |
 | Conversation domain | [`ChatController`](../../lib/data/conversation/chat_controller.dart), [`TraceStore`](../../lib/data/conversation/trace_store.dart) | Chat and message CRUD, drafts, unread and persistence scheduling; Agent/tool trace rows and pending write reviews. |
 | Persona and settings | [`PersonaStore`](../../lib/data/persona/persona_store.dart), [`StoreSettings`](../../lib/data/settings/store_settings.dart) | Persona cards, templates, user identity and preferences; app-wide settings exposed to the facade. |
-| Shared reply runtime | [`tool_loop.dart`](../../lib/data/conversation/tool_loop.dart), [`plain_reply.dart`](../../lib/data/conversation/plain_reply.dart), [`capability_assembler.dart`](../../lib/data/conversation/capability_assembler.dart), [`card_tool.dart`](../../lib/data/conversation/card_tool.dart), [`mcp_tool.dart`](../../lib/data/conversation/mcp_tool.dart), [`schema_compactor.dart`](../../lib/data/conversation/schema_compactor.dart) | One multi-pass kernel shared by both reply paths, plus `HTool`, permissions, and approval. `CapabilityAssembler` is the only place that turns the five peer switches into tools and static prompt blocks; it has zero back edges. The shared `send_card`, `fetch_url` and progressive `mcp` tools live here so the two pipelines cannot drift. |
+| Shared reply runtime | [`tool_loop.dart`](../../lib/data/conversation/tool_loop.dart), [`loop_events.dart`](../../lib/data/conversation/loop_events.dart), [`loop_compaction.dart`](../../lib/data/conversation/loop_compaction.dart), [`tool_concurrency.dart`](../../lib/data/conversation/tool_concurrency.dart), [`plain_reply.dart`](../../lib/data/conversation/plain_reply.dart), [`capability_assembler.dart`](../../lib/data/conversation/capability_assembler.dart), [`card_tool.dart`](../../lib/data/conversation/card_tool.dart), [`mcp_tool.dart`](../../lib/data/conversation/mcp_tool.dart), [`schema_compactor.dart`](../../lib/data/conversation/schema_compactor.dart) | One multi-pass kernel shared by both reply paths, plus `HTool`, permissions, and approval. `tool_loop` owns only protocol ordering, context governance, read-only concurrency, steering, wrap-up and structured events; it knows nothing about bubbles or typing. `CapabilityAssembler` is the only place that turns the five peer switches into tools and static prompt blocks; it has zero back edges. The shared `send_card`, `fetch_url` and progressive `mcp` tools live here so the two pipelines cannot drift. |
 | Human companion domain | [`CompanionConversation`](../../lib/data/human/companion_conversation.dart), [`CompanionEngine`](../../lib/data/human/companion_engine.dart) | Persona context, humanized streaming and pacing, memory, reminders, and proactive turns. It is split into two internal submodules: [`engine/`](../../lib/data/human/engine/) owns bubble splitting, read/typing rhythm, interrupts, presence, proactive scheduling and live context, and **never imports `tools/`**; [`tools/`](../../lib/data/human/tools/) owns the three domain tools (`memory`, `schedule`, `chat_action`) plus their static prompt. The engine switch and the companion-tool sub-switch are independent. The prompt is cache-stable system rules plus a per-turn live block attached to the user turn. |
 | Personal assistant Agent | [`AgentMode`](../../lib/data/agent/agent_mode.dart) | Agent prompt rules and the built-in tool catalog. It receives the shared `send_card`, the progressive `mcp` wrapper, workspace, skill and generation tools through explicit inputs; it has no workspace runtime or provider client. |
 | Workspace runtime | [`ConversationWorkspace`](../../lib/data/workspace/conversation_workspace.dart) | Alpine/proot session lifecycle, path resolution, the four modern tools (`exec_command`, `write_stdin`, `apply_patch`, `view_image`), write review, and trace metadata. |
@@ -66,7 +66,9 @@ dependency of a runtime module.
   A source import from engine to tools is an architecture failure, not a style
   issue.
 - `lib/data/human/engine/human_engine_prompt.dart` owns the static output
-  contract and names no tool. `lib/data/human/tools/human_tools_prompt.dart`
+  contract and names no tool. Bubble splitting is plain newline only; the
+  prompt never asks the model for `<i-br>` tags or timing numbers.
+  `lib/data/human/tools/human_tools_prompt.dart`
   owns the optional tool guidance. The live clock, mood, memory recall,
   schedule queue, sticker catalogue and MCP catalogue are appended to the
   latest user turn, never rewritten into the system prompt, so the provider can
@@ -84,6 +86,30 @@ dependency of a runtime module.
 - `plain_reply.dart` is deliberately single-bubble streaming. Bubble splitting,
   first-bubble delays, inter-bubble gaps and typing simulation belong only to
   the human engine; the old `CharacterPacing` duplicate is gone.
+- The Agent Loop is request-scoped and deliberately has no anti-early-stop
+  pass and no call-count fuse. A model that stops calling tools is finished.
+  The only repeated-call guard is a soft note appended after three identical
+  calls return the same error; successful polling such as `write_stdin` never
+  triggers it. The real ceiling remains the user's `maxPass`, followed by one
+  tools-free wrap-up pass that asks for an honest summary.
+- `loop_compaction.dart` keeps `baseTurnCount` and reattaches the in-flight
+  assistant/tool turns after storage history is rebuilt, so compaction cannot
+  erase the tool result the model just produced. Stage-1 micro compaction folds
+  only old results (older than the newest two tool rounds) and preserves
+  call ids, names and ordering.
+- `tool_concurrency.dart` is a small read-only allow-list. Adjacent safe calls
+  may run with `Future.wait`; writes, interactive calls and anything needing
+  approval are serial barriers. Results always return in the model's order.
+- Steering is a run-scoped queue on `ConversationRun`. While the loop is
+  steerable (it has tool calls in flight), a new user message is persisted and
+  queued instead of cancelling the run. The loop skips unexecuted calls with a
+  valid result, injects the message as a user turn, and continues. Outside a
+  tool phase, the human path still uses `humanInterrupt`.
+- `BrParser` treats every plain newline as a bubble break, except inside code
+  fences/inline code and across Markdown table rows. `resetForNextPass()` clears
+  fence, inline, newline, half-tag and table state between passes. Pause length
+  is engine-owned: `HumanSettings.pauseMode` selects by-length estimation or the
+  fixed `brDefaultMs`; old `<i-br...>` residue is stripped silently.
 - `backup/` receives an export callback and read-reliability status through
   `BackupHost`; it never reaches into Store state. A partial load cannot replace
   an automatic backup; a deliberate manual export remains available.
@@ -108,11 +134,12 @@ dependency of a runtime module.
 
 | File | Budget |
 | --- | --- |
-| `lib/data/store.dart` | <= 700 lines (currently 668) |
+| `lib/data/store.dart` | <= 700 lines (currently 683) |
 | `lib/data/human/companion_conversation.dart` | <= 500 lines |
-| `lib/data/human/companion_engine.dart` | <= 850 lines (currently 755) |
+| `lib/data/human/companion_engine.dart` | <= 850 lines (currently 814) |
 | every `lib/data/human/engine/*.dart` | <= 400 lines |
 | every `lib/data/human/tools/*.dart` | <= 250 lines |
+| `lib/data/conversation/tool_loop.dart` and the loop helpers (`loop_events.dart`, `loop_compaction.dart`, `tool_concurrency.dart`) | <= 350 lines each (tool_loop currently 332) |
 | `lib/data/backup*` at the data root | forbidden |
 | retired `send_image`, `send_video`, `adjust_rating`, `list_scheduled`, `pin_message`, `edit_message`, `send_typo` | forbidden in `human/tools/` |
 | `card_tool.dart`, `mcp_tool.dart`, `schema_compactor.dart`, `capability_assembler.dart` | only in `lib/data/conversation/` |
@@ -124,7 +151,8 @@ files in the conversation layer and checks they have no edge into `human`,
 ## Verification
 
 - Companion and shared replies: `companion_conversation_test.dart`,
-  `plain_reply_module_test.dart`, `segmented_test.dart`, `sse_stop_test.dart`,
+  `plain_reply_module_test.dart`, `tool_loop_upgrade_test.dart`,
+  `segmented_test.dart`, `steering_test.dart`, `sse_stop_test.dart`,
   `tool_surface_test.dart`.
 - Agent and tool permissions: `agent_mode_module_test.dart`, `agent_test.dart`,
   `ask_test.dart`, `tool_schema_test.dart`, `progressive_mcp_tool_test.dart`,
@@ -133,7 +161,7 @@ files in the conversation layer and checks they have no edge into `human`,
   `cot_history_test.dart`, `capability_assembler_test.dart`,
   `process_details_test.dart`, `tool_surface_test.dart`.
 - Settings layout: `settings_layout_test.dart`, `tools_count_test.dart`,
-  `workspace_ui_test.dart`.
+  `human_pause_ui_test.dart`, `workspace_ui_test.dart`.
 - Workspace and backups: `conversation_workspace_test.dart`,
   `workspace_shell_test.dart`, `backup_store_test.dart`, `auto_backup_test.dart`.
 - Upstream: `conversation_model_test.dart`, `conversation_compaction_test.dart`,

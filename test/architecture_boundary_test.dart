@@ -152,6 +152,10 @@ void main() {
       'schema_compactor.dart',
       'tikz_guard.dart',
       'capability_assembler.dart',
+      'tool_loop.dart',
+      'loop_events.dart',
+      'loop_compaction.dart',
+      'tool_concurrency.dart',
     ]) {
       final file = File(p.join(root.path, 'lib/data/conversation', name));
       expect(file.existsSync(), isTrue, reason: '$name must exist');

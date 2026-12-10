@@ -19,6 +19,15 @@ void main() {
         lessThanOrEqualTo(500));
     expect(linesOf('lib/data/human/companion_engine.dart'),
         lessThanOrEqualTo(850));
+    for (final name in const [
+      'tool_loop.dart',
+      'loop_events.dart',
+      'loop_compaction.dart',
+      'tool_concurrency.dart',
+    ]) {
+      expect(linesOf('lib/data/conversation/$name'), lessThanOrEqualTo(350),
+          reason: '$name must stay a focused loop module');
+    }
     final engineDir = Directory(p.join(root.path, 'lib/data/human/engine'));
     expect(engineDir.existsSync(), isTrue);
     for (final file in engineDir.listSync().whereType<File>()) {
