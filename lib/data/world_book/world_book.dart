@@ -361,6 +361,27 @@ class WorldContext {
   /// The system prompt text for one slot. Empty when nothing fired there.
   String textFor(EntryPosition p) => worldBlock(of(p));
 
+  /// Only the entries that were declared constant for one slot. These are the
+  /// bytes safe to keep in the cacheable system prefix.
+  String staticTextFor(EntryPosition p) =>
+      worldBlock([for (final hit in of(p)) if (hit.constant) hit]);
+
+  /// Key-triggered entries outside [EntryPosition.atDepth]. They belong at the
+  /// tail of this turn's user message, never in the system prefix.
+  String dynamicTriggerText() {
+    final hits = <WorldHit>[];
+    for (final position in const [
+      EntryPosition.beforeChar,
+      EntryPosition.afterChar,
+      EntryPosition.bottomNote,
+    ]) {
+      final slot = [for (final hit in of(position)) if (!hit.constant) hit]
+        ..sort((a, b) => b.entry.priority.compareTo(a.entry.priority));
+      hits.addAll(slot);
+    }
+    return worldBlock(hits);
+  }
+
   /// The depth turns, one per hit, ready to splice into the history.
   List<ChatTurnSpec> turns() => [
         for (final h in atDepth)
@@ -420,7 +441,12 @@ String worldBlock(List<WorldHit> hits) {
     final b = StringBuffer('# ${kindHeader(k)}');
     for (final name in books.keys) {
       final es = books[name]!;
-      final sorted = [...es]..sort((a, b2) => b2.priority.compareTo(a.priority));
+      final sorted = [...es]..sort((a, b2) {
+          final byPriority = b2.priority.compareTo(a.priority);
+          return byPriority != 0
+              ? byPriority
+              : a.id.compareTo(b2.id);
+        });
       b.write('\n## $name');
       for (final e in sorted) {
         final label = e.comment.trim().isEmpty ? '' : '[${e.comment.trim()}] ';

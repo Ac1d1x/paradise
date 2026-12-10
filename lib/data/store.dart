@@ -563,6 +563,11 @@ class Store extends ChangeNotifier {
   WorldContext worldContextFor(Chat c, {List<String>? recentMessages}) =>
       _chat.worldContextFor(c, recentMessages: recentMessages);
   String worldEditableBlock(Chat c) => _chat.worldEditableBlock(c);
+  @visibleForTesting
+  String worldSystemPromptFor(Chat c) => _chat.systemPrompt(c);
+  @visibleForTesting
+  Future<List<ChatTurn>> worldPreparedHistoryFor(Chat c) =>
+      _chat.preparedHistory(c, _chat.systemPrompt(c));
   List<String> worldHistoryText(Chat c, {int max = 40}) =>
       _chat.worldHistoryText(c, max: max);
   List<Skill> skillsFor(Chat c) => _chat.skillsFor(c);

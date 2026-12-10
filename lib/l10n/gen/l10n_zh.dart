@@ -4641,7 +4641,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get worldBookEntryAiEditableSub =>
-      '助手可通过 update_world_entry 工具缓慢修改这一条';
+      '助手可通过 memory 工具的 update_world 动作缓慢修改这一条';
 
   @override
   String get worldBookEntryDelete => '删除条目';
@@ -9641,7 +9641,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get worldBookEntryAiEditableSub =>
-      '助理可透過 update_world_entry 工具緩慢修改這一條';
+      '助理可透過 memory 工具的 update_world 動作緩慢修改這一條';
 
   @override
   String get worldBookEntryDelete => '刪除條目';

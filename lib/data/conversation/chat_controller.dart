@@ -66,6 +66,8 @@ class ChatController {
   final List<Chat> chats = [];
   final Map<String, ConversationRun> runs = {};
   final Map<String, Timer> _replyTimers = {};
+  String? _worldCacheKey;
+  WorldContext? _worldCache;
   final StreamBus streams = StreamBus();
 
   ChatDb? _db;
@@ -997,9 +999,9 @@ class ChatController {
         replyMode: cfg?.settings.replyMode ?? ReplyMode.full,
       ),
     );
-    final world = worldContextFor(c);
-    final head = world.textFor(EntryPosition.beforeChar);
-    final mid = world.textFor(EntryPosition.afterChar);
+    final world = _worldForReply(c);
+    final head = world.staticTextFor(EntryPosition.beforeChar);
+    final mid = world.staticTextFor(EntryPosition.afterChar);
     var prompt = [
       if (head.isNotEmpty) head,
       base,
@@ -1016,7 +1018,7 @@ class ChatController {
     final extra = [
       if (genBlock.isNotEmpty) genBlock,
     ];
-    final tail = world.textFor(EntryPosition.bottomNote);
+    final tail = world.staticTextFor(EntryPosition.bottomNote);
     if (tail.isNotEmpty) extra.add(tail);
     if (extra.isEmpty) return prompt;
     return '$prompt\n\n${extra.join('\n\n')}';
@@ -1034,12 +1036,63 @@ class ChatController {
       return WorldInjector.evaluate(
         books,
         recentMessages: messages,
-        rng: Random(WorldInjector.seedFor(c.id, c.human.turn)),
+        rng: Random(WorldInjector.seedFor(
+          c.id,
+          c.msgs.where((message) => !message.service).length,
+        )),
         budgetChars: worldBooks.budgetChars,
       ).context;
     } catch (_) {
       return WorldContext();
     }
+  }
+
+  /// One world evaluation per request. The system prefix, the depth turns and
+  /// the dynamic user-tail all read this cached value, so a reply never rolls
+  /// the world dice twice.
+  WorldContext _worldForReply(Chat c) {
+    final books = worldBooks.resolve(c.persona.worldBookIds);
+    final real = [
+      for (final message in c.msgs)
+        if (!message.service) message,
+    ];
+    final last = real.isEmpty ? null : real.last;
+    final revision = Object.hashAll([
+      worldBooks.budgetK,
+      for (final book in books)
+        Object.hash(book.id, book.updatedAt, book.enabled, book.kind,
+            book.entries.length),
+      for (final entry in books.expand((book) => book.entries))
+        Object.hash(entry.id, entry.enabled, entry.content, entry.constant,
+            entry.position, entry.priority, entry.probability, entry.keys.join('\x1f')),
+    ]);
+    final key = '${c.id}|${real.length}|${last?.id}|'
+        '${last?.text.hashCode}|${c.persona.worldBookIds?.join('\x1f')}|'
+        '$revision';
+    final cached = _worldCache;
+    if (cached != null && _worldCacheKey == key) return cached;
+    final world = worldContextFor(c);
+    _worldCacheKey = key;
+    _worldCache = world;
+    return world;
+  }
+
+  /// Adds this turn's keyword-triggered lore to the newest user turn. The
+  /// system prefix is deliberately untouched, so a dynamic hit cannot bust
+  /// the provider's prompt cache.
+  List<ChatTurn> _attachWorldTail(Chat chat, List<ChatTurn> turns) {
+    final lore = _worldForReply(chat).dynamicTriggerText().trim();
+    if (lore.isEmpty) return turns;
+    final block = TextPart('\n\n[WORLD LORE — triggered this turn]\n$lore');
+    for (var i = turns.length - 1; i >= 0; i--) {
+      if (turns[i].role != 'user') continue;
+      final out = List<ChatTurn>.of(turns);
+      final last = out[i];
+      out[i] = ChatTurn(last.role, [...last.content, block],
+          sourceId: last.sourceId);
+      return out;
+    }
+    return [...turns, ChatTurn('user', [block])];
   }
 
   String worldEditableBlock(Chat c) {
@@ -1057,7 +1110,7 @@ class ChatController {
       if (rows.isEmpty) return '';
       return [
         '# Your own world book notes',
-        'The user lets you refine these entries of the world book yourself, one small adjustment at a time, by calling update_world_entry. Keep each change in the spirit of what it already says.',
+        'The user lets you refine these entries of the world book yourself, one small adjustment at a time, by calling memory with action "update_world". Keep each change in the spirit of what it already says.',
         rows.join('\n'),
       ].join('\n');
     } catch (_) {
@@ -1138,7 +1191,7 @@ class ChatController {
       );
     }
     try {
-      for (final spec in worldContextFor(c).turns()) {
+      for (final spec in _worldForReply(c).turns()) {
         injectPersonaDepth(
           turns,
           spec.text,
@@ -1163,12 +1216,16 @@ class ChatController {
       );
 
   Future<List<ChatTurn>> _preparedHistory(Chat chat, String system,
-          {AiCancel? cancel}) =>
-      _compactionFor(chat).prepare(system, cancel: cancel);
+      {AiCancel? cancel}) async {
+    final turns = await _compactionFor(chat).prepare(system, cancel: cancel);
+    return _attachWorldTail(chat, turns);
+  }
 
   Future<List<ChatTurn>?> _compact(Chat chat, ChainNode? fallback,
-          {AiCancel? cancel}) =>
-      _compactionFor(chat).compact(fallback, cancel: cancel);
+      {AiCancel? cancel}) async {
+    final turns = await _compactionFor(chat).compact(fallback, cancel: cancel);
+    return turns == null ? null : _attachWorldTail(chat, turns);
+  }
 
   Future<CompactionReport> compactForTest(Chat chat) =>
       _compactionFor(chat).inspect();

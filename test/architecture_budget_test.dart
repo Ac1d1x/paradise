@@ -28,6 +28,8 @@ void main() {
       expect(linesOf('lib/data/conversation/$name'), lessThanOrEqualTo(350),
           reason: '$name must stay a focused loop module');
     }
+    expect(linesOf('lib/data/conversation/clock_tool.dart'),
+        lessThanOrEqualTo(60));
     final engineDir = Directory(p.join(root.path, 'lib/data/human/engine'));
     expect(engineDir.existsSync(), isTrue);
     for (final file in engineDir.listSync().whereType<File>()) {

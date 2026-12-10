@@ -200,6 +200,25 @@ void main() {
         isTrue);
   });
 
+  test('the agent wrapper and empty infrastructure directory stay retired', () {
+    expect(Directory(p.join(root.path, 'lib/data/agent')).existsSync(), isFalse);
+    expect(
+        File(p.join(root.path, 'lib/data/agent/agent_mode.dart')).existsSync(),
+        isFalse);
+    expect(
+        Directory(p.join(root.path, 'lib/data/infrastructure')).existsSync(),
+        isFalse);
+  });
+
+  test('the shared clock tool stays a zero-back-edge conversation leaf', () {
+    final file =
+        File(p.join(root.path, 'lib/data/conversation/clock_tool.dart'));
+    expect(file.existsSync(), isTrue);
+    for (final edge in references(file)) {
+      expect(edge, 'lib/data/conversation/reply_tool.dart');
+    }
+  });
+
   test('shared tools stay zero-dependency conversation files', () {
     for (final name in const [
       'card_tool.dart',

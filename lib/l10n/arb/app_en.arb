@@ -5201,7 +5201,7 @@
   },
   "toolDescWorldEntry": "Let it tune its own character sheet slowly",
   "@toolDescWorldEntry": {
-    "description": "What update_world_entry does"
+    "description": "What the memory action update_world does"
   },
   "worldBookTitle": "World book",
   "@worldBookTitle": {
@@ -5640,7 +5640,7 @@
   "@worldBookEntryAiEditable": {
     "description": "World book UI"
   },
-  "worldBookEntryAiEditableSub": "The assistant may slowly edit this entry with update_world_entry",
+  "worldBookEntryAiEditableSub": "The assistant may slowly edit this entry with memory action 'update_world'",
   "@worldBookEntryAiEditableSub": {
     "description": "World book UI"
   },

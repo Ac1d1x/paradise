@@ -4864,7 +4864,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get worldBookEntryAiEditableSub =>
-      'The assistant may slowly edit this entry with update_world_entry';
+      'The assistant may slowly edit this entry with memory action \'update_world\'';
 
   @override
   String get worldBookEntryDelete => 'Delete entry';

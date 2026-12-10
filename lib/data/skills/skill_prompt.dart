@@ -12,15 +12,19 @@ const availableSkillsDescriptionChars = 200;
 /// the `read_skill` tool takes, so the model can fetch the instructions for
 /// exactly the skill whose description matches the task.
 String buildAvailableSkillsFragment(List<Skill> skills) {
-  final ordered = List<Skill>.from(skills)
+  final selected = List<Skill>.from(skills)
     ..sort((a, b) {
       final byUse = b.useCount.compareTo(a.useCount);
       if (byUse != 0) return byUse;
-      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      return a.id.compareTo(b.id);
     });
-  if (ordered.length > availableSkillsCap) {
-    ordered.removeRange(availableSkillsCap, ordered.length);
+  if (selected.length > availableSkillsCap) {
+    selected.removeRange(availableSkillsCap, selected.length);
   }
+  // Selection may use popularity, but the visible catalogue must not: a
+  // read_skill call bumps useCount, and reordering the system prefix would
+  // throw away the provider's cached prompt on the very next turn.
+  selected.sort((a, b) => a.id.compareTo(b.id));
   final buf = StringBuffer()
     ..writeln('<available_skills>')
     ..writeln(
@@ -28,7 +32,7 @@ String buildAvailableSkillsFragment(List<Skill> skills) {
       'with its id first and follow the returned instructions. '
       'Only read the skills you actually need.',
     );
-  for (final skill in ordered) {
+  for (final skill in selected) {
     final description = clipDescription(skill.description, availableSkillsDescriptionChars);
     buf.writeln('- ${skill.id} — $description');
   }

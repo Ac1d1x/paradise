@@ -72,11 +72,22 @@ void main() {
       expect(fragment.trimRight(), endsWith('</available_skills>'));
     });
 
-    test('caps at twenty, most used first', () {
+    test('caps at twenty, but always prints the ids in lexicographic order', () {
       final skills = [for (var i = 0; i < 21; i++) skill('s${i.toString().padLeft(2, '0')}', useCount: i == 7 ? 5 : 0)];
       final fragment = buildAvailableSkillsFragment(skills);
       expect(RegExp(r'^- ', multiLine: true).allMatches(fragment).length, 20);
-      expect(fragment.split('\n').firstWhere((l) => l.startsWith('- ')), startsWith('- s07'));
+      final ids = fragment
+          .split('\n')
+          .where((line) => line.startsWith('- '))
+          .map((line) => line.substring(2).split(' — ').first)
+          .toList();
+      expect(ids, List.generate(20, (i) => 's${i.toString().padLeft(2, '0')}'));
+      expect(ids, contains('s07'));
+      expect(ids, isNot(contains('s20')));
+
+      // read_skill bumps one use count; membership and bytes must not move
+      skills[7] = skill('s07', useCount: 9);
+      expect(buildAvailableSkillsFragment(skills), fragment);
     });
   });
 

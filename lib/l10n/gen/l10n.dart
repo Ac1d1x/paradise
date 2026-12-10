@@ -8133,7 +8133,7 @@ abstract class AppLocalizations {
   /// **'Character card in the world book'**
   String get humanChatCardMoved;
 
-  /// What update_world_entry does
+  /// What the memory action update_world does
   ///
   /// In en, this message translates to:
   /// **'Let it tune its own character sheet slowly'**
@@ -8748,7 +8748,7 @@ abstract class AppLocalizations {
   /// World book UI
   ///
   /// In en, this message translates to:
-  /// **'The assistant may slowly edit this entry with update_world_entry'**
+  /// **'The assistant may slowly edit this entry with memory action \'update_world\''**
   String get worldBookEntryAiEditableSub;
 
   /// World book UI

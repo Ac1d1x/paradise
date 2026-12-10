@@ -1,6 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paradise/data/ai/content.dart';
+import 'package:paradise/data/models.dart';
+import 'package:paradise/data/store.dart';
 import 'package:paradise/data/world_book/injector.dart';
 import 'package:paradise/data/world_book/migrate.dart';
 import 'package:paradise/data/world_book/world_book.dart';
@@ -68,5 +71,130 @@ void main() {
     expect(book.entries.single.position, EntryPosition.bottomNote);
     final context = WorldInjector.evaluate([book], recentMessages: const []).context;
     expect(context.bottomNote.single.entry.content, 'Closing note');
+  });
+
+  test('constant lore stays in system while triggered lore moves to the user tail',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await Store.load();
+    final book = await store.worldBooks.create(
+      name: 'World',
+      entries: [
+        WorldEntry(
+          id: 'always',
+          content: 'The sky is green.',
+          constant: true,
+        ),
+        WorldEntry(
+          id: 'dragon',
+          content: 'Dragons sleep under the north road.',
+          keys: const ['dragon'],
+        ),
+      ],
+    );
+    final chat = store.createChat('A', 'p', worldBookIds: [book.id]);
+    chat.msgs.add(Msg(
+      id: 'u1',
+      out: true,
+      text: 'A dragon crosses the road.',
+      time: 1,
+    ));
+
+    final firstSystem = store.worldSystemPromptFor(chat);
+    expect(firstSystem, contains('The sky is green.'));
+    expect(firstSystem, isNot(contains('Dragons sleep under the north road.')));
+    final firstTurns = await store.worldPreparedHistoryFor(chat);
+    final firstTail = firstTurns.last.content
+        .whereType<TextPart>()
+        .map((part) => part.text)
+        .join('\n');
+    expect(firstTail, contains('[WORLD LORE — triggered this turn]'));
+    expect(firstTail, contains('Dragons sleep under the north road.'));
+
+    chat.msgs.add(Msg(id: 'a1', out: false, text: 'It passes.', time: 2));
+    chat.msgs.add(Msg(
+      id: 'u2',
+      out: true,
+      text: 'The dragon is still there.',
+      time: 3,
+    ));
+    final secondSystem = store.worldSystemPromptFor(chat);
+    expect(secondSystem, firstSystem,
+        reason: 'a dynamic hit must not rewrite one byte of the system prefix');
+    final secondTurns = await store.worldPreparedHistoryFor(chat);
+    final secondTail = secondTurns.last.content
+        .whereType<TextPart>()
+        .map((part) => part.text)
+        .join('\n');
+    expect(secondTail, contains('[WORLD LORE — triggered this turn]'));
+  });
+
+  test('probability rolls follow the message turn without the human engine',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await Store.load();
+    final book = await store.worldBooks.create(
+      name: 'Dice',
+      entries: [
+        WorldEntry(
+          id: 'coin',
+          content: 'The coin lands heads.',
+          keys: const ['roll'],
+          probability: 0.5,
+        ),
+      ],
+    );
+    final chat = store.createChat('A', 'p', worldBookIds: [book.id]);
+    final seen = <bool>{};
+    for (var i = 0; i < 24; i++) {
+      chat.msgs.add(Msg(
+        id: 'u$i',
+        out: true,
+        text: 'roll',
+        time: i,
+      ));
+      seen.add(store.worldContextFor(chat).beforeChar.isNotEmpty);
+    }
+    expect(seen, hasLength(2),
+        reason: 'the seed must move as the conversation advances');
+  });
+
+  test('the editable world prompt names the memory update action', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await Store.load();
+    final book = await store.worldBooks.create(
+      name: 'Editable',
+      entries: [
+        WorldEntry(
+          id: 'sheet',
+          content: 'Old sheet.',
+          constant: true,
+          aiEditable: true,
+        ),
+      ],
+    );
+    final chat = store.createChat('A', 'p', worldBookIds: [book.id]);
+    final block = store.worldEditableBlock(chat);
+    expect(block, contains('memory with action "update_world"'));
+    expect(block, isNot(contains('update_world_entry')));
+  });
+
+  test('an explicit atDepth entry stays out of the dynamic tail', () {
+    final book = WorldBook(
+      id: 'depth',
+      name: 'Depth',
+      entries: [
+        WorldEntry(
+          id: 'deep',
+          content: 'A depth-only fact.',
+          keys: const ['deep'],
+          position: EntryPosition.atDepth,
+        ),
+      ],
+    );
+    final context =
+        WorldInjector.evaluate([book], recentMessages: const ['deep']).context;
+    expect(context.atDepth, hasLength(1));
+    expect(context.dynamicTriggerText(), isEmpty);
   });
 }

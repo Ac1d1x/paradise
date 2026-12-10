@@ -4073,7 +4073,7 @@
   },
   "toolDescWorldEntry": "让它缓慢微调自己的人设",
   "@toolDescWorldEntry": {
-    "description": "What update_world_entry does"
+    "description": "What the memory action update_world does"
   },
   "worldBookTitle": "世界书",
   "@worldBookTitle": {
@@ -4512,7 +4512,7 @@
   "@worldBookEntryAiEditable": {
     "description": "World book UI"
   },
-  "worldBookEntryAiEditableSub": "助手可通过 update_world_entry 工具缓慢修改这一条",
+  "worldBookEntryAiEditableSub": "助手可通过 memory 工具的 update_world 动作缓慢修改这一条",
   "@worldBookEntryAiEditableSub": {
     "description": "World book UI"
   },
