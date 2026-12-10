@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../ai/content.dart' show ToolResultPart;
 import '../ai/conversation_model.dart';
+import '../conversation/capability_assembler.dart';
 import '../conversation/reply_run.dart';
 import '../conversation/reply_tool.dart';
 import '../models.dart';
@@ -41,6 +42,8 @@ class CompanionConversation extends CompanionEngine {
         compact,
     required ConversationModel? Function(Chat, {bool trackServing}) modelFor,
     required bool Function(Chat) thinkingFor,
+    required CapabilitySwitches Function(Chat) capabilitySwitches,
+    required String Function(Chat) skillPrompt,
     required int Function() maxPasses,
     required bool Function(Chat) canSeeImages,
     required void Function(Chat, String) traceThinking,
@@ -77,6 +80,8 @@ class CompanionConversation extends CompanionEngine {
           compact: compact,
           modelFor: modelFor,
           thinkingFor: thinkingFor,
+          capabilitySwitches: capabilitySwitches,
+          skillPrompt: skillPrompt,
           maxPasses: maxPasses,
           canSeeImages: canSeeImages,
           traceThinking: traceThinking,

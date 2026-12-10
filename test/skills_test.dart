@@ -158,19 +158,17 @@ void main() {
       expect(st.skillToolFor(chat), isNull);
 
       final skill = await st.skills.importFromText(_md);
-      // the humanized layer is on by default and always carries tools,
-      // so the role sees the skill right away
+      // skills are a peer capability module now, independent of the
+      // humanized layer or agent mode
       expect(st.skillFragmentFor(chat), contains(skill.id));
       expect(st.skillToolFor(chat), isNotNull);
 
-      // with the humanized layer off and agent mode off, the listing is
-      // withheld because the model would have no reader tool to open with
-      st.human!.settings.enabled = false;
-      expect(st.agentFor(chat), false);
+      // the skills module's own switch is the only thing that withholds it
+      st.setSkillsEnabled(false);
       expect(st.skillFragmentFor(chat), isEmpty);
 
-      // agent mode on: the role sees it again
-      st.setAgentMode(true);
+      // turning the peer module back on restores the listing and reader tool
+      st.setSkillsEnabled(true);
       expect(st.skillFragmentFor(chat), contains(skill.id));
       expect(st.skillToolFor(chat), isNotNull);
 

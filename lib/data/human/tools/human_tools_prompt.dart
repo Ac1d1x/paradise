@@ -23,11 +23,6 @@ String humanToolsStaticPrompt(
     'chat_action: quote an earlier message, send_sticker from the library, set_state to change mood/affection/energy, presence and an optional busy period.'
         '${hs.recall ? ' recall withdraws a delivered bubble.' : ''}'
         '${hs.aiSaveSticker ? ' save_sticker keeps an image the user sent.' : ''}',
-    'send_card: send an html page, svg drawing, latex math, file, workspace image'
-        '${hs.wallet ? ' or pretend transfer' : ''}. Never invent a network image or video url.',
-    if (hub.mcp.tools.isNotEmpty)
-      'mcp: action list, inspect or call discovers and runs tools hosted by the connected MCP servers.',
-    'ask: ask the user a question with tappable options when you need a decision.',
   ].join('\n'));
 
   if (hs.recall) {
@@ -38,9 +33,9 @@ String humanToolsStaticPrompt(
     ].join('\n'));
   }
   if (hs.wallet) {
-    b.add('# Wallet\nYou can send the user a pretend transfer or red packet '
-        'with send_card kind transfer, only for moments that call for it (a '
-        'gift, a bet lost, comfort). It is not real money.');
+    b.add('# Wallet\nIf the shared card tool is available, it can offer the '
+        'user a pretend transfer or red packet, only for moments that call for '
+        'it (a gift, a bet lost, comfort). It is not real money.');
   }
   return b.join('\n\n');
 }

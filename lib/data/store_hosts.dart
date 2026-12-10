@@ -7,6 +7,7 @@ import 'ai/content.dart';
 import 'ai/conversation_model.dart' show AiCancel;
 import 'ai_config.dart';
 import 'backup/backup_host.dart';
+import 'conversation/capability_assembler.dart';
 import 'conversation/chat_host.dart';
 import 'conversation/card_tool.dart' as cards;
 import 'conversation/reply_run.dart';
@@ -48,7 +49,12 @@ class StoreBackupHost implements BackupHost {
         'bubbleRadius': _s.bubbleRadius,
         'haptics': _s.haptics,
         'countMuted': _s.countMuted,
+        'showProcessDetails': _s.showProcessDetails,
         'showThinking': _s.showThinking,
+        'showToolCalls': _s.showToolCalls,
+        'baseToolsEnabled': _s.baseToolsEnabled,
+        'mcpEnabled': _s.mcpEnabled,
+        'skillsEnabled': _s.skillsEnabled,
         'agentMode': _s.agentMode,
         'agentMaxPass': _s.agentMaxPass,
         'userBio': _s.userBio,
@@ -77,9 +83,38 @@ class StoreBackupHost implements BackupHost {
     put('bubbleRadius', _s.bubbleRadius, _s.setRadius, 'radius');
     put('haptics', _s.haptics, _s.setHaptics, 'haptics');
     put('countMuted', _s.countMuted, _s.setCountMuted, 'countMuted');
+    put('showProcessDetails', _s.showProcessDetails,
+        _s.setShowProcessDetails, 'showProcessDetails');
     put('showThinking', _s.showThinking, _s.setShowThinking, 'showThinking');
+    put('showToolCalls', _s.showToolCalls, _s.setShowToolCalls,
+        'showToolCalls');
+    put('baseToolsEnabled', _s.baseToolsEnabled, _s.setBaseToolsEnabled,
+        'baseToolsEnabled');
+    put('mcpEnabled', _s.mcpEnabled, _s.setMcpEnabled, 'mcpEnabled');
+    put('skillsEnabled', _s.skillsEnabled, _s.setSkillsEnabled,
+        'skillsEnabled');
     put('agentMode', _s.agentMode, _s.setAgentMode, 'agentMode');
     put('agentMaxPass', _s.agentMaxPass, _s.setAgentMaxPass, 'agentMaxPass');
+
+    // Old backups only carried showThinking / agentMode. When the new keys
+    // are absent, derive the unified process model without touching the
+    // capability defaults.
+    if (!settings.containsKey('showProcessDetails') &&
+        !keep('showProcessDetails')) {
+      final legacy = settings['showThinking'] == true ||
+          settings['agentMode'] == true;
+      if (legacy != _s.showProcessDetails) {
+        _s.setShowProcessDetails(legacy);
+        n++;
+      }
+    }
+    if (!settings.containsKey('showToolCalls') && !keep('showToolCalls')) {
+      final legacy = settings['agentMode'] == true;
+      if (legacy != _s.showToolCalls) {
+        _s.setShowToolCalls(legacy);
+        n++;
+      }
+    }
     put('userBio', _s.userBio, (v) => _s.setProfile(bio: v), 'userBio');
     final locale = settings['locale'];
     final wantedLocale = locale is String && locale.isNotEmpty ? locale : null;
@@ -166,6 +201,44 @@ class StoreChatHost implements ChatRuntimeHost {
   @override
   bool canSeeImages(Chat chat) => _s.canSeeImages(chat);
   @override
+  bool humanToolsOn(Chat chat) => _s.humanToolsOn(chat);
+  @override
+  CapabilitySwitches capabilitySwitches(Chat chat) =>
+      _s.capabilitySwitches(chat);
+  @override
+  Future<AssembledCapabilities> capabilitiesFor(
+    Chat chat,
+    ConversationRun run, {
+    required GenerationSend send,
+  }) async {
+    final switches = _s.capabilitySwitches(chat);
+    final mode = _s.agentModeFor(chat, run);
+    final sendCard = cards.sendCardTool(
+      send: send,
+      readBytes: (path) => _s.wsReadBytes(chat, path),
+    );
+    final workspaceTools = switches.workspaceEnabled
+        ? await _s.wsTools(chat, run)
+        : const <HTool>[];
+    final generationTools = _s.generationToolsFor(chat, send: send);
+    final mcpPrompt = mode.mcpCatalogPrompt;
+    return const CapabilityAssembler().assemble(
+      switches: switches,
+      inputs: CapabilityInputs(
+        baseTools: mode.baseTools(sendCard: sendCard),
+        workspaceTools: workspaceTools,
+        mcpTool: mode.mcpTool,
+        skillTool: _s.skillToolFor(chat),
+        generationTools: generationTools,
+        workspacePrompt:
+            switches.workspaceEnabled ? await _s.wsPrompt(chat) : null,
+        mcpPrompt: mcpPrompt.isEmpty ? null : '# MCP catalogue\n$mcpPrompt',
+        skillsPrompt: _s.skillFragmentFor(chat),
+        workspaceReady: workspaceTools.isNotEmpty,
+      ),
+    );
+  }
+  @override
   Future<List<HTool>> workspaceTools(Chat chat, [ConversationRun? run]) =>
       _s.wsTools(chat, run);
   @override
@@ -195,7 +268,7 @@ class StoreChatHost implements ChatRuntimeHost {
   @override
   String mcpServerFor(Chat chat, ToolCallPart call) {
     final hub = _s.human;
-    if (!_s.agentFor(chat)) return '';
+    if (!_s.mcpEnabled) return '';
     if (call.name == 'mcp' &&
         '${call.args['action'] ?? ''}'.trim().toLowerCase() == 'call') {
       final key = '${call.args['tool'] ?? ''}';

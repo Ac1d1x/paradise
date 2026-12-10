@@ -5,6 +5,7 @@ import '../ai/conversation_model.dart' show AiCancel;
 import '../ai_config.dart';
 import '../models.dart';
 import '../speech_config.dart';
+import 'capability_assembler.dart';
 import 'card_tool.dart';
 import 'reply_tool.dart';
 import 'reply_run.dart';
@@ -42,6 +43,13 @@ abstract class ChatRuntimeHost {
   });
 
   bool canSeeImages(Chat chat);
+  bool humanToolsOn(Chat chat);
+  CapabilitySwitches capabilitySwitches(Chat chat);
+  Future<AssembledCapabilities> capabilitiesFor(
+    Chat chat,
+    ConversationRun run, {
+    required GenerationSend send,
+  });
 
   Future<List<HTool>> workspaceTools(Chat chat, [ConversationRun? run]);
   Future<String?> workspacePrompt(Chat chat);

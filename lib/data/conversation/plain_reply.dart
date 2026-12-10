@@ -42,7 +42,7 @@ Future<void> runPlainReply({
     final loop = await runToolLoop(
       model: model,
       cancel: cancel,
-      maxPass: maxPass,
+      maxPass: tools.isEmpty ? 1 : maxPass,
       system: system,
       turns: turns,
       tools: tools,

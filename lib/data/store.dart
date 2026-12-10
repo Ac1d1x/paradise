@@ -18,6 +18,7 @@ import 'ai/provider_model.dart';
 import 'ai_config.dart';
 import 'backup/backup_module.dart';
 import 'conversation/chat_controller.dart';
+import 'conversation/capability_assembler.dart';
 import 'conversation/conversation_history.dart';
 import 'conversation/reply_run.dart';
 import 'conversation/reply_tool.dart';
@@ -172,6 +173,16 @@ class Store extends ChangeNotifier {
   set recentSearch(List<String> v) => _settings.recentSearch = v;
   bool get showThinking => _settings.showThinking;
   set showThinking(bool v) => _settings.showThinking = v;
+  bool get showProcessDetails => _settings.showProcessDetails;
+  set showProcessDetails(bool v) => _settings.showProcessDetails = v;
+  bool get showToolCalls => _settings.showToolCalls;
+  set showToolCalls(bool v) => _settings.showToolCalls = v;
+  bool get baseToolsEnabled => _settings.baseToolsEnabled;
+  set baseToolsEnabled(bool v) => _settings.baseToolsEnabled = v;
+  bool get mcpEnabled => _settings.mcpEnabled;
+  set mcpEnabled(bool v) => _settings.mcpEnabled = v;
+  bool get skillsEnabled => _settings.skillsEnabled;
+  set skillsEnabled(bool v) => _settings.skillsEnabled = v;
   bool get agentMode => _settings.agentMode;
   set agentMode(bool v) => _settings.agentMode = v;
   int get agentMaxPass => _settings.agentMaxPass;
@@ -186,9 +197,26 @@ class Store extends ChangeNotifier {
 
   bool thinkingFor(Chat c) => _settings.thinkingFor(c);
   bool agentFor(Chat c) => _settings.agentFor(c);
+  bool showThinkingFor(Chat c) => _settings.showThinkingFor(c);
+  bool showToolCallsFor(Chat c) => _settings.showToolCallsFor(c);
+  bool humanToolsOn(Chat c) =>
+      human != null && human!.settings.enabled && human!.settings.toolsEnabled;
+  CapabilitySwitches capabilitySwitches(Chat chat) => CapabilitySwitches(
+        baseToolsEnabled: _settings.baseToolsEnabled,
+        humanEngineEnabled: humanOn,
+        humanToolsEnabled: humanToolsOn(chat),
+        workspaceEnabled: workspace.toolsEnabled,
+        mcpEnabled: _settings.mcpEnabled,
+        skillsEnabled: _settings.skillsEnabled,
+      );
   void setHaptics(bool v) => _settings.setHaptics(v);
   void setCountMuted(bool v) => _settings.setCountMuted(v);
   void setShowThinking(bool v) => _settings.setShowThinking(v);
+  void setShowProcessDetails(bool v) => _settings.setShowProcessDetails(v);
+  void setShowToolCalls(bool v) => _settings.setShowToolCalls(v);
+  void setBaseToolsEnabled(bool v) => _settings.setBaseToolsEnabled(v);
+  void setMcpEnabled(bool v) => _settings.setMcpEnabled(v);
+  void setSkillsEnabled(bool v) => _settings.setSkillsEnabled(v);
   void setAgentMode(bool v) => _settings.setAgentMode(v);
   void setAgentMaxPass(int v) => _settings.setAgentMaxPass(v);
   void setOnboarded(bool v) => _settings.setOnboarded(v);
@@ -390,7 +418,9 @@ class Store extends ChangeNotifier {
     compact: _chat.compact,
     modelFor: (Chat chat, {bool trackServing = true}) =>
         _chat.modelFor(chat, trackServing: trackServing),
-    thinkingFor: thinkingFor,
+    thinkingFor: showThinkingFor,
+    capabilitySwitches: capabilitySwitches,
+    skillPrompt: skillFragmentFor,
     maxPasses: () => agentMaxPass,
     canSeeImages: canSeeImages,
     traceThinking: traceThinking,

@@ -19,6 +19,10 @@ class HumanSettings {
   bool enabled = true;
   bool wallet = true;
 
+  /// The companion's own tool sub-switch. The performance engine can stay on
+  /// while this is off, which is the true zero-tool companion mode.
+  bool toolsEnabled = true;
+
   // <i-br> and randomness
   bool br = true;
   int brDefaultMs = 600;
@@ -99,6 +103,7 @@ class HumanSettings {
   Map<String, dynamic> toJson() => {
         'enabled': enabled,
         'wallet': wallet,
+        'toolsEnabled': toolsEnabled,
         'br': br,
         'brDefaultMs': brDefaultMs,
         'replyDelayMs': replyDelayMs,
@@ -141,6 +146,7 @@ class HumanSettings {
     final s = HumanSettings();
     s.enabled = _b(j['enabled'], s.enabled);
     s.wallet = _b(j['wallet'], s.wallet);
+    s.toolsEnabled = _b(j['toolsEnabled'], s.toolsEnabled);
     s.br = _b(j['br'], s.br);
     s.brDefaultMs = _i(j['brDefaultMs'], s.brDefaultMs);
     s.replyDelayMs = _i(j['replyDelayMs'], s.replyDelayMs);

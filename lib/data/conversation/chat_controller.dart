@@ -446,6 +446,8 @@ class ChatController {
     bool modelFallback = true,
     bool? thinking,
     bool? agent,
+    bool? processDetails,
+    bool? showToolCalls,
     bool clingy = false,
     int clingySilentMin = 90,
     bool clingyCap = false,
@@ -485,6 +487,8 @@ class ChatController {
         modelFallback: modelFallback,
         thinking: thinking,
         agent: agent,
+        processDetails: processDetails,
+        showToolCalls: showToolCalls,
         clingy: clingy,
         clingySilentMin: clingySilentMin,
         clingyCap: clingyCap,
@@ -542,6 +546,8 @@ class ChatController {
     bool? modelFallback,
     bool? thinking,
     bool? agent,
+    bool? processDetails,
+    bool? showToolCalls,
     bool? clingy,
     int? clingySilentMin,
     bool? clingyCap,
@@ -570,6 +576,8 @@ class ChatController {
     if (modelFallback != null) c.persona.modelFallback = modelFallback;
     if (thinking != null) c.persona.thinking = thinking;
     if (agent != null) c.persona.agent = agent;
+    if (processDetails != null) c.persona.processDetails = processDetails;
+    if (showToolCalls != null) c.persona.showToolCalls = showToolCalls;
     if (clingy != null) c.persona.clingy = clingy;
     if (clingySilentMin != null) c.persona.clingySilentMin = clingySilentMin;
     if (clingyCap != null) c.persona.clingyCap = clingyCap;
@@ -949,15 +957,15 @@ class ChatController {
       base,
       if (mid.isNotEmpty) mid,
     ].join('\n\n');
-    final editable = worldEditableBlock(c);
-    if (editable.isNotEmpty) prompt = '$prompt\n\n$editable';
-    final skillsBlock = skillFragmentFor(c);
+    if (host.humanToolsOn(c)) {
+      final editable = worldEditableBlock(c);
+      if (editable.isNotEmpty) prompt = '$prompt\n\n$editable';
+    }
     final voice = host.speech;
     final genBlock = cfg == null || voice == null
         ? ''
         : genCapabilityBlock(genPrefsFor(c, cfg.settings, voice));
     final extra = [
-      if (skillsBlock.isNotEmpty) skillsBlock,
       if (genBlock.isNotEmpty) genBlock,
     ];
     final tail = world.textFor(EntryPosition.bottomNote);
@@ -1025,9 +1033,8 @@ class ChatController {
   }
 
   bool _skillsOffered(Chat c) {
-    if (skillsFor(c).isEmpty) return false;
-    if (host.humanOn) return true;
-    return settings.agentFor(c);
+    if (!settings.skillsEnabled) return false;
+    return skillsFor(c).isNotEmpty;
   }
 
   String skillFragmentFor(Chat c) {
@@ -1042,6 +1049,7 @@ class ChatController {
   }
 
   HTool? skillToolFor(Chat c) {
+    if (!settings.skillsEnabled) return null;
     if (skillsFor(c).isEmpty) return null;
     return HTool(
       'read_skill',
@@ -1138,15 +1146,13 @@ class ChatController {
     chat.touch();
     _advance(chat, St.sending, St.sent);
 
-    final agent = settings.agentFor(chat);
-
     try {
       await runPlainReply(
         chat: chat,
         model: model,
         cancel: run.token,
-        maxPass: agent ? settings.agentMaxPass : 1,
-        prepare: () => _preparePlainReply(chat, run, agent: agent),
+        maxPass: settings.agentMaxPass,
+        prepare: () => _preparePlainReply(chat, run),
         compact: (node) => _compact(chat, node, cancel: run.token),
         executeTool: (call, tool) => _executeTool(chat, run, call, tool),
         append: (text, {required streaming}) =>
@@ -1154,7 +1160,7 @@ class ChatController {
         advance: (from, to) => _advance(chat, from, to),
         notice: (text) => service(chat, text),
         endReasoning: () => traces.endThinking(chat),
-        onReasoning: settings.thinkingFor(chat)
+        onReasoning: settings.showThinkingFor(chat)
             ? (delta) => traces.traceThinking(chat, delta)
             : null,
       );
@@ -1173,44 +1179,22 @@ class ChatController {
     }
   }
 
-  Future<PreparedReply> _preparePlainReply(Chat chat, ConversationRun run,
-      {required bool agent}) async {
-    var tools = const <HTool>[];
-    final String system;
-    if (agent) {
-      final workspaceTools = await host.workspaceTools(chat, run);
-      final skillTool = skillToolFor(chat);
-      Future<Msg?> sendGenerated(String text,
-              {MsgKind kind = MsgKind.text, Map<String, dynamic>? data}) async =>
-          _appendReply(chat, text, streaming: false, kind: kind, data: data);
-      final sendCard = host.sendCardTool(chat, send: sendGenerated);
-      final generationTools =
-          host.generationTools(chat, send: sendGenerated);
-      tools = host.agentTools(chat, run,
-          workspaceTools: workspaceTools,
-          skillTool: skillTool,
-          sendCard: sendCard,
-          generationTools: generationTools);
-      final workspacePrompt = await host.workspacePrompt(chat);
-      system = host.agentSystemPrompt(
-        chat,
-        systemPrompt(chat),
-        workspacePrompt: workspacePrompt,
-        workspaceToolCount: host.workspaceLocalToolCount(chat),
-        skillTool: skillTool,
-        hasSendCard: sendCard != null,
-        generationToolCount: generationTools.length,
-      );
-    } else {
-      system = systemPrompt(chat);
-    }
+  Future<PreparedReply> _preparePlainReply(
+      Chat chat, ConversationRun run) async {
+    Future<Msg?> sendGenerated(String text,
+            {MsgKind kind = MsgKind.text, Map<String, dynamic>? data}) async =>
+        _appendReply(chat, text, streaming: false, kind: kind, data: data);
+    final caps = await host.capabilitiesFor(chat, run, send: sendGenerated);
+    final base = systemPrompt(chat);
+    final system =
+        caps.staticPrompt.isEmpty ? base : '$base\n\n${caps.staticPrompt}';
     final turns = await _preparedHistory(chat, system, cancel: run.token);
-    return (system: system, turns: turns, tools: tools);
+    return (system: system, turns: turns, tools: caps.tools);
   }
 
   Future<ToolResultPart> _executeTool(Chat chat, ConversationRun run,
       ToolCallPart call, Map<String, HTool> tools) async {
-    final show = settings.agentFor(chat);
+    final show = settings.showToolCallsFor(chat);
     final server = show ? host.mcpServerFor(chat, call) : '';
     final row = show ? traces.traceTool(chat, call, mcp: server) : null;
     run.toolRow = row;

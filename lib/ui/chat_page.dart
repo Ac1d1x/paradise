@@ -594,7 +594,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
                               ctl: _ctl,
                               focus: _focus,
                               busy: _store.busy(chat),
-                              canStop: !(_store.humanOn && !_store.agentFor(chat)),
+                              canStop: true,
                               reply: _reply,
                               replyName: _reply == null ? '' : _nameOf(_reply!),
                               onCancelReply: () => setState(() => _reply = null),

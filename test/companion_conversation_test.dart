@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/ai/content.dart'
     show TextPart, ToolResultPart, partsToText;
 import 'package:paradise/data/ai/conversation_model.dart';
+import 'package:paradise/data/conversation/capability_assembler.dart';
 import 'package:paradise/data/conversation/reply_run.dart';
 import 'package:paradise/data/conversation/reply_tool.dart';
 import 'package:paradise/data/human/companion_conversation.dart';
@@ -44,7 +45,8 @@ void main() {
     model = _Model([
       (request) {
         expect(
-            request.system, startsWith('Persona prompt\n\n# OUTPUT CONTRACT'));
+            request.system, startsWith('Persona prompt\n\n# Tools'));
+        expect(request.system, contains('# OUTPUT CONTRACT'));
         expect(request.system, endsWith('Workspace prompt'));
         expect(fixture.preparedSystem, request.system);
         expect(fixture.preparedToken, same(request.cancel));
@@ -386,6 +388,15 @@ class _Fixture {
         return model;
       },
       thinkingFor: (_) => true,
+      capabilitySwitches: (_) => const CapabilitySwitches(
+        baseToolsEnabled: true,
+        humanEngineEnabled: true,
+        humanToolsEnabled: true,
+        workspaceEnabled: true,
+        mcpEnabled: false,
+        skillsEnabled: true,
+      ),
+      skillPrompt: (_) => '',
       maxPasses: () => maxPasses,
       canSeeImages: (_) => false,
       traceThinking: (_, delta) => reasoning.add(delta),

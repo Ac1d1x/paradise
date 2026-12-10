@@ -120,6 +120,27 @@ class AgentMode {
     );
   }
 
+  /// The progressive MCP tool, available for the shared capability assembler.
+  HTool? get mcpTool => _progressiveMcp;
+
+  /// The cacheable MCP catalogue prompt, empty when no server has tools.
+  String get mcpCatalogPrompt =>
+      buildMcpCatalogSummary(_mcpSummaries, _mcpEntries);
+
+  /// The base module's tools, without the workspace, MCP or skill packs.
+  List<HTool> baseTools({
+    HTool? sendCard,
+    bool includeClock = true,
+    bool includeFetch = true,
+    bool includeAsk = true,
+  }) =>
+      [
+        if (sendCard != null) sendCard,
+        if (includeClock) _localTools[0],
+        if (includeAsk) _localTools[1],
+        if (includeFetch) _localTools[2],
+      ];
+
   List<HTool> tools(
           {Iterable<HTool> workspaceTools = const [],
           HTool? skillTool,

@@ -36,7 +36,20 @@ class StoreSettings {
   List<String> recentEmoji = [];
   List<String> recentSearch = [];
 
+  /// Unified process-details model. The old `showThinking` / `agentMode`
+  /// switches stay readable for old backups, but new UI never conflates
+  /// "the model may call tools" with "show the steps".
+  bool showProcessDetails = false;
   bool showThinking = false;
+  bool showToolCalls = false;
+
+  /// The five peer capability modules.
+  bool baseToolsEnabled = true;
+  bool mcpEnabled = true;
+  bool skillsEnabled = true;
+
+  /// Legacy switch, kept for old personas and backup round-trips. New code
+  /// must not use it to decide whether tools or traces are available.
   bool agentMode = false;
   int agentMaxPass = 8;
   bool onboarded = false;
@@ -46,8 +59,16 @@ class StoreSettings {
   void load() {
     haptics = prefs.getBool('haptics') ?? true;
     countMuted = prefs.getBool('countMuted') ?? false;
-    showThinking = prefs.getBool('showThinking') ?? false;
-    agentMode = prefs.getBool('agentMode') ?? false;
+    final legacyThinking = prefs.getBool('showThinking') ?? false;
+    final legacyAgent = prefs.getBool('agentMode') ?? false;
+    showThinking = legacyThinking;
+    showToolCalls = prefs.getBool('showToolCalls') ?? legacyAgent;
+    showProcessDetails = prefs.getBool('showProcessDetails') ??
+        (legacyThinking || legacyAgent);
+    baseToolsEnabled = prefs.getBool('baseToolsEnabled') ?? true;
+    mcpEnabled = prefs.getBool('mcpEnabled') ?? true;
+    skillsEnabled = prefs.getBool('skillsEnabled') ?? true;
+    agentMode = legacyAgent;
     agentMaxPass = prefs.getInt('agentMaxPass') ?? 8;
     onboarded = prefs.getBool('onboarded') ?? false;
     dark = prefs.getBool('dark') ?? false;
@@ -71,8 +92,20 @@ class StoreSettings {
     skippedRelease = prefs.getString('skippedRelease') ?? '';
   }
 
+  /// Legacy compatibility: the raw thinking switch, before the process
+  /// master switch is applied. New code should call [showThinkingFor].
   bool thinkingFor(Chat c) => c.persona.thinking ?? showThinking;
   bool agentFor(Chat c) => c.persona.agent ?? agentMode;
+
+  bool effectiveProcessDetails(Chat c) =>
+      c.persona.processDetails ?? showProcessDetails;
+  bool effectiveThinkingFlag(Chat c) => c.persona.thinking ?? showThinking;
+  bool effectiveToolCallsFlag(Chat c) =>
+      c.persona.showToolCalls ?? c.persona.agent ?? showToolCalls;
+  bool showThinkingFor(Chat c) =>
+      effectiveProcessDetails(c) && effectiveThinkingFlag(c);
+  bool showToolCallsFor(Chat c) =>
+      effectiveProcessDetails(c) && effectiveToolCallsFlag(c);
 
   void setHaptics(bool v) {
     haptics = v;
@@ -91,6 +124,41 @@ class StoreSettings {
   void setShowThinking(bool v) {
     showThinking = v;
     prefs.setBool('showThinking', v);
+    notify();
+    backupDirty();
+  }
+
+  void setShowProcessDetails(bool v) {
+    showProcessDetails = v;
+    prefs.setBool('showProcessDetails', v);
+    notify();
+    backupDirty();
+  }
+
+  void setShowToolCalls(bool v) {
+    showToolCalls = v;
+    prefs.setBool('showToolCalls', v);
+    notify();
+    backupDirty();
+  }
+
+  void setBaseToolsEnabled(bool v) {
+    baseToolsEnabled = v;
+    prefs.setBool('baseToolsEnabled', v);
+    notify();
+    backupDirty();
+  }
+
+  void setMcpEnabled(bool v) {
+    mcpEnabled = v;
+    prefs.setBool('mcpEnabled', v);
+    notify();
+    backupDirty();
+  }
+
+  void setSkillsEnabled(bool v) {
+    skillsEnabled = v;
+    prefs.setBool('skillsEnabled', v);
     notify();
     backupDirty();
   }

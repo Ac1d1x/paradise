@@ -21,6 +21,8 @@ class Persona {
     this.modelFallback = true,
     this.thinking,
     this.agent,
+    this.processDetails,
+    this.showToolCalls,
     this.clingy = false,
     this.clingySilentMin = 90,
     this.clingyCap = false,
@@ -90,6 +92,13 @@ class Persona {
   /// is not.
   bool? thinking;
   bool? agent;
+
+  /// Per-role override of the unified process-details master switch and its
+  /// tool-call child. Null follows the global setting. The old [agent] field
+  /// is still read as the tool-call child when [showToolCalls] is absent, so
+  /// an imported pre-v1.0.9 role card keeps its exact visibility.
+  bool? processDetails;
+  bool? showToolCalls;
 
   /// "Clingy" proactive chatter. When on and the user has been silent for
   /// [clingySilentMin] minutes the scheduler queues a check-in so the persona
@@ -192,6 +201,8 @@ class Persona {
         'modelFallback': modelFallback,
         if (thinking != null) 'thinking': thinking,
         if (agent != null) 'agent': agent,
+        if (processDetails != null) 'processDetails': processDetails,
+        if (showToolCalls != null) 'showToolCalls': showToolCalls,
         'clingy': clingy,
         'clingySilentMin': clingySilentMin,
         'clingyCap': clingyCap,
@@ -232,6 +243,8 @@ class Persona {
         modelFallback: j['modelFallback'] as bool? ?? true,
         thinking: j['thinking'] as bool?,
         agent: j['agent'] as bool?,
+        processDetails: j['processDetails'] as bool?,
+        showToolCalls: j['showToolCalls'] as bool?,
         // personas saved before clingy existed stay quiet until switched on
         clingy: j['clingy'] as bool? ?? false,
         clingySilentMin: (j['clingySilentMin'] as num?)?.toInt() ?? 90,
