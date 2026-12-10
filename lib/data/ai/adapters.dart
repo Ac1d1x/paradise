@@ -266,13 +266,22 @@ Iterable<StreamChunk> _splitChunks(
   if (split.text.isNotEmpty) yield StreamChunk.text(split.text);
 }
 
+String _normalizeFinishReason(String? raw) {
+  final reason = (raw ?? '').trim().toLowerCase();
+  if (reason == 'max_tokens' || reason == 'max_output_tokens') return 'length';
+  return reason;
+}
+
 class _ChatParser {
   final splitter = ThinkSplitter();
 
   Iterable<StreamChunk> parse(Map<String, dynamic> event) sync* {
     final choices = event['choices'];
     if (choices is! List || choices.isEmpty) return;
-    final delta = (choices.first as Map)['delta'];
+    final choice = choices.first as Map;
+    final finish = _normalizeFinishReason(choice['finish_reason'] as String?);
+    if (finish.isNotEmpty) yield StreamChunk.finish(finish);
+    final delta = choice['delta'];
     if (delta is! Map) return;
     // DeepSeek, llama.cpp and several gateways use different field names.
     final reasoning = delta['reasoning_content'] ??
@@ -298,6 +307,15 @@ class _ResponsesParser {
 
   Iterable<StreamChunk> parse(Map<String, dynamic> event) sync* {
     final type = event['type'] is String ? event['type'] as String : '';
+    if (type == 'response.incomplete') {
+      final response = event['response'];
+      final details = response is Map ? response['incomplete_details'] : null;
+      final reason = details is Map
+          ? _normalizeFinishReason(details['reason'] as String?)
+          : '';
+      yield StreamChunk.finish(reason.isEmpty ? 'incomplete' : reason);
+      return;
+    }
     final index = (event['output_index'] as num?)?.toInt() ?? 0;
     final delta = event['delta'];
     if (type == 'response.reasoning_summary_text.delta' ||
@@ -357,6 +375,14 @@ class _AnthropicParser {
   Iterable<StreamChunk> parse(Map<String, dynamic> event) sync* {
     final type = event['type'];
     final index = (event['index'] as num?)?.toInt() ?? 0;
+    if (type == 'message_delta') {
+      final delta = event['delta'];
+      final reason = delta is Map
+          ? _normalizeFinishReason(delta['stop_reason'] as String?)
+          : '';
+      if (reason.isNotEmpty) yield StreamChunk.finish(reason);
+      return;
+    }
     if (type == 'content_block_start') {
       final block = event['content_block'];
       if (block is! Map) return;

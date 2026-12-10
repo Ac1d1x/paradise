@@ -10,6 +10,7 @@ class StreamChunk {
   const StreamChunk.text(this.delta)
       : reasoning = false,
         call = null,
+        finishReason = null,
         reasoningIndex = 0,
         signature = null,
         encrypted = null,
@@ -23,10 +24,21 @@ class StreamChunk {
     this.itemId,
     this.redacted,
   })  : reasoning = true,
-        call = null;
+        call = null,
+        finishReason = null;
   const StreamChunk.tool(ToolCallPart this.call)
       : delta = '',
         reasoning = false,
+        finishReason = null,
+        reasoningIndex = 0,
+        signature = null,
+        encrypted = null,
+        itemId = null,
+        redacted = null;
+  const StreamChunk.finish(String this.finishReason)
+      : delta = '',
+        reasoning = false,
+        call = null,
         reasoningIndex = 0,
         signature = null,
         encrypted = null,
@@ -39,6 +51,9 @@ class StreamChunk {
   /// Set when the model asked for a tool, delta is empty in that case
   final ToolCallPart? call;
 
+  /// Provider-normalized stop reason, e.g. `length`, `stop`, `tool_calls`.
+  final String? finishReason;
+
   /// Reasoning metadata is only meaningful while [isReasoning] is true.
   final int reasoningIndex;
   final String? signature;
@@ -46,7 +61,8 @@ class StreamChunk {
   final String? itemId;
   final String? redacted;
 
-  bool get isText => !reasoning && call == null;
+  bool get isFinish => finishReason != null;
+  bool get isText => !reasoning && call == null && finishReason == null;
   bool get isReasoning => reasoning;
 
   @override

@@ -41,11 +41,13 @@ class ChainEvent {
 
 class ChainOutcome {
   const ChainOutcome({required this.text, required this.reasoningBlocks, required this.servedBy, required this.reports,
-    List<AttemptReport>? attemptDetails, this.error, this.toolCalls = const [], this.reasoningParts = const []})
+    List<AttemptReport>? attemptDetails, this.error, this.toolCalls = const [], this.reasoningParts = const [],
+    this.finishReason})
       : attemptDetails = attemptDetails ?? reports;
 
   final List<ToolCallPart> toolCalls;
   final List<ReasoningPart> reasoningParts;
+  final String? finishReason;
   final String text;
   final List<({String text, int ms})> reasoningBlocks;
   final ChainNode? servedBy;
@@ -116,6 +118,7 @@ class _RunState {
   final calls = <ToolCallPart>[];
   final _reasoning = <int, _ReasoningBuild>{};
   ChainNode? servedBy;
+  String? finishReason;
 
   void resetReasoning() => _reasoning.clear();
 
@@ -176,7 +179,7 @@ Future<ChainOutcome> runChain({
   ChainOutcome outcome([AiError? error]) => ChainOutcome(
     text: run.text.toString(), reasoningBlocks: List.unmodifiable(run.blocks), toolCalls: List.unmodifiable(run.calls),
     reasoningParts: run.reasoningParts(), servedBy: run.servedBy, reports: List.unmodifiable(reports),
-    attemptDetails: List.unmodifiable(details), error: error,
+    attemptDetails: List.unmodifiable(details), error: error, finishReason: run.finishReason,
   );
 
   if (options.cancel?.cancelled == true) return outcome(_stopped);
@@ -376,6 +379,11 @@ Future<({AiError? error, int? ttftMs})> _attempt(
     );
     await for (final chunk in adapter.stream(request)) {
       if (options.cancel?.cancelled == true) throw _stopped;
+      if (chunk.isFinish) {
+        run.finishReason = chunk.finishReason;
+        options.onChunk(chunk);
+        continue;
+      }
       if (chunk.isReasoning) {
         run.addReasoning(chunk, target.provider, target.node.modelId);
         if (chunk.delta.isNotEmpty) {

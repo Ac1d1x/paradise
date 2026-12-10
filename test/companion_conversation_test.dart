@@ -63,6 +63,10 @@ void main() {
         expect(results.last.result, 'Green');
         return const ConversationPass(toolCalls: [workspace]);
       },
+      (request) {
+        expect(request.tools, isEmpty);
+        return const ConversationPass(text: 'finished');
+      },
     ]);
     fixture.model = model;
 
@@ -74,7 +78,8 @@ void main() {
     expect(fixture.polls.single.data['multi'], isTrue);
     expect(fixture.executed, ['memory', 'ask', 'read_file']);
     expect(fixture.reasoning, ['thinking']);
-    expect(model.requests, hasLength(2));
+    expect(model.requests, hasLength(3));
+    expect(model.requests.last.tools, isEmpty);
     expect(fixture.servingLookups, [true]);
     expect(fixture.runs, isEmpty);
     expect(fixture.serviceRows, isEmpty);

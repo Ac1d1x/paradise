@@ -35,6 +35,7 @@ class ConversationPass {
     this.reasoningParts = const [],
     this.error,
     this.unavailableReason,
+    this.finishReason,
   });
 
   final String text;
@@ -44,6 +45,11 @@ class ConversationPass {
 
   /// The routing failure reported by this pass, not a new availability check.
   final String? unavailableReason;
+
+  /// Provider-normalized stop reason for this pass.
+  final String? finishReason;
+
+  bool get truncated => finishReason == 'length';
 }
 
 class GatewayConversationModel implements ConversationModel {
@@ -110,6 +116,7 @@ class GatewayConversationModel implements ConversationModel {
       toolCalls: outcome.toolCalls,
       reasoningParts: outcome.reasoningParts,
       error: error,
+      finishReason: outcome.finishReason,
       unavailableReason: plan.runnable || error?.kind == AiErrorKind.aborted
           ? null
           : error?.message,

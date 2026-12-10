@@ -81,6 +81,37 @@ Future<
 }
 
 void main() {
+  test('three protocols normalize their truncation finish reason', () async {
+    final cases = <ProviderKind, Map<String, dynamic>>{
+      ProviderKind.openaiChat: {
+        'choices': [
+          {
+            'delta': {'content': 'cut'},
+            'finish_reason': 'length',
+          },
+        ],
+      },
+      ProviderKind.openaiResponses: {
+        'type': 'response.incomplete',
+        'response': {
+          'incomplete_details': {'reason': 'max_output_tokens'},
+        },
+      },
+      ProviderKind.anthropic: {
+        'type': 'message_delta',
+        'delta': {'stop_reason': 'max_tokens'},
+      },
+    };
+    for (final entry in cases.entries) {
+      final result = await _roundTrip(entry.key, [entry.value]);
+      expect(
+        result.chunks.where((chunk) => chunk.isFinish).single.finishReason,
+        'length',
+        reason: entry.key.name,
+      );
+    }
+  });
+
   test(
       'Chat Completions keeps mixed reasoning and text and flushes a literal tag prefix',
       () async {

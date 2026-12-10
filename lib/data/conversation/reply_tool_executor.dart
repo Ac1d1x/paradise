@@ -7,11 +7,29 @@ typedef ReplyToolPermission = ToolPerm? Function(String tool,
 typedef ReplyToolApproval = Future<bool> Function(
     String tool, Map<String, dynamic> args);
 
+/// Keeps one huge MCP/page/command result from swallowing the context window.
+/// Head and tail survive because the beginning usually contains the answer and
+/// the end contains the exit status. Already-truncated workspace output is left
+/// alone so the marker is idempotent.
+String truncateToolOutput(String text, {int maxOutputChars = 16000}) {
+  if (maxOutputChars <= 0 || text.length <= maxOutputChars) return text;
+  if (text.contains('...[truncated ') || text.contains('[truncated ')) {
+    return text;
+  }
+  final headChars = (maxOutputChars * 0.55).round();
+  final tailChars = maxOutputChars - headChars;
+  final omitted = text.length - headChars - tailChars;
+  return '${text.substring(0, headChars)}'
+      '\n...[truncated $omitted chars]...\n'
+      '${text.substring(text.length - tailChars)}';
+}
+
 Future<ToolResultPart> executeReplyTool(
   ToolCallPart call,
   Map<String, HTool> table, {
   ReplyToolPermission? permFor,
   ReplyToolApproval? askHandler,
+  int maxOutputChars = 16000,
 }) async {
   ToolResultPart result(String text, {bool isError = false}) => ToolResultPart(
       callId: call.id, name: call.name, result: text, isError: isError);
@@ -47,7 +65,10 @@ Future<ToolResultPart> executeReplyTool(
     return ToolResultPart(
       callId: call.id,
       name: tool.name,
-      result: outcome.text,
+      result: truncateToolOutput(
+        outcome.text,
+        maxOutputChars: maxOutputChars,
+      ),
       images: outcome.images,
     );
   } catch (error) {
