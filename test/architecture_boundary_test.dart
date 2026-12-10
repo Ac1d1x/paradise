@@ -91,6 +91,24 @@ void main() {
     expectNoEdges('lib/data/human', {'lib/data/agent'});
   });
 
+  test('the human engine never imports its tool surface', () {
+    expectNoEdges('lib/data/human/engine', {'lib/data/human/tools'});
+  });
+
+  test('the capability assembler has zero back edges', () {
+    final file =
+        File(p.join(root.path, 'lib/data/conversation/capability_assembler.dart'));
+    expect(file.existsSync(), isTrue,
+        reason: 'capability_assembler.dart belongs to the conversation layer');
+    for (final edge in references(file)) {
+      expect(edge.startsWith('lib/ui'), isFalse);
+      expect(edge.startsWith('lib/data/store.dart'), isFalse);
+      expect(edge.startsWith('lib/data/human'), isFalse);
+      expect(edge.startsWith('lib/data/agent'), isFalse);
+      expect(edge.startsWith('lib/data/workspace'), isFalse);
+    }
+  });
+
   test('only the Store facade may be a part owner', () {
     final partOf = RegExp(r'''^\s*part\s+of\s+['"]([^'"]+)['"]''');
     for (final file in dartFiles(lib)) {
@@ -127,12 +145,13 @@ void main() {
         isTrue);
   });
 
-  test('shared card and MCP tools stay zero-dependency conversation files', () {
+  test('shared tools stay zero-dependency conversation files', () {
     for (final name in const [
       'card_tool.dart',
       'mcp_tool.dart',
       'schema_compactor.dart',
       'tikz_guard.dart',
+      'capability_assembler.dart',
     ]) {
       final file = File(p.join(root.path, 'lib/data/conversation', name));
       expect(file.existsSync(), isTrue, reason: '$name must exist');

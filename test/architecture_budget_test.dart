@@ -18,7 +18,14 @@ void main() {
     expect(linesOf('lib/data/human/companion_conversation.dart'),
         lessThanOrEqualTo(500));
     expect(linesOf('lib/data/human/companion_engine.dart'),
-        lessThanOrEqualTo(1200));
+        lessThanOrEqualTo(850));
+    final engineDir = Directory(p.join(root.path, 'lib/data/human/engine'));
+    expect(engineDir.existsSync(), isTrue);
+    for (final file in engineDir.listSync().whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      expect(file.readAsLinesSync().length, lessThanOrEqualTo(400),
+          reason: '${p.basename(file.path)} must stay a focused engine file');
+    }
     final toolDir =
         Directory(p.join(root.path, 'lib/data/human/tools'));
     expect(toolDir.existsSync(), isTrue);
