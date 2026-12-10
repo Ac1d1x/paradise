@@ -5922,5 +5922,37 @@
   "worldBookEnabled": "Enable this book",
   "@worldBookEnabled": {
     "description": "Switch that disables a whole book"
-  }
+  },
+  "settingsGroupCore": "Core and models",
+  "settingsGroupCompanion": "Companion and knowledge",
+  "settingsGroupPlugins": "Pluggable packs",
+  "settingsGroupGeneral": "General and data",
+  "humanExtrasHeader": "Extras",
+  "toolCoreHeader": "Resident tools",
+  "toolCoreFooter": "Always available in both modes: rich cards, questions, web and time fallbacks, and skill reading.",
+  "toolCompanionHeader": "Companion tools",
+  "toolCompanionFooter": "Only mounted in companion mode; each action disappears when its switch is off.",
+  "toolWorkspaceHeader": "Workspace pack",
+  "toolWorkspaceFooter": "Pluggable per conversation: a command session, its stdin, patches and image view.",
+  "toolMcpFooter": "The model sees one progressive mcp tool that lists, inspects and calls these remote tools on demand.",
+  "toolsSummary": "Resident {resident} · workspace {workspace} · MCP {mcp}",
+  "@toolsSummary": {
+    "description": "One-line tool summary under the top-level Tools and MCP row",
+    "placeholders": {
+      "resident": {
+        "type": "int"
+      },
+      "workspace": {
+        "type": "String"
+      },
+      "mcp": {
+        "type": "int"
+      }
+    }
+  },
+  "toolDescSendCard": "Send one rich card: html, svg, LaTeX, file, workspace image or a pretend transfer",
+  "toolDescFetchUrl": "Fetch a web page as readable text when no workspace is bound",
+  "toolDescMemory": "Search and save long-term memory, close todos and refine its own world notes",
+  "toolDescScheduleTool": "Write to you later, change or cancel a queued message",
+  "toolDescChatAction": "Quote, send a sticker, shift its mood and presence, recall or save a sticker"
 }

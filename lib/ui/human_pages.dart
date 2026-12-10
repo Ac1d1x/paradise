@@ -50,13 +50,8 @@ class HumanSettingsPage extends StatelessWidget {
             TgTextCell(title: l.humanMemoryRow, icon: Ic.list, value: '${h.memory.items.where((m) => !m.forgotten).length}', onTap: () => hOpen(c, const MemoryPage())),
             TgTextCell(title: l.humanChatsRow, icon: Ic.user, divider: false, onTap: () => hOpen(c, const HumanChatsPage())),
           ]),
-          TgSection(header: l.humanToolsHeader, children: [
-            TgTextCell(title: l.humanToolsRow, icon: Ic.gear, value: toolsValue(c, h), onTap: () => hOpen(c, const ToolsPage())),
-            TgTextCell(title: l.humanWalletRow, icon: Ic.crown, value: h.wallet.balance.toStringAsFixed(2), divider: false, onTap: () => hOpen(c, const WalletPage())),
-          ]),
-          TgSection(header: l.humanDataHeader, children: [
-            TgTextCell(title: l.humanRatingsRow, icon: Ic.check2, onTap: () => hOpen(c, const HumanRatingsPage())),
-            TgTextCell(title: l.humanBackupRow, icon: Ic.storage, onTap: () => hOpen(c, const HumanBackupPage())),
+          TgSection(header: l.humanExtrasHeader, children: [
+            TgTextCell(title: l.humanWalletRow, icon: Ic.crown, value: h.wallet.balance.toStringAsFixed(2), onTap: () => hOpen(c, const WalletPage())),
             TgTextCell(title: l.humanSchedDebugRow, icon: Ic.list, divider: false, onTap: () => hOpen(c, const SchedulerDebugPage())),
           ]),
         ];
@@ -116,9 +111,6 @@ class _BehaviorState extends State<HumanBehaviorPage> {
           TgSection(header: l.humanRandomHeader, footer: l.humanRandomFooter, children: [
             hSlider(p, l.humanPaceScale, s.paceScale, 0.5, 3, (v) => set(() => s.paceScale = (v * 20).round() / 20), fmt: (v) => '×${v.toStringAsFixed(2)}'),
             hSlider(p, l.humanTypingSpread, s.randomRange, 0, 0.6, (v) => set(() => s.randomRange = v), fmt: (v) => '±${_pct(v)}'),
-            hSlider(p, l.humanTypoChance, s.typoProb, 0, 0.5, (v) => set(() => s.typoProb = v), fmt: _pct),
-            hSlider(p, l.humanParticleChance, s.particleProb, 0, 1, (v) => set(() => s.particleProb = v), fmt: _pct),
-            hSlider(p, l.humanSplitChance, s.splitProb, 0, 1, (v) => set(() => s.splitProb = v), fmt: _pct),
             TgTextCell(title: l.humanPunctStyle, value: [l.humanPunctNormal, l.humanPunctLoose, l.humanPunctMinimal][s.punct.clamp(0, 2)], onTap: () => set(() => s.punct = (s.punct + 1) % 3)),
             TgEditCell(controller: _seed, hint: l.humanSeedHint),
           ]),
@@ -255,40 +247,6 @@ class SchedulerDebugPage extends StatelessWidget {
     );
   }
 }
-
-// ----------------------------------------------------------------- ratings
-
-class HumanRatingsPage extends StatelessWidget {
-  const HumanRatingsPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l;
-    return HPage(
-      title: l.humanRatingsTitle,
-      body: (c, h, p) {
-        final s = h.settings;
-        void set(void Function() f) {
-          f();
-          h.changed();
-        }
-
-        String f(double v) => v.toStringAsFixed(1);
-        return [
-          TgSection(footer: l.humanRatingsFooter, children: [
-            hSlider(p, l.humanRatingHuman, s.humanScore, 1, 5, (v) => set(() => s.humanScore = v), fmt: f),
-            hSlider(p, l.humanRatingAnnoy, s.annoyScore, 1, 5, (v) => set(() => s.annoyScore = v), fmt: f),
-            hSlider(p, l.humanRatingSatisfaction, s.satisfaction, 1, 5, (v) => set(() => s.satisfaction = v), fmt: f),
-            TgCheckCell(title: l.humanRatingAuto, value: s.autoRate, divider: false, onChanged: (v) => set(() => s.autoRate = v)),
-          ]),
-          TgInfoCell('${l.humanRatingTuning}: ×${s.tuning.toStringAsFixed(2)}'),
-        ];
-      },
-    );
-  }
-}
-
-// ------------------------------------------------------------------ backup
 
 class HumanBackupPage extends StatelessWidget {
   const HumanBackupPage({super.key});

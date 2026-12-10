@@ -88,7 +88,12 @@ void main() {
     // the row now opens the multi provider AI screen instead of the flat endpoint editor
     expect(find.text('AI'), findsWidgets);
     // name and bio now live on their own account page and save from the action bar
-    await t.tap(find.text('My Account'));
+    final account = find.text('My Account');
+    await t.dragUntilVisible(
+        account, find.byType(Scrollable).first, const Offset(0, -300));
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 120));
+    await t.pump(const Duration(milliseconds: 300));
+    await t.tap(account);
     await settle(t, 700);
     expect(find.text('My Account'), findsWidgets);
     await t.enterText(find.byType(EditableText).first, 'Ada');
@@ -102,7 +107,12 @@ void main() {
     expect(find.text('My Account'), findsWidgets);
     store.setAvatar('');
     await settle(t, 300);
-    await t.tap(find.text('Chat Appearance'));
+    final appearance = find.text('Chat Appearance');
+    await t.dragUntilVisible(
+        appearance, find.byType(Scrollable).first, const Offset(0, -300));
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 120));
+    await t.pump(const Duration(milliseconds: 300));
+    await t.tap(appearance);
     await settle(t, 800);
     expect(find.text('Night Mode'), findsOneWidget);
     (t.state(find.byType(Navigator).first) as NavigatorState).pop();

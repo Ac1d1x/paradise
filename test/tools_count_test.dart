@@ -13,7 +13,7 @@ Future<void> settle(WidgetTester t, [int ms = 600]) async {
 }
 
 void main() {
-  testWidgets('the tools row counts the built in tools, not only the MCP ones', (t) async {
+  testWidgets('the top-level tools row counts resident tools, not only MCP', (t) async {
     SharedPreferences.setMockInitialValues({});
     t.view.physicalSize = const Size(1080, 2200);
     t.view.devicePixelRatio = 2.75;
@@ -26,14 +26,12 @@ void main() {
 
     await t.tap(find.text('Settings').last);
     await settle(t, 700);
-    await t.tap(find.text('Humanize'));
-    await settle(t, 700);
 
     // the row used to count h.mcp.tools alone, which is zero until a server
     // answers and stayed zero for everyone who never added one
     expect(find.text('0 MCP'), findsNothing);
-    final builtin = kBuiltinTools.where((e) => store.workspace.toolsEnabled || !kWorkspaceTools.contains(e)).length;
-    expect(find.text('$builtin'), findsWidgets);
-    expect(find.text('Tools, MCP servers and permissions'), findsOneWidget);
+    final resident = kCoreTools.length + kCompanionTools.length;
+    expect(find.textContaining('Resident $resident'), findsOneWidget);
+    expect(find.text('Tools and MCP'), findsOneWidget);
   });
 }

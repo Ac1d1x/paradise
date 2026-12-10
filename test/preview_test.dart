@@ -33,7 +33,12 @@ void main() {
 
     await t.tap(find.text('Settings').last);
     await settle(t, 700);
-    await t.tap(find.text('Chat Appearance'));
+    final appearance = find.text('Chat Appearance');
+    await t.dragUntilVisible(
+        appearance, find.byType(Scrollable).first, const Offset(0, -300));
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 120));
+    await t.pump(const Duration(milliseconds: 300));
+    await t.tap(appearance);
     await settle(t, 700);
 
     expect(find.byType(BubbleView), findsNWidgets(2));

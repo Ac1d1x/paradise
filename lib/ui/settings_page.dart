@@ -31,7 +31,9 @@ import 'ai_model_picker.dart';
 import 'ai_reply_page.dart';
 import 'ai_settings_page.dart';
 import 'speech_page.dart';
-import 'human_pages.dart' show openHumanSettings;
+import 'human_pages.dart' show HumanBackupPage, openHumanSettings;
+import 'human_data_pages.dart' show ToolsPage;
+import 'human_widgets.dart' show hOpen, toolsSettingsSummary;
 import 'shop_page.dart';
 import 'tg_cells.dart';
 
@@ -80,9 +82,9 @@ class SettingsTab extends StatelessWidget {
             physics: const ClampingScrollPhysics(),
             padding: EdgeInsets.only(top: top + 56 + 12, bottom: mq.padding.bottom + 56 + 8 + 24),
             children: [
-              // the profile already has its own tab, so nothing here repeats it
-              TgGroup(children: [
-                TgSettingsCell(icon: Ic.user, colors: _blue, title: l.settingsAccount, sub: l.settingsAccountSub, onTap: () => openAccount(context)),
+              // Four top-level groups: core/model plumbing, the companion and
+              // its lore, the pluggable packs, and everything general.
+              TgGroup(header: l.settingsGroupCore, children: [
                 TgSettingsCell(
                   icon: Ic.ai,
                   colors: _purple,
@@ -90,29 +92,42 @@ class SettingsTab extends StatelessWidget {
                   sub: AiScope.of(context).ready ? aiProviderSummary(AiScope.of(context), l) : l.settingsAiSubNone,
                   onTap: () => _openAi(context),
                 ),
-                TgSettingsCell(icon: Ic.smile, colors: _cyan, title: l.humanTitle, sub: l.humanSubtitle, onTap: () => openHumanSettings(context)),
                 TgSettingsCell(icon: Ic.chats, colors: _teal, title: l.aiReplyTitle, sub: aiReplySummary(st), onTap: () => openAiReplySettings(context)),
-                TgSettingsCell(icon: Ic.unmute, colors: _cyan, title: l.speechTitle, sub: speechSummary(context, l), onTap: () => openSpeechSettings(context)),
+                TgSettingsCell(icon: Ic.unmute, colors: _cyan, title: l.speechTitle, sub: speechSummary(context, l), last: true, onTap: () => openSpeechSettings(context)),
+              ]),
+              TgGroup(header: l.settingsGroupCompanion, children: [
+                TgSettingsCell(icon: Ic.smile, colors: _cyan, title: l.humanTitle, sub: l.humanSubtitle, onTap: () => openHumanSettings(context)),
+                // the world book sits beside the companion: the books are
+                // shared, the per role binding lives on the role's own card
+                ListenableBuilder(
+                  listenable: st.worldBooks,
+                  builder: (_, __) => TgSettingsCell(icon: Ic.book, colors: _teal, title: l.worldBookTitle, sub: worldBookSummary(st, l), last: true, onTap: () => openWorldBooks(context)),
+                ),
+              ]),
+              TgGroup(header: l.settingsGroupPlugins, children: [
+                ListenableBuilder(
+                  listenable: st.human ?? st,
+                  builder: (context, _) => TgSettingsCell(
+                    icon: Ic.gear,
+                    colors: _gray,
+                    title: l.toolsTitle,
+                    sub: st.human == null ? null : toolsSettingsSummary(context, st.human!),
+                    onTap: () => hOpen(context, const ToolsPage()),
+                  ),
+                ),
                 TgSettingsCell(icon: Ic.folder, colors: _gray, title: l.wsTitle, sub: st.workspace.all.isEmpty ? l.wsSub : wsSettingsSummary(st), onTap: () => openWorkspaceSettings(context)),
                 ListenableBuilder(
                   listenable: st.skills,
-                  builder: (_, __) => TgSettingsCell(icon: Ic.fileCode, colors: _purple, title: l.skillTitle, sub: skillSettingsSummary(st, l), onTap: () => openSkillsSettings(context)),
+                  builder: (_, __) => TgSettingsCell(icon: Ic.fileCode, colors: _purple, title: l.skillTitle, sub: skillSettingsSummary(st, l), last: true, onTap: () => openSkillsSettings(context)),
                 ),
-                // the world book sits with the other lore and tools rather
-                // than under a role: the books are shared, the per role
-                // binding lives on the role's own card
-                ListenableBuilder(
-                  listenable: st.worldBooks,
-                  builder: (_, __) => TgSettingsCell(icon: Ic.book, colors: _teal, title: l.worldBookTitle, sub: worldBookSummary(st, l), onTap: () => openWorldBooks(context)),
-                ),
+              ]),
+              TgGroup(header: l.settingsGroupGeneral, children: [
+                TgSettingsCell(icon: Ic.user, colors: _blue, title: l.settingsAccount, sub: l.settingsAccountSub, onTap: () => openAccount(context)),
                 TgSettingsCell(icon: Ic.palette, colors: _orange, title: l.settingsAppearance, sub: l.settingsAppearanceSub, onTap: () => _open(context, l.settingsAppearance, _appearance)),
                 TgSettingsCell(icon: Ic.bell, colors: _red, title: l.settingsNotifications, sub: st.haptics ? l.settingsVibrationOn : l.settingsVibrationOff, onTap: () => _open(context, l.settingsNotifications, _notifications)),
                 TgSettingsCell(icon: Ic.globe, colors: _green, title: l.settingsLanguage, sub: languageLabel(st.localeTag, l), onTap: () => _openLanguage(context)),
                 TgSettingsCell(icon: Ic.storage, colors: _blueDeep, title: l.settingsData, sub: l.settingsDataSub(st.chats.length, fileSize(st.attachBytes)), onTap: () => _open(context, l.settingsData, _data)),
-                TgSettingsCell(icon: Ic.storage, colors: _gray, title: l.storageTitle, sub: l.storageSub, last: true, onTap: () => Navigator.of(context).push(TgRoute(builder: (_) => const StoragePage()))),
-              ]),
-              const SizedBox(height: 12),
-              TgGroup(children: [
+                TgSettingsCell(icon: Ic.storage, colors: _gray, title: l.storageTitle, sub: l.storageSub, onTap: () => Navigator.of(context).push(TgRoute(builder: (_) => const StoragePage()))),
                 TgSettingsCell(
                   icon: Ic.crown,
                   colors: _orange,
@@ -289,7 +304,10 @@ class SettingsTab extends StatelessWidget {
       ]),
       TgGroup(header: l.dataBackup, children: [
         TgSettingsCell(icon: Ic.share, colors: _blue, title: l.humanExport, sub: l.dataBackupExportSub, onTap: () => _exportBackup(context)),
-        TgSettingsCell(icon: Ic.file, colors: _green, title: l.humanImportFile, sub: l.dataBackupImportSub, last: true, onTap: () => _importBackup(context)),
+        TgSettingsCell(icon: Ic.file, colors: _green, title: l.humanImportFile, sub: l.dataBackupImportSub, onTap: () => _importBackup(context)),
+        // Sticker and memory files have their own small documents; the page
+        // lives here now instead of being repeated inside Humanize.
+        TgSettingsCell(icon: Ic.sticker, colors: _teal, title: l.humanBackupRow, last: true, onTap: () => Navigator.of(context).push(TgRoute(builder: (_) => const HumanBackupPage()))),
       ]),
       TgGroup(header: l.autoBackupTitle, children: [
         TgSettingsCell(

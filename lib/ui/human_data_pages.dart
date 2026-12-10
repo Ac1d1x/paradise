@@ -21,7 +21,8 @@ import 'sticker_widgets.dart';
 import 'tg_cells.dart';
 import 'tool_descriptions.dart';
 
-export 'human_widgets.dart' show kBuiltinTools, kWorkspaceTools;
+export 'human_widgets.dart'
+    show kBuiltinTools, kCompanionTools, kCoreTools, kWorkspaceTools;
 
 // ---------------------------------------------------------------- stickers
 
@@ -649,6 +650,34 @@ class _ToolsState extends State<ToolsPage> {
 
         return [
           TgSection(
+              header: l.toolCoreHeader,
+              footer: l.toolCoreFooter,
+              children: [
+                for (var i = 0; i < kCoreTools.length; i++)
+                  permCell(kCoreTools[i], toolDescription(l, kCoreTools[i]),
+                      external: false, last: i == kCoreTools.length - 1),
+              ]),
+          TgSection(
+              header: l.toolCompanionHeader,
+              footer: l.toolCompanionFooter,
+              children: [
+                for (var i = 0; i < kCompanionTools.length; i++)
+                  permCell(
+                      kCompanionTools[i], toolDescription(l, kCompanionTools[i]),
+                      external: false, last: i == kCompanionTools.length - 1),
+              ]),
+          if (on)
+            TgSection(
+                header: l.toolWorkspaceHeader,
+                footer: l.toolWorkspaceFooter,
+                children: [
+                  for (var i = 0; i < kWorkspaceTools.length; i++)
+                    permCell(kWorkspaceTools.elementAt(i),
+                        toolDescription(l, kWorkspaceTools.elementAt(i)),
+                        external: false,
+                        last: i == kWorkspaceTools.length - 1),
+                ]),
+          TgSection(
               header: l.toolServersHeader,
               footer: l.toolServersFooter,
               children: [
@@ -676,22 +705,15 @@ class _ToolsState extends State<ToolsPage> {
                     title: _busy ? l.toolConnecting : l.toolRefresh,
                     icon: Ic.regen,
                     divider: false,
-                     onTap: _busy ? null : () => _refresh(h)),
+                    onTap: _busy ? null : () => _refresh(h)),
               ]),
           if (h.mcp.tools.isNotEmpty)
-            TgSection(header: l.toolMcpHeader, children: [
+            TgSection(header: l.toolMcpHeader, footer: l.toolMcpFooter, children: [
               for (var i = 0; i < h.mcp.tools.length; i++)
                 permCell(h.mcp.tools[i].key,
                     '${h.mcp.tools[i].serverName} · ${mcpToolDescription(h.mcp.tools[i].name, h.mcp.tools[i].description)}',
                     external: true, last: i == h.mcp.tools.length - 1),
             ]),
-          TgSection(
-              header: l.toolBuiltinHeader,
-              footer: on ? null : l.toolBuiltinFooter,
-              children: [
-                for (final t in visibleBuiltinTools(c))
-                  permCell(t, toolDescription(l, t), external: false),
-              ]),
         ];
       },
     );

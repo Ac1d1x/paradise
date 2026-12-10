@@ -64,7 +64,12 @@ void main() {
     // the settings tab lives at the bottom bar, the last 设置 is the tab itself
     await t.tap(find.text('设置').last);
     await settle(t, 900);
-    await t.tap(find.text('语言'));
+    final language = find.text('语言');
+    await t.dragUntilVisible(
+        language, find.byType(Scrollable).first, const Offset(0, -300));
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 120));
+    await t.pump(const Duration(milliseconds: 300));
+    await t.tap(language);
     await settle(t, 800);
     final shown = texts(t);
     // a language always names itself, so these three stay as they are

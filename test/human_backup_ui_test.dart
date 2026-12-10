@@ -47,18 +47,21 @@ void main() {
     await settle(t);
     await t.tap(find.text('Settings').last);
     await settle(t, 800);
-    await t.tap(find.text('Humanize'));
+    final data = find.text('Data and Storage');
+    await t.ensureVisible(data);
+    await settle(t, 300);
+    await t.tap(data);
+    await settle(t, 800);
+    final backup = find.text('Backup and import');
+    await t.ensureVisible(backup);
+    await settle(t, 300);
+    await t.tap(backup);
     await settle(t, 800);
     return store;
   }
 
   Future<void> openBackup(WidgetTester t) async {
-    final row = find.text('Backup and import');
-    // the row sits below the fold on a short test viewport
-    await t.ensureVisible(row);
     await settle(t, 400);
-    await t.tap(row);
-    await settle(t, 800);
   }
 
   Finder exportRow() => find.widgetWithText(TgTextCell, 'Export');

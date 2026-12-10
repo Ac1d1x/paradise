@@ -5,6 +5,7 @@ import '../core/theme.dart';
 import '../core/ui_kit.dart';
 import '../data/human/hub.dart';
 import '../data/store.dart';
+import '../l10n/x.dart';
 import 'tg_cells.dart';
 
 void hOpen(BuildContext context, Widget page) =>
@@ -21,41 +22,23 @@ TextStyle hStyle(Pal palette,
         height: 1.25,
         decoration: TextDecoration.none);
 
-const kBuiltinTools = [
-  'get_time',
-  'schedule_message',
-  'cancel_scheduled',
-  'modify_scheduled',
-  'list_scheduled',
-  'set_status',
-  'adjust_feeling',
-  'write_memory',
-  'read_memory',
-  'complete_todo',
-  'set_life_schedule',
-  'pin_message',
-  'edit_message',
-  'quote_message',
-  'update_world_entry',
-  'adjust_rating',
-  'send_sticker',
-  'save_sticker',
-  'recall_message',
-  'send_typo',
-  'send_image',
-  'send_file',
-  'send_svg',
-  'send_html',
-  'send_latex',
-  'send_transfer',
+/// Always mounted in both reply modes.
+const kCoreTools = [
+  'send_card',
   'ask',
-  'exec_command',
-  'write_stdin',
-  'apply_patch',
-  'view_image',
+  'fetch_url',
+  'get_time',
   'read_skill',
 ];
 
+/// Mounted only in companion mode, trimmed by their own switches.
+const kCompanionTools = [
+  'memory',
+  'schedule',
+  'chat_action',
+];
+
+/// The four tools the workspace pack adds to a bound conversation.
 const kWorkspaceTools = {
   'exec_command',
   'write_stdin',
@@ -63,16 +46,34 @@ const kWorkspaceTools = {
   'view_image',
 };
 
+const kBuiltinTools = [...kCoreTools, ...kCompanionTools, ...kWorkspaceTools];
+
 Iterable<String> visibleBuiltinTools(BuildContext context) {
-  return Store.of(context).workspace.toolsEnabled
-      ? kBuiltinTools
-      : kBuiltinTools.where((tool) => !kWorkspaceTools.contains(tool));
+  final on = Store.of(context).workspace.toolsEnabled;
+  return [
+    ...kCoreTools,
+    ...kCompanionTools,
+    if (on) ...kWorkspaceTools,
+  ];
 }
 
 String toolsValue(BuildContext context, HumanHub hub) {
   final mcp = hub.mcp.tools.length;
   final total = visibleBuiltinTools(context).length + mcp;
   return mcp == 0 ? '$total' : '$total ($mcp MCP)';
+}
+
+/// The single line under the top-level "Tools and MCP" row: how many tools are
+/// resident, whether the workspace pack is plugged in, and how many remote MCP
+/// tools the progressive wrapper can reach.
+String toolsSettingsSummary(BuildContext context, HumanHub hub) {
+  final l = context.l;
+  final ws = Store.of(context).workspace.toolsEnabled;
+  return l.toolsSummary(
+    kCoreTools.length + kCompanionTools.length,
+    ws ? l.wsToolsOn : l.wsToolsOff,
+    hub.mcp.tools.length,
+  );
 }
 
 class HLive extends StatelessWidget {

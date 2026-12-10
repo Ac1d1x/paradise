@@ -4794,5 +4794,37 @@
   "worldBookEnabled": "启用这本书",
   "@worldBookEnabled": {
     "description": "Switch that disables a whole book"
-  }
+  },
+  "settingsGroupCore": "核心与模型",
+  "settingsGroupCompanion": "伴侣与知识",
+  "settingsGroupPlugins": "可插拔外挂",
+  "settingsGroupGeneral": "通用与数据",
+  "humanExtrasHeader": "更多",
+  "toolCoreHeader": "常驻工具",
+  "toolCoreFooter": "两种模式始终可用：富内容卡片、提问、网页与时间兜底、技能读取。",
+  "toolCompanionHeader": "伴侣专属",
+  "toolCompanionFooter": "仅在伴侣模式出现，开关关闭时整个动作消失。",
+  "toolWorkspaceHeader": "工作区外挂包",
+  "toolWorkspaceFooter": "按会话插拔：命令会话、stdin、补丁与图片查看。",
+  "toolMcpFooter": "模型只看到一个渐进式 mcp 工具，按需列出、查看并调用这些远程工具。",
+  "toolsSummary": "常驻 {resident} · 工作区 {workspace} · MCP {mcp}",
+  "@toolsSummary": {
+    "description": "One-line tool summary under the top-level Tools and MCP row",
+    "placeholders": {
+      "resident": {
+        "type": "int"
+      },
+      "workspace": {
+        "type": "String"
+      },
+      "mcp": {
+        "type": "int"
+      }
+    }
+  },
+  "toolDescSendCard": "发送一张富内容卡片：html、svg、LaTeX、文件、工作区图片或虚拟转账",
+  "toolDescFetchUrl": "未绑定工作区时抓取网页正文",
+  "toolDescMemory": "搜索与保存长期记忆、完成任务、微调自己的世界书",
+  "toolDescScheduleTool": "稍后主动发信，修改或取消已排队的消息",
+  "toolDescChatAction": "引用、发表情、调整情绪与状态、撤回或收藏表情"
 }

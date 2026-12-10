@@ -5074,4 +5074,69 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get worldBookEnabled => 'Enable this book';
+
+  @override
+  String get settingsGroupCore => 'Core and models';
+
+  @override
+  String get settingsGroupCompanion => 'Companion and knowledge';
+
+  @override
+  String get settingsGroupPlugins => 'Pluggable packs';
+
+  @override
+  String get settingsGroupGeneral => 'General and data';
+
+  @override
+  String get humanExtrasHeader => 'Extras';
+
+  @override
+  String get toolCoreHeader => 'Resident tools';
+
+  @override
+  String get toolCoreFooter =>
+      'Always available in both modes: rich cards, questions, web and time fallbacks, and skill reading.';
+
+  @override
+  String get toolCompanionHeader => 'Companion tools';
+
+  @override
+  String get toolCompanionFooter =>
+      'Only mounted in companion mode; each action disappears when its switch is off.';
+
+  @override
+  String get toolWorkspaceHeader => 'Workspace pack';
+
+  @override
+  String get toolWorkspaceFooter =>
+      'Pluggable per conversation: a command session, its stdin, patches and image view.';
+
+  @override
+  String get toolMcpFooter =>
+      'The model sees one progressive mcp tool that lists, inspects and calls these remote tools on demand.';
+
+  @override
+  String toolsSummary(int resident, String workspace, int mcp) {
+    return 'Resident $resident · workspace $workspace · MCP $mcp';
+  }
+
+  @override
+  String get toolDescSendCard =>
+      'Send one rich card: html, svg, LaTeX, file, workspace image or a pretend transfer';
+
+  @override
+  String get toolDescFetchUrl =>
+      'Fetch a web page as readable text when no workspace is bound';
+
+  @override
+  String get toolDescMemory =>
+      'Search and save long-term memory, close todos and refine its own world notes';
+
+  @override
+  String get toolDescScheduleTool =>
+      'Write to you later, change or cancel a queued message';
+
+  @override
+  String get toolDescChatAction =>
+      'Quote, send a sticker, shift its mood and presence, recall or save a sticker';
 }

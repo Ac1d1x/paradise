@@ -4848,6 +4848,62 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get worldBookEnabled => '启用这本书';
+
+  @override
+  String get settingsGroupCore => '核心与模型';
+
+  @override
+  String get settingsGroupCompanion => '伴侣与知识';
+
+  @override
+  String get settingsGroupPlugins => '可插拔外挂';
+
+  @override
+  String get settingsGroupGeneral => '通用与数据';
+
+  @override
+  String get humanExtrasHeader => '更多';
+
+  @override
+  String get toolCoreHeader => '常驻工具';
+
+  @override
+  String get toolCoreFooter => '两种模式始终可用：富内容卡片、提问、网页与时间兜底、技能读取。';
+
+  @override
+  String get toolCompanionHeader => '伴侣专属';
+
+  @override
+  String get toolCompanionFooter => '仅在伴侣模式出现，开关关闭时整个动作消失。';
+
+  @override
+  String get toolWorkspaceHeader => '工作区外挂包';
+
+  @override
+  String get toolWorkspaceFooter => '按会话插拔：命令会话、stdin、补丁与图片查看。';
+
+  @override
+  String get toolMcpFooter => '模型只看到一个渐进式 mcp 工具，按需列出、查看并调用这些远程工具。';
+
+  @override
+  String toolsSummary(int resident, String workspace, int mcp) {
+    return '常驻 $resident · 工作区 $workspace · MCP $mcp';
+  }
+
+  @override
+  String get toolDescSendCard => '发送一张富内容卡片：html、svg、LaTeX、文件、工作区图片或虚拟转账';
+
+  @override
+  String get toolDescFetchUrl => '未绑定工作区时抓取网页正文';
+
+  @override
+  String get toolDescMemory => '搜索与保存长期记忆、完成任务、微调自己的世界书';
+
+  @override
+  String get toolDescScheduleTool => '稍后主动发信，修改或取消已排队的消息';
+
+  @override
+  String get toolDescChatAction => '引用、发表情、调整情绪与状态、撤回或收藏表情';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -9693,4 +9749,60 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get worldBookEnabled => '啟用這本書';
+
+  @override
+  String get settingsGroupCore => '核心與模型';
+
+  @override
+  String get settingsGroupCompanion => '伴侶與知識';
+
+  @override
+  String get settingsGroupPlugins => '可插拔外掛';
+
+  @override
+  String get settingsGroupGeneral => '通用與資料';
+
+  @override
+  String get humanExtrasHeader => '更多';
+
+  @override
+  String get toolCoreHeader => '常駐工具';
+
+  @override
+  String get toolCoreFooter => '兩種模式始終可用：豐富內容卡片、提問、網頁與時間備援、技能讀取。';
+
+  @override
+  String get toolCompanionHeader => '伴侶專屬';
+
+  @override
+  String get toolCompanionFooter => '僅在伴侶模式出現，開關關閉時整個動作消失。';
+
+  @override
+  String get toolWorkspaceHeader => '工作區外掛包';
+
+  @override
+  String get toolWorkspaceFooter => '依會話插拔：命令工作階段、stdin、補丁與圖片檢視。';
+
+  @override
+  String get toolMcpFooter => '模型只看到一個漸進式 mcp 工具，按需列出、檢視並呼叫這些遠端工具。';
+
+  @override
+  String toolsSummary(int resident, String workspace, int mcp) {
+    return '常駐 $resident · 工作區 $workspace · MCP $mcp';
+  }
+
+  @override
+  String get toolDescSendCard => '傳送一張豐富內容卡片：html、svg、LaTeX、檔案、工作區圖片或虛擬轉帳';
+
+  @override
+  String get toolDescFetchUrl => '未綁定工作區時抓取網頁正文';
+
+  @override
+  String get toolDescMemory => '搜尋與儲存長期記憶、完成任務、微調自己的世界書';
+
+  @override
+  String get toolDescScheduleTool => '稍後主動傳訊，修改或取消已排隊的訊息';
+
+  @override
+  String get toolDescChatAction => '引用、傳表情、調整情緒與狀態、撤回或收藏表情';
 }

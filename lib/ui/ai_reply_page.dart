@@ -9,7 +9,7 @@ import '../l10n/x.dart';
 import 'ai_model_picker.dart' show AiScope;
 import 'ai_widgets.dart';
 import 'human_data_pages.dart' show ToolsPage;
-import 'human_widgets.dart' show hOpen;
+import 'human_widgets.dart' show hOpen, toolsSettingsSummary;
 import 'tg_cells.dart';
 
 // Settings > AI replies. The switches that decide what the model is allowed
@@ -31,7 +31,7 @@ class AiReplyPage extends StatelessWidget {
     final st = context.store;
     final ai = AiScope.of(context);
     final l = context.l;
-    final mcpTools = st.human?.mcp.tools.length ?? 0;
+    final human = st.human;
     return TgSettingsPage(
       title: l.aiReplyTitle,
       builder: (c, _) => ListView(
@@ -117,7 +117,7 @@ class AiReplyPage extends StatelessWidget {
               TgTextCell(
                 icon: Ic.list,
                 title: l.aiReplyToolsRow,
-                subtitle: l.aiReplyToolsCount(mcpTools),
+                subtitle: human == null ? null : toolsSettingsSummary(context, human),
                 divider: false,
                 onTap: () => hOpen(c, const ToolsPage()),
               ),

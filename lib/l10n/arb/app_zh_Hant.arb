@@ -4794,5 +4794,37 @@
   "worldBookEnabled": "啟用這本書",
   "@worldBookEnabled": {
     "description": "Switch that disables a whole book"
-  }
+  },
+  "settingsGroupCore": "核心與模型",
+  "settingsGroupCompanion": "伴侶與知識",
+  "settingsGroupPlugins": "可插拔外掛",
+  "settingsGroupGeneral": "通用與資料",
+  "humanExtrasHeader": "更多",
+  "toolCoreHeader": "常駐工具",
+  "toolCoreFooter": "兩種模式始終可用：豐富內容卡片、提問、網頁與時間備援、技能讀取。",
+  "toolCompanionHeader": "伴侶專屬",
+  "toolCompanionFooter": "僅在伴侶模式出現，開關關閉時整個動作消失。",
+  "toolWorkspaceHeader": "工作區外掛包",
+  "toolWorkspaceFooter": "依會話插拔：命令工作階段、stdin、補丁與圖片檢視。",
+  "toolMcpFooter": "模型只看到一個漸進式 mcp 工具，按需列出、檢視並呼叫這些遠端工具。",
+  "toolsSummary": "常駐 {resident} · 工作區 {workspace} · MCP {mcp}",
+  "@toolsSummary": {
+    "description": "One-line tool summary under the top-level Tools and MCP row",
+    "placeholders": {
+      "resident": {
+        "type": "int"
+      },
+      "workspace": {
+        "type": "String"
+      },
+      "mcp": {
+        "type": "int"
+      }
+    }
+  },
+  "toolDescSendCard": "傳送一張豐富內容卡片：html、svg、LaTeX、檔案、工作區圖片或虛擬轉帳",
+  "toolDescFetchUrl": "未綁定工作區時抓取網頁正文",
+  "toolDescMemory": "搜尋與儲存長期記憶、完成任務、微調自己的世界書",
+  "toolDescScheduleTool": "稍後主動傳訊，修改或取消已排隊的訊息",
+  "toolDescChatAction": "引用、傳表情、調整情緒與狀態、撤回或收藏表情"
 }

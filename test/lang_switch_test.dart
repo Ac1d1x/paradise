@@ -39,7 +39,12 @@ void main() {
     // switch to chinese from the settings screen, the way a reader would
     await t.tap(find.text(AppLocalizationsEn().tabSettings).last);
     await settle(t, 900);
-    await t.tap(find.text(AppLocalizationsEn().settingsLanguage));
+    final language = find.text(AppLocalizationsEn().settingsLanguage);
+    await t.dragUntilVisible(
+        language, find.byType(Scrollable).first, const Offset(0, -300));
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 120));
+    await t.pump(const Duration(milliseconds: 300));
+    await t.tap(language);
     await settle(t, 800);
     await t.tap(find.text('简体中文'));
     await settle(t, 900);

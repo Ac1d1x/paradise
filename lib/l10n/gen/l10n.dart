@@ -9146,6 +9146,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enable this book'**
   String get worldBookEnabled;
+
+  /// No description provided for @settingsGroupCore.
+  ///
+  /// In en, this message translates to:
+  /// **'Core and models'**
+  String get settingsGroupCore;
+
+  /// No description provided for @settingsGroupCompanion.
+  ///
+  /// In en, this message translates to:
+  /// **'Companion and knowledge'**
+  String get settingsGroupCompanion;
+
+  /// No description provided for @settingsGroupPlugins.
+  ///
+  /// In en, this message translates to:
+  /// **'Pluggable packs'**
+  String get settingsGroupPlugins;
+
+  /// No description provided for @settingsGroupGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'General and data'**
+  String get settingsGroupGeneral;
+
+  /// No description provided for @humanExtrasHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Extras'**
+  String get humanExtrasHeader;
+
+  /// No description provided for @toolCoreHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Resident tools'**
+  String get toolCoreHeader;
+
+  /// No description provided for @toolCoreFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Always available in both modes: rich cards, questions, web and time fallbacks, and skill reading.'**
+  String get toolCoreFooter;
+
+  /// No description provided for @toolCompanionHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Companion tools'**
+  String get toolCompanionHeader;
+
+  /// No description provided for @toolCompanionFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Only mounted in companion mode; each action disappears when its switch is off.'**
+  String get toolCompanionFooter;
+
+  /// No description provided for @toolWorkspaceHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Workspace pack'**
+  String get toolWorkspaceHeader;
+
+  /// No description provided for @toolWorkspaceFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Pluggable per conversation: a command session, its stdin, patches and image view.'**
+  String get toolWorkspaceFooter;
+
+  /// No description provided for @toolMcpFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'The model sees one progressive mcp tool that lists, inspects and calls these remote tools on demand.'**
+  String get toolMcpFooter;
+
+  /// One-line tool summary under the top-level Tools and MCP row
+  ///
+  /// In en, this message translates to:
+  /// **'Resident {resident} · workspace {workspace} · MCP {mcp}'**
+  String toolsSummary(int resident, String workspace, int mcp);
+
+  /// No description provided for @toolDescSendCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Send one rich card: html, svg, LaTeX, file, workspace image or a pretend transfer'**
+  String get toolDescSendCard;
+
+  /// No description provided for @toolDescFetchUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetch a web page as readable text when no workspace is bound'**
+  String get toolDescFetchUrl;
+
+  /// No description provided for @toolDescMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Search and save long-term memory, close todos and refine its own world notes'**
+  String get toolDescMemory;
+
+  /// No description provided for @toolDescScheduleTool.
+  ///
+  /// In en, this message translates to:
+  /// **'Write to you later, change or cancel a queued message'**
+  String get toolDescScheduleTool;
+
+  /// No description provided for @toolDescChatAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Quote, send a sticker, shift its mood and presence, recall or save a sticker'**
+  String get toolDescChatAction;
 }
 
 class _AppLocalizationsDelegate
