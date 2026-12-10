@@ -442,6 +442,8 @@ class Store extends ChangeNotifier {
   void humanInterrupt(Chat chat) => _companion.humanInterrupt(chat);
   void humanOnUser(Chat chat, String text) => _companion.humanOnUser(chat, text);
   String humanDescribe(Msg message) => _companion.humanDescribe(message);
+  String humanDescribeFor(Chat chat, Msg message) =>
+      _companion.humanDescribe(message, hasAnyTools: !capabilitySwitches(chat).allOff);
   Msg humanSay(Chat chat, String text, {MsgKind kind = MsgKind.text, Map<String, dynamic>? data, String? reply, bool proactive = false}) =>
       _companion.humanSay(chat, text, kind: kind, data: data, reply: reply, proactive: proactive);
   void humanEdit(Chat chat, Msg message, String text) => _companion.humanEdit(chat, message, text);

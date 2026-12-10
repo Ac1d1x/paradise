@@ -11,6 +11,6 @@ export 'tools/human_tools_prompt.dart' show hasEditableWorld, humanToolsStaticPr
 /// the half that matches the switches they actually have on.
 String humanStaticPrompt(HumanHub hub, Chat c, {required bool editableWorld}) =>
     [
-      humanEngineStaticPrompt(hub, c),
+      humanEngineStaticPrompt(hub, c, hasTools: true),
       humanToolsStaticPrompt(hub, c, editableWorld: editableWorld),
     ].join('\n\n');

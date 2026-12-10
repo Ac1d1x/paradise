@@ -46,7 +46,9 @@ void main() {
       (request) {
         expect(
             request.system, startsWith('Persona prompt\n\n# Tools'));
-        expect(request.system, contains('# OUTPUT CONTRACT'));
+        expect(request.system, contains('# How you text'));
+        expect(request.system, contains('plain newline'));
+        expect(request.system, isNot(contains('<i-br')));
         expect(request.system, endsWith('Workspace prompt'));
         expect(fixture.preparedSystem, request.system);
         expect(fixture.preparedToken, same(request.cancel));
@@ -263,6 +265,69 @@ void main() {
     expect(model.requests.last.system, model.requests.first.system);
   });
 
+  test(
+      'zero companion tools means no ghost tool instructions or sticker catalogue',
+      () async {
+    final fixture = await _Fixture.load();
+    fixture.switches = const CapabilitySwitches(
+      baseToolsEnabled: false,
+      humanEngineEnabled: true,
+      humanToolsEnabled: false,
+      workspaceEnabled: false,
+      mcpEnabled: false,
+      skillsEnabled: false,
+    );
+    fixture.genToolsEnabled = false;
+    final model = _Model([
+      (request) {
+        expect(request.tools, isEmpty);
+        expect(request.system, isNot(contains('[m:')));
+        final live = request.messages
+            .expand((turn) => turn.content)
+            .whereType<TextPart>()
+            .map((part) => part.text)
+            .join('\n');
+        expect(live, contains('[LIVE CONTEXT'));
+        expect(live, isNot(contains('chat_action')));
+        expect(live, isNot(contains('memory action')));
+        expect(live, isNot(contains('schedule action')));
+        expect(live, isNot(contains('# Stickers')));
+        expect(live, isNot(contains('send_sticker')));
+        return const ConversationPass(text: 'hello');
+      },
+    ]);
+    fixture.model = model;
+
+    expect(await fixture.companion.humanReply(fixture.chat), isTrue);
+    expect(model.requests, hasLength(1));
+  });
+
+  test('a pass with tool calls flushes its bubbles before the tool runs',
+      () async {
+    final fixture = await _Fixture.load();
+    fixture.hub.settings
+      ..typoProb = 0
+      ..particleProb = 0;
+    const call = ToolCallPart(id: 'workspace', name: 'read_file', args: {});
+    final model = _Model([
+      (request) {
+        request.onText('先说过场');
+        return const ConversationPass(text: '先说过场', toolCalls: [call]);
+      },
+      (request) {
+        final results =
+            request.messages.last.content.whereType<ToolResultPart>();
+        expect(results.single.callId, 'workspace');
+        return const ConversationPass(text: 'done');
+      },
+    ]);
+    fixture.model = model;
+
+    expect(await fixture.companion.humanReply(fixture.chat), isTrue);
+    expect(fixture.executed, ['read_file']);
+    expect(fixture.executeSaw.single, '先说过场');
+  });
+
   test('switches trim the companion tool surface instead of leaving dead actions',
       () async {
     final fixture = await _Fixture.load();
@@ -393,14 +458,7 @@ class _Fixture {
         return model;
       },
       thinkingFor: (_) => true,
-      capabilitySwitches: (_) => const CapabilitySwitches(
-        baseToolsEnabled: true,
-        humanEngineEnabled: true,
-        humanToolsEnabled: true,
-        workspaceEnabled: true,
-        mcpEnabled: false,
-        skillsEnabled: true,
-      ),
+      capabilitySwitches: (_) => switches,
       skillPrompt: (_) => '',
       maxPasses: () => maxPasses,
       canSeeImages: (_) => false,
@@ -415,11 +473,12 @@ class _Fixture {
       skillToolFor: (_) => _tool('read_skill'),
       genTools: (chat, {required send, cancel}) {
         expectSync(cancel, same(runs[chat.id]!.token));
-        return [_tool('draw')];
+        return genToolsEnabled ? [_tool('draw')] : const [];
       },
       executeTool: (chat, run, call, table) async {
         expectSync(runs[chat.id], same(run));
         executed.add(call.name);
+        executeSaw.add(chat.msgs.isEmpty ? '' : chat.msgs.last.text);
         final result = await table[call.name]!.run(call.args);
         return ToolResultPart(callId: call.id, name: call.name, result: result);
       },
@@ -446,6 +505,16 @@ class _Fixture {
   final servingLookups = <bool>[];
   int thinkingEnds = 0;
   int maxPasses = 8;
+  CapabilitySwitches switches = const CapabilitySwitches(
+    baseToolsEnabled: true,
+    humanEngineEnabled: true,
+    humanToolsEnabled: true,
+    workspaceEnabled: true,
+    mcpEnabled: false,
+    skillsEnabled: true,
+  );
+  bool genToolsEnabled = true;
+  final executeSaw = <String>[];
   int _messageCount = 0;
   _Model? model;
   String? preparedSystem;

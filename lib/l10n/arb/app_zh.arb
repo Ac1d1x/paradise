@@ -1850,6 +1850,10 @@
   "@errorStoppedEarly": {
     "description": "Service message when the chain fell back to another node"
   },
+  "loopOutputTruncated": "回复已达到本次输出上限，可能没有写完。",
+  "@loopOutputTruncated": {
+    "description": "Service notice when the provider reports a length stop"
+  },
   "pluralVotes": "{count, plural, =0{还没有投票} =1{1 票} other{{count} 票}}",
   "@pluralVotes": {
     "description": "Count of votes on a poll, also covers zero"

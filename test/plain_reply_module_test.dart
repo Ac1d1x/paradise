@@ -5,6 +5,7 @@ import 'package:paradise/data/ai/provider_types.dart' show ProviderKind;
 import 'package:paradise/data/conversation/plain_reply.dart';
 import 'package:paradise/data/conversation/reply_tool.dart';
 import 'package:paradise/data/models.dart';
+import 'package:paradise/l10n/x.dart';
 
 void main() {
   late Chat chat;
@@ -99,6 +100,18 @@ void main() {
     expect(chat.msgs, hasLength(1));
     expect(chat.msgs.single.text, 'First bubble.\nSecond bubble.');
     expect(notices, isEmpty);
+  });
+
+  test('a length finish shows the gentle truncation notice', () async {
+    final model = _ScriptedModel((messages, tools, onText) {
+      onText('An answer cut short');
+      return const ConversationPass(
+        text: 'An answer cut short',
+        finishReason: 'length',
+      );
+    });
+    await reply(model);
+    expect(notices, [L10n.current.loopOutputTruncated]);
   });
 }
 

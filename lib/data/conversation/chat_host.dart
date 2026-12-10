@@ -34,6 +34,7 @@ abstract class ChatRuntimeHost {
   void humanOnUser(Chat chat, String text);
   Future<bool> humanReply(Chat chat);
   String humanDescribe(Msg message);
+  String humanDescribeFor(Chat chat, Msg message);
   String stickerMeaning(String id);
 
   List<HTool> generationTools(

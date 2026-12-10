@@ -42,6 +42,19 @@ double humanDice(String a, String b) {
   return 2 * x.intersection(y).length / (x.length + y.length);
 }
 
+/// Pause before the next bubble. The model no longer supplies timing: the
+/// engine estimates from the bubble's length, or uses the configured fixed
+/// gap. The result is still subject to the caller's pace scale and jitter.
+int humanBubblePause(
+  String text, {
+  required bool fixed,
+  int fixedMs = 600,
+  int maxMs = 8000,
+}) {
+  final base = fixed ? fixedMs : fixedMs + text.runes.length * 24;
+  return base.clamp(0, maxMs);
+}
+
 /// What a bubble may never contain, before any style is applied: a break tag
 /// the parser let through, and the `[m:abc123 14:02]` ids the model keeps
 /// copying out of its own history into the answer, usually as a speaker label.

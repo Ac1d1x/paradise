@@ -193,6 +193,9 @@ class StoreChatHost implements ChatRuntimeHost {
   @override
   String humanDescribe(Msg message) => _s.humanDescribe(message);
   @override
+  String humanDescribeFor(Chat chat, Msg message) =>
+      _s.humanDescribeFor(chat, message);
+  @override
   String stickerMeaning(String id) => _s.stickerMeaning(id);
   @override
   List<HTool> generationTools(Chat chat,

@@ -3075,6 +3075,12 @@ abstract class AppLocalizations {
   /// **'Stopped early: {reason}'**
   String errorStoppedEarly(String reason);
 
+  /// Service notice when the provider reports a length stop
+  ///
+  /// In en, this message translates to:
+  /// **'The reply reached this model\'s output limit and may be incomplete.'**
+  String get loopOutputTruncated;
+
   /// Count of votes on a poll, also covers zero
   ///
   /// In en, this message translates to:

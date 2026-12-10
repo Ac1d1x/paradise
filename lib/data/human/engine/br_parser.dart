@@ -95,6 +95,7 @@ class BrParser {
   var _aborted = false;
   var _carryDelay = 0;
   var _carryExplicit = false;
+  var _tableBreakPending = false;
 
   /// newlines seen with nothing but blanks between them. The second one closes
   /// the empty line and that pair is a break.
@@ -104,6 +105,17 @@ class BrParser {
 
   /// True while the stream is inside a fenced or inline code span.
   bool get inCode => _fence || _inline;
+
+  /// The line currently being collected looks like a Markdown table row.
+  bool get _onTableLine {
+    if (inCode) return false;
+    final s = _text.toString();
+    final start = s.lastIndexOf('\n') + 1;
+    final line = s.substring(start).trimLeft();
+    return line.startsWith('|') &&
+        line.length > 1 &&
+        line.substring(1).contains('|');
+  }
 
   /// Text collected for the segment that has not been cut yet.
   String get pending => _text.toString();
@@ -170,8 +182,16 @@ class BrParser {
   /// Cuts bubbles the model did not ask for. See [autoSplitChars].
   void _autoSplit(List<BrSegment> out) {
     // a half written tag could still turn into a real break, and code must
-    // never be split
-    if (!enabled || autoSplitChars <= 0 || _tag.isNotEmpty || inCode) return;
+    // never be split. A table row or a just-finished table row is protected
+    // too: hard-cutting a table at a character budget leaves a broken table.
+    if (!enabled ||
+        autoSplitChars <= 0 ||
+        _tag.isNotEmpty ||
+        inCode ||
+        _tableBreakPending ||
+        _onTableLine) {
+      return;
+    }
     while (true) {
       final cut = _softCut();
       if (cut <= 0) return;
@@ -224,31 +244,41 @@ class BrParser {
     _resolveTicks();
     if (c == '\n' && !_fence) _inline = false;
 
-    // A line break is a break, and an empty line always is. Models separate
-    // messages with a plain newline far more often than they write the tag, and
-    // refusing to split on a newline left whole replies inside one bubble with
-    // three lines in it.
-    //
-    // The one exception is a newline arriving while too little text has piled
-    // up to stand as a bubble of its own. Cutting there would carve off a
-    // fragment like "喵" on its own, so the newline is kept as text and the
-    // lines stay together. Keeping it matters: dropping it would join two lines
-    // the reader can plainly see were two.
+    // A table row's newline is held until the next character tells us whether
+    // the table continues. If it does not, cut before that newline so the
+    // whole table stays in one bubble.
+    if (enabled && !inCode && _tableBreakPending) {
+      _tableBreakPending = false;
+      if (c == '\n') {
+        _nlRun = 0;
+        _cut(defaultDelayMs, false, out);
+        return;
+      }
+      if (c != '|') {
+        final full = _text.toString();
+        if (full.endsWith('\n')) {
+          _cutAt(full.length - 1, defaultDelayMs, out);
+        }
+      }
+    }
+
+    // A plain newline is the contract now: one newline separates bubbles.
+    // Blank lines are just two newlines and therefore still separate. Code and
+    // tables keep their line breaks; everything else cuts.
     if (enabled && !inCode && c == '\n') {
+      if (_onTableLine) {
+        _text.write(c);
+        _nlRun = 0;
+        _tableBreakPending = true;
+        return;
+      }
       if (_nlRun > 0) {
-        // an empty line, or blanks between two of them. This is the form a
-        // model reaches for when it forgets the tag entirely, so it cuts
-        // whatever is there, however short.
         _nlRun = 0;
         _cut(defaultDelayMs, false, out);
         return;
       }
       _nlRun = 1;
-      if (_trimSegment(_text.toString()).length >= _minBreak) {
-        _cut(defaultDelayMs, false, out);
-        return;
-      }
-      _text.write(c);
+      _cut(defaultDelayMs, false, out);
       return;
     }
     // spaces, tabs and carriage returns between two newlines are still that one
@@ -282,6 +312,22 @@ class BrParser {
     out.add(BrSegment(text, delay > 0 ? delay : carry, explicit: explicit || carriedExplicit));
   }
 
+  /// Restart the parser between two model passes. The fence, inline-code,
+  /// newline and half-tag state belong to one stream; carrying them into the
+  /// next pass is what made Pass 2 inherit Pass 1's open code fence.
+  void resetForNextPass() {
+    if (_aborted) return;
+    _fence = false;
+    _inline = false;
+    _nlRun = 0;
+    _tag = '';
+    _ticks = 0;
+    _carryDelay = 0;
+    _carryExplicit = false;
+    _tableBreakPending = false;
+    _text.clear();
+  }
+
   /// Normal end of a turn. Returns the last segment, if any.
   List<BrSegment> finish() {
     if (_aborted) return const [];
@@ -290,6 +336,7 @@ class BrParser {
     _tag = '';
     final text = _trimSegment(_text.toString());
     _text.clear();
+    _tableBreakPending = false;
     if (text.isEmpty) return const [];
     final carry = _carryDelay;
     final carriedExplicit = _carryExplicit;
@@ -308,6 +355,7 @@ class BrParser {
     _aborted = true;
     final text = _trimSegment(_text.toString());
     _text.clear();
+    _tableBreakPending = false;
     final carry = _carryDelay;
     _carryDelay = 0;
     _carryExplicit = false;
@@ -322,13 +370,10 @@ class BrParser {
     _text.clear();
     _tag = '';
     _ticks = 0;
+    _tableBreakPending = false;
     return report;
   }
 }
-
-/// Shortest text a line break may cut after. Below this the line merges into
-/// the next one, so a stray newline cannot produce a two character bubble.
-const _minBreak = 6;
 
 String _trimSegment(String s) => s.replaceAll(RegExp(r'^\s+|\s+$'), '');
 /// Splits finished text without any timing, used when a message is edited or a

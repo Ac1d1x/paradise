@@ -98,8 +98,9 @@ void main() {
       expect(texts(feed(['a\r\n\r\nb'])), ['a', 'b']);
     });
 
-    test('a single newline stays inside the bubble', () {
-      expect(texts(feed(['第一行\n还是同一条'])), ['第一行\n还是同一条']);
+    test('a single newline is a bubble break', () {
+      expect(texts(feed(['第一行\n还是同一条'])), ['第一行', '还是同一条']);
+      expect(texts(feed(['喵\n好'])), ['喵', '好']);
     });
 
     test('an empty line inside a code fence is text, one after it is not', () {
@@ -199,6 +200,46 @@ void main() {
       expect(splitBrText('早上好。<i-br_500>今天心情如何?'), ['早上好。', '今天心情如何?']);
       expect(splitBrText('没有标签'), ['没有标签']);
       expect(splitBrText('<i-br_800>'), isEmpty);
+    });
+  });
+
+  group('a new pass starts clean', () {
+    test('an open fence and a half tag do not leak into the next pass', () {
+      final p = BrParser();
+      p.push('```\nunfinished');
+      p.resetForNextPass();
+      expect(texts(p.push('第一行\n第二行')), ['第一行']);
+      expect(p.inCode, isFalse);
+      expect(p.pending, '第二行');
+    });
+
+    test('reset keeps an aborted parser silent', () {
+      final p = BrParser()..abort();
+      p.resetForNextPass();
+      expect(p.push('不该出现'), isEmpty);
+      expect(p.finish(), isEmpty);
+    });
+  });
+
+  group('Markdown tables stay whole', () {
+    test('row breaks do not split the table, a blank line does', () {
+      expect(
+        texts(feed(['| a | b |\n| c | d |\n\n之后'])),
+        ['| a | b |\n| c | d |', '之后'],
+      );
+    });
+
+    test('a paragraph immediately after a table still starts a new bubble', () {
+      expect(
+        texts(feed(['| a | b |\n| c | d |\n下一段'])),
+        ['| a | b |\n| c | d |', '下一段'],
+      );
+    });
+
+    test('automatic length splitting never cuts a table', () {
+      final long = '| ${'甲' * 60} | ${'乙' * 60} |\n| ${'丙' * 60} | ${'丁' * 60} |';
+      final segs = feed([long], parser: BrParser(autoSplitChars: 40));
+      expect(texts(segs), [long]);
     });
   });
 }

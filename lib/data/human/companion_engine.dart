@@ -217,12 +217,14 @@ class CompanionEngine {
 
   // ------------------------------------------------------------ describing
 
-  String humanDescribe(Msg m) {
+  String humanDescribe(Msg m, {bool hasAnyTools = true}) {
     var body = m.recalled ? '(you recalled this message${m.recalledText.isEmpty ? '' : ': ${m.recalledText}'})' : _describe(m);
     if (m.edited) body += ' (edited)';
     if (m.pinned) body += ' (pinned)';
     if (m.reply != null) body = '(replying to #${shortId(m.reply!)}) $body';
-    return '[m:${shortId(m.id)} ${hm(m.time)}] $body';
+    return hasAnyTools
+        ? '[m:${shortId(m.id)} ${hm(m.time)}] $body'
+        : '${hm(m.time)} $body';
   }
 
   HumanLiveContext get _live =>
@@ -403,6 +405,7 @@ class CompanionEngine {
     var accepted = false;
     var delivered = 0;
     var toolRuns = 0;
+    var displayGeneration = 0;
     String? failure;
 
     // pause that a person would take, slower when tired, scaled by the knob
@@ -411,7 +414,8 @@ class CompanionEngine {
       return rng.jitter((ms * slow * hs.paceScale).round(), hs.randomRange);
     }
 
-    Future<void> show(BrSegment seg) async {
+    Future<void> show(BrSegment seg, {required int generation}) async {
+      if (generation != displayGeneration) return;
       if (run.cancelled) return;
       // the double check lands when the reply starts being typed: composing
       // is proof the message was read. Idempotent, later bubbles no-op it.
@@ -436,7 +440,12 @@ class CompanionEngine {
       env.quote = null;
       env.textSent++;
       delivered++;
-      env.nextAt = _nowMs + (seg.delayMs > 0 ? pause(seg.delayMs) : 0);
+      final bubblePause = humanBubblePause(
+        seg.text,
+        fixed: hs.pauseMode == 'fixed',
+        fixedMs: hs.brDefaultMs,
+      );
+      env.nextAt = _nowMs + (bubblePause > 0 ? pause(bubblePause) : 0);
       // between bubbles the persona drops back to its baseline, the typing
       // indicator comes back on with the next typing phase or never
       if (!run.cancelled) {
@@ -451,7 +460,12 @@ class CompanionEngine {
         // qualified; that answer is a decision, not a message
         if (s.text.trim() == '<silent>') continue;
         queued.add(s.text);
-        pipeline = pipeline.then((_) => show(s));
+        final generation = displayGeneration;
+        pipeline = pipeline.then(
+          (_) => generation == displayGeneration
+              ? show(s, generation: generation)
+              : Future<void>.value(),
+        );
       }
     }
 
@@ -486,11 +500,19 @@ class CompanionEngine {
         mcpPrompt: mcpCatalog,
       );
       final toolList = caps.tools;
+      final switches = _capabilitySwitches(c);
       final system = [
         _systemPrompt(c),
         if (caps.staticPrompt.isNotEmpty) caps.staticPrompt,
       ].join('\n\n');
-      final live = liveContext.build(c, task: task, lastUserText: lastUser);
+      final live = liveContext.build(
+        c,
+        task: task,
+        lastUserText: lastUser,
+        humanToolsEnabled: switches.humanToolsEnabled,
+        proactiveToolsEnabled: hs.proactive,
+        hasAnyTools: toolList.isNotEmpty,
+      );
       final event = task == null ? null : ChatTurn('user', [TextPart('[system event: proactive turn] ${templateFor(task.type)}\nYour own note: ${task.prompt}')]);
       final turns = liveContext.attachLive(
         [...await _preparedHistory(c, system, cancel: run.token)],
@@ -519,6 +541,27 @@ class CompanionEngine {
           return liveContext.attachLive([...rebuilt], live, event);
         },
         executeTool: (call, table) => _executeTool(c, run, call, table),
+        onEvent: (event) async {
+          if (event is LoopPassStart) {
+            parser.resetForNextPass();
+          } else if (event is LoopPassEnd && event.pass.hasCalls) {
+            enqueue(parser.finish());
+            await pipeline;
+          } else if (event is LoopSteeringInjected) {
+            displayGeneration++;
+            final dropped = [...queued];
+            queued.clear();
+            if (dropped.isNotEmpty) {
+              final previous = hh.interruptNotes[c.id];
+              hh.interruptNotes[c.id] = [
+                if (previous != null && previous.isNotEmpty) previous,
+                ...dropped,
+              ].join(' | ');
+            }
+          } else if (event is LoopDone && event.result.finishReason == 'length') {
+            if (!proactive) _service(c, L10n.current.loopOutputTruncated);
+          }
+        },
         onPass: (pass) async {
           final passFailure = pass.failure;
           if (passFailure != null && pass.hasText) {
@@ -713,9 +756,17 @@ class CompanionEngine {
       askHandler: hh.askHandler,
     );
 
-    return const CapabilityAssembler().assemble(
-      switches: _capabilitySwitches(c),
-      inputs: CapabilityInputs(
+    final switches = _capabilitySwitches(c);
+    final generationTools = _genTools(
+      c,
+      send: (text, {kind = MsgKind.text, data}) =>
+          sendNow(text, kind: kind, data: data),
+      cancel: env.run.token,
+    );
+    AssembledCapabilities build(bool hasTools) =>
+        const CapabilityAssembler().assemble(
+          switches: switches,
+          inputs: CapabilityInputs(
         baseTools: [
           ...companionMediaTools(ctx),
           ask,
@@ -728,14 +779,9 @@ class CompanionEngine {
         workspaceTools: workspaceTools,
         mcpTool: progressive,
         skillTool: _skillToolFor(c),
-        generationTools: _genTools(
-          c,
-          send: (text, {kind = MsgKind.text, data}) =>
-              sendNow(text, kind: kind, data: data),
-          cancel: env.run.token,
-        ),
+        generationTools: generationTools,
         humanEnginePromptBlocks: [
-          engine_prompt.humanEngineStaticPrompt(hh, c),
+          engine_prompt.humanEngineStaticPrompt(hh, c, hasTools: hasTools),
         ],
         humanToolsPromptBlocks: [
           tools_prompt.humanToolsStaticPrompt(
@@ -748,8 +794,10 @@ class CompanionEngine {
         mcpPrompt: mcpPrompt.isEmpty ? null : '# MCP catalogue\n$mcpPrompt',
         skillsPrompt: _skillPrompt(c),
         workspaceReady: workspaceTools.isNotEmpty,
-      ),
-    );
+          ),
+        );
+    final assembled = build(true);
+    return assembled.tools.isEmpty ? build(false) : assembled;
   }
 
 }

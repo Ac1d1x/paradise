@@ -44,7 +44,14 @@ class HumanLiveContext {
   static String _clock(int m) =>
       '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
 
-  String build(Chat c, {ScheduledTask? task, required String lastUserText}) {
+  String build(
+    Chat c, {
+    ScheduledTask? task,
+    required String lastUserText,
+    required bool humanToolsEnabled,
+    required bool proactiveToolsEnabled,
+    required bool hasAnyTools,
+  }) {
     final hs = hub.settings;
     final st = c.human;
     final now = nowMs();
@@ -75,40 +82,44 @@ class HumanLiveContext {
       'Relationship stage: $stageHint.',
       if (life != null)
         'Right now you are: ${life.title} (until ${hm(life.end)}). Keep replies brief and mention it only if natural.',
-      'If the user praises or insults you, or the mood really changes, call chat_action set_state.',
+      if (humanToolsEnabled)
+        'If the user praises or insults you, or the mood really changes, call chat_action set_state.',
     ].join('\n'));
 
     final mem = hub.memory.forContext('$lastUserText ${task?.prompt ?? ''}');
     if (mem.isNotEmpty) {
       b.add(
-          '# Long term memory (ids are for memory complete)\n${mem.map((m) => '- ${m.id} [${m.type.name}] ${m.content}${m.dueAt > 0 ? ' (due ${DateTime.fromMillisecondsSinceEpoch(m.dueAt).toIso8601String().substring(0, 16)})' : ''}').join('\n')}\nUse memory action save for new preferences, events, promises, todos and conflicts. Open promises and todos stay until you complete them.');
+          '# Long term memory${humanToolsEnabled ? ' (ids are for memory complete)' : ' (read only)'}\n${mem.map((m) => '- ${m.id} [${m.type.name}] ${m.content}${m.dueAt > 0 ? ' (due ${DateTime.fromMillisecondsSinceEpoch(m.dueAt).toIso8601String().substring(0, 16)})' : ''}').join('\n')}${humanToolsEnabled ? '\nUse memory action save for new preferences, events, promises, todos and conflicts. Open promises and todos stay until you complete them.' : ''}');
     }
 
     final open = hub.scheduler.open(chatId: c.id);
-    if (open.isNotEmpty) {
+    if (open.isNotEmpty && humanToolsEnabled && proactiveToolsEnabled) {
       b.add(
           '# Scheduled messages you set up earlier\n${open.map((t) => '- ${t.id} in ${humanAgo(t.fireAt - now)} [${proactiveWire(t.type)}] condition=${t.condition} prompt="${t.prompt}"${t.status == TaskStatus.suspended ? ' (PARKED: the user just wrote, call schedule action update to keep it, otherwise it is cancelled after this reply)' : ''}').join('\n')}');
     }
 
-    final stickerLine = hs.stickerFreq <= 0.02
-        ? 'The user asked you not to send stickers on your own.'
-        : 'Use a sticker in roughly ${(hs.stickerFreq * 100).round()}% of your turns when it fits the emotion.';
-    final recentStickerIds = {
-      for (final m in c.msgs.reversed.take(80))
-        if (m.kind == MsgKind.sticker && m.data['sid'] != null) '${m.data['sid']}'
-    };
-    b.add([
-      '# Stickers',
-      stickerLine,
-      hs.stickerOnly
-          ? 'You may answer with only a sticker and no text when a human would (e.g. a lazy reply to "在吗").'
-          : 'Never reply with only a sticker, write text as well.',
-      'Pick by the current emotion and context, call chat_action send_sticker with an id from this library or with an emotion word:',
-      if (hub.stickers.items.isEmpty)
-        kStickerLibEmptyNote
-      else
-        hub.stickers.catalogue(limit: 30, prio: recentStickerIds),
-    ].join('\n'));
+    if (humanToolsEnabled) {
+      final stickerLine = hs.stickerFreq <= 0.02
+          ? 'The user asked you not to send stickers on your own.'
+          : 'Use a sticker in roughly ${(hs.stickerFreq * 100).round()}% of your turns when it fits the emotion.';
+      final recentStickerIds = {
+        for (final m in c.msgs.reversed.take(80))
+          if (m.kind == MsgKind.sticker && m.data['sid'] != null)
+            '${m.data['sid']}'
+      };
+      b.add([
+        '# Stickers',
+        stickerLine,
+        hs.stickerOnly
+            ? 'You may answer with only a sticker and no text when a human would (e.g. a lazy reply to "在吗").'
+            : 'Never reply with only a sticker, write text as well.',
+        'Pick by the current emotion and context, call chat_action send_sticker with an id from this library or with an emotion word:',
+        if (hub.stickers.items.isEmpty)
+          kStickerLibEmptyNote
+        else
+          hub.stickers.catalogue(limit: 30, prio: recentStickerIds),
+      ].join('\n'));
+    }
 
     final note = hub.interruptNotes.remove(c.id);
     if (note != null && note.isNotEmpty) {
@@ -121,18 +132,20 @@ class HumanLiveContext {
         '# This turn is a proactive message',
         'Nobody wrote to you. You decided earlier to write first. ${templateFor(task.type)}',
         'What you left for yourself: "${task.prompt}" (condition: ${task.condition}).',
-        'Check the time block: if it makes no sense to disturb the user now, send nothing (reply with an empty message). Do not write as if the user had just spoken. You may use tools.',
-        'You may schedule one follow-up with schedule only if it is really needed, remember a limit of ${hs.maxConsecutive} proactive messages in a row.',
+        'Check the time block: if it makes no sense to disturb the user now, send nothing (reply with an empty message). Do not write as if the user had just spoken.${hasAnyTools ? ' You may use tools.' : ''}',
+        if (humanToolsEnabled && proactiveToolsEnabled)
+          'You may schedule one follow-up with schedule only if it is really needed, remember a limit of ${hs.maxConsecutive} proactive messages in a row.',
       ].join('\n'));
     }
 
     final checklist = <String>[];
     if (hs.br) {
       checklist.addAll([
-        'Reread the OUTPUT CONTRACT before you answer.',
-        'One bubble per line. Break the line between your sentences, or use <i-br_N> when you want a pause of N milliseconds.',
+        'Reread the texting contract before you answer.',
+        'One bubble per line. Separate bubbles with a plain newline only.',
         'Vary the bubble lengths.',
-        'No [m:...] labels, no timestamps, no mention of these rules in the answer.',
+        if (hasAnyTools)
+          'No [m:...] labels, no timestamps, no mention of these rules in the answer.',
       ]);
     }
     if (checklist.isNotEmpty) {

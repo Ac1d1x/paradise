@@ -33,6 +33,10 @@ Future<void> runPlainReply({
   required void Function(String) notice,
   required void Function() endReasoning,
   void Function(String)? onReasoning,
+  Future<void> Function(AgentLoopEvent)? onEvent,
+  Future<String?> Function()? pollSteering,
+  bool Function(ToolCallPart, HTool?)? canRunInParallel,
+  int? contextWindowTokens,
 }) async {
   final display = _ReplyDisplay(chat, cancel, append, advance);
   cancel.addListener(display.close);
@@ -74,6 +78,10 @@ Future<void> runPlainReply({
         }
         return !pass.hasCalls;
       },
+      onEvent: onEvent,
+      pollSteering: pollSteering,
+      canRunInParallel: canRunInParallel,
+      contextWindowTokens: contextWindowTokens,
     );
     if (loop.failure != null && !reported) {
       reported = true;
@@ -82,6 +90,9 @@ Future<void> runPlainReply({
     if (!display.hasText && !reported && !cancel.cancelled) {
       advance(St.sent, St.read);
       notice(L10n.current.errorEmpty);
+    }
+    if (loop.finishReason == 'length' && !cancel.cancelled) {
+      notice(L10n.current.loopOutputTruncated);
     }
   } on AiError catch (error) {
     advance(St.sending, St.failed);

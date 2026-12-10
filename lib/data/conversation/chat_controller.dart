@@ -887,7 +887,9 @@ class ChatController {
   List<HistoryItem> _historyItems(Chat chat) => conversationHistoryItems(
         chat.msgs,
         stickerMeaning: _stickerMeaning,
-        describeCompanion: host.humanOn ? host.humanDescribe : null,
+        describeCompanion: host.humanOn
+            ? (message) => host.humanDescribeFor(chat, message)
+            : null,
       );
 
   Future<List<ChatTurn>> _history(Chat chat) {

@@ -1617,6 +1617,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get loopOutputTruncated => '回复已达到本次输出上限，可能没有写完。';
+
+  @override
   String pluralVotes(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -6647,6 +6650,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String errorStoppedEarly(String reason) {
     return '提前停止：$reason';
   }
+
+  @override
+  String get loopOutputTruncated => '回覆已達到本次輸出上限，可能沒有寫完。';
 
   @override
   String pluralVotes(int count) {

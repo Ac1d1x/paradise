@@ -1671,6 +1671,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get loopOutputTruncated =>
+      'The reply reached this model\'s output limit and may be incomplete.';
+
+  @override
   String pluralVotes(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

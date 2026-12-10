@@ -27,6 +27,11 @@ class HumanSettings {
   bool br = true;
   int brDefaultMs = 600;
 
+  /// How the engine computes the pause between bubbles: `byLength` estimates
+  /// from the bubble's character count, `fixed` always uses [brDefaultMs].
+  /// Unknown values from a future/older build fall back to `byLength`.
+  String pauseMode = 'byLength';
+
   /// read time before the first bubble of a turn
   int replyDelayMs = 1500;
 
@@ -106,6 +111,7 @@ class HumanSettings {
         'toolsEnabled': toolsEnabled,
         'br': br,
         'brDefaultMs': brDefaultMs,
+        'pauseMode': pauseMode,
         'replyDelayMs': replyDelayMs,
         'paceScale': paceScale,
         'randomRange': randomRange,
@@ -149,6 +155,9 @@ class HumanSettings {
     s.toolsEnabled = _b(j['toolsEnabled'], s.toolsEnabled);
     s.br = _b(j['br'], s.br);
     s.brDefaultMs = _i(j['brDefaultMs'], s.brDefaultMs);
+    final pauseMode = _s(j['pauseMode'], s.pauseMode);
+    s.pauseMode =
+        pauseMode == 'fixed' || pauseMode == 'byLength' ? pauseMode : 'byLength';
     s.replyDelayMs = _i(j['replyDelayMs'], s.replyDelayMs);
     s.paceScale = _d(j['paceScale'], s.paceScale);
     s.randomRange = _d(j['randomRange'], s.randomRange);
