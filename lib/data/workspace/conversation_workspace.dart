@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
@@ -47,6 +49,26 @@ class ConversationWorkspace {
   }
 
   bool active(Chat chat) => _workspace.toolsEnabled && forChat(chat) != null;
+
+  /// Reads one file the model named, with the same containment every workspace
+  /// tool already goes through. The card tool uses this instead of ever
+  /// touching a host path it was handed.
+  Future<Uint8List> readBytes(Chat chat, String path) async {
+    final ctx = await context(chat);
+    if (ctx == null) {
+      throw HostFileException('the workspace is not ready');
+    }
+    final resolved = await ctx.paths.resolveReal(path);
+    if (resolved.zone == WorkspaceZone.outside) {
+      throw HostFileException('path is outside the workspace');
+    }
+    final file = File(resolved.hostPath);
+    final length = await file.length();
+    if (length > 8 * 1024 * 1024) {
+      throw HostFileException('file is larger than 8 MB');
+    }
+    return file.readAsBytes();
+  }
 
   Future<WsContext?> context(Chat chat, {Workspace? w}) async {
     final ws = w ?? forChat(chat);

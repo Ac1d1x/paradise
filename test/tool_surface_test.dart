@@ -35,5 +35,6 @@ void main() {
     ]);
     expect(names, isNot(contains('get_time')));
     expect(names, isNot(contains('fetch_url')));
+    expect(names, isNot(contains('list_mcp_servers')));
   });
 }

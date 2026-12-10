@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../human_models.dart';
 import '../hub.dart';
 import '../../conversation/reply_run.dart';
@@ -42,6 +44,7 @@ class CompanionToolContext {
     required this.recallMessage,
     required this.timeBlock,
     required this.sendNow,
+    required this.readWorkspaceBytes,
     required this.sleep,
   });
 
@@ -57,6 +60,7 @@ class CompanionToolContext {
   final String Function(Chat, String) recallMessage;
   final String Function(Chat, int) timeBlock;
   final CompanionToolSend sendNow;
+  final Future<Uint8List> Function(String path) readWorkspaceBytes;
   final Future<void> Function(int ms) sleep;
 
   HumanSettings get settings => hub.settings;
@@ -91,3 +95,4 @@ String ago(int ms) {
   if (h < 48) return '${h}h ${m % 60}min';
   return '${h ~/ 24}d ${h % 24}h';
 }
+

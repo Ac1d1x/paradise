@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -7,6 +8,7 @@ import 'ai/conversation_model.dart' show AiCancel;
 import 'ai_config.dart';
 import 'backup/backup_host.dart';
 import 'conversation/chat_host.dart';
+import 'conversation/card_tool.dart' as cards;
 import 'conversation/reply_run.dart';
 import 'conversation/reply_tool.dart';
 import 'conversation/reply_tool_executor.dart';
@@ -171,8 +173,18 @@ class StoreChatHost implements ChatRuntimeHost {
   @override
   int workspaceLocalToolCount(Chat chat) => _s.wsLocalToolCount(chat);
   @override
+  Future<Uint8List> workspaceReadBytes(Chat chat, String path) =>
+      _s.wsReadBytes(chat, path);
+  @override
   void closeWorkspaceSessions(String chatId) =>
       _s.closeWorkspaceSessions(chatId);
+
+  @override
+  HTool? sendCardTool(Chat chat, {required cards.CardSend send}) =>
+      cards.sendCardTool(
+        send: send,
+        readBytes: (path) => _s.wsReadBytes(chat, path),
+      );
   @override
   Future<ToolResultPart> invokeTool(ToolCallPart call, Map<String, HTool> tools) {
     final hub = _s.human;
@@ -183,31 +195,45 @@ class StoreChatHost implements ChatRuntimeHost {
   @override
   String mcpServerFor(Chat chat, ToolCallPart call) {
     final hub = _s.human;
-    if (!_s.agentFor(chat) || !call.name.startsWith('mcp_')) return '';
-    return hub?.mcp.tools
-            .where((tool) => tool.key == call.name)
-            .firstOrNull
-            ?.serverName ??
-        '';
+    if (!_s.agentFor(chat)) return '';
+    if (call.name == 'mcp' &&
+        '${call.args['action'] ?? ''}'.trim().toLowerCase() == 'call') {
+      final key = '${call.args['tool'] ?? ''}';
+      return hub?.mcp.tools
+              .where((tool) => tool.key == key)
+              .firstOrNull
+              ?.serverName ??
+          '';
+    }
+    return '';
   }
 
   @override
   void logTool(String line) => _s.human?.logTool(line);
   @override
   List<HTool> agentTools(Chat chat, ConversationRun run,
-          {required List<HTool> workspaceTools, required HTool? skillTool}) =>
+          {required List<HTool> workspaceTools,
+          required HTool? skillTool,
+          required HTool? sendCard,
+          required List<HTool> generationTools}) =>
       _s.agentModeFor(chat, run).tools(
           workspaceTools: workspaceTools,
           skillTool: skillTool,
+          sendCard: sendCard,
+          generationTools: generationTools,
           includeUtilities: workspaceTools.isEmpty);
   @override
   String agentSystemPrompt(Chat chat, String base,
           {required String? workspacePrompt,
           required int workspaceToolCount,
-          required HTool? skillTool}) =>
+          required HTool? skillTool,
+          required bool hasSendCard,
+          required int generationToolCount}) =>
       _s.agentModeFor(chat, ConversationRun()).systemPrompt(base,
           workspacePrompt: workspacePrompt,
           workspaceToolCount: workspaceToolCount,
           skillTool: skillTool,
+          hasSendCard: hasSendCard,
+          generationToolCount: generationToolCount,
           includeUtilities: workspaceToolCount == 0);
 }

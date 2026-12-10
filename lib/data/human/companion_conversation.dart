@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../ai/content.dart' show ToolResultPart;
 import '../ai/conversation_model.dart';
 import '../conversation/reply_run.dart';
@@ -14,7 +16,7 @@ import 'tools/companion_tool_context.dart';
 /// `human/tools/`. This file keeps the public type and constructor the rest of
 /// the app already uses.
 export 'companion_engine.dart';
-export 'tikz_guard.dart' show looksLikeTikz;
+export '../conversation/tikz_guard.dart' show looksLikeTikz;
 
 class CompanionConversation extends CompanionEngine {
   CompanionConversation({
@@ -45,6 +47,7 @@ class CompanionConversation extends CompanionEngine {
     required void Function(Chat) endThinking,
     required Future<List<HTool>> Function(Chat, ConversationRun) workspaceTools,
     required Future<String?> Function(Chat) workspacePrompt,
+    required Future<Uint8List> Function(Chat, String) workspaceReadBytes,
     void Function(String chatId)? closeWorkspaceSessions,
     required HTool? Function(Chat) skillToolFor,
     required List<HTool> Function(Chat,
@@ -80,6 +83,7 @@ class CompanionConversation extends CompanionEngine {
           endThinking: endThinking,
           workspaceTools: workspaceTools,
           workspacePrompt: workspacePrompt,
+          workspaceReadBytes: workspaceReadBytes,
           closeWorkspaceSessions: closeWorkspaceSessions,
           skillToolFor: skillToolFor,
           genTools: genTools,

@@ -1191,8 +1191,17 @@ class ChatController {
     if (agent) {
       final workspaceTools = await host.workspaceTools(chat, run);
       final skillTool = skillToolFor(chat);
+      Future<Msg?> sendGenerated(String text,
+              {MsgKind kind = MsgKind.text, Map<String, dynamic>? data}) async =>
+          _appendReply(chat, text, streaming: false, kind: kind, data: data);
+      final sendCard = host.sendCardTool(chat, send: sendGenerated);
+      final generationTools =
+          host.generationTools(chat, send: sendGenerated);
       tools = host.agentTools(chat, run,
-          workspaceTools: workspaceTools, skillTool: skillTool);
+          workspaceTools: workspaceTools,
+          skillTool: skillTool,
+          sendCard: sendCard,
+          generationTools: generationTools);
       final workspacePrompt = await host.workspacePrompt(chat);
       system = host.agentSystemPrompt(
         chat,
@@ -1200,6 +1209,8 @@ class ChatController {
         workspacePrompt: workspacePrompt,
         workspaceToolCount: host.workspaceLocalToolCount(chat),
         skillTool: skillTool,
+        hasSendCard: sendCard != null,
+        generationToolCount: generationTools.length,
       );
     } else {
       system = systemPrompt(chat);
@@ -1228,12 +1239,17 @@ class ChatController {
     }
   }
 
-  Msg _appendReply(Chat chat, String text, {required bool streaming}) {
+  Msg _appendReply(Chat chat, String text,
+      {required bool streaming,
+      MsgKind kind = MsgKind.text,
+      Map<String, dynamic>? data}) {
     final message = Msg(
         id: nextId(),
         out: false,
         text: text,
         time: nowMs,
+        kind: kind,
+        data: data,
         streaming: streaming);
     if (settings.haptics) {
       try {

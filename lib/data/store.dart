@@ -397,6 +397,7 @@ class Store extends ChangeNotifier {
     endThinking: endThinking,
     workspaceTools: wsTools,
     workspacePrompt: wsPrompt,
+    workspaceReadBytes: wsReadBytes,
     closeWorkspaceSessions: (chatId) =>
         unawaited(_conversationWorkspace.closeExecSessions(chatId)),
     skillToolFor: _chat.skillToolFor,
@@ -458,6 +459,8 @@ class Store extends ChangeNotifier {
                 _chat.scheduleSave();
               },
       );
+  Future<Uint8List> wsReadBytes(Chat chat, String path) =>
+      _conversationWorkspace.readBytes(chat, path);
 
   // ------------------------------------------------------------ chain/model
 
@@ -569,6 +572,14 @@ class Store extends ChangeNotifier {
                 error: hub.mcp.errors[server.id],
               )
           ];
+        },
+        mcpPermission: (tool, {required external}) {
+          final hub = human;
+          return hub == null ? null : hub.permFor(tool, external: external);
+        },
+        mcpApproval: (tool, args) async {
+          final handler = human?.askHandler;
+          return handler == null ? false : handler(tool, args);
         },
       );
 

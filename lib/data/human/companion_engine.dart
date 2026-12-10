@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' show max, min;
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -12,6 +13,7 @@ import '../ai/content.dart' show TextPart, ToolResultPart;
 import '../ai/conversation_model.dart';
 import '../ai/segmenter.dart' show typingMs;
 import '../conversation/ask_tool.dart' show askQuestionTool;
+import '../conversation/mcp_tool.dart' as mcp_tool;
 import '../conversation/reply_run.dart';
 import '../conversation/reply_tool.dart';
 import '../conversation/tool_loop.dart';
@@ -47,7 +49,7 @@ import 'tools/companion_tool_context.dart';
 //  * history replay never goes through here: messages are stored already split,
 //    so nothing waits when a chat is opened or a connection is restored.
 
-export 'tikz_guard.dart' show looksLikeTikz;
+export '../conversation/tikz_guard.dart' show looksLikeTikz;
 
 String shortId(String id) => id.length <= 6 ? id : id.substring(id.length - 6);
 
@@ -143,6 +145,7 @@ class CompanionEngine {
     required void Function(Chat) endThinking,
     required Future<List<HTool>> Function(Chat, ConversationRun) workspaceTools,
     required Future<String?> Function(Chat) workspacePrompt,
+    required Future<Uint8List> Function(Chat, String) workspaceReadBytes,
     void Function(String chatId)? closeWorkspaceSessions,
     required HTool? Function(Chat) skillToolFor,
     required List<HTool> Function(Chat, {required CompanionToolSend send, AiCancel? cancel}) genTools,
@@ -173,6 +176,7 @@ class CompanionEngine {
        _endThinking = endThinking,
        _workspaceTools = workspaceTools,
        _workspacePrompt = workspacePrompt,
+       _workspaceReadBytes = workspaceReadBytes,
        _closeWorkspaceSessions = closeWorkspaceSessions,
        _skillToolFor = skillToolFor,
        _genTools = genTools,
@@ -204,6 +208,7 @@ class CompanionEngine {
   final void Function(Chat) _endThinking;
   final Future<List<HTool>> Function(Chat, ConversationRun) _workspaceTools;
   final Future<String?> Function(Chat) _workspacePrompt;
+  final Future<Uint8List> Function(Chat, String) _workspaceReadBytes;
   final void Function(String chatId)? _closeWorkspaceSessions;
   final HTool? Function(Chat) _skillToolFor;
   final List<HTool> Function(Chat, {required CompanionToolSend send, AiCancel? cancel}) _genTools;
@@ -1102,6 +1107,7 @@ class CompanionEngine {
       recallMessage: humanRecall,
       timeBlock: _timeBlock,
       sendNow: sendNow,
+      readWorkspaceBytes: (path) => _workspaceReadBytes(c, path),
       sleep: (ms) => _sleep(env.run, ms),
     );
 
@@ -1130,20 +1136,44 @@ class CompanionEngine {
 
     tools.addAll(workspaceTools);
 
-    // send_file and apply_patch both hand the user a file. While a workspace is
-    // bound, the workspace write path is authoritative; offering both makes the
-    // model split one task across two storage locations.
-    if (workspaceTools.isNotEmpty) {
-      tools.removeWhere((tool) => tool.name == 'send_file');
-    }
-
     final skillTool = _skillToolFor(c);
     if (skillTool != null) tools.add(skillTool);
 
-    for (final t in hh.mcp.tools) {
-      tools.add(HTool(t.key, '[${t.serverName}] ${t.description}', Map<String, dynamic>.from((t.schema['properties'] as Map?) ?? const {}), (a) => hh.mcp.call(t, a),
-          required: [for (final r in (t.schema['required'] as List? ?? const [])) '$r'], external: true));
-    }
+    final mcpEntries = [
+      for (final t in hh.mcp.tools)
+        mcp_tool.McpToolEntry(
+          key: t.key,
+          serverId: t.serverId,
+          serverName: t.serverName,
+          name: t.name,
+          description: t.description,
+          schema: t.schema,
+        )
+    ];
+    final progressive = mcp_tool.progressiveMcpTool(
+      servers: () => [
+        for (final server in hh.mcpServers)
+          mcp_tool.McpServerSummary(
+            id: server.id,
+            name: server.name,
+            enabled: server.enabled,
+            error: hh.mcp.errors[server.id],
+          )
+      ],
+      tools: () => mcpEntries,
+      call: (entry, args) {
+        final tool = hh.mcp.tools
+            .where((candidate) => candidate.key == entry.key)
+            .firstOrNull;
+        if (tool == null) {
+          return Future.value('Error: that MCP tool is gone.');
+        }
+        return hh.mcp.call(tool, args);
+      },
+      permFor: hh.permFor,
+      askHandler: hh.askHandler,
+    );
+    if (progressive != null) tools.add(progressive);
 
     tools.addAll(_genTools(
       c,

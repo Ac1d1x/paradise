@@ -317,6 +317,7 @@ class _Fixture {
         return [_tool('read_file')];
       },
       workspacePrompt: (_) async => 'Workspace prompt',
+      workspaceReadBytes: (_, __) async => throw StateError('no workspace'),
       skillToolFor: (_) => _tool('read_skill'),
       genTools: (chat, {required send, cancel}) {
         expectSync(cancel, same(runs[chat.id]!.token));

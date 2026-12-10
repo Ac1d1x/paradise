@@ -1,8 +1,11 @@
+import 'dart:typed_data';
+
 import '../ai/content.dart';
 import '../ai/conversation_model.dart' show AiCancel;
 import '../ai_config.dart';
 import '../models.dart';
 import '../speech_config.dart';
+import 'card_tool.dart';
 import 'reply_tool.dart';
 import 'reply_run.dart';
 
@@ -43,7 +46,10 @@ abstract class ChatRuntimeHost {
   Future<List<HTool>> workspaceTools(Chat chat, [ConversationRun? run]);
   Future<String?> workspacePrompt(Chat chat);
   int workspaceLocalToolCount(Chat chat);
+  Future<Uint8List> workspaceReadBytes(Chat chat, String path);
   void closeWorkspaceSessions(String chatId);
+
+  HTool? sendCardTool(Chat chat, {required CardSend send});
 
   Future<ToolResultPart> invokeTool(
       ToolCallPart call, Map<String, HTool> tools);
@@ -55,6 +61,8 @@ abstract class ChatRuntimeHost {
     ConversationRun run, {
     required List<HTool> workspaceTools,
     required HTool? skillTool,
+    required HTool? sendCard,
+    required List<HTool> generationTools,
   });
 
   String agentSystemPrompt(
@@ -63,5 +71,7 @@ abstract class ChatRuntimeHost {
     required String? workspacePrompt,
     required int workspaceToolCount,
     required HTool? skillTool,
+    required bool hasSendCard,
+    required int generationToolCount,
   });
 }
