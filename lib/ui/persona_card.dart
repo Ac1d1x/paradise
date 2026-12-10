@@ -102,9 +102,11 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
   late String _modelProvider = widget.chat?.persona.modelProvider ?? '';
   late String _modelId = widget.chat?.persona.modelId ?? '';
   late bool _modelFallback = widget.chat?.persona.modelFallback ?? true;
-  // per persona answer to the two global reply switches, null follows them
+  // per persona answer to the unified process model, null follows global
+  late bool? _processDetails = widget.chat?.persona.processDetails;
   late bool? _thinking = widget.chat?.persona.thinking;
-  late bool? _agent = widget.chat?.persona.agent;
+  late bool? _showToolCalls =
+      widget.chat?.persona.showToolCalls ?? widget.chat?.persona.agent;
   // clingy: proactive check-ins after the user stays quiet, plus an optional
   // cap on how many proactive messages in a row the persona may send
   late bool _clingy = widget.chat?.persona.clingy ?? false;
@@ -259,8 +261,9 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
           modelProvider: mp,
           modelId: mi,
           modelFallback: _modelFallback,
+          processDetails: _processDetails,
           thinking: _thinking,
-          agent: _agent,
+          showToolCalls: _showToolCalls,
           clingy: _clingy,
           clingySilentMin: _clingySilentMin,
           clingyCap: _clingyCap,
@@ -296,8 +299,9 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
           modelProvider: mp,
           modelId: mi,
           modelFallback: _modelFallback,
+          processDetails: _processDetails,
           thinking: _thinking,
-          agent: _agent,
+          showToolCalls: _showToolCalls,
 clingy: _clingy,
           clingySilentMin: _clingySilentMin,
           clingyCap: _clingyCap,
@@ -371,8 +375,9 @@ clingy: _clingy,
         _modelProvider != c.modelProvider ||
         _modelId != c.modelId ||
         _modelFallback != c.modelFallback ||
+        _processDetails != c.processDetails ||
         _thinking != c.thinking ||
-        _agent != c.agent ||
+        _showToolCalls != (c.showToolCalls ?? c.agent) ||
 _clingy != c.clingy ||
         _clingySilentMin != c.clingySilentMin ||
         _clingyCap != c.clingyCap ||
@@ -816,31 +821,45 @@ _clingy != c.clingy ||
     );
   }
 
-  // The two global reply switches as a per persona decision. Three states
+  // The unified process model as a per persona decision. Three states
   // instead of two because a persona that says nothing has to be able to follow
   // the global switch it was born before it was ever edited.
   Widget _replySection() {    final l = context.l;
     return TgSection(
-      header: l.aiReplyTitle,
+      header: l.personaProcessHeader,
       footer: l.personaReplyFooter,
       children: [
         TgTextCell(
-          icon: Ic.ai,
-          title: l.aiReplyShowThinking,
-          subtitle: _thinking == null ? l.personaReplyFollowingGlobal : null,
-          value: _tri(_thinking),
-          onTap: () => _pickOverride(
-              l.aiReplyShowThinking, _thinking, (v) => _thinking = v),
+          icon: Ic.list,
+          title: l.personaProcessTitle,
+          subtitle:
+              _processDetails == null ? l.personaProcessFollowing : null,
+          value: _tri(_processDetails),
+          divider: _processDetails == true,
+          onTap: () => _pickOverride(l.personaProcessTitle, _processDetails,
+              (v) => _processDetails = v),
         ),
-        TgTextCell(
-          icon: Ic.gear,
-          title: l.aiReplyAgentMode,
-          subtitle: _agent == null ? l.personaReplyFollowingGlobal : null,
-          value: _tri(_agent),
-          divider: false,
-          onTap: () =>
-              _pickOverride(l.aiReplyAgentMode, _agent, (v) => _agent = v),
-        ),
+        if (_processDetails == true) ...[
+          TgTextCell(
+            icon: Ic.ai,
+            title: l.personaProcessThinking,
+            subtitle: _thinking == null ? l.personaReplyFollowingGlobal : null,
+            value: _tri(_thinking),
+            onTap: () => _pickOverride(
+                l.personaProcessThinking, _thinking, (v) => _thinking = v),
+          ),
+          TgTextCell(
+            icon: Ic.gear,
+            title: l.personaProcessTools,
+            subtitle: _showToolCalls == null
+                ? l.personaReplyFollowingGlobal
+                : null,
+            value: _tri(_showToolCalls),
+            divider: false,
+            onTap: () => _pickOverride(l.personaProcessTools,
+                _showToolCalls, (v) => _showToolCalls = v),
+          ),
+        ],
       ],
     );
   }

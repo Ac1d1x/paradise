@@ -1911,7 +1911,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiReplySummaryAgent => 'agent';
 
   @override
-  String get aiReplySummaryNone => '普通回复';
+  String get aiReplySummaryNone => '仅结果';
 
   @override
   String get personaReplyUseGlobal => '使用「设置」里的全局开关';
@@ -4850,7 +4850,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get worldBookEnabled => '启用这本书';
 
   @override
-  String get settingsGroupCore => '核心与模型';
+  String get settingsGroupCore => '核心与对话';
 
   @override
   String get settingsGroupCompanion => '伴侣与知识';
@@ -4904,6 +4904,136 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get toolDescChatAction => '引用、发表情、调整情绪与状态、撤回或收藏表情';
+
+  @override
+  String get settingsGroupCapabilities => '能力模块';
+
+  @override
+  String get baseToolsTitle => '基础工具';
+
+  @override
+  String get baseToolsSubEnabled => '已开 · 卡片、提问、时间与网页兜底';
+
+  @override
+  String get baseToolsSubDisabled => '已关 · 无基础工具';
+
+  @override
+  String get baseToolsHeader => '基础工具权限';
+
+  @override
+  String get baseToolsFooter =>
+      '基础包是轻量默认项：富卡片、提问、时间与网页兜底。它与拟人引擎、工作区、MCP、技能完全平级。';
+
+  @override
+  String get baseToolsEnabledSub => '即使其他包都关着，也能发卡片、提问、读时间和抓网页。';
+
+  @override
+  String get baseToolsPermissionFooter =>
+      '点击一行循环允许 / 询问 / 禁止。工作区就绪时由终端提供时间与网络，重复的兜底工具会自动隐藏。';
+
+  @override
+  String get mcpTitle => 'MCP 扩展';
+
+  @override
+  String get mcpSubEnabled => '已开';
+
+  @override
+  String get mcpSubDisabled => '已关';
+
+  @override
+  String get mcpEnabled => '启用 MCP 扩展';
+
+  @override
+  String get mcpEnabledSub => '只提供一个渐进式 mcp 工具，按需列出、查看并调用已启用的服务器。';
+
+  @override
+  String get mcpFooter => 'MCP 是平级模块。关闭后即使服务器配置仍在，也不会再注入 mcp 工具与目录。';
+
+  @override
+  String get mcpProgressiveNote => '模型只看到一个渐进式 mcp 工具；每个远端工具仍保留自己的权限。';
+
+  @override
+  String get skillsEnabled => '启用技能库';
+
+  @override
+  String get skillsEnabledSub => '仅在角色绑定了技能时列出目录并提供 read_skill。';
+
+  @override
+  String get skillsFooter => '技能是平级模块：关闭后目录与 read_skill 工具同时消失。';
+
+  @override
+  String get humanToolsEnabled => '配套工具';
+
+  @override
+  String get humanToolsEnabledSub =>
+      'memory、schedule、chat_action。关闭后拟人引擎继续运行，但伴侣工具为零。';
+
+  @override
+  String get humanToolsFooter =>
+      '这个子开关独立于上方的引擎总开关。关闭就是彻底没有伴侣工具，而不是留下一排只能拒绝的动作。';
+
+  @override
+  String get processDetailsHeader => '详细流程';
+
+  @override
+  String get processDetailsFooter => '统一控制用户能看到哪些内部过程。隐藏详细流程时，工具确认与提问卡片仍会正常弹出。';
+
+  @override
+  String get processDetailsTitle => '显示详细流程';
+
+  @override
+  String get processDetailsSub => '在回答上方显示思考与工具调用步骤';
+
+  @override
+  String get processThinking => '思考过程';
+
+  @override
+  String get processThinkingSub => '显示思考模型的推理内容';
+
+  @override
+  String get processToolCalls => '工具调用';
+
+  @override
+  String get processToolCallsSub => '为每次工具调用显示一条过程记录';
+
+  @override
+  String get replyExecutionHeader => '回复与执行';
+
+  @override
+  String get replyExecutionFooter => '这些限制对所有能力模块生效。回复或工具执行期间，停止按钮始终可用。';
+
+  @override
+  String get replyMaxPass => '单次回复工具轮数';
+
+  @override
+  String get replyMaxPassSub => '仅在至少有一个工具可用时生效';
+
+  @override
+  String get aiReplySummaryTools => '工具';
+
+  @override
+  String get personaProcessHeader => '详细流程';
+
+  @override
+  String get personaProcessTitle => '显示详细流程';
+
+  @override
+  String get personaProcessSub => '跟随全局总开关，或为这个角色单独覆写';
+
+  @override
+  String get personaProcessThinking => '思考过程';
+
+  @override
+  String get personaProcessTools => '工具调用';
+
+  @override
+  String get personaProcessFollowing => '跟随全局';
+
+  @override
+  String get humanToolsOnShort => '工具开';
+
+  @override
+  String get humanToolsOffShort => '工具关';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -6813,7 +6943,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get aiReplySummaryAgent => 'agent';
 
   @override
-  String get aiReplySummaryNone => '一般回覆';
+  String get aiReplySummaryNone => '僅結果';
 
   @override
   String get personaReplyUseGlobal => '使用「設定」裡的全域開關';
@@ -9751,7 +9881,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get worldBookEnabled => '啟用這本書';
 
   @override
-  String get settingsGroupCore => '核心與模型';
+  String get settingsGroupCore => '核心與對話';
 
   @override
   String get settingsGroupCompanion => '伴侶與知識';
@@ -9805,4 +9935,135 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get toolDescChatAction => '引用、傳表情、調整情緒與狀態、撤回或收藏表情';
+
+  @override
+  String get settingsGroupCapabilities => '能力模組';
+
+  @override
+  String get baseToolsTitle => '基礎工具';
+
+  @override
+  String get baseToolsSubEnabled => '已開 · 卡片、提問、時間與網頁備援';
+
+  @override
+  String get baseToolsSubDisabled => '已關 · 無基礎工具';
+
+  @override
+  String get baseToolsHeader => '基礎工具權限';
+
+  @override
+  String get baseToolsFooter =>
+      '基礎包是輕量預設：豐富卡片、提問、時間與網頁備援。它與擬人引擎、工作區、MCP、技能完全平級。';
+
+  @override
+  String get baseToolsEnabledSub => '即使其他套件都關閉，也能傳卡片、提問、讀取時間與抓取網頁。';
+
+  @override
+  String get baseToolsPermissionFooter =>
+      '點擊一列循環允許 / 詢問 / 禁止。工作區就緒時由終端提供時間與網路，重複的備援工具會自動隱藏。';
+
+  @override
+  String get mcpTitle => 'MCP 擴充';
+
+  @override
+  String get mcpSubEnabled => '已開';
+
+  @override
+  String get mcpSubDisabled => '已關';
+
+  @override
+  String get mcpEnabled => '啟用 MCP 擴充';
+
+  @override
+  String get mcpEnabledSub => '只提供一個漸進式 mcp 工具，按需列出、檢視並呼叫已啟用的伺服器。';
+
+  @override
+  String get mcpFooter => 'MCP 是平級模組。關閉後即使伺服器設定仍在，也不會再注入 mcp 工具與目錄。';
+
+  @override
+  String get mcpProgressiveNote => '模型只看見一個漸進式 mcp 工具；每個遠端工具仍保留自己的權限。';
+
+  @override
+  String get skillsEnabled => '啟用技能庫';
+
+  @override
+  String get skillsEnabledSub => '僅在角色綁定技能時列出目錄並提供 read_skill。';
+
+  @override
+  String get skillsFooter => '技能是平級模組：關閉後目錄與 read_skill 工具同時消失。';
+
+  @override
+  String get humanToolsEnabled => '配套工具';
+
+  @override
+  String get humanToolsEnabledSub =>
+      'memory、schedule、chat_action。關閉後擬人引擎繼續運作，但伴侶工具為零。';
+
+  @override
+  String get humanToolsFooter =>
+      '這個子開關獨立於上方的引擎總開關。關閉就是徹底沒有伴侶工具，而不是留下一排只能拒絕的動作。';
+
+  @override
+  String get processDetailsHeader => '詳細流程';
+
+  @override
+  String get processDetailsFooter =>
+      '統一控制使用者能看到哪些內部過程。隱藏詳細流程時，工具確認與提問卡片仍會正常彈出。';
+
+  @override
+  String get processDetailsTitle => '顯示詳細流程';
+
+  @override
+  String get processDetailsSub => '在回答上方顯示思考與工具呼叫步驟';
+
+  @override
+  String get processThinking => '思考過程';
+
+  @override
+  String get processThinkingSub => '顯示思考模型的推理內容';
+
+  @override
+  String get processToolCalls => '工具呼叫';
+
+  @override
+  String get processToolCallsSub => '為每次工具呼叫顯示一筆過程紀錄';
+
+  @override
+  String get replyExecutionHeader => '回覆與執行';
+
+  @override
+  String get replyExecutionFooter => '這些限制對所有能力模組生效。回覆或工具執行期間，停止按鈕始終可用。';
+
+  @override
+  String get replyMaxPass => '單次回覆工具輪數';
+
+  @override
+  String get replyMaxPassSub => '僅在至少有一個工具可用時生效';
+
+  @override
+  String get aiReplySummaryTools => '工具';
+
+  @override
+  String get personaProcessHeader => '詳細流程';
+
+  @override
+  String get personaProcessTitle => '顯示詳細流程';
+
+  @override
+  String get personaProcessSub => '跟隨全域總開關，或為這個角色單獨覆寫';
+
+  @override
+  String get personaProcessThinking => '思考過程';
+
+  @override
+  String get personaProcessTools => '工具呼叫';
+
+  @override
+  String get personaProcessFollowing => '跟隨全域';
+
+  @override
+  String get humanToolsOnShort => '工具開';
+
+  @override
+  String get humanToolsOffShort => '工具關';
 }

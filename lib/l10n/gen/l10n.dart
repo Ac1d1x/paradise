@@ -3546,7 +3546,7 @@ abstract class AppLocalizations {
   /// Settings row summary when both switches are off
   ///
   /// In en, this message translates to:
-  /// **'Plain replies'**
+  /// **'Results only'**
   String get aiReplySummaryNone;
 
   /// Option subtitle of the follow global state
@@ -9150,7 +9150,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsGroupCore.
   ///
   /// In en, this message translates to:
-  /// **'Core and models'**
+  /// **'Core and dialogue'**
   String get settingsGroupCore;
 
   /// No description provided for @settingsGroupCompanion.
@@ -9254,6 +9254,258 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Quote, send a sticker, shift its mood and presence, recall or save a sticker'**
   String get toolDescChatAction;
+
+  /// No description provided for @settingsGroupCapabilities.
+  ///
+  /// In en, this message translates to:
+  /// **'Capability modules'**
+  String get settingsGroupCapabilities;
+
+  /// No description provided for @baseToolsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Base tools'**
+  String get baseToolsTitle;
+
+  /// No description provided for @baseToolsSubEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'On · cards, questions, time and web fallbacks'**
+  String get baseToolsSubEnabled;
+
+  /// No description provided for @baseToolsSubDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Off · no base tools'**
+  String get baseToolsSubDisabled;
+
+  /// No description provided for @baseToolsHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Base tool permissions'**
+  String get baseToolsHeader;
+
+  /// No description provided for @baseToolsFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'The base pack is the light default: rich cards, questions, time and webpage fallbacks. It is independent of the humanized engine, workspace, MCP and skills.'**
+  String get baseToolsFooter;
+
+  /// No description provided for @baseToolsEnabledSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Send cards, ask questions, read the clock and fetch pages even when no other pack is on.'**
+  String get baseToolsEnabledSub;
+
+  /// No description provided for @baseToolsPermissionFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a row to cycle Allow / Ask / Deny. When a workspace is ready, its shell provides time and network access, so the duplicate fallbacks are hidden.'**
+  String get baseToolsPermissionFooter;
+
+  /// No description provided for @mcpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP extensions'**
+  String get mcpTitle;
+
+  /// No description provided for @mcpSubEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get mcpSubEnabled;
+
+  /// No description provided for @mcpSubDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get mcpSubDisabled;
+
+  /// No description provided for @mcpEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable MCP extensions'**
+  String get mcpEnabled;
+
+  /// No description provided for @mcpEnabledSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Offer one progressive mcp tool that lists, inspects and calls enabled servers.'**
+  String get mcpEnabledSub;
+
+  /// No description provided for @mcpFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP is a peer module. Turning it off removes the mcp tool and its catalogue even when servers stay saved.'**
+  String get mcpFooter;
+
+  /// No description provided for @mcpProgressiveNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The model sees one progressive mcp tool; each remote tool keeps its own permission.'**
+  String get mcpProgressiveNote;
+
+  /// No description provided for @skillsEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable the skill library'**
+  String get skillsEnabled;
+
+  /// No description provided for @skillsEnabledSub.
+  ///
+  /// In en, this message translates to:
+  /// **'List enabled skills and offer read_skill only when a role has skills bound.'**
+  String get skillsEnabledSub;
+
+  /// No description provided for @skillsFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills are a peer module: turning this off removes both the catalogue and the read_skill tool.'**
+  String get skillsFooter;
+
+  /// No description provided for @humanToolsEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Companion tools'**
+  String get humanToolsEnabled;
+
+  /// No description provided for @humanToolsEnabledSub.
+  ///
+  /// In en, this message translates to:
+  /// **'memory, schedule and chat_action. Off gives a zero-tool companion while the persona engine keeps running.'**
+  String get humanToolsEnabledSub;
+
+  /// No description provided for @humanToolsFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'This sub-switch is independent of the engine switch above. Off means no companion tools at all, not a menu of dead actions.'**
+  String get humanToolsFooter;
+
+  /// No description provided for @processDetailsHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Process details'**
+  String get processDetailsHeader;
+
+  /// No description provided for @processDetailsFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'One master switch for everything the user sees of the work. Tool confirmations and polls still appear when details are hidden.'**
+  String get processDetailsFooter;
+
+  /// No description provided for @processDetailsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show process details'**
+  String get processDetailsTitle;
+
+  /// No description provided for @processDetailsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Show thinking and tool calls as steps above the answer'**
+  String get processDetailsSub;
+
+  /// No description provided for @processThinking.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking'**
+  String get processThinking;
+
+  /// No description provided for @processThinkingSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the reasoning of a thinking model'**
+  String get processThinkingSub;
+
+  /// No description provided for @processToolCalls.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool calls'**
+  String get processToolCalls;
+
+  /// No description provided for @processToolCallsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Show a trace row for every tool call'**
+  String get processToolCallsSub;
+
+  /// No description provided for @replyExecutionHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply and execution'**
+  String get replyExecutionHeader;
+
+  /// No description provided for @replyExecutionFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'These limits apply to every capability module. The stop button stays available while a reply or tool is running.'**
+  String get replyExecutionFooter;
+
+  /// No description provided for @replyMaxPass.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool rounds per reply'**
+  String get replyMaxPass;
+
+  /// No description provided for @replyMaxPassSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Only applies when at least one tool is available'**
+  String get replyMaxPassSub;
+
+  /// No description provided for @aiReplySummaryTools.
+  ///
+  /// In en, this message translates to:
+  /// **'tools'**
+  String get aiReplySummaryTools;
+
+  /// No description provided for @personaProcessHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Process details'**
+  String get personaProcessHeader;
+
+  /// No description provided for @personaProcessTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show process details'**
+  String get personaProcessTitle;
+
+  /// No description provided for @personaProcessSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow the global process switch or override it for this role'**
+  String get personaProcessSub;
+
+  /// No description provided for @personaProcessThinking.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking'**
+  String get personaProcessThinking;
+
+  /// No description provided for @personaProcessTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool calls'**
+  String get personaProcessTools;
+
+  /// No description provided for @personaProcessFollowing.
+  ///
+  /// In en, this message translates to:
+  /// **'Following global'**
+  String get personaProcessFollowing;
+
+  /// No description provided for @humanToolsOnShort.
+  ///
+  /// In en, this message translates to:
+  /// **'tools on'**
+  String get humanToolsOnShort;
+
+  /// No description provided for @humanToolsOffShort.
+  ///
+  /// In en, this message translates to:
+  /// **'tools off'**
+  String get humanToolsOffShort;
 }
 
 class _AppLocalizationsDelegate

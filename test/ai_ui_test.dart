@@ -303,35 +303,31 @@ void main() {
     expect(ai.settings.stripMarkdownInCharacterMode, isTrue);
   });
 
-  testWidgets('both reply style pickers write through to the same settings', (t) async {
-    final (_, ai) = await boot(t);
-    expect(ai.settings.replyMode, ReplyMode.full);
-
+  testWidgets('process details is one master switch with two children',
+      (t) async {
+    final (store, _) = await boot(t);
     await t.tap(find.text('Settings').last);
     await settle(t, 700);
-    await t.tap(find.text('AI'));
-    await settle(t, 700);
-    await t.tap(find.text('Advanced'));
-    await settle(t, 500);
-
-    await t.tap(find.text('Reply style'));
-    await settle(t, 700);
-    await t.tap(find.text('Character').last);
-    await settle(t, 700);
-
-    expect(ai.settings.replyMode, ReplyMode.character);
-
-    Navigator.of(t.element(find.byType(AiSettingsPage))).pop();
-    await settle(t);
     await t.tap(find.text('AI replies').last);
-    await settle(t);
-    expect(find.text('Character'), findsOneWidget);
+    await settle(t, 700);
+    expect(store.showProcessDetails, isFalse);
+    expect(find.text('Thinking'), findsNothing);
+    expect(find.text('Tool calls'), findsNothing);
 
-    await t.tap(find.text('Reply style'));
+    await t.tap(find.text('Show process details'));
     await settle(t);
-    await t.tap(find.text('Full').last);
+    expect(store.showProcessDetails, isTrue);
+    expect(find.text('Thinking'), findsOneWidget);
+    expect(find.text('Tool calls'), findsOneWidget);
+
+    await t.tap(find.text('Tool calls'));
     await settle(t);
-    expect(ai.settings.replyMode, ReplyMode.full);
+    expect(store.showToolCalls, isTrue);
+
+    await t.tap(find.text('Show process details'));
+    await settle(t);
+    expect(store.showProcessDetails, isFalse);
+    expect(find.text('Thinking'), findsNothing);
   });
 
   testWidgets('app navigation forwards chat search and message focus', (t) async {

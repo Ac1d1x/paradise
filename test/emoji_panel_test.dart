@@ -137,7 +137,10 @@ void main() {
       await settle(t, 700);
       await t.tap(find.text('Humanize'));
       await settle(t, 700);
-      await t.tap(find.text('Stickers'));
+      final stickers = find.text('Stickers');
+      await t.ensureVisible(stickers);
+      await settle(t, 300);
+      await t.tap(stickers);
       await settle(t, 700);
       expect(find.byType(StickerSettingsPage), findsOneWidget);
       return store;

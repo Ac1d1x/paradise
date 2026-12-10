@@ -4,7 +4,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/store.dart';
 import 'package:paradise/main.dart';
-import 'package:paradise/ui/human_data_pages.dart';
 
 Future<void> settle(WidgetTester t, [int ms = 600]) async {
   for (var i = 0; i < ms ~/ 50; i++) {
@@ -13,7 +12,7 @@ Future<void> settle(WidgetTester t, [int ms = 600]) async {
 }
 
 void main() {
-  testWidgets('the top-level tools row counts resident tools, not only MCP', (t) async {
+  testWidgets('the root exposes the five peer capability rows', (t) async {
     SharedPreferences.setMockInitialValues({});
     t.view.physicalSize = const Size(1080, 2200);
     t.view.devicePixelRatio = 2.75;
@@ -27,11 +26,9 @@ void main() {
     await t.tap(find.text('Settings').last);
     await settle(t, 700);
 
-    // the row used to count h.mcp.tools alone, which is zero until a server
-    // answers and stayed zero for everyone who never added one
-    expect(find.text('0 MCP'), findsNothing);
-    final resident = kCoreTools.length + kCompanionTools.length;
-    expect(find.textContaining('Resident $resident'), findsOneWidget);
-    expect(find.text('Tools and MCP'), findsOneWidget);
+    expect(find.text('Base tools'), findsOneWidget);
+    expect(find.text('MCP extensions'), findsOneWidget);
+    expect(find.textContaining('tools on'), findsOneWidget);
+    expect(find.text('Tools and MCP'), findsNothing);
   });
 }

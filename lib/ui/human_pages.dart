@@ -17,6 +17,7 @@ import '../l10n/x.dart';
 import 'human_data_pages.dart';
 import 'human_widgets.dart';
 import 'tg_cells.dart';
+import 'tool_descriptions.dart';
 import 'world_book_page.dart';
 
 // Settings > Humanize. Every screen is built from the same Telegram cells the
@@ -36,6 +37,25 @@ class HumanSettingsPage extends StatelessWidget {
       title: l.humanTitle,
       body: (c, h, p) {
         final s = h.settings;
+        String permLabel(ToolPerm perm) => switch (perm) {
+              ToolPerm.allow => l.toolPermAllow,
+              ToolPerm.ask => l.toolPermAsk,
+              ToolPerm.deny => l.toolPermDeny,
+            };
+        Widget permCell(String name, {required bool last}) {
+          final perm = h.permFor(name, external: false);
+          return TgTextCell(
+            title: name,
+            subtitle: toolDescription(l, name) ?? name,
+            value: permLabel(perm),
+            divider: !last,
+            color: perm == ToolPerm.deny ? p.danger : null,
+            onTap: () {
+              h.setPerm(name, ToolPerm.values[(perm.index + 1) % 3]);
+            },
+          );
+        }
+
         return [
           TgSection(footer: l.humanFooter, children: [
             TgCheckCell(title: l.humanEnabled, icon: Ic.ai, value: s.enabled, divider: false, onChanged: (v) {
@@ -43,6 +63,27 @@ class HumanSettingsPage extends StatelessWidget {
               h.changed();
             }),
           ]),
+          TgSection(
+            header: l.humanToolsHeader,
+            footer: l.humanToolsFooter,
+            children: [
+              TgCheckCell(
+                title: l.humanToolsEnabled,
+                subtitle: l.humanToolsEnabledSub,
+                icon: Ic.gear,
+                value: s.toolsEnabled,
+                divider: false,
+                onChanged: (v) {
+                  s.toolsEnabled = v;
+                  h.changed();
+                },
+              ),
+              if (s.enabled && s.toolsEnabled)
+                for (var i = 0; i < kCompanionTools.length; i++)
+                  permCell(kCompanionTools[i],
+                      last: i == kCompanionTools.length - 1),
+            ],
+          ),
           TgSection(header: l.humanBehaviour, children: [
             TgTextCell(title: l.humanBehaviourRow, icon: Ic.pencil, onTap: () => hOpen(c, const HumanBehaviorPage())),
             TgTextCell(title: l.humanProactive, icon: Ic.send, value: s.proactive ? l.profileOn : l.profileOff, onTap: () => hOpen(c, const HumanProactivePage())),

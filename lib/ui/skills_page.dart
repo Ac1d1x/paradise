@@ -46,6 +46,19 @@ class SkillsPage extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 40),
             children: [
               TgSection(
+                footer: l.skillsFooter,
+                children: [
+                  TgCheckCell(
+                    title: l.skillsEnabled,
+                    subtitle: l.skillsEnabledSub,
+                    icon: Ic.fileCode,
+                    value: st.skillsEnabled,
+                    divider: false,
+                    onChanged: st.setSkillsEnabled,
+                  ),
+                ],
+              ),
+              TgSection(
                 footer: l.skillEmptyBody,
                 children: [
                   if (all.isEmpty)

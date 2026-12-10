@@ -29,25 +29,29 @@ Future<void> _openSettings(WidgetTester t) async {
 }
 
 void main() {
-  testWidgets('the settings root has four clear groups and a top-level tools entry',
+  testWidgets('the settings root has three peer-capability groups',
       (t) async {
     await _openSettings(t);
-    expect(find.text('Core and models'), findsOneWidget);
-    expect(find.text('Companion and knowledge'), findsOneWidget);
-    expect(find.text('Pluggable packs'), findsOneWidget);
+    expect(find.text('Core and dialogue'), findsOneWidget);
+    expect(find.text('Capability modules'), findsOneWidget);
     expect(find.text('General and data'), findsOneWidget);
-    expect(find.text('Tools and MCP'), findsOneWidget);
+    expect(find.text('Base tools'), findsOneWidget);
+    expect(find.text('Humanize'), findsOneWidget);
+    expect(find.text('Workspace'), findsOneWidget);
+    expect(find.text('MCP extensions'), findsOneWidget);
+    expect(find.text('Skills'), findsOneWidget);
+    expect(find.text('Tools and MCP'), findsNothing);
   });
 
-  testWidgets('the tools page lists resident and companion tools with descriptions',
+  testWidgets('the base tools page owns its switches and descriptions',
       (t) async {
     await _openSettings(t);
-    await t.tap(find.text('Tools and MCP'));
+    await t.ensureVisible(find.text('Base tools'));
+    await t.tap(find.text('Base tools'));
     await _settle(t);
 
-    expect(find.text('Resident tools'), findsOneWidget);
-    expect(find.text('Companion tools'), findsOneWidget);
-    for (final tool in [...kCoreTools, ...kCompanionTools]) {
+    expect(find.text('Base tools'), findsWidgets);
+    for (final tool in kBaseTools) {
       expect(find.text(tool), findsOneWidget, reason: '$tool needs a row');
       expect(toolDescription(AppLocalizationsEn(), tool), isNotNull,
           reason: '$tool has no description');

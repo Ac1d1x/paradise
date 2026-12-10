@@ -1975,7 +1975,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiReplySummaryAgent => 'agent';
 
   @override
-  String get aiReplySummaryNone => 'Plain replies';
+  String get aiReplySummaryNone => 'Results only';
 
   @override
   String get personaReplyUseGlobal => 'Use the global switch in Settings';
@@ -5076,7 +5076,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get worldBookEnabled => 'Enable this book';
 
   @override
-  String get settingsGroupCore => 'Core and models';
+  String get settingsGroupCore => 'Core and dialogue';
 
   @override
   String get settingsGroupCompanion => 'Companion and knowledge';
@@ -5139,4 +5139,146 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get toolDescChatAction =>
       'Quote, send a sticker, shift its mood and presence, recall or save a sticker';
+
+  @override
+  String get settingsGroupCapabilities => 'Capability modules';
+
+  @override
+  String get baseToolsTitle => 'Base tools';
+
+  @override
+  String get baseToolsSubEnabled =>
+      'On · cards, questions, time and web fallbacks';
+
+  @override
+  String get baseToolsSubDisabled => 'Off · no base tools';
+
+  @override
+  String get baseToolsHeader => 'Base tool permissions';
+
+  @override
+  String get baseToolsFooter =>
+      'The base pack is the light default: rich cards, questions, time and webpage fallbacks. It is independent of the humanized engine, workspace, MCP and skills.';
+
+  @override
+  String get baseToolsEnabledSub =>
+      'Send cards, ask questions, read the clock and fetch pages even when no other pack is on.';
+
+  @override
+  String get baseToolsPermissionFooter =>
+      'Tap a row to cycle Allow / Ask / Deny. When a workspace is ready, its shell provides time and network access, so the duplicate fallbacks are hidden.';
+
+  @override
+  String get mcpTitle => 'MCP extensions';
+
+  @override
+  String get mcpSubEnabled => 'On';
+
+  @override
+  String get mcpSubDisabled => 'Off';
+
+  @override
+  String get mcpEnabled => 'Enable MCP extensions';
+
+  @override
+  String get mcpEnabledSub =>
+      'Offer one progressive mcp tool that lists, inspects and calls enabled servers.';
+
+  @override
+  String get mcpFooter =>
+      'MCP is a peer module. Turning it off removes the mcp tool and its catalogue even when servers stay saved.';
+
+  @override
+  String get mcpProgressiveNote =>
+      'The model sees one progressive mcp tool; each remote tool keeps its own permission.';
+
+  @override
+  String get skillsEnabled => 'Enable the skill library';
+
+  @override
+  String get skillsEnabledSub =>
+      'List enabled skills and offer read_skill only when a role has skills bound.';
+
+  @override
+  String get skillsFooter =>
+      'Skills are a peer module: turning this off removes both the catalogue and the read_skill tool.';
+
+  @override
+  String get humanToolsEnabled => 'Companion tools';
+
+  @override
+  String get humanToolsEnabledSub =>
+      'memory, schedule and chat_action. Off gives a zero-tool companion while the persona engine keeps running.';
+
+  @override
+  String get humanToolsFooter =>
+      'This sub-switch is independent of the engine switch above. Off means no companion tools at all, not a menu of dead actions.';
+
+  @override
+  String get processDetailsHeader => 'Process details';
+
+  @override
+  String get processDetailsFooter =>
+      'One master switch for everything the user sees of the work. Tool confirmations and polls still appear when details are hidden.';
+
+  @override
+  String get processDetailsTitle => 'Show process details';
+
+  @override
+  String get processDetailsSub =>
+      'Show thinking and tool calls as steps above the answer';
+
+  @override
+  String get processThinking => 'Thinking';
+
+  @override
+  String get processThinkingSub => 'Show the reasoning of a thinking model';
+
+  @override
+  String get processToolCalls => 'Tool calls';
+
+  @override
+  String get processToolCallsSub => 'Show a trace row for every tool call';
+
+  @override
+  String get replyExecutionHeader => 'Reply and execution';
+
+  @override
+  String get replyExecutionFooter =>
+      'These limits apply to every capability module. The stop button stays available while a reply or tool is running.';
+
+  @override
+  String get replyMaxPass => 'Tool rounds per reply';
+
+  @override
+  String get replyMaxPassSub =>
+      'Only applies when at least one tool is available';
+
+  @override
+  String get aiReplySummaryTools => 'tools';
+
+  @override
+  String get personaProcessHeader => 'Process details';
+
+  @override
+  String get personaProcessTitle => 'Show process details';
+
+  @override
+  String get personaProcessSub =>
+      'Follow the global process switch or override it for this role';
+
+  @override
+  String get personaProcessThinking => 'Thinking';
+
+  @override
+  String get personaProcessTools => 'Tool calls';
+
+  @override
+  String get personaProcessFollowing => 'Following global';
+
+  @override
+  String get humanToolsOnShort => 'tools on';
+
+  @override
+  String get humanToolsOffShort => 'tools off';
 }

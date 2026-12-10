@@ -9,12 +9,14 @@ import '../../core/theme.dart';
 import '../../core/ui_kit.dart';
 import '../../data/store.dart';
 import '../../data/models.dart';
+import '../../data/human/human_models.dart' show ToolPerm;
 import '../../data/workspace/workspace.dart';
 import '../../data/workspace/android_proot_runtime.dart';
 import '../../data/workspace/workspace_tools.dart';
 import '../../l10n/x.dart';
-import '../human_widgets.dart' show hOpen;
+import '../human_widgets.dart' show hOpen, kWorkspaceTools;
 import '../tg_cells.dart';
+import '../tool_descriptions.dart';
 import 'file_browser.dart';
 import 'workspace_prompts.dart';
 import 'environment_page.dart';
@@ -106,6 +108,16 @@ class _WorkspaceSettingsState extends State<WorkspaceSettingsPage> {
                 // being explained appeared only after you had already decided
                 footer: context.l.wsToolsFooter,
               ),
+              if (ws.toolsEnabled && st.human != null)
+                TgSection(
+                  header: context.l.toolWorkspaceHeader,
+                  footer: context.l.toolWorkspaceFooter,
+                  children: [
+                    for (var i = 0; i < kWorkspaceTools.length; i++)
+                      _permRow(context, st, kWorkspaceTools.elementAt(i),
+                          last: i == kWorkspaceTools.length - 1),
+                  ],
+                ),
               TgSection(
                 header: context.l.wsTitle,
                 footer: all.isEmpty ? context.l.wsEmptyHint : null,
@@ -140,6 +152,28 @@ class _WorkspaceSettingsState extends State<WorkspaceSettingsPage> {
           icon: Ic.more,
           size: 20,
           onTap: () => _menuAt(context, st, w, _rowMenuKeys[w.id]!)),
+    );
+  }
+
+  Widget _permRow(BuildContext context, Store st, String name,
+      {required bool last}) {
+    final l = context.l;
+    final p = context.p;
+    final hub = st.human;
+    if (hub == null) return const SizedBox.shrink();
+    final perm = hub.permFor(name, external: false);
+    final label = switch (perm) {
+      ToolPerm.allow => l.toolPermAllow,
+      ToolPerm.ask => l.toolPermAsk,
+      ToolPerm.deny => l.toolPermDeny,
+    };
+    return TgTextCell(
+      title: name,
+      subtitle: toolDescription(l, name) ?? name,
+      value: label,
+      divider: !last,
+      color: perm == ToolPerm.deny ? p.danger : null,
+      onTap: () => hub.setPerm(name, ToolPerm.values[(perm.index + 1) % 3]),
     );
   }
 

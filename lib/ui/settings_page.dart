@@ -30,10 +30,9 @@ import 'world_book_page.dart';
 import 'ai_model_picker.dart';
 import 'ai_reply_page.dart';
 import 'ai_settings_page.dart';
+import 'capability_pages.dart';
 import 'speech_page.dart';
 import 'human_pages.dart' show HumanBackupPage, openHumanSettings;
-import 'human_data_pages.dart' show ToolsPage;
-import 'human_widgets.dart' show hOpen, toolsSettingsSummary;
 import 'shop_page.dart';
 import 'tg_cells.dart';
 
@@ -82,8 +81,8 @@ class SettingsTab extends StatelessWidget {
             physics: const ClampingScrollPhysics(),
             padding: EdgeInsets.only(top: top + 56 + 12, bottom: mq.padding.bottom + 56 + 8 + 24),
             children: [
-              // Four top-level groups: core/model plumbing, the companion and
-              // its lore, the pluggable packs, and everything general.
+              // Three top-level groups: the conversation core, the five peer
+              // capability modules, and the rest of the system.
               TgGroup(header: l.settingsGroupCore, children: [
                 TgSettingsCell(
                   icon: Ic.ai,
@@ -93,33 +92,24 @@ class SettingsTab extends StatelessWidget {
                   onTap: () => _openAi(context),
                 ),
                 TgSettingsCell(icon: Ic.chats, colors: _teal, title: l.aiReplyTitle, sub: aiReplySummary(st), onTap: () => openAiReplySettings(context)),
-                TgSettingsCell(icon: Ic.unmute, colors: _cyan, title: l.speechTitle, sub: speechSummary(context, l), last: true, onTap: () => openSpeechSettings(context)),
-              ]),
-              TgGroup(header: l.settingsGroupCompanion, children: [
-                TgSettingsCell(icon: Ic.smile, colors: _cyan, title: l.humanTitle, sub: l.humanSubtitle, onTap: () => openHumanSettings(context)),
-                // the world book sits beside the companion: the books are
-                // shared, the per role binding lives on the role's own card
                 ListenableBuilder(
                   listenable: st.worldBooks,
                   builder: (_, __) => TgSettingsCell(icon: Ic.book, colors: _teal, title: l.worldBookTitle, sub: worldBookSummary(st, l), last: true, onTap: () => openWorldBooks(context)),
                 ),
               ]),
-              TgGroup(header: l.settingsGroupPlugins, children: [
+              TgGroup(header: l.settingsGroupCapabilities, children: [
+                TgSettingsCell(icon: Ic.list, colors: _blue, title: l.baseToolsTitle, sub: baseToolsSummary(context), onTap: () => openBaseTools(context)),
                 ListenableBuilder(
                   listenable: st.human ?? st,
-                  builder: (context, _) => TgSettingsCell(
-                    icon: Ic.gear,
-                    colors: _gray,
-                    title: l.toolsTitle,
-                    sub: st.human == null ? null : toolsSettingsSummary(context, st.human!),
-                    onTap: () => hOpen(context, const ToolsPage()),
-                  ),
+                  builder: (_, __) => TgSettingsCell(icon: Ic.smile, colors: _cyan, title: l.humanTitle, sub: humanSettingsSummary(st, l), onTap: () => openHumanSettings(context)),
                 ),
                 TgSettingsCell(icon: Ic.folder, colors: _gray, title: l.wsTitle, sub: st.workspace.all.isEmpty ? l.wsSub : wsSettingsSummary(st), onTap: () => openWorkspaceSettings(context)),
+                TgSettingsCell(icon: Ic.globe, colors: _purple, title: l.mcpTitle, sub: mcpSettingsSummary(context), onTap: () => openMcpSettings(context)),
                 ListenableBuilder(
                   listenable: st.skills,
-                  builder: (_, __) => TgSettingsCell(icon: Ic.fileCode, colors: _purple, title: l.skillTitle, sub: skillSettingsSummary(st, l), last: true, onTap: () => openSkillsSettings(context)),
+                  builder: (_, __) => TgSettingsCell(icon: Ic.fileCode, colors: _purple, title: l.skillTitle, sub: skillSettingsSummary(st, l), onTap: () => openSkillsSettings(context)),
                 ),
+                TgSettingsCell(icon: Ic.unmute, colors: _cyan, title: l.speechTitle, sub: speechSummary(context, l), last: true, onTap: () => openSpeechSettings(context)),
               ]),
               TgGroup(header: l.settingsGroupGeneral, children: [
                 TgSettingsCell(icon: Ic.user, colors: _blue, title: l.settingsAccount, sub: l.settingsAccountSub, onTap: () => openAccount(context)),
@@ -604,7 +594,18 @@ String wsSettingsSummary(Store st) {
 /// One line under the skills row: how many are installed, or the empty hint.
 String skillSettingsSummary(Store st, AppLocalizations l) {
   final n = st.skills.skills.length;
-  return n == 0 ? l.skillSubEmpty : l.skillSubCount(n);
+  final state = st.skillsEnabled ? l.profileOn : l.profileOff;
+  return '$state · ${n == 0 ? l.skillSubEmpty : l.skillSubCount(n)}';
 }
 
 String wsTitles(int n) => L10n.number('#,##0').format(n);
+
+String humanSettingsSummary(Store st, AppLocalizations l) {
+  final h = st.human;
+  if (h == null) return l.profileOff;
+  final engine = h.settings.enabled ? l.profileOn : l.profileOff;
+  final tools = h.settings.toolsEnabled
+      ? l.humanToolsOnShort
+      : l.humanToolsOffShort;
+  return '$engine · $tools';
+}

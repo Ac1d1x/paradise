@@ -22,12 +22,18 @@ TextStyle hStyle(Pal palette,
         height: 1.25,
         decoration: TextDecoration.none);
 
-/// Always mounted in both reply modes.
-const kCoreTools = [
+/// The base module's tools, injected when `baseToolsEnabled` is on.
+const kBaseTools = [
   'send_card',
   'ask',
-  'fetch_url',
   'get_time',
+  'fetch_url',
+];
+
+/// Base tools plus the skills reader. Kept as the aggregate the older tools
+/// summary and tests use; the settings page now exposes each peer module.
+const kCoreTools = [
+  ...kBaseTools,
   'read_skill',
 ];
 
