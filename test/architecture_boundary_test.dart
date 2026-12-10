@@ -126,4 +126,24 @@ void main() {
             .existsSync(),
         isTrue);
   });
+
+  test('shared card and MCP tools stay zero-dependency conversation files', () {
+    for (final name in const [
+      'card_tool.dart',
+      'mcp_tool.dart',
+      'schema_compactor.dart',
+      'tikz_guard.dart',
+    ]) {
+      final file = File(p.join(root.path, 'lib/data/conversation', name));
+      expect(file.existsSync(), isTrue, reason: '$name must exist');
+      for (final edge in references(file)) {
+        expect(edge.startsWith('lib/data/human'), isFalse,
+            reason: '$name must not depend on the companion domain');
+        expect(edge.startsWith('lib/ui'), isFalse,
+            reason: '$name must not depend on the UI');
+        expect(edge.startsWith('lib/data/store.dart'), isFalse,
+            reason: '$name must not depend on the Store facade');
+      }
+    }
+  });
 }

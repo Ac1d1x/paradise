@@ -48,4 +48,43 @@ void main() {
             .existsSync(),
         isFalse);
   });
+
+  test('the seven retired conversational tools never return to the human table',
+      () {
+    const retired = [
+      'send_image',
+      'send_video',
+      'adjust_rating',
+      'list_scheduled',
+      'pin_message',
+      'edit_message',
+      'send_typo',
+    ];
+    final toolDir = Directory(p.join(root.path, 'lib/data/human/tools'));
+    for (final file in toolDir.listSync().whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      final source = file.readAsStringSync();
+      for (final name in retired) {
+        expect(source.contains(name), isFalse,
+            reason:
+                '${p.basename(file.path)} still exposes the retired $name');
+      }
+    }
+  });
+
+  test('shared card and MCP tooling stays in the conversation layer', () {
+    for (final name in const [
+      'card_tool.dart',
+      'mcp_tool.dart',
+      'schema_compactor.dart',
+    ]) {
+      expect(
+          File(p.join(root.path, 'lib/data/conversation', name)).existsSync(),
+          isTrue,
+          reason: '$name belongs to the shared conversation layer');
+      expect(
+          File(p.join(root.path, 'lib/data/human', name)).existsSync(), isFalse,
+          reason: '$name must not be duplicated in the companion domain');
+    }
+  });
 }

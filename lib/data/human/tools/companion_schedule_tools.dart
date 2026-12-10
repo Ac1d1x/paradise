@@ -5,9 +5,9 @@ import 'companion_tool_context.dart';
 /// One `schedule` tool, mounted only while proactive messaging is on.
 ///
 /// Closing the proactive switch removes the tool entirely instead of leaving
-/// a visible action that can only refuse. The old get_time / list_scheduled /
-/// set_status / set_life_schedule tools were either replaced by the live
-/// context or folded into `chat_action`.
+/// a visible action that can only refuse. The old clock, queue-listing, status
+/// and life-schedule tools were either replaced by the live context or folded
+/// into `chat_action`.
 List<HTool> companionScheduleTools(CompanionToolContext ctx) {
   if (!ctx.settings.proactive) return const [];
   final hh = ctx.hub;
