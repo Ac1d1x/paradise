@@ -305,9 +305,6 @@ void main() {
   test('a pass with tool calls flushes its bubbles before the tool runs',
       () async {
     final fixture = await _Fixture.load();
-    fixture.hub.settings
-      ..typoProb = 0
-      ..particleProb = 0;
     const call = ToolCallPart(id: 'workspace', name: 'read_file', args: {});
     final model = _Model([
       (request) {
@@ -358,7 +355,7 @@ void main() {
       ..proactive = false
       ..recall = false
       ..aiSaveSticker = false
-      ..wallet = false;
+      ..transferCards = false;
     late List<String> names;
     var chatActions = <dynamic>[];
     var cardKinds = <dynamic>[];
@@ -392,7 +389,7 @@ void main() {
     ]) {
       expect(names, isNot(contains(retired)));
     }
-    expect(chatActions, ['quote', 'send_sticker', 'set_state']);
+    expect(chatActions, ['quote', 'send_sticker', 'set_status']);
     expect(cardKinds, isNot(contains('transfer')));
   });
 }

@@ -8,7 +8,6 @@ import '../mcp/mcp_client.dart';
 import 'memory.dart';
 import 'scheduler.dart';
 import 'sticker_lib.dart';
-import 'wallet.dart';
 
 /// Owner of everything the humanize layer persists. The engine itself lives in
 /// store_human.dart because it needs the store internals.
@@ -20,7 +19,6 @@ class HumanHub extends ChangeNotifier {
   final MemoryBank memory = MemoryBank();
   final StickerLib stickers = StickerLib();
   final Scheduler scheduler = Scheduler();
-  final Wallet wallet = Wallet();
   final McpHub mcp = McpHub();
 
   /// guards the heartbeat against overlapping runs
@@ -55,16 +53,11 @@ class HumanHub extends ChangeNotifier {
       if (st != null) h.stickers.importJson(jsonDecode(st) as List, overwrite: true);
       final t = sp.getString('h_tasks');
       if (t != null) h.scheduler.loadJson(jsonDecode(t) as List);
-      final w = sp.getString('h_wallet');
-      if (w != null) {
-        h.wallet.loadJson(jsonDecode(w) as Map<String, dynamic>);
-      } else {
-        h.wallet.balance = 1000;
-      }
+      // Older builds may still have an `h_wallet` blob. It is deliberately not
+      // read into runtime state; backups can carry it through as opaque data.
     } catch (_) {
       // a damaged blob must never keep the app from starting
     }
-    if (h.settings.deviceId.isEmpty) h.settings.deviceId = 'dev_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
     return h;
   }
 
@@ -73,7 +66,6 @@ class HumanHub extends ChangeNotifier {
     _sp.setString('h_memory', jsonEncode(memory.toJson()));
     _sp.setString('h_stickers', jsonEncode(stickers.toJson()));
     _sp.setString('h_tasks', jsonEncode(scheduler.toJson()));
-    _sp.setString('h_wallet', jsonEncode(wallet.toJson()));
   }
 
   /// Persist and repaint.

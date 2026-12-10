@@ -11,23 +11,18 @@ import 'companion_tool_context.dart';
 /// per-format tools (image/video url, html, svg, latex, file, transfer) have
 /// all been folded into this adapter so the two reply modes cannot drift.
 List<HTool> companionMediaTools(CompanionToolContext ctx) {
-  final chat = ctx.chat;
-  final hub = ctx.hub;
   return [
     sendCardTool(
       send: (text, {kind = MsgKind.text, data}) =>
           ctx.sendNow(text, kind: kind, data: data),
       readBytes: ctx.readWorkspaceBytes,
-      transfer: ctx.settings.wallet
+      transfer: ctx.settings.transferCards
           ? ({required amount, required note, required kind}) async {
-              final tx = hub.wallet.offer(
-                chatId: chat.id,
-                amount: amount,
-                title: note,
-                kind: kind,
-              );
-              hub.changed();
-              return (id: tx.id, amount: tx.amount);
+              // No balance is kept. The stable id only lets a tap update the
+              // one card in this chat, exactly like a real message.
+              final id =
+                  'tx_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+              return (id: id, amount: double.parse(amount.toStringAsFixed(2)));
             }
           : null,
     ),

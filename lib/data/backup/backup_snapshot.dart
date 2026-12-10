@@ -126,7 +126,7 @@ class BackupCoordinator {
       ai: _host.ai?.settings.toJson(),
       human: hub?.settings.toJson(),
       tasks: hub?.scheduler.toJson(),
-      wallet: hub?.wallet.toJson(),
+      wallet: _legacyWalletJson(),
       speech: _host.speech?.toJson(),
       stickers: hub == null
           ? null
@@ -248,7 +248,7 @@ class BackupCoordinator {
         memory: _host.human == null
             ? null
             : _backupItems('lib3.memory', _host.human!.memory.toJson()),
-        wallet: _host.human?.wallet.toJson(),
+        wallet: _legacyWalletJson(),
         // MCP headers may contain bearer tokens. Keep those on this device.
         humanSettings: _host.human == null
             ? null
@@ -266,6 +266,63 @@ class BackupCoordinator {
               provider.id: _host.ai!.keysOf(provider.id).map((entry) => entry.toJson(includeId: false)).toList(),
         },
       );
+
+  /// The fake-wallet blob from an older install. It is carried as opaque JSON
+  /// for lossless restoration, never parsed into a live ledger.
+  Map<String, dynamic>? _legacyWalletJson() {
+    final raw = _host.prefs.getString('h_wallet');
+    if (raw == null || raw.trim().isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool _restoreLegacyWallet(
+    Map<String, dynamic>? wallet, {
+    required bool overwrite,
+  }) {
+    if (wallet == null) return false;
+    final existingRaw = _host.prefs.getString('h_wallet');
+    if (overwrite || existingRaw == null || existingRaw.trim().isEmpty) {
+      final raw = jsonEncode(wallet);
+      if (existingRaw == raw) return false;
+      _host.prefs.setString('h_wallet', raw);
+      return true;
+    }
+    // A merge keeps the local balance and unions transactions by id, exactly
+    // like the retired ledger did. A repeated import adds nothing.
+    Map<String, dynamic> local;
+    try {
+      final decoded = jsonDecode(existingRaw);
+      if (decoded is! Map) throw const FormatException();
+      local = Map<String, dynamic>.from(decoded);
+    } catch (_) {
+      _host.prefs.setString('h_wallet', jsonEncode(wallet));
+      return true;
+    }
+    final txs = <Map<String, dynamic>>[];
+    final ids = <String>{};
+    void take(Object? raw) {
+      if (raw is! List) return;
+      for (final row in raw) {
+        if (row is! Map) continue;
+        final map = Map<String, dynamic>.from(row);
+        final id = '${map['id'] ?? ''}';
+        if (id.isEmpty || ids.add(id)) txs.add(map);
+      }
+    }
+
+    take(local['txs']);
+    final before = txs.length;
+    take(wallet['txs']);
+    if (txs.length == before) return false;
+    local['txs'] = txs;
+    _host.prefs.setString('h_wallet', jsonEncode(local));
+    return true;
+  }
 
   /// The preferences worth carrying to another phone.
   ///
@@ -331,27 +388,11 @@ class BackupCoordinator {
       var humanTouched = report.stickers > 0 ||
           report.memories > 0 ||
           (overwrite && (doc.stickers != null || doc.memory != null));
-      if (doc.wallet != null) {
-        try {
-          if (overwrite || h.wallet.txs.isEmpty) {
-            // No local ledger to protect: the backup's balance and history are
-            // what a first install restores.
-            h.wallet.loadJson(doc.wallet!);
-            report.wallet = true;
-            humanTouched = true;
-          } else {
-            // Merge transactions by their stable id and keep the local balance,
-            // so the money already represented by both sides is not counted
-            // twice. A repeated import adds nothing.
-            final added = h.wallet.mergeJson(doc.wallet!);
-            if (added > 0) {
-              report.wallet = true;
-              humanTouched = true;
-            }
-          }
-        } catch (_) {
-          report.warnings.add('the wallet, could not be read');
-        }
+      if (_restoreLegacyWallet(doc.wallet, overwrite: overwrite)) {
+        // The retired ledger is kept as an opaque preference so an old backup
+        // survives a round trip. It never becomes runtime state or a balance.
+        report.wallet = true;
+        humanTouched = true;
       }
       if (doc.human != null) {
         try {

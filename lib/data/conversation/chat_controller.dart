@@ -65,6 +65,7 @@ class ChatController {
 
   final List<Chat> chats = [];
   final Map<String, ConversationRun> runs = {};
+  final Map<String, Timer> _replyTimers = {};
   final StreamBus streams = StreamBus();
 
   ChatDb? _db;
@@ -233,6 +234,10 @@ class ChatController {
   Future<void> shutdownForReplace() async {
     _saveTimer?.cancel();
     _saveTimer = null;
+    for (final timer in _replyTimers.values) {
+      timer.cancel();
+    }
+    _replyTimers.clear();
     for (final c in chats) {
       unlistenChat(c);
     }
@@ -725,7 +730,7 @@ class ChatController {
       host.humanOnUser(c, t);
     }
     addOut(c, text: t, kind: kind, data: data, reply: reply);
-    replyTo(c);
+    _replyAfterInbound(c);
   }
 
   void sendBatch(Chat c,
@@ -760,7 +765,7 @@ class ChatController {
           data: it.data,
           reply: i == 0 ? reply : null);
     }
-    replyTo(c);
+    _replyAfterInbound(c);
   }
 
   void retry(Chat c, Msg m) {
@@ -871,6 +876,7 @@ class ChatController {
   bool busy(Chat c) => runs.containsKey(c.id);
 
   void stop(Chat c) {
+    _replyTimers.remove(c.id)?.cancel();
     cancelAskForChat(c.id);
     if (host.humanOn) {
       host.humanInterrupt(c);
@@ -1230,6 +1236,22 @@ class ChatController {
       _dirtyIdsFallback.add(chat.id);
       save();
     }
+  }
+
+  /// Humanized chats collect rapid-fire messages before asking the model once.
+  /// The user's bubbles are already on screen and on disk; only the request
+  /// waits. A zero setting keeps the old immediate behavior.
+  void _replyAfterInbound(Chat chat) {
+    _replyTimers.remove(chat.id)?.cancel();
+    final wait = host.humanOn ? host.humanInboundDebounceMs : 0;
+    if (wait <= 0) {
+      unawaited(replyTo(chat));
+      return;
+    }
+    _replyTimers[chat.id] = Timer(Duration(milliseconds: wait), () {
+      _replyTimers.remove(chat.id);
+      unawaited(replyTo(chat));
+    });
   }
 
   Future<PreparedReply> _preparePlainReply(

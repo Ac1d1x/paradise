@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:math' show max;
 
 import '../../conversation/message_files.dart';
 import '../../conversation/reply_tool.dart';
@@ -19,7 +18,7 @@ List<HTool> companionChatTools(CompanionToolContext ctx) {
   final actions = [
     'quote',
     'send_sticker',
-    'set_state',
+    'set_status',
     if (hs.aiSaveSticker) 'save_sticker',
     if (hs.recall) 'recall',
   ];
@@ -28,8 +27,8 @@ List<HTool> companionChatTools(CompanionToolContext ctx) {
     HTool(
       'chat_action',
       'Act on the chat. quote marks an earlier message so your next bubble '
-          'replies to it, send_sticker sends one from the library, set_state '
-          'updates mood/affection/energy, presence and an optional busy period.'
+          'replies to it, send_sticker sends one from the library, set_status '
+          'changes your presence.'
           '${hs.recall ? ' recall withdraws one of your already delivered bubbles.' : ''}'
           '${hs.aiSaveSticker ? ' save_sticker keeps an image the user sent.' : ''}',
       {
@@ -38,17 +37,8 @@ List<HTool> companionChatTools(CompanionToolContext ctx) {
         'sticker_id': p('string', 'Sticker id from the catalogue.'),
         'emotion': p('string',
             'Emotion or context words, for send_sticker or save_sticker.'),
-        'mood': p('number', 'Delta -30..30, for set_state.'),
-        'affection': p('number', 'Delta -30..30, for set_state.'),
-        'energy': p('number', 'Delta -30..30, for set_state.'),
-        'status': p('string', 'Presence, for set_state.',
+        'status': p('string', 'Presence, for set_status.',
             values: ['online', 'away', 'dnd', 'read_no_reply']),
-        'busy_title': p('string',
-            'What you are busy with, for set_state. Optional.'),
-        'busy_minutes': p('integer',
-            'How long the busy period lasts, for set_state.'),
-        'busy_kind': p('string', 'busy, rest or meeting, for set_state.',
-            values: ['busy', 'rest', 'meeting']),
         'keyword': p('string',
             'A few words of the message, for recall.'),
         'delay_ms': p('integer',
@@ -64,8 +54,8 @@ List<HTool> companionChatTools(CompanionToolContext ctx) {
             return _quote(ctx, a);
           case 'send_sticker':
             return _sendSticker(ctx, a);
-          case 'set_state':
-            return _setState(ctx, a);
+          case 'set_status':
+            return _setStatus(ctx, a);
           case 'save_sticker':
             return _saveSticker(ctx, a);
           case 'recall':
@@ -95,8 +85,7 @@ Future<String> _sendSticker(
   }
   final stickers = ctx.hub.stickers;
   var sticker = stickers.byId(strArg(args, 'sticker_id'));
-  sticker ??= stickers.pick(strArg(args, 'emotion'),
-      mood: ctx.state.mood, rng: ctx.env.rng);
+  sticker ??= stickers.pick(strArg(args, 'emotion'), rng: ctx.env.rng);
   if (sticker == null) return 'Error: no sticker matches.';
   final message = await ctx.sendNow(
     '',
@@ -115,38 +104,17 @@ Future<String> _sendSticker(
   return 'Sent sticker ${sticker.id} (${sticker.emotion}).';
 }
 
-String _setState(CompanionToolContext ctx, Map<String, dynamic> args) {
+String _setStatus(CompanionToolContext ctx, Map<String, dynamic> args) {
   final state = ctx.state;
-  state.adjust(
-    mood: numArg(args, 'mood', 0).clamp(-30, 30),
-    affection: numArg(args, 'affection', 0).clamp(-30, 30),
-    energy: numArg(args, 'energy', 0).clamp(-30, 30),
-    reason: 'chat_action',
-  );
   if (args.containsKey('status')) {
     final status = statusFrom(strArg(args, 'status', 'online'));
     state.status = status == StatusKind.typing ? StatusKind.online : status;
   }
-  final title = strArg(args, 'busy_title').trim();
-  if (title.isNotEmpty) {
-    final now = ctx.nowMs;
-    final entry = LifeEntry(
-      id: 'life_$now',
-      title: title,
-      start: now,
-      end: now + max(1, intArg(args, 'busy_minutes', 30)) * 60000,
-      kind: LifeKind.values.firstWhere(
-        (kind) => kind.name == strArg(args, 'busy_kind'),
-        orElse: () => LifeKind.busy,
-      ),
-    );
-    state.life.add(entry);
+  if (ctx.settings.stageMode == StageMode.milestone) {
+    state.evaluateStage(ctx.nowMs);
   }
-  state.evaluateStage(ctx.nowMs);
   ctx.chat.touch();
-  return 'Now mood ${state.mood.round()}, affection '
-      '${state.affection.round()}, energy ${state.energy.round()}, status '
-      '${statusWire(state.status)}.';
+  return 'Status is now ${statusWire(state.status)}.';
 }
 
 Future<String> _saveSticker(

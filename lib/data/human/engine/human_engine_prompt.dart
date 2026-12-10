@@ -1,5 +1,6 @@
 import '../../models.dart';
 import '../hub.dart';
+import '../human_models.dart';
 
 /// The cache-stable performance contract of the humanized engine.
 ///
@@ -12,8 +13,17 @@ String humanEngineStaticPrompt(
   required bool hasTools,
 }) {
   final hs = hub.settings;
+  final stageLine = switch (c.human.stage) {
+    Stage.stranger =>
+      'Relationship stage: stranger. Be polite and keep some distance.',
+    Stage.acquaintance =>
+      'Relationship stage: acquaintance. Be friendly, without assuming closeness.',
+    Stage.close =>
+      'Relationship stage: close. Warmth and familiarity are welcome.',
+  };
   final b = <String>[
     '# How you text',
+    if (hs.stageMode == StageMode.milestone) stageLine,
     if (hs.br)
       'When a thought deserves more than one message, separate the bubbles with a plain newline. Never write tags, timing numbers or labels between bubbles. Keep code, Markdown tables and complete structured explanations in one message instead of cutting them apart.'
     else
@@ -22,7 +32,6 @@ String humanEngineStaticPrompt(
     'Vary the bubble lengths like a real person: some turns a one word bubble, some turns three lines. Never three paragraphs of the same size.',
     if (hasTools)
       'Message ids look like [m:abc123 14:02] in the history. They are for tool arguments only. Never imitate that prefix in your reply: no id, no [m:...] label, no timestamp in front of a sentence.',
-    'Typing speed is part of the character: lower energy means fewer and slower bubbles.',
     if (hs.punct == 1)
       'Punctuation: loose, drop most full stops, use ellipses and spaces.',
     if (hs.punct == 2)

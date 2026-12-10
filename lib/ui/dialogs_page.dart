@@ -15,7 +15,6 @@ import 'persona_card.dart';
 import 'profile_page.dart';
 import 'search_page.dart';
 import 'settings_page.dart';
-import 'shop_page.dart';
 import 'workspace/workspace_prompts.dart' show askTypeDelete;
 
 Route<dynamic>? buildChatRoute(RouteSettings settings) {
@@ -234,7 +233,6 @@ class _ChatsTabState extends State<ChatsTab> {
     final l = context.l;
     showTgMenu(context, anchor: Rect.fromLTWH(o.dx, o.dy, box.size.width, box.size.height), items: [
       MenuItem(l.chatsNewPersona, Ic.user, _newPersona),
-      MenuItem(l.shopEntry, Ic.crown, () => Navigator.of(context).push(TgRoute(builder: (_) => const ShopPage()))),
       MenuItem(l.chatsMenuReadAll, Ic.check2, () {
         for (final c in st.chats) {
           c.unread = 0;

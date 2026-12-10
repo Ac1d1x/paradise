@@ -40,6 +40,17 @@ void main() {
     return (store, ai);
   }
 
+  Future<void> legacyWallet(Map<String, dynamic> wallet) async {
+    (await SharedPreferences.getInstance())
+        .setString('h_wallet', jsonEncode(wallet));
+  }
+
+  Future<Map<String, dynamic>?> legacyWalletOf() async {
+    final raw = (await SharedPreferences.getInstance()).getString('h_wallet');
+    if (raw == null) return null;
+    return jsonDecode(raw) as Map<String, dynamic>;
+  }
+
   test('a chat survives a round trip with its messages', () async {
     final (s, _) = await boot();
     final c = s.createChat('Her', 'a persona', bio: 'hello');
@@ -222,21 +233,21 @@ void main() {
     expect(raw, contains('after restore'));
   });
 
-  test('the wallet and the assistant settings ride along', () async {
+  test('the legacy wallet blob and the assistant settings ride along', () async {
     final (s, _) = await boot();
-    s.human!.wallet.balance = 4321;
+    await legacyWallet({'balance': 4321, 'txs': <Object>[]});
     s.human!.settings.enabled = false;
     s.human!.changed();
     final raw = s.exportBackupString();
 
     final (fresh, _) = await boot();
-    expect(fresh.human!.wallet.balance, 1000,
-        reason: 'a fresh install starts at its own default');
+    expect(await legacyWalletOf(), isNull,
+        reason: 'a fresh install has no retired ledger');
 
     final report = fresh.importBackupString(raw, overwrite: true);
     expect(report.wallet, isTrue);
     expect(report.human, isTrue);
-    expect(fresh.human!.wallet.balance, 4321);
+    expect((await legacyWalletOf())!['balance'], 4321);
     expect(fresh.human!.settings.enabled, isFalse,
         reason: 'the assistant settings came back too');
   });
@@ -251,10 +262,12 @@ void main() {
     source.setTextSize(22);
     source.setLocale('en');
     source.human!.settings.dnd = true;
-    source.human!.settings.annoyScore = 4.5;
-    source.human!.wallet.balance = 4321;
-    source.human!.wallet
-        .offer(chatId: 'c', amount: 12.5, title: 'source tx', kind: 'transfer', now: 1);
+    await legacyWallet({
+      'balance': 4321,
+      'txs': [
+        {'id': 'source-tx', 'title': 'source tx', 'amount': 12.5}
+      ]
+    });
     source.human!.scheduler
         .schedule(chatId: 'c', delayMs: 60000, prompt: 'source task', now: 1000);
     source.createPersonaCard(name: 'Source Card');
@@ -276,11 +289,13 @@ void main() {
     local.setLocale('zh');
     local.setDark(false);
     local.human!.settings.dnd = false;
-    local.human!.settings.annoyScore = 1.5;
     local.human!.settings.mcp.add({'name': 'local mcp'});
-    local.human!.wallet.balance = 500;
-    local.human!.wallet
-        .offer(chatId: 'c', amount: 5, title: 'local tx', kind: 'transfer', now: 2);
+    await legacyWallet({
+      'balance': 500,
+      'txs': [
+        {'id': 'local-tx', 'title': 'local tx', 'amount': 5}
+      ]
+    });
     local.human!.scheduler
         .schedule(chatId: 'c', delayMs: 60000, prompt: 'local task', now: 2000);
     local.human!.changed();
@@ -297,7 +312,6 @@ void main() {
     expect(local.textSize, 18);
     expect(local.localeTag, 'zh');
     expect(local.human!.settings.dnd, isFalse);
-    expect(local.human!.settings.annoyScore, 1.5);
     expect(local.human!.settings.mcp.single['name'], 'local mcp');
 
     final openai = localAi.providerOf('openai')!;
@@ -311,8 +325,10 @@ void main() {
     expect(localAi.providerOf('custom'), isNotNull);
     expect(localAi.keyOf('custom'), 'sk-custom');
 
-    expect(local.human!.wallet.balance, 500, reason: 'the local balance wins');
-    expect(local.human!.wallet.txs.map((t) => t.title),
+    final merged = (await legacyWalletOf())!;
+    expect(merged['balance'], 500, reason: 'the local balance wins');
+    expect(
+        (merged['txs'] as List).map((t) => (t as Map)['title']),
         containsAll(['local tx', 'source tx']));
     expect(local.human!.scheduler.tasks.map((t) => t.prompt),
         containsAll(['local task', 'source task']));
@@ -320,7 +336,7 @@ void main() {
     final providers = localAi.settings.providers.length;
     final nodes = localAi.settings.chain.length;
     final keys = localAi.keysOf('openai').length;
-    final txs = local.human!.wallet.txs.length;
+    final txs = (merged['txs'] as List).length;
     final tasks = local.human!.scheduler.tasks.length;
     final second = local.importBackupString(raw, overwrite: false);
     expect(second.chats, 0);
@@ -334,7 +350,7 @@ void main() {
     expect(localAi.settings.providers.length, providers);
     expect(localAi.settings.chain.length, nodes);
     expect(localAi.keysOf('openai').length, keys);
-    expect(local.human!.wallet.txs.length, txs);
+    expect((await legacyWalletOf())!['txs'], hasLength(txs));
     expect(local.human!.scheduler.tasks.length, tasks);
   });
 
@@ -345,9 +361,12 @@ void main() {
     source.setTextSize(22);
     source.setLocale('en');
     source.human!.settings.dnd = true;
-    source.human!.wallet.balance = 4321;
-    source.human!.wallet
-        .offer(chatId: 'c', amount: 12.5, title: 'source tx', kind: 'transfer', now: 1);
+    await legacyWallet({
+      'balance': 4321,
+      'txs': [
+        {'id': 'source-tx', 'title': 'source tx', 'amount': 12.5}
+      ]
+    });
     source.human!.scheduler
         .schedule(chatId: 'c', delayMs: 60000, prompt: 'source task', now: 1000);
     source.human!.changed();
@@ -365,9 +384,12 @@ void main() {
     local.setLocale('zh');
     local.human!.settings.dnd = false;
     local.human!.settings.mcp.add({'name': 'local mcp'});
-    local.human!.wallet.balance = 500;
-    local.human!.wallet
-        .offer(chatId: 'c', amount: 5, title: 'local tx', kind: 'transfer', now: 2);
+    await legacyWallet({
+      'balance': 500,
+      'txs': [
+        {'id': 'local-tx', 'title': 'local tx', 'amount': 5}
+      ]
+    });
     local.human!.scheduler
         .schedule(chatId: 'c', delayMs: 60000, prompt: 'local task', now: 2000);
     local.human!.changed();
@@ -386,8 +408,11 @@ void main() {
     expect(local.human!.settings.dnd, isTrue);
     expect(local.human!.settings.mcp.single['name'], 'local mcp',
         reason: 'MCP credentials never come from a file');
-    expect(local.human!.wallet.balance, 4321);
-    expect(local.human!.wallet.txs.map((t) => t.title), ['source tx']);
+    final overwritten = (await legacyWalletOf())!;
+    expect(overwritten['balance'], 4321);
+    expect(
+        (overwritten['txs'] as List).map((t) => (t as Map)['title']),
+        ['source tx']);
     expect(local.human!.scheduler.tasks.map((t) => t.prompt), ['source task']);
   });
 
@@ -403,9 +428,12 @@ void main() {
     sourceAi.saveApiKey('custom', 'sk-custom');
     source.setTextSize(21);
     source.setDark(true);
-    source.human!.wallet.balance = 4321;
-    source.human!.wallet
-        .offer(chatId: sourceChat.id, amount: 10, title: 'source tx', kind: 'transfer', now: 1);
+    await legacyWallet({
+      'balance': 4321,
+      'txs': [
+        {'id': 'source-tx', 'title': 'source tx', 'amount': 10}
+      ]
+    });
     source.human!.scheduler
         .schedule(chatId: sourceChat.id, delayMs: 60000, prompt: 'source task', now: 1000);
     source.human!.settings.dnd = true;
@@ -422,8 +450,12 @@ void main() {
     expect(blankAi.settings.chain.any((n) => n.modelId == 'gpt-source'), isTrue);
     expect(blank.textSize, 21);
     expect(blank.dark, isTrue);
-    expect(blank.human!.wallet.balance, 4321);
-    expect(blank.human!.wallet.txs.any((t) => t.title == 'source tx'), isTrue);
+    final restoredWallet = (await legacyWalletOf())!;
+    expect(restoredWallet['balance'], 4321);
+    expect(
+        (restoredWallet['txs'] as List)
+            .any((t) => (t as Map)['title'] == 'source tx'),
+        isTrue);
     expect(blank.human!.scheduler.tasks.any((t) => t.prompt == 'source task'),
         isTrue);
     expect(blank.human!.settings.dnd, isTrue);

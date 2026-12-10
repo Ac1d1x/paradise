@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'engine/human_pacing.dart' show humanDice;
+
 // Long term memory. The assistant writes entries with write_memory and reads
 // them with read_memory, and before every generation the most relevant ones
 // are injected into the context.
@@ -28,6 +30,7 @@ class MemoryItem {
     this.done = false,
     this.reminded = false,
     this.decayedAt = 0,
+    this.chatId,
   });
 
   final String id;
@@ -44,6 +47,10 @@ class MemoryItem {
   bool reminded;
   int decayedAt;
 
+  /// null means the global user profile, visible from every chat. A non-null
+  /// id scopes the entry to that one role.
+  final String? chatId;
+
   /// promises and todos are never forgotten while they are open
   bool get sticky => (type == MemType.promise || type == MemType.todo) && !done;
 
@@ -59,6 +66,7 @@ class MemoryItem {
         'done': done,
         'reminded': reminded,
         'decayedAt': decayedAt,
+        if (chatId != null) 'chatId': chatId,
       };
 
   factory MemoryItem.fromJson(Map<String, dynamic> j) => MemoryItem(
@@ -73,6 +81,9 @@ class MemoryItem {
         done: j['done'] as bool? ?? false,
         reminded: j['reminded'] as bool? ?? false,
         decayedAt: (j['decayedAt'] as num?)?.toInt() ?? 0,
+        chatId: j['chatId'] is String && (j['chatId'] as String).isNotEmpty
+            ? j['chatId'] as String
+            : null,
       );
 }
 
@@ -82,20 +93,43 @@ class MemoryBank {
 
   String _id() => 'mem_${DateTime.now().microsecondsSinceEpoch}_${_seq++}';
 
-  MemoryItem write(MemType type, String content, {double weight = 1.0, int dueAt = 0, int? now}) {
+  MemoryItem write(
+    MemType type,
+    String content, {
+    double weight = 1.0,
+    int dueAt = 0,
+    int? now,
+    String? chatId,
+  }) {
     final t = now ?? DateTime.now().millisecondsSinceEpoch;
     final text = content.trim();
-    // the same fact written twice strengthens the old entry instead of piling up
+    // The same fact written twice strengthens the old entry instead of piling
+    // up. Near-duplicates stay in their own scope: a preference learned with
+    // one role must never be reinforced by another role's phrasing.
     for (final m in items) {
-      if (m.type == type && m.content == text && !m.done) {
+      if (m.type == type &&
+          m.chatId == chatId &&
+          !m.done &&
+          (m.content == text || humanDice(m.content, text) >= 0.85)) {
         m.weight = min(5, m.weight + 0.5);
         m.forgotten = false;
         m.lastAccess = t;
+        m.content = text;
         if (dueAt > 0) m.dueAt = dueAt;
         return m;
       }
     }
-    final m = MemoryItem(id: _id(), type: type, content: text, createdAt: t, lastAccess: t, weight: weight.clamp(0.1, 5), dueAt: dueAt, decayedAt: t);
+    final m = MemoryItem(
+      id: _id(),
+      type: type,
+      content: text,
+      createdAt: t,
+      lastAccess: t,
+      weight: weight.clamp(0.1, 5),
+      dueAt: dueAt,
+      decayedAt: t,
+      chatId: chatId,
+    );
     items.add(m);
     return m;
   }
@@ -130,10 +164,22 @@ class MemoryBank {
   }
 
   /// read_memory: by type and query, strongest first. Reading counts as use.
-  List<MemoryItem> read({String query = '', MemType? type, int limit = 10, bool includeForgotten = false, int? now}) {
+  List<MemoryItem> read({
+    String query = '',
+    MemType? type,
+    int limit = 10,
+    bool includeForgotten = false,
+    int? now,
+    String? chatId,
+  }) {
     final t = now ?? DateTime.now().millisecondsSinceEpoch;
     final q = _tokens(query);
-    final list = items.where((m) => (includeForgotten || !m.forgotten) && (type == null || m.type == type)).toList();
+    final list = items
+        .where((m) =>
+            (includeForgotten || !m.forgotten) &&
+            (type == null || m.type == type) &&
+            (chatId == null ? m.chatId == null : (m.chatId == null || m.chatId == chatId)))
+        .toList();
     if (q.isNotEmpty) list.removeWhere((m) => _tokens(m.content).intersection(q).isEmpty && !m.content.toLowerCase().contains(query.toLowerCase()));
     list.sort((a, b) => _score(b, q, t).compareTo(_score(a, q, t)));
     final out = list.take(limit).toList();
@@ -146,15 +192,38 @@ class MemoryBank {
 
   /// The batch injected before a generation. Open promises and todos always go
   /// in, the rest is picked by weight, recency and overlap with the user text.
-  List<MemoryItem> forContext(String userText, {int limit = 12, int? now}) {
+  List<MemoryItem> forContext(
+    String userText, {
+    int limit = 12,
+    int? now,
+    String? chatId,
+    int maxChars = 2400,
+  }) {
     final t = now ?? DateTime.now().millisecondsSinceEpoch;
     final q = _tokens(userText);
-    final sticky = items.where((m) => m.sticky && !m.forgotten).toList();
-    final rest = items.where((m) => !m.sticky && !m.forgotten && !m.done).toList()..sort((a, b) => _score(b, q, t).compareTo(_score(a, q, t)));
+    bool visible(MemoryItem m) =>
+        chatId == null ? m.chatId == null : (m.chatId == null || m.chatId == chatId);
+    final sticky =
+        items.where((m) => visible(m) && m.sticky && !m.forgotten).toList();
+    final rest = items
+        .where((m) => visible(m) && !m.sticky && !m.forgotten && !m.done)
+        .toList()
+      ..sort((a, b) =>
+          _score(b, q, t).compareTo(_score(a, q, t)));
     final picked = [...sticky, ...rest.take(max(0, limit - sticky.length))];
+    // The whole block, sticky promises included, obeys one byte budget. A
+    // long promise is not allowed to crowd out every ordinary memory.
+    final bounded = <MemoryItem>[];
+    var chars = 0;
+    for (final m in picked) {
+      final cost = m.content.length + 24;
+      if (bounded.isNotEmpty && chars + cost > maxChars) break;
+      bounded.add(m);
+      chars += cost;
+    }
     // injecting is not a use: only read_memory refreshes lastAccess, otherwise
     // nothing could ever fade
-    return picked;
+    return bounded;
   }
 
   /// Applies the decay. Safe to call often, each entry only decays for the time

@@ -23,7 +23,7 @@ import 'engine/human_live_context.dart';
 import 'engine/human_pacing.dart';
 import 'engine/human_reply_sink.dart';
 import 'engine/human_run_state.dart';
-import 'engine/human_scheduler_runner.dart';
+import 'engine/proactive_engine.dart';
 import 'hub.dart';
 import 'engine/human_engine_prompt.dart' as engine_prompt;
 import 'human_models.dart';
@@ -170,7 +170,7 @@ class CompanionEngine {
   final void Function(String) _cancelAskForChat;
   final WorldStore _worldBooks;
 
-  late final _schedulerRunner = HumanSchedulerRunner(
+  late final _schedulerRunner = ProactiveEngine(
     hub: () => _hub(),
     chats: _chats,
     latestChat: _latestChat,
@@ -266,7 +266,6 @@ class CompanionEngine {
         proactive: proactive);
     c.msgs.add(m);
     c.human.noteAi(m.time, proactive: proactive);
-    c.human.adjust(energy: -0.15);
     final seen = _openChatId() == c.id && _foreground;
     if (seen) {
       m.data['seen'] = true;
@@ -361,13 +360,8 @@ class CompanionEngine {
   }
 
   void humanAcceptTransfer(Chat c, Msg m, {bool accept = true}) {
-    final hh = _hub();
-    if (hh == null) return;
-    final id = m.data['txId'] as String? ?? '';
-    final ok = accept ? hh.wallet.accept(id) : hh.wallet.decline(id);
-    if (!ok) return;
     m.data['status'] = accept ? 'accepted' : 'declined';
-    hh.changed();
+    _hub()?.changed();
     c.touch();
     _save();
   }
@@ -394,7 +388,7 @@ class CompanionEngine {
     final startedAt = _nowMs;
     // the two reply switches, persona override already folded in
     final showThink = _thinkingFor(c);
-    st.tick(startedAt);
+    st.tick(startedAt, mode: hs.stageMode);
     final rng = HumanRandom.forTurn(hs, c.id, st.turn++);
     // the no tag fallback cut wanders per turn like everything else here,
     // a fixed width would put every long bubble at the same size
@@ -552,30 +546,6 @@ class CompanionEngine {
             if (n > 0)
               hh.logGate(
                   '${c.persona.name}: $n parked task(s) dropped after the reply');
-          }
-          st.adjust(energy: -0.6);
-          // a user who is satisfied slowly lifts affection
-          if (delivered > 0) {
-            st.adjust(affection: 0.05);
-            // the post reply dice: one more chance per turn that the assistant
-            // speaks on its own soon, so a forgetful model still feels alive.
-            // Only after a real reply to a real user turn, never on top of a
-            // proactive message, that chain is capped elsewhere.
-            if (!proactive && failure == null) {
-              final annoyed = hs.annoyScore >= 4.5;
-              final t2 = hh.scheduler.rollProactive(
-                  chatId: c.id,
-                  s: st,
-                  cfg: hs,
-                  now: _nowMs,
-                  rng: rng,
-                  userAnnoyed: annoyed,
-                  maxConsecutive:
-                      c.persona.clingyCap ? c.persona.clingyMax : null);
-              if (t2 != null)
-                hh.logGate(
-                    '${c.persona.name} ${t2.id} [${proactiveWire(t2.type)}] queued by the post reply dice, fires in ${humanAgo(t2.fireAt - _nowMs)}');
-            }
           }
         }
         _advance(c, St.sending, St.sent);

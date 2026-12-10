@@ -59,34 +59,17 @@ class HumanLiveContext {
 
     b.add('# Live context (refreshed for this very turn)\n${timeBlock(c)}');
 
-    final life = st.activeLife(now);
-    final moodHint = st.mood >= 70
-        ? 'good mood: say a little more, warmer and playful'
-        : (st.mood <= 35
-            ? 'low mood: shorter, flatter, fewer exclamation marks'
-            : 'ordinary mood');
-    final energyHint = st.energy <= 30
-        ? 'tired: very short messages, you may take longer to answer'
-        : (st.energy >= 75 ? 'energetic' : 'normal energy');
-    final stageHint = switch (st.stage) {
-      Stage.stranger =>
-        'stranger: polite, no pet names, never check up on the user, rarely start conversations',
-      Stage.acquaintance =>
-        'acquaintance: friendly, normal address, may greet and ask how things are, moderate initiative',
-      Stage.close =>
-        'close: affectionate, pet names allowed, may check up on the user and tease, boundaries are looser, high initiative',
-    };
     b.add([
-      '# Your state (numbers 0-100)',
-      'Status: ${statusWire(st.effective(now, dnd: hs.dnd))}. Mood ${st.mood.round()} ($moodHint). Affection ${st.affection.round()}. Energy ${st.energy.round()} ($energyHint).',
-      'Relationship stage: $stageHint.',
-      if (life != null)
-        'Right now you are: ${life.title} (until ${hm(life.end)}). Keep replies brief and mention it only if natural.',
+      '# Your state',
+      'Status: ${statusWire(st.effective(now, dnd: hs.dnd))}.',
       if (humanToolsEnabled)
-        'If the user praises or insults you, or the mood really changes, call chat_action set_state.',
+        'If your availability changes, call chat_action set_status. Do not invent numeric moods or energy levels.',
     ].join('\n'));
 
-    final mem = hub.memory.forContext('$lastUserText ${task?.prompt ?? ''}');
+    final mem = hub.memory.forContext(
+      '$lastUserText ${task?.prompt ?? ''}',
+      chatId: c.id,
+    );
     if (mem.isNotEmpty) {
       b.add(
           '# Long term memory${humanToolsEnabled ? ' (ids are for memory complete)' : ' (read only)'}\n${mem.map((m) => '- ${m.id} [${m.type.name}] ${m.content}${m.dueAt > 0 ? ' (due ${DateTime.fromMillisecondsSinceEpoch(m.dueAt).toIso8601String().substring(0, 16)})' : ''}').join('\n')}${humanToolsEnabled ? '\nUse memory action save for new preferences, events, promises, todos and conflicts. Open promises and todos stay until you complete them.' : ''}');

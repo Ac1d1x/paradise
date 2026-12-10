@@ -185,6 +185,9 @@ class StoreChatHost implements ChatRuntimeHost {
   @override
   bool get humanOn => _s.humanOn;
   @override
+  int get humanInboundDebounceMs =>
+      _s.human?.settings.inboundDebounceMs ?? 0;
+  @override
   void humanInterrupt(Chat chat) => _s.humanInterrupt(chat);
   @override
   void humanOnUser(Chat chat, String text) => _s.humanOnUser(chat, text);

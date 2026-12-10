@@ -83,9 +83,8 @@ class HumanReplySink implements ReplySink {
   }
 
   int _pause(int ms) {
-    final slow = state.energy < 50 ? 1 + (50 - state.energy) / 100 * 0.8 : 1.0;
     return rng.jitter(
-      (ms * slow * settings.paceScale).round(),
+      (ms * settings.paceScale).round(),
       settings.randomRange,
     );
   }
@@ -98,8 +97,7 @@ class HumanReplySink implements ReplySink {
     final hesitate = env.nextAt - _now;
     if (hesitate > 0) await sleep(hesitate);
     final typeMs =
-        typingMs(segment.text, random: rng.raw, spread: settings.randomRange) *
-            (state.energy < 50 ? 1.3 : 1.0);
+        typingMs(segment.text, random: rng.raw, spread: settings.randomRange);
     if (!run.cancelled && typeMs > 0) {
       chat.typing = true;
       state.status = StatusKind.typing;

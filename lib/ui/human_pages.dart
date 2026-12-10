@@ -92,7 +92,6 @@ class HumanSettingsPage extends StatelessWidget {
             TgTextCell(title: l.humanChatsRow, icon: Ic.user, divider: false, onTap: () => hOpen(c, const HumanChatsPage())),
           ]),
           TgSection(header: l.humanExtrasHeader, children: [
-            TgTextCell(title: l.humanWalletRow, icon: Ic.crown, value: h.wallet.balance.toStringAsFixed(2), onTap: () => hOpen(c, const WalletPage())),
             TgTextCell(title: l.humanSchedDebugRow, icon: Ic.list, divider: false, onTap: () => hOpen(c, const SchedulerDebugPage())),
           ]),
         ];
@@ -216,12 +215,6 @@ class HumanProactivePage extends StatelessWidget {
             if (s.greetEvening) time(l.proactiveEveningAt, s.eveningAt, (v) => set(() => s.eveningAt = v)),
             hSlider(p, l.proactiveIcebreak, s.icebreakDays.toDouble(), 1, 30, (v) => set(() => s.icebreakDays = v.round()), fmt: (v) => l.proactiveIcebreakUnit(v.round())),
           ]),
-          TgSection(header: l.proactiveServer, footer: l.proactiveServerFooter, children: [
-            TgTextCell(title: l.proactiveServerUrl, value: s.serverUrl.isEmpty ? l.humanNotSet : s.serverUrl, divider: false, onTap: () async {
-              final r = await showTgInput(c, title: l.proactiveServerUrl, hint: 'https://example.com', initial: s.serverUrl);
-              if (r != null) set(() => s.serverUrl = r.trim());
-            }),
-          ]),
           TgSection(children: [
             TgTextCell(title: l.proactiveDebugPanel, icon: Ic.list, divider: false, onTap: () => hOpen(c, const SchedulerDebugPage())),
           ]),
@@ -284,7 +277,11 @@ class SchedulerDebugPage extends StatelessWidget {
               onTap: () {
                 if (st.chats.isEmpty) return;
                 final ch = st.sorted.first;
-                h.scheduler.schedule(chatId: ch.id, delayMs: 60000, prompt: 'Debug: say hi and mention the time.', type: ProactiveType.custom);
+                h.scheduler.schedule(
+                    chatId: ch.id,
+                    delayMs: 60000,
+                    prompt: 'Debug: say hi and mention the time.',
+                    type: ProactiveType.checkin);
                 h.changed();
               },
             ),
@@ -397,7 +394,8 @@ class HumanChatsPage extends StatelessWidget {
           for (final ch in st.sorted)
             TgTextCell(
               title: ch.persona.name,
-              subtitle: '${statusWire(ch.human.effective(DateTime.now().millisecondsSinceEpoch, dnd: h.settings.dnd))} · ${ch.human.stage.name} · ${l.humanChatFeelingsMood} ${ch.human.mood.round()} · ${l.humanChatFeelingsEnergy} ${ch.human.energy.round()}',
+              subtitle:
+                  '${statusWire(ch.human.effective(DateTime.now().millisecondsSinceEpoch, dnd: h.settings.dnd))} · ${ch.human.stage.name}',
               leading: Avatar(name: ch.persona.emoji.isEmpty ? ch.persona.name : ch.persona.emoji, color: ch.persona.color, size: 40, path: ch.persona.avatarPath),
               onTap: () => hOpen(c, HumanChatPage(chatId: ch.id)),
             ),
@@ -440,12 +438,6 @@ class _HumanChatState extends State<HumanChatPage> {
                 final order = [StatusKind.online, StatusKind.away, StatusKind.dnd, StatusKind.readNoReply];
                 set(() => st.status = order[(order.indexOf(st.status) + 1) % order.length]);
               }),
-              hSlider(p, l.humanChatFeelingsMood, st.mood, 0, 100, (v) => set(() => st.mood = v), fmt: (v) => v.round().toString()),
-              hSlider(p, l.humanChatFeelingsAffection, st.affection, 0, 100, (v) => set(() {
-                    st.affection = v;
-                    st.evaluateStage(now);
-                  }), fmt: (v) => v.round().toString()),
-              hSlider(p, l.humanChatFeelingsEnergy, st.energy, 0, 100, (v) => set(() => st.energy = v), fmt: (v) => v.round().toString()),
               TgTextCell(title: l.humanChatClearTasks, divider: false, color: p.danger, onTap: () {
                 for (final t in h.scheduler.open(chatId: chat.id)) {
                   h.scheduler.cancel(t.id, reason: 'cleared by the user');
@@ -458,22 +450,6 @@ class _HumanChatState extends State<HumanChatPage> {
             // and editable in the world book page, bound from the role's
             // own card. The row stays as the signpost to where it went.
             _cardSection(c, chat),
-            TgSection(header: l.humanChatSchedule, footer: l.humanChatScheduleFooter, children: [
-              for (final e in st.life)
-                TgTextCell(
-                  title: e.title,
-                  subtitle: '${hClock(DateTime.fromMillisecondsSinceEpoch(e.start).hour * 60 + DateTime.fromMillisecondsSinceEpoch(e.start).minute)} – ${hClock(DateTime.fromMillisecondsSinceEpoch(e.end).hour * 60 + DateTime.fromMillisecondsSinceEpoch(e.end).minute)} · ${e.kind.name} · ${e.by}${e.activeAt(now) ? ' · ${l.humanChatScheduleNow}' : ''}',
-                  trailing: Tap(scale: .85, onTap: () => set(() => st.life.remove(e)), child: Padding(padding: const EdgeInsets.all(8), child: TgIcon(Ic.trash, color: p.danger, size: 22))),
-                ),
-              TgTextCell(title: l.humanChatScheduleAdd, icon: Ic.plus, divider: false, onTap: () async {
-                final r = await showTgInput(c, title: l.humanChatScheduleWhat, hint: l.humanChatScheduleExample, initial: '');
-                if (r == null || r.trim().isEmpty) return;
-                set(() => st.life.add(LifeEntry(id: 'life_$now', title: r.trim(), start: now, end: now + 60 * 60000, by: 'user')));
-              }),
-            ]),
-            TgSection(header: l.humanChatFeelings, children: [
-              Padding(padding: const EdgeInsets.all(16), child: Text(st.feelingLog.isEmpty ? '—' : st.feelingLog.reversed.take(12).join('\n'), style: hStyle(p, size: 12.5, color: p.subtitle))),
-            ]),
           ];
         },
       ),

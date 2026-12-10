@@ -136,12 +136,12 @@ String _describe(Msg m, String Function(String) stickerMeaning,
       final meaning = stickerMeaning('${m.data['sid'] ?? ''}');
       return '[Sticker$sid: ${emoji.isEmpty ? 'image sticker' : emoji}$meaning]';
     case MsgKind.transfer:
-      return '[${m.data['kind'] == 'redpacket' ? 'Red packet' : 'Transfer'} ${m.data['amount']} (${m.data['status']}): ${m.data['note'] ?? ''}]';
+      final label =
+          m.data['kind'] == 'redpacket' ? 'Red packet' : 'Transfer';
+      final note = '${m.data['note'] ?? ''}'.trim();
+      return '[$label card: ${m.data['amount']}${note.isEmpty ? '' : ', note "$note"'} — ${m.data['status'] ?? 'pending'}]';
     case MsgKind.gift:
-      // the shop purchase is real: the effect already landed on the persona
-      // state, so the message tells the model plainly what arrived and asks
-      // it to respond in character instead of guessing what happened
-      return "[Gift: ${m.data['title'] ?? 'a gift'} — ${m.data['effect'] ?? 'a gift effect'} (already in effect, this is not hypothetical). The user spent their balance on this for you. Respond in character: acknowledge the gift and let it genuinely move you.]";
+      return "[Gift card: ${m.data['title'] ?? 'a gift'}. The user sent this to you. Respond in character.]";
     case MsgKind.trace:
       // a trace row is a service message and never reaches this, the case
       // exists so the switch stays total

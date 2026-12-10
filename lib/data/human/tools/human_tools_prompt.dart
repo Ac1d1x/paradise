@@ -20,7 +20,7 @@ String humanToolsStaticPrompt(
         '${editableWorld ? ' update_world refines one of your own editable world-book entries.' : ''}',
     if (hs.proactive)
       'schedule: action create, update or cancel makes you write to the user later.',
-    'chat_action: quote an earlier message, send_sticker from the library, set_state to change mood/affection/energy, presence and an optional busy period.'
+    'chat_action: quote an earlier message, send_sticker from the library, set_status to change presence.'
         '${hs.recall ? ' recall withdraws a delivered bubble.' : ''}'
         '${hs.aiSaveSticker ? ' save_sticker keeps an image the user sent.' : ''}',
   ].join('\n'));
@@ -32,10 +32,10 @@ String humanToolsStaticPrompt(
       'Say fewer sentences: do not wait until you have said everything and then remember a mistake, the user will think you are slow. Decide quickly.',
     ].join('\n'));
   }
-  if (hs.wallet) {
-    b.add('# Wallet\nIf the shared card tool is available, it can offer the '
-        'user a pretend transfer or red packet, only for moments that call for '
-        'it (a gift, a bet lost, comfort). It is not real money.');
+  if (hs.transferCards) {
+    b.add('# Transfer cards\nIf the shared card tool is available, it can offer '
+        'a transfer or red-packet card for moments that call for one. There is '
+        'no balance: the card is a gesture, and the user may simply keep it.');
   }
   return b.join('\n\n');
 }

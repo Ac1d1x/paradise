@@ -33,7 +33,6 @@ import 'ai_settings_page.dart';
 import 'capability_pages.dart';
 import 'speech_page.dart';
 import 'human_pages.dart' show HumanBackupPage, openHumanSettings;
-import 'shop_page.dart';
 import 'tg_cells.dart';
 
 // IconBackgroundColors pairs top and bottom
@@ -118,13 +117,6 @@ class SettingsTab extends StatelessWidget {
                 TgSettingsCell(icon: Ic.globe, colors: _green, title: l.settingsLanguage, sub: languageLabel(st.localeTag, l), onTap: () => _openLanguage(context)),
                 TgSettingsCell(icon: Ic.storage, colors: _blueDeep, title: l.settingsData, sub: l.settingsDataSub(st.chats.length, fileSize(st.attachBytes)), onTap: () => _open(context, l.settingsData, _data)),
                 TgSettingsCell(icon: Ic.storage, colors: _gray, title: l.storageTitle, sub: l.storageSub, onTap: () => Navigator.of(context).push(TgRoute(builder: (_) => const StoragePage()))),
-                TgSettingsCell(
-                  icon: Ic.crown,
-                  colors: _orange,
-                  title: l.shopEntry,
-                  sub: l.shopEntrySub,
-                  onTap: () => Navigator.of(context).push(TgRoute(builder: (_) => const ShopPage())),
-                ),
                 TgSettingsCell(
                   icon: Ic.download,
                   colors: _green,

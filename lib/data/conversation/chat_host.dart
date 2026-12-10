@@ -30,6 +30,7 @@ abstract class ChatRuntimeHost {
   void noteServing(String model);
 
   bool get humanOn;
+  int get humanInboundDebounceMs;
   void humanInterrupt(Chat chat);
   void humanOnUser(Chat chat, String text);
   Future<bool> humanReply(Chat chat);

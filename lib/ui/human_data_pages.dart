@@ -15,8 +15,6 @@ import '../data/human/sticker_lib.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
 import 'human_widgets.dart';
-import 'media_bubbles.dart' show walletFill, walletInk;
-import 'shop_page.dart';
 import 'sticker_widgets.dart';
 import 'tg_cells.dart';
 import 'tool_descriptions.dart';
@@ -720,92 +718,3 @@ class _ToolsState extends State<ToolsPage> {
   }
 }
 
-// ------------------------------------------------------------------ wallet
-
-class WalletPage extends StatelessWidget {
-  const WalletPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l;
-    return HPage(
-      title: l.humanWalletRow,
-      body: (c, h, p) {
-        final w = h.wallet;
-        // the same fill and ink the wallet card uses inside a conversation, so
-        // the two are one visual: telegram blue on the stock palettes, and the
-        // wallpaper colour's bubble gradient once one is set
-        final fill = walletFill(p, red: false, done: false);
-        final ink = walletInk(p);
-        return [
-          Container(
-            margin: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                gradient: LinearGradient(
-                    colors: fill, begin: Alignment.topLeft, end: Alignment.bottomRight)),
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(l.walletBalance, style: hStyle(p, size: 14, color: ink.clock)),
-              const SizedBox(height: 6),
-              Text('¥ ${w.balance.toStringAsFixed(2)}',
-                  style: hStyle(p, size: 34, color: ink.ink, weight: FontWeight.w600)),
-              const SizedBox(height: 8),
-              Text(l.walletPretendNote, style: hStyle(p, size: 12.5, color: ink.soft)),
-            ]),
-          ),
-          TgSection(children: [
-            TgTextCell(
-                icon: Ic.crown,
-                title: l.shopEntry,
-                subtitle: l.shopEntrySub,
-                divider: false,
-                onTap: () => Navigator.of(c)
-                    .push(TgRoute(builder: (_) => const ShopPage()))),
-          ]),
-          TgSection(header: l.walletRecords, children: [
-            if (w.txs.isEmpty) TgTextCell(title: l.walletEmpty, divider: false),
-            for (final t in w.txs)
-              TgTextCell(
-                icon: t.kind == 'shop'
-                    ? Ic.crown
-                    : (t.kind == 'redpacket' ? Ic.hongbao : Ic.wallet),
-                color: t.kind == 'redpacket'
-                    ? const Color(0xFFE14A3E)
-                    : (t.kind == 'shop' ? p.accent : null),
-                title: t.title.isEmpty
-                    ? (t.kind == 'redpacket'
-                        ? l.walletRedPacket
-                        : l.walletTransfer)
-                    : t.title,
-                subtitle:
-                    '${DateTime.fromMillisecondsSinceEpoch(t.at).toIso8601String().substring(0, 16).replaceFirst('T', ' ')} · ${t.status}',
-                value:
-                    '${t.amount >= 0 ? '+' : '−'}${t.amount.abs().toStringAsFixed(2)}',
-              ),
-          ]),
-          TgSection(children: [
-            TgTextCell(
-                title: l.walletReset,
-                color: p.danger,
-                divider: false,
-                onTap: () async {
-                  final ok = await showTgDialog<bool>(c,
-                      title: l.walletResetTitle,
-                      actions: [
-                        DialogAction(l.actionCancel, false),
-                        DialogAction(l.walletResetAction, true, danger: true)
-                      ]);
-                  if (ok == true) {
-                    w.txs.clear();
-                    w.balance = 1000;
-                    h.changed();
-                  }
-                }),
-          ]),
-        ];
-      },
-    );
-  }
-}

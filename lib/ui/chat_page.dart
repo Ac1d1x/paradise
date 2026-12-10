@@ -251,10 +251,9 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
     final l = c.l;
     if (!_store.humanOn) return l.chatStatusBot;
     final now = DateTime.now().millisecondsSinceEpoch;
-    final life = chat.human.activeLife(now);
     return switch (chat.human.effective(now, dnd: _store.human!.settings.dnd)) {
       StatusKind.online || StatusKind.typing => l.statusOnline,
-      StatusKind.away => life == null ? l.statusAway : '${l.statusAway} · ${life.title}',
+      StatusKind.away => l.statusAway,
       StatusKind.dnd => l.statusDnd,
       StatusKind.readNoReply => l.statusRead,
     };

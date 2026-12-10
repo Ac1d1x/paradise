@@ -184,7 +184,7 @@ class StickerLib {
   /// emotion overlap, a little favour for favourites, a penalty for what was
   /// just used so the same one is not sent twice in a row. The pick among the
   /// top three is random (seeded) so it is not mechanical either.
-  UserSticker? pick(String hint, {required double mood, required HumanRandom rng, int? now}) {
+  UserSticker? pick(String hint, {required HumanRandom rng, int? now}) {
     if (items.isEmpty) return null;
     final t = now ?? DateTime.now().millisecondsSinceEpoch;
     final words = hint.toLowerCase().split(RegExp(r'[\s,，、/]+')).where((w) => w.isNotEmpty).toList();
@@ -200,11 +200,6 @@ class StickerLib {
       }
       if (words.isEmpty) score += 0.5;
       if (s.favorite) score += 0.4;
-      // good mood leans to the cheerful ones, a low mood to the quiet ones
-      final cheerful = const {'笑死', '开心', '喜欢', '比心', '坏笑'}.contains(s.emotion);
-      final quiet = const {'无语', '敷衍', '委屈', '困'}.contains(s.emotion);
-      if (mood >= 65 && cheerful) score += 0.4;
-      if (mood <= 40 && quiet) score += 0.4;
       if (t - s.lastUsed < 60000 && s.lastUsed > 0) score -= 2;
       scored.add((s, score));
     }

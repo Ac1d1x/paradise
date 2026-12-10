@@ -22,6 +22,7 @@ void main() {
     final store = await Store.load();
     final ai = await AiConfig.load();
     store.attachAi(ai);
+    store.human!.settings.inboundDebounceMs = 0;
     // starter chats now come from the onboarding, so the test seeds its own
     store.createChat('Assistant', 'You are a helpful, concise assistant.');
     // the tests drive in-app screens, not the wizard

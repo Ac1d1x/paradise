@@ -384,18 +384,7 @@ class Store extends ChangeNotifier {
   void unlistenChat(Chat c) => _chat.unlistenChat(c);
 
   void sendGift(Chat c, {required String itemId, required String title, required String effect}) {
-    switch (itemId) {
-      case 'affection':
-        c.human.adjust(affection: 10, reason: 'shop');
-      case 'energy':
-        c.human.adjust(energy: 30, reason: 'shop');
-      case 'mood':
-        c.human.adjust(mood: 20, reason: 'shop');
-      case 'apology':
-        if (human != null) human!.settings.annoyScore = 1;
-    }
     c.touch();
-    human?.changed();
     if (humanOn) humanInterrupt(c);
     addOut(c, kind: MsgKind.gift, data: {'item': itemId, 'title': title, 'effect': effect});
     _chat.replyTo(c);

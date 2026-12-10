@@ -92,7 +92,8 @@ void main() {
         value: stickerPath,
         name: 'meme',
         thumb: thumbPath);
-    a.human!.wallet.balance = 88.5;
+    (await SharedPreferences.getInstance()).setString(
+        'h_wallet', jsonEncode({'balance': 88.5, 'txs': <Object>[]}));
     a.human!.scheduler
         .schedule(chatId: 'c1', delayMs: 60000, prompt: 'check in');
     a.human!.settings.mcp.add({'name': 'source MCP', 'token': 'source token'});
@@ -152,7 +153,9 @@ void main() {
     final restoredSticker =
         b.human!.stickers.items.firstWhere((s) => s.name == 'meme');
     expect(await File(restoredSticker.value).exists(), isTrue);
-    expect(b.human!.wallet.balance, 88.5);
+    final restoredWallet = jsonDecode(
+        (await SharedPreferences.getInstance()).getString('h_wallet')!) as Map;
+    expect(restoredWallet['balance'], 88.5);
     expect(b.human!.scheduler.tasks, hasLength(1));
     expect(b.human!.settings.mcp, [
       {'name': 'local MCP'}

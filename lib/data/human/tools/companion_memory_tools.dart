@@ -46,6 +46,7 @@ List<HTool> companionMemoryTools(CompanionToolContext ctx) {
               query: strArg(a, 'query'),
               type: a['type'] == null ? null : memTypeOf('${a['type']}'),
               limit: intArg(a, 'limit', 8),
+              chatId: ctx.chat.id,
             );
             hh.changed();
             if (list.isEmpty) return 'No memory found.';
@@ -62,6 +63,7 @@ List<HTool> companionMemoryTools(CompanionToolContext ctx) {
               content,
               weight: numArg(a, 'weight', 1),
               dueAt: due > 0 ? ctx.nowMs + due * 60000 : 0,
+              chatId: ctx.chat.id,
             );
             hh.changed();
             return 'Saved ${m.id}.';
