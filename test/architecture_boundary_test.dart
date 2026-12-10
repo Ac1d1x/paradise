@@ -109,6 +109,61 @@ void main() {
     }
   });
 
+  test('the MCP transport is a leaf with no feature back edges', () {
+    expectNoEdges('lib/data/mcp', {
+      'lib/ui',
+      'lib/data/store.dart',
+      'lib/data/conversation',
+      'lib/data/human',
+      'lib/data/agent',
+      'lib/data/workspace',
+      'lib/data/backup',
+    });
+  });
+
+  test('generation tools stay in the shared layer without back edges', () {
+    final file = File(
+        p.join(root.path, 'lib/data/conversation/generation_tools.dart'));
+    expect(file.existsSync(), isTrue,
+        reason: 'generation tools belong to the conversation layer');
+    expect(
+        File(p.join(root.path, 'lib/data/human/generation_tools.dart'))
+            .existsSync(),
+        isFalse,
+        reason: 'generation tools must not be duplicated in the human domain');
+    for (final edge in references(file)) {
+      for (final blocked in const [
+        'lib/ui',
+        'lib/data/store.dart',
+        'lib/data/human',
+        'lib/data/agent',
+        'lib/data/workspace',
+        'lib/data/backup',
+      ]) {
+        expect(edge == blocked || edge.startsWith('$blocked/'), isFalse,
+            reason: 'generation_tools.dart imports $edge');
+      }
+    }
+  });
+
+  test('both reply paths share the one runToolLoop call point', () {
+    final callers = <String>[];
+    final call = RegExp(r'\brunToolLoop\s*\(');
+    for (final file in dartFiles(lib)) {
+      if (call.hasMatch(file.readAsStringSync())) callers.add(rel(file));
+    }
+    callers.sort();
+    expect(callers, const [
+      'lib/data/conversation/reply_pipeline.dart',
+      'lib/data/conversation/tool_loop.dart',
+    ]);
+    final humanDir = Directory(p.join(root.path, 'lib/data/human'));
+    for (final file in dartFiles(humanDir)) {
+      expect(file.readAsStringSync().contains(call), isFalse,
+          reason: '${rel(file)} must go through reply_pipeline.dart');
+    }
+  });
+
   test('only the Store facade may be a part owner', () {
     final partOf = RegExp(r'''^\s*part\s+of\s+['"]([^'"]+)['"]''');
     for (final file in dartFiles(lib)) {
@@ -156,6 +211,9 @@ void main() {
       'loop_events.dart',
       'loop_compaction.dart',
       'tool_concurrency.dart',
+      'generation_tools.dart',
+      'reply_pipeline.dart',
+      'reply_sink.dart',
     ]) {
       final file = File(p.join(root.path, 'lib/data/conversation', name));
       expect(file.existsSync(), isTrue, reason: '$name must exist');

@@ -16,7 +16,7 @@ void main() {
   test('public facades and domain files stay inside their line budgets', () {
     expect(linesOf('lib/data/store.dart'), lessThanOrEqualTo(700));
     expect(linesOf('lib/data/human/companion_conversation.dart'),
-        lessThanOrEqualTo(500));
+        lessThanOrEqualTo(300));
     expect(linesOf('lib/data/human/companion_engine.dart'),
         lessThanOrEqualTo(850));
     for (final name in const [

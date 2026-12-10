@@ -4,7 +4,6 @@ import 'package:paradise/core/overlays.dart';
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/human/human_models.dart';
 import 'package:paradise/data/human/memory.dart';
-import 'package:paradise/data/models.dart';
 import 'package:paradise/data/store.dart';
 import 'package:paradise/main.dart';
 import 'package:paradise/ui/human_data_pages.dart';
