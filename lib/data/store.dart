@@ -4,13 +4,11 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/perf.dart';
 import '../core/theme.dart';
-import 'agent/agent_mode.dart';
 import 'ai/compaction.dart';
 import 'ai/content.dart';
 import 'ai/conversation_model.dart';
@@ -328,6 +326,7 @@ class Store extends ChangeNotifier {
 
   String _id() => '${DateTime.now().microsecondsSinceEpoch}_${_seq++}';
   int get _nowMs => DateTime.now().millisecondsSinceEpoch;
+  int get nowMs => _nowMs;
 
   Chat createChat(String name, String prompt, {String bio = '', String greeting = '', String emoji = '', String examples = '', String avatarPath = '', int? color, String modelProvider = '', String modelId = '', bool modelFallback = true, bool? thinking, bool? agent, bool? processDetails, bool? showToolCalls, bool clingy = false, int clingySilentMin = 90, bool clingyCap = false, int clingyMax = 3, bool clingyQuietOn = false, int clingyQuietStart = 1320, int clingyQuietEnd = 480, bool clingyUrgent = false, bool clingyUrgentCap = true, int clingyUrgentMax = 1, List<String>? skillIds, List<String>? worldBookIds, bool imageEnabled = false, String imageProvider = '', String imageModel = '', String imageSize = '', bool ttsEnabled = false, TtsEngine? ttsEngine, String ttsBaseUrl = '', String ttsModel = '', String ttsVoice = '', bool ttsAutoSpeak = false}) =>
       _chat.createChat(name, prompt, bio: bio, greeting: greeting, emoji: emoji, examples: examples, avatarPath: avatarPath, color: color, modelProvider: modelProvider, modelId: modelId, modelFallback: modelFallback, thinking: thinking, agent: agent, processDetails: processDetails, showToolCalls: showToolCalls, clingy: clingy, clingySilentMin: clingySilentMin, clingyCap: clingyCap, clingyMax: clingyMax, clingyQuietOn: clingyQuietOn, clingyQuietStart: clingyQuietStart, clingyQuietEnd: clingyQuietEnd, clingyUrgent: clingyUrgent, clingyUrgentCap: clingyUrgentCap, clingyUrgentMax: clingyUrgentMax, skillIds: skillIds, worldBookIds: worldBookIds, imageEnabled: imageEnabled, imageProvider: imageProvider, imageModel: imageModel, imageSize: imageSize, ttsEnabled: ttsEnabled, ttsEngine: ttsEngine, ttsBaseUrl: ttsBaseUrl, ttsModel: ttsModel, ttsVoice: ttsVoice, ttsAutoSpeak: ttsAutoSpeak);
@@ -399,6 +398,31 @@ class Store extends ChangeNotifier {
   void endTool(Chat c, Msg row, {required String result, required bool isError}) =>
       _traces.endTool(c, row, result: result, isError: isError);
   void cancelAskForChat(String chatId) => _chat.cancelAskForChat(chatId);
+
+  Future<String> askQuestionPoll(Chat chat, ConversationRun run,
+      String question, List<String> options, {required bool multi}) {
+    final message = Msg(
+      id: _id(),
+      out: false,
+      text: '',
+      time: _nowMs,
+      kind: MsgKind.poll,
+      data: {
+        'q': question,
+        'opts': options,
+        'votes': List<int>.filled(options.length, 0),
+        'mine': <int>[],
+        'multi': multi,
+        'quiz': false,
+        'anon': true,
+        'ask': true,
+        'closed': false,
+      },
+    );
+    chat.msgs.add(message);
+    chat.touch();
+    return _traces.waitForPoll(chat, message, run);
+  }
 
   // -------------------------------------------------------------- companion
 
@@ -545,77 +569,6 @@ class Store extends ChangeNotifier {
   String skillFragmentFor(Chat c) => _chat.skillFragmentFor(c);
   HTool? skillToolFor(Chat c) => _chat.skillToolFor(c);
   Future<CompactionReport> compactForTest(Chat chat) => _chat.compactForTest(chat);
-
-  AgentMode agentModeFor(Chat chat, ConversationRun run) => AgentMode(
-        clock: () => (
-          nowMs: _nowMs,
-          lastUserAt: chat.human.lastUserAt,
-          lastAiAt: chat.human.lastAiAt
-        ),
-        askPoll: (question, options, {required multi}) {
-          final message = Msg(
-            id: _id(),
-            out: false,
-            text: '',
-            time: _nowMs,
-            kind: MsgKind.poll,
-            data: {
-              'q': question,
-              'opts': options,
-              'votes': List<int>.filled(options.length, 0),
-              'mine': <int>[],
-              'multi': multi,
-              'quiz': false,
-              'anon': true,
-              'ask': true,
-              'closed': false,
-            },
-          );
-          chat.msgs.add(message);
-          chat.touch();
-          return _traces.waitForPoll(chat, message, run);
-        },
-        fetchPage: (url, {required headers}) async {
-          final response = await http.get(url, headers: headers);
-          return (statusCode: response.statusCode, body: response.body);
-        },
-        mcpTools: () {
-          final hub = human;
-          if (hub == null) return const [];
-          return [
-            for (final tool in hub.mcp.tools)
-              AgentMcpTool(
-                key: tool.key,
-                serverId: tool.serverId,
-                serverName: tool.serverName,
-                description: tool.description,
-                schema: tool.schema,
-                run: (args) => hub.mcp.call(tool, args),
-              )
-          ];
-        },
-        mcpServers: () {
-          final hub = human;
-          if (hub == null) return const [];
-          return [
-            for (final server in hub.mcpServers)
-              AgentMcpServerInfo(
-                id: server.id,
-                name: server.name,
-                enabled: server.enabled,
-                error: hub.mcp.errors[server.id],
-              )
-          ];
-        },
-        mcpPermission: (tool, {required external}) {
-          final hub = human;
-          return hub == null ? null : hub.permFor(tool, external: external);
-        },
-        mcpApproval: (tool, args) async {
-          final handler = human?.askHandler;
-          return handler == null ? false : handler(tool, args);
-        },
-      );
 
   // ---------------------------------------------------------------- backups
 

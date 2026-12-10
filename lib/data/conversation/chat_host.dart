@@ -66,22 +66,4 @@ abstract class ChatRuntimeHost {
   String mcpServerFor(Chat chat, ToolCallPart call);
   void logTool(String line);
 
-  List<HTool> agentTools(
-    Chat chat,
-    ConversationRun run, {
-    required List<HTool> workspaceTools,
-    required HTool? skillTool,
-    required HTool? sendCard,
-    required List<HTool> generationTools,
-  });
-
-  String agentSystemPrompt(
-    Chat chat,
-    String base, {
-    required String? workspacePrompt,
-    required int workspaceToolCount,
-    required HTool? skillTool,
-    required bool hasSendCard,
-    required int generationToolCount,
-  });
 }

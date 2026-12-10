@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ai/content.dart';
@@ -10,6 +11,10 @@ import 'backup/backup_host.dart';
 import 'conversation/capability_assembler.dart';
 import 'conversation/chat_host.dart';
 import 'conversation/card_tool.dart' as cards;
+import 'conversation/ask_tool.dart';
+import 'conversation/clock_tool.dart';
+import 'conversation/fetch_tool.dart';
+import 'conversation/mcp_tool.dart';
 import 'conversation/reply_run.dart';
 import 'conversation/reply_tool.dart';
 import 'conversation/reply_tool_executor.dart';
@@ -218,22 +223,73 @@ class StoreChatHost implements ChatRuntimeHost {
     required GenerationSend send,
   }) async {
     final switches = _s.capabilitySwitches(chat);
-    final mode = _s.agentModeFor(chat, run);
     final sendCard = cards.sendCardTool(
       send: send,
       readBytes: (path) => _s.wsReadBytes(chat, path),
     );
+    final hub = _s.human;
+    final mcpEntries = [
+      for (final tool in hub?.mcp.tools ?? const [])
+        McpToolEntry(
+          key: tool.key,
+          serverId: tool.serverId,
+          serverName: tool.serverName,
+          name: tool.name,
+          description: tool.description,
+          schema: tool.schema,
+        ),
+    ];
+    final mcpServers = [
+      for (final server in hub?.mcpServers ?? const [])
+        McpServerSummary(
+          id: server.id,
+          name: server.name,
+          enabled: server.enabled,
+          error: hub?.mcp.errors[server.id],
+        ),
+    ];
+    final mcpTool = progressiveMcpTool(
+      servers: () => mcpServers,
+      tools: () => mcpEntries,
+      call: (entry, args) {
+        final tool = hub?.mcp.tools
+            .where((candidate) => candidate.key == entry.key)
+            .firstOrNull;
+        if (tool == null) {
+          return Future.value('Error: that MCP tool is gone.');
+        }
+        return hub!.mcp.call(tool, args);
+      },
+      permFor: hub?.permFor,
+      askHandler: hub?.askHandler,
+    );
+    final baseTools = [
+      sendCard,
+      clockTool(() => (
+            nowMs: _s.nowMs,
+            lastUserAt: chat.human.lastUserAt,
+            lastAiAt: chat.human.lastAiAt,
+          )),
+      askQuestionTool((question, options, {required multi}) =>
+          _s.askQuestionPoll(chat, run, question, options, multi: multi)),
+      fetchUrlTool(
+        fetchPage: (url, {required headers}) async {
+          final response = await http.get(url, headers: headers);
+          return (statusCode: response.statusCode, body: response.body);
+        },
+      ),
+    ];
     final workspaceTools = switches.workspaceEnabled
         ? await _s.wsTools(chat, run)
         : const <HTool>[];
     final generationTools = _s.generationToolsFor(chat, send: send);
-    final mcpPrompt = mode.mcpCatalogPrompt;
+    final mcpPrompt = buildMcpCatalogSummary(mcpServers, mcpEntries);
     return const CapabilityAssembler().assemble(
       switches: switches,
       inputs: CapabilityInputs(
-        baseTools: mode.baseTools(sendCard: sendCard),
+        baseTools: baseTools,
         workspaceTools: workspaceTools,
-        mcpTool: mode.mcpTool,
+        mcpTool: mcpTool,
         skillTool: _s.skillToolFor(chat),
         generationTools: generationTools,
         workspacePrompt:
@@ -289,30 +345,4 @@ class StoreChatHost implements ChatRuntimeHost {
 
   @override
   void logTool(String line) => _s.human?.logTool(line);
-  @override
-  List<HTool> agentTools(Chat chat, ConversationRun run,
-          {required List<HTool> workspaceTools,
-          required HTool? skillTool,
-          required HTool? sendCard,
-          required List<HTool> generationTools}) =>
-      _s.agentModeFor(chat, run).tools(
-          workspaceTools: workspaceTools,
-          skillTool: skillTool,
-          sendCard: sendCard,
-          generationTools: generationTools,
-          includeUtilities: workspaceTools.isEmpty);
-  @override
-  String agentSystemPrompt(Chat chat, String base,
-          {required String? workspacePrompt,
-          required int workspaceToolCount,
-          required HTool? skillTool,
-          required bool hasSendCard,
-          required int generationToolCount}) =>
-      _s.agentModeFor(chat, ConversationRun()).systemPrompt(base,
-          workspacePrompt: workspacePrompt,
-          workspaceToolCount: workspaceToolCount,
-          skillTool: skillTool,
-          hasSendCard: hasSendCard,
-          generationToolCount: generationToolCount,
-          includeUtilities: workspaceToolCount == 0);
 }

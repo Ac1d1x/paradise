@@ -1,7 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paradise/data/agent/agent_mode.dart';
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/conversation/ask_tool.dart';
+import 'package:paradise/data/conversation/clock_tool.dart';
+import 'package:paradise/data/conversation/fetch_tool.dart';
 import 'package:paradise/data/conversation/reply_tool.dart';
 import 'package:paradise/data/conversation/generation_tools.dart';
 import 'package:paradise/data/models.dart';
@@ -53,18 +54,12 @@ void main() {
     }
   });
 
-  test('AgentMode, ask and generation tools all expose root schemas', () async {
+  test('shared base and generation tools all expose root schemas', () async {
     SharedPreferences.setMockInitialValues({});
     final cfg = await AiConfig.load();
     addTearDown(cfg.dispose);
     final sp = await SharedPreferences.getInstance();
     final voice = SpeechConfig.fromPrefs(sp);
-    final mode = AgentMode(
-      clock: () => (nowMs: 0, lastUserAt: 0, lastAiAt: 0),
-      askPoll: (_, __, {required multi}) async => '',
-      fetchPage: (_, {required headers}) async =>
-          (statusCode: 200, body: ''),
-    );
     final chat = Chat(
       id: 'schema',
       persona: Persona(name: 'A', prompt: 'Be useful', color: 1)
@@ -74,8 +69,12 @@ void main() {
         ..ttsEnabled = true,
     );
     final tools = [
-      ...mode.tools(),
+      clockTool(() => (nowMs: 0, lastUserAt: 0, lastAiAt: 0)),
       askQuestionTool((_, __, {required multi}) async => ''),
+      fetchUrlTool(
+        fetchPage: (_, {required headers}) async =>
+            (statusCode: 200, body: ''),
+      ),
       ...generationTools(
         chat,
         cfg: cfg,

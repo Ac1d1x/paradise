@@ -86,8 +86,8 @@ void main() {
     });
   });
 
-  test('agent and human feature domains are mutually isolated', () {
-    expectNoEdges('lib/data/agent', {'lib/data/human'});
+  test('the human feature domain stays isolated from the retired agent layer',
+      () {
     expectNoEdges('lib/data/human', {'lib/data/agent'});
   });
 
