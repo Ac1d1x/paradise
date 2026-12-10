@@ -39,8 +39,6 @@ class CompanionToolContext {
     required this.canSeeImages,
     required this.waitForPoll,
     required this.findMsg,
-    required this.pinMessage,
-    required this.editMessage,
     required this.recallMessage,
     required this.timeBlock,
     required this.sendNow,
@@ -55,8 +53,6 @@ class CompanionToolContext {
   final bool Function(Chat chat) canSeeImages;
   final Future<String> Function(Chat, Msg, ConversationRun) waitForPoll;
   final Msg? Function(Chat, String) findMsg;
-  final void Function(Chat, Msg, [bool?]) pinMessage;
-  final void Function(Chat, Msg, String) editMessage;
   final String Function(Chat, String) recallMessage;
   final String Function(Chat, int) timeBlock;
   final CompanionToolSend sendNow;

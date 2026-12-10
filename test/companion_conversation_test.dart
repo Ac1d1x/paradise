@@ -32,7 +32,7 @@ void main() {
     final fixture = await _Fixture.load();
     fixture.maxPasses = 2;
     const memory = ToolCallPart(
-        id: 'memory', name: 'write_memory', args: {'content': 'Likes tea'});
+        id: 'memory', name: 'memory', args: {'action': 'save', 'content': 'Likes tea'});
     const ask = ToolCallPart(id: 'ask', name: 'ask', args: {
       'question': ' Tea? ',
       'options': [' Green ', ' ', 'Black'],
@@ -40,7 +40,8 @@ void main() {
     });
     const workspace =
         ToolCallPart(id: 'workspace', name: 'read_file', args: {});
-    final model = _Model([
+    late _Model model;
+    model = _Model([
       (request) {
         expect(
             request.system, startsWith('Persona prompt\n\n# OUTPUT CONTRACT'));
@@ -50,7 +51,7 @@ void main() {
         expect(
             request.tools.map((spec) => spec.name),
             containsAll(
-                ['write_memory', 'ask', 'read_file', 'read_skill', 'draw']));
+                ['memory', 'chat_action', 'send_card', 'ask', 'read_file', 'read_skill', 'draw']));
         request.onReasoning?.call('thinking');
         return const ConversationPass(toolCalls: [memory, ask]);
       },
@@ -69,7 +70,7 @@ void main() {
     expect(fixture.polls.single.data['q'], 'Tea?');
     expect(fixture.polls.single.data['opts'], ['Green', 'Black']);
     expect(fixture.polls.single.data['multi'], isTrue);
-    expect(fixture.executed, ['write_memory', 'ask', 'read_file']);
+    expect(fixture.executed, ['memory', 'ask', 'read_file']);
     expect(fixture.reasoning, ['thinking']);
     expect(model.requests, hasLength(2));
     expect(fixture.servingLookups, [true]);
@@ -100,7 +101,10 @@ void main() {
         await request.onCompact!(node);
         expect(fixture.compactNode, same(node));
         expect(fixture.compactToken, same(request.cancel));
-        expect(turns, [fixture.compactedTurns!.single, event]);
+        expect(turns, hasLength(2));
+        expect(partsToText(turns.first.content), 'Summary');
+        expect(partsToText(turns.last.content), contains(task.prompt));
+        expect(partsToText(turns.last.content), contains('LIVE CONTEXT'));
         request.onText('<silent>');
         return const ConversationPass(text: '<silent>');
       },
@@ -167,7 +171,8 @@ void main() {
     await tester.pump();
     final newRun = fixture.runs[fixture.chat.id]!;
     expect(
-        model.requests.last.system, contains('Queued bubble | Unclosed tail'));
+        partsToText(model.requests.last.messages.last.content),
+        contains('Queued bubble | Unclosed tail'));
     expect(fixture.hub.interruptNotes, isEmpty);
     model.requests.last.onReasoning!.call('replacement reasoning');
     final thinkingEnds = fixture.thinkingEnds;
@@ -221,6 +226,79 @@ void main() {
     expect(fixture.chat.unread, 1);
     expect(fixture.chat.human.lastAiAt, greaterThan(0));
     expect(fixture.runs, isEmpty);
+  });
+
+  test('the system prefix is byte-identical across two turns and live context '
+      'rides the user turn', () async {
+    final fixture = await _Fixture.load();
+    late _Model model;
+    model = _Model([
+      (request) {
+        expect(request.system, isNot(contains('Current time')));
+        expect(partsToText(request.messages.last.content),
+            contains('LIVE CONTEXT'));
+        request.onText('first');
+        return const ConversationPass(text: 'first');
+      },
+      (request) {
+        expect(request.system, model.requests.first.system);
+        expect(partsToText(request.messages.last.content),
+            contains('LIVE CONTEXT'));
+        request.onText('second');
+        return const ConversationPass(text: 'second');
+      },
+    ]);
+    fixture.model = model;
+
+    expect(await fixture.companion.humanReply(fixture.chat), isTrue);
+    expect(await fixture.companion.humanReply(fixture.chat), isTrue);
+    expect(model.requests, hasLength(2));
+    expect(model.requests.last.system, model.requests.first.system);
+  });
+
+  test('switches trim the companion tool surface instead of leaving dead actions',
+      () async {
+    final fixture = await _Fixture.load();
+    fixture.hub.settings
+      ..proactive = false
+      ..recall = false
+      ..aiSaveSticker = false
+      ..wallet = false;
+    late List<String> names;
+    var chatActions = <dynamic>[];
+    var cardKinds = <dynamic>[];
+    fixture.model = _Model([
+      (request) {
+        names = request.tools.map((spec) => spec.name).toList();
+        chatActions = (request.tools
+                .singleWhere((spec) => spec.name == 'chat_action')
+                .parameters['properties']['action']['enum'] as List)
+            .cast<dynamic>();
+        cardKinds = (request.tools
+                .singleWhere((spec) => spec.name == 'send_card')
+                .parameters['properties']['kind']['enum'] as List)
+            .cast<dynamic>();
+        request.onText('ok');
+        return const ConversationPass(text: 'ok');
+      },
+    ]);
+
+    expect(await fixture.companion.humanReply(fixture.chat), isTrue);
+    expect(names, containsAll(['memory', 'chat_action', 'send_card', 'ask']));
+    expect(names, isNot(contains('schedule')));
+    for (final retired in const [
+      'send_image',
+      'send_video',
+      'adjust_rating',
+      'list_scheduled',
+      'pin_message',
+      'edit_message',
+      'send_typo',
+    ]) {
+      expect(names, isNot(contains(retired)));
+    }
+    expect(chatActions, ['quote', 'send_sticker', 'set_state']);
+    expect(cardKinds, isNot(contains('transfer')));
   });
 }
 

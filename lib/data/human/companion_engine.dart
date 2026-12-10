@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' show max, min;
+import 'dart:math' show max;
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
@@ -21,6 +21,7 @@ import '../models.dart';
 import '../world_book/world_store.dart';
 import 'br_parser.dart';
 import 'hub.dart';
+import 'human_prompt.dart' as prompt;
 import 'human_models.dart';
 import 'notifications.dart';
 import 'scheduler.dart';
@@ -256,16 +257,6 @@ class CompanionEngine {
     st.noteUser(text, now);
     final n = hh.scheduler.suspendForChat(c.id);
     if (n > 0) hh.logGate('user replied: $n pending task(s) of ${c.persona.name} parked for review');
-    if (hh.settings.autoRate) {
-      final s = hh.settings;
-      if (RegExp(r'(别发了|太烦|烦死|不要再发|stop (messaging|texting)|too many messages)', caseSensitive: false).hasMatch(text)) {
-        s.annoyScore = (s.annoyScore + 0.4).clamp(1, 5);
-      } else if (RegExp(r'(像真人|真人|好像人|so human|feels real|like a real person)', caseSensitive: false).hasMatch(text)) {
-        s.humanScore = (s.humanScore + 0.3).clamp(1, 5);
-      } else if (RegExp(r'(哈哈|笑死|太好了|lol|haha|nice)', caseSensitive: false).hasMatch(text)) {
-        s.satisfaction = (s.satisfaction + 0.05).clamp(1, 5);
-      }
-    }
     hh.changed();
   }
 
@@ -297,122 +288,81 @@ class CompanionEngine {
 
   static String _clock(int m) => '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
 
-  String humanContext(Chat c, {required HumanRandom rng, ScheduledTask? task, required String lastUserText}) {
+  /// The turn-local half of the prompt: everything that genuinely changes
+  /// between two replies. It is attached to the last user turn instead of the
+  /// system prompt, so the static prefix above stays byte-identical.
+  String humanLiveContext(Chat c,
+      {ScheduledTask? task, required String lastUserText}) {
     final hh = _hub()!;
     final hs = hh.settings;
     final st = c.human;
     final now = _nowMs;
     final b = <String>[];
 
-    // output contract, first block so it is never buried
-
-    // bubble count is rolled per turn instead of a fixed 2 3. A fixed range is
-    // what made every reply come back as three even paragraphs. Low energy and
-    // an early relationship stage pull the target down, closeness pushes it up.
-    var bubbleTarget = 1 + rng.next() * rng.next() * 4; // triangular 1..5 low biased
-    if (st.energy < 35) bubbleTarget = min(bubbleTarget, 2);
-    if (st.stage == Stage.stranger) bubbleTarget = min(bubbleTarget, 3);
-    final bubbleCount = max(1, bubbleTarget.round());
-    final bubbleWord = switch (bubbleCount) {
-      1 => 'a single bubble this turn, no split',
-      2 => 'about two bubbles of clearly different length',
-      3 => 'two to three bubbles that do not look alike',
-      _ => 'several bubbles with strongly varied length',
-    };
-    final splitRolled = rng.chance(hs.splitProb);
-
-    b.add([
-      '# OUTPUT CONTRACT (violating this makes the answer wrong, not merely less nice)',
-      if (hs.br) ...[
-        'RULE 1. One thought per bubble. A reply of two or more short sentences MUST be split into separate bubbles.',
-        'RULE 2. Put each bubble on its own line. A line break separates bubbles and uses the default pause.',
-        'RULE 3. Use <i-br_N> instead of a plain line break when you want to choose how long the pause is: <i-br> for a normal gap, <i-br_500> for 500 milliseconds, <i-br_900> for a longer one. About 300 to 1500 ms, longer for longer bubbles. Example: "早上好。<i-br_500>今天心情如何? <i-br_700>陪我聊会天吧。"',
-        'RULE 4. Inside the tag you write the real number of milliseconds. Never write the letters MS.',
-        'RULE 5. The tag is invisible to the reader. Never mention it, never spell it out, never explain it, never put it in a code block.',
-        'RULE 6. Two sentences in a row with nothing between them is a failed reply. Every gap between two of your sentences has to break the line or carry a tag.',
-        'RULE 7. If you make a typo or say something you want to take back, you send it first as its own bubble, then recall it, then send the corrected text. Do not fix it silently and do not apologise for the mistake in the same breath.',
-      ],
-      if (!hs.br) 'Do not use <i-br> tags, write one message.',
-      'Keep it to a few short messages. Do not write long speeches. Every message is shown the moment it is closed.',
-      'Vary the bubble lengths like a real person: some turns a one word bubble, some turns three lines. Never three paragraphs of the same size.',
-      'Message ids look like [m:abc123 14:02] in the history. They are for tool arguments only, hand them to a tool. Never imitate that prefix in your reply: no id, no [m:...] label, no timestamp in front of a sentence, not at the start of a bubble, not in the middle, not as a speaker label.',
-      'Typing speed is part of the character: lower energy means fewer and slower bubbles.',
-      if (splitRolled) 'This turn: aim for $bubbleWord.',
-      if (rng.chance(hs.particleProb)) 'This turn: add a casual filler particle (嗯, 啊, 哈哈, lol, hmm) somewhere natural.',
-      if (hs.punct == 1) 'Punctuation: loose, drop most full stops, use ellipses and spaces.',
-      if (hs.punct == 2) 'Punctuation: minimal, almost none at the end of bubbles.',
-    ].join('\n'));
-
     b.add('# Live context (refreshed for this very turn)\n${_timeBlock(c, now)}');
 
-    // state, mood, relationship
     final life = st.activeLife(now);
-    final moodHint = st.mood >= 70 ? 'good mood: say a little more, warmer and playful' : (st.mood <= 35 ? 'low mood: shorter, flatter, fewer exclamation marks' : 'ordinary mood');
-    final energyHint = st.energy <= 30 ? 'tired: very short messages, you may take longer to answer' : (st.energy >= 75 ? 'energetic' : 'normal energy');
+    final moodHint = st.mood >= 70
+        ? 'good mood: say a little more, warmer and playful'
+        : (st.mood <= 35
+            ? 'low mood: shorter, flatter, fewer exclamation marks'
+            : 'ordinary mood');
+    final energyHint = st.energy <= 30
+        ? 'tired: very short messages, you may take longer to answer'
+        : (st.energy >= 75 ? 'energetic' : 'normal energy');
     final stageHint = switch (st.stage) {
-      Stage.stranger => 'stranger: polite, no pet names, never check up on the user, rarely start conversations',
-      Stage.acquaintance => 'acquaintance: friendly, normal address, may greet and ask how things are, moderate initiative',
-      Stage.close => 'close: affectionate, pet names allowed, may check up on the user and tease, boundaries are looser, high initiative',
+      Stage.stranger =>
+        'stranger: polite, no pet names, never check up on the user, rarely start conversations',
+      Stage.acquaintance =>
+        'acquaintance: friendly, normal address, may greet and ask how things are, moderate initiative',
+      Stage.close =>
+        'close: affectionate, pet names allowed, may check up on the user and tease, boundaries are looser, high initiative',
     };
     b.add([
       '# Your state (numbers 0-100)',
       'Status: ${statusWire(st.effective(now, dnd: hs.dnd))}. Mood ${st.mood.round()} ($moodHint). Affection ${st.affection.round()}. Energy ${st.energy.round()} ($energyHint).',
       'Relationship stage: $stageHint.',
-      if (life != null) 'Right now you are: ${life.title} (until ${hm(life.end)}). Keep replies brief and mention it only if natural.',
-      'If the user praises or insults you, or the mood really changes, call adjust_feeling. You may call set_status (online, away, dnd, read_no_reply).',
+      if (life != null)
+        'Right now you are: ${life.title} (until ${hm(life.end)}). Keep replies brief and mention it only if natural.',
+      'If the user praises or insults you, or the mood really changes, call chat_action set_state.',
     ].join('\n'));
 
-    // memory
     final mem = hh.memory.forContext('$lastUserText ${task?.prompt ?? ''}');
     if (mem.isNotEmpty) {
-      b.add('# Long term memory (ids are for complete_todo)\n${mem.map((m) => '- ${m.id} [${m.type.name}] ${m.content}${m.dueAt > 0 ? ' (due ${DateTime.fromMillisecondsSinceEpoch(m.dueAt).toIso8601String().substring(0, 16)})' : ''}').join('\n')}\nUse write_memory for new preferences, events, promises, todos and conflicts. Open promises and todos stay until you call complete_todo.');
+      b.add(
+          '# Long term memory (ids are for memory complete)\n${mem.map((m) => '- ${m.id} [${m.type.name}] ${m.content}${m.dueAt > 0 ? ' (due ${DateTime.fromMillisecondsSinceEpoch(m.dueAt).toIso8601String().substring(0, 16)})' : ''}').join('\n')}\nUse memory action save for new preferences, events, promises, todos and conflicts. Open promises and todos stay until you complete them.');
     }
 
-    // queue
     final open = hh.scheduler.open(chatId: c.id);
     if (open.isNotEmpty) {
-      b.add('# Scheduled messages you set up earlier\n${open.map((t) => '- ${t.id} in ${_ago(t.fireAt - now)} [${proactiveWire(t.type)}] condition=${t.condition} prompt="${t.prompt}"${t.status == TaskStatus.suspended ? ' (PARKED: the user just wrote, call modify_scheduled to keep it, otherwise it is cancelled after this reply)' : ''}').join('\n')}');
+      b.add(
+          '# Scheduled messages you set up earlier\n${open.map((t) => '- ${t.id} in ${_ago(t.fireAt - now)} [${proactiveWire(t.type)}] condition=${t.condition} prompt="${t.prompt}"${t.status == TaskStatus.suspended ? ' (PARKED: the user just wrote, call schedule action update to keep it, otherwise it is cancelled after this reply)' : ''}').join('\n')}');
     }
 
-    // stickers
-    final stickerLine = hs.stickerFreq <= 0.02 ? 'The user asked you not to send stickers on your own.' : 'Use a sticker in roughly ${(hs.stickerFreq * 100).round()}% of your turns when it fits the emotion.';
-    // keep the stickers this conversation actually used inside the catalogue
-    // cut, so an id mentioned in the history below keeps its meaning here
-    final recentStickerIds = {for (final m in c.msgs.reversed.take(80)) if (m.kind == MsgKind.sticker && m.data['sid'] != null) '${m.data['sid']}'};
+    final stickerLine = hs.stickerFreq <= 0.02
+        ? 'The user asked you not to send stickers on your own.'
+        : 'Use a sticker in roughly ${(hs.stickerFreq * 100).round()}% of your turns when it fits the emotion.';
+    final recentStickerIds = {
+      for (final m in c.msgs.reversed.take(80))
+        if (m.kind == MsgKind.sticker && m.data['sid'] != null) '${m.data['sid']}'
+    };
     b.add([
       '# Stickers',
       stickerLine,
-      hs.stickerOnly ? 'You may answer with only a sticker and no text when a human would (e.g. a lazy reply to "在吗").' : 'Never reply with only a sticker, write text as well.',
-      hs.aiSaveSticker ? 'If the user sends a meme or sticker you like, call save_sticker: first say in desc what the image actually shows, then give an emotion word and tags. Skip images that only make sense in this one conversation. You can see image stickers directly when your model has vision; if it does not, do not save pictures blind.' : 'You may not save new stickers.',
-      'Pick by the current emotion and context, call send_sticker with an id from this library or with an emotion word:',
-      if (hh.stickers.items.isEmpty) kStickerLibEmptyNote else hh.stickers.catalogue(limit: 30, prio: recentStickerIds),
+      hs.stickerOnly
+          ? 'You may answer with only a sticker and no text when a human would (e.g. a lazy reply to "在吗").'
+          : 'Never reply with only a sticker, write text as well.',
+      'Pick by the current emotion and context, call chat_action send_sticker with an id from this library or with an emotion word:',
+      if (hh.stickers.items.isEmpty)
+        kStickerLibEmptyNote
+      else
+        hh.stickers.catalogue(limit: 30, prio: recentStickerIds),
     ].join('\n'));
-
-    // drawn once and reused: the rng is seeded per turn, so asking twice would
-    // advance the sequence and the two halves of the prompt could disagree
-    var typoTurn = false;
-    // recall rules
-    if (hs.recall) {
-      final left = max(0, hs.recallPerHour - st.recallsInLastHour(now));
-      typoTurn = rng.chance(hs.typoProb);
-      b.add([
-        '# Recalling messages',
-        'You may call recall_message(keyword) within ${hs.recallWindowSec}s of sending to withdraw something you got wrong. Only already delivered bubbles can be recalled. $left recalls left this hour, do not overuse it.',
-        'Say fewer sentences: do not wait until you have said everything and then remember a mistake, the user will think you are slow. Decide quickly.',
-        if (typoTurn)
-          'TYPO AND RECALL, this turn. You MUST do it, in this exact order, and you must not skip a step: '
-              '1) send_typo(text) with one deliberately wrong character, as its own bubble. '
-              '2) recall_message(keyword of what you just sent, delay_ms 1500 to 3000). '
-              '3) send the corrected text as a new bubble. '
-              'The wrong text has to be delivered first. Correcting it without ever sending the wrong version is not a recall and does not count as doing this.',
-      ].join('\n'));
-    }
-
-    if (hs.wallet) b.add('# Wallet\nYou can send the user a pretend transfer or red packet with send_transfer, only for moments that call for it (a gift, a bet lost, comfort). It is not real money.');
 
     final note = hh.interruptNotes.remove(c.id);
     if (note != null && note.isNotEmpty) {
-      b.add('# You were interrupted\nThe user sent a new message while you were still talking. These parts were NOT sent and are discarded: "$note". Read their new message and decide again whether to say any of it, say it differently, or drop it.');
+      b.add(
+          '# You were interrupted\nThe user sent a new message while you were still talking. These parts were NOT sent and are discarded: "$note". Read their new message and decide again whether to say any of it, say it differently, or drop it.');
     }
 
     if (task != null) {
@@ -421,31 +371,73 @@ class CompanionEngine {
         'Nobody wrote to you. You decided earlier to write first. ${templateFor(task.type)}',
         'What you left for yourself: "${task.prompt}" (condition: ${task.condition}).',
         'Check the time block: if it makes no sense to disturb the user now, send nothing (reply with an empty message). Do not write as if the user had just spoken. You may use tools.',
-        'You may schedule one follow-up with schedule_message only if it is really needed, remember a limit of ${hs.maxConsecutive} proactive messages in a row.',
+        'You may schedule one follow-up with schedule only if it is really needed, remember a limit of ${hs.maxConsecutive} proactive messages in a row.',
       ].join('\n'));
     }
 
-    // The contract restated last, right before the answer is written. A rule
-    // stated once at the top of a long prompt competes with hundreds of lines of
-    // character sheet and live state; stated last it is the freshest thing in
-    // the window and the model actually checks it.
     final checklist = <String>[];
     if (hs.br) {
       checklist.addAll([
         'Reread the OUTPUT CONTRACT before you answer.',
         'One bubble per line. Break the line between your sentences, or use <i-br_N> when you want a pause of N milliseconds.',
-        // the count target only when the dice rolled for a split this turn
-        // otherwise the checklist would talk the model into one anyway
-        if (splitRolled) 'This turn: $bubbleWord.' else 'Vary the bubble lengths.',
+        'Vary the bubble lengths.',
         'No [m:...] labels, no timestamps, no mention of these rules in the answer.',
       ]);
     }
-    if (typoTurn) {
-      checklist.add('This turn you owe the reader a typo and a recall: send the wrong text, recall it, then send it right.');
+    if (checklist.isNotEmpty) {
+      b.add('# Before you answer\n${checklist.join('\n')}');
     }
-    if (checklist.isNotEmpty) b.add('# Before you answer\n${checklist.join('\n')}');
-
     return b.join('\n\n');
+  }
+
+  /// Attaches the live block to the last user turn, or to the proactive event
+  /// when there is one, without ever touching the system prompt.
+  List<ChatTurn> _attachLive(
+      List<ChatTurn> turns, String live, ChatTurn? event) {
+    final block = TextPart('\n\n[LIVE CONTEXT — refreshed this turn]\n$live');
+    if (event != null) {
+      return [
+        ...turns,
+        ChatTurn('user', [...event.content, block], sourceId: event.sourceId),
+      ];
+    }
+    if (turns.isNotEmpty && turns.last.role == 'user') {
+      final last = turns.last;
+      turns[turns.length - 1] = ChatTurn(
+        last.role,
+        [...last.content, block],
+        sourceId: last.sourceId,
+      );
+      return turns;
+    }
+    return [...turns, ChatTurn('user', [block])];
+  }
+
+  String _mcpCatalog() {
+    final hh = _hub();
+    if (hh == null || hh.mcp.tools.isEmpty) return '';
+    return mcp_tool.buildMcpCatalogSummary(
+      [
+        for (final server in hh.mcpServers)
+          mcp_tool.McpServerSummary(
+            id: server.id,
+            name: server.name,
+            enabled: server.enabled,
+            error: hh.mcp.errors[server.id],
+          )
+      ],
+      [
+        for (final tool in hh.mcp.tools)
+          mcp_tool.McpToolEntry(
+            key: tool.key,
+            serverId: tool.serverId,
+            serverName: tool.serverName,
+            name: tool.name,
+            description: tool.description,
+            schema: tool.schema,
+          )
+      ],
+    );
   }
 
   // ---------------------------------------------------------------- output
@@ -697,16 +689,24 @@ class CompanionEngine {
       final toolList = humanTools(c, env, workspaceTools: workspace);
       final wsBlock = await _workspacePrompt(c);
       if (run.cancelled) return false;
+      final mcpCatalog = _mcpCatalog();
       final system = [
         _systemPrompt(c),
-        humanContext(c, rng: rng, task: task, lastUserText: lastUser),
+        prompt.humanStaticPrompt(
+          hh,
+          c,
+          editableWorld: prompt.hasEditableWorld(_worldBooks, c),
+        ),
         if (wsBlock != null) wsBlock,
+        if (mcpCatalog.isNotEmpty) '# MCP catalogue\n$mcpCatalog',
       ].join('\n\n');
+      final live = humanLiveContext(c, task: task, lastUserText: lastUser);
       final event = task == null ? null : ChatTurn('user', [TextPart('[system event: proactive turn] ${templateFor(task.type)}\nYour own note: ${task.prompt}')]);
-      final turns = <ChatTurn>[
-        ...await _preparedHistory(c, system, cancel: run.token),
-        if (event != null) event,
-      ];
+      final turns = _attachLive(
+        [...await _preparedHistory(c, system, cancel: run.token)],
+        live,
+        event,
+      );
 
       final loop = await runToolLoop(
         model: model,
@@ -726,7 +726,7 @@ class CompanionEngine {
           if (run.cancelled) return null;
           final rebuilt = await _compact(c, attemptNode, cancel: run.token);
           if (rebuilt == null || run.cancelled) return null;
-          return [...rebuilt, if (event != null) event];
+          return _attachLive([...rebuilt], live, event);
         },
         executeTool: (call, table) => _executeTool(c, run, call, table),
         onPass: (pass) async {
@@ -1102,8 +1102,6 @@ class CompanionEngine {
       canSeeImages: _canSeeImages,
       waitForPoll: _waitForPoll,
       findMsg: findMsg,
-      pinMessage: (chat, message, [on]) => humanPin(chat, message, on),
-      editMessage: humanEdit,
       recallMessage: humanRecall,
       timeBlock: _timeBlock,
       sendNow: sendNow,
