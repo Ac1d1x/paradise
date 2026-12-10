@@ -1,0 +1,83 @@
+import 'dart:async';
+
+import '../../conversation/reply_run.dart';
+import 'br_parser.dart';
+
+String shortId(String id) => id.length <= 6 ? id : id.substring(id.length - 6);
+
+String humanAgo(int ms) {
+  if (ms < 0) return 'just now';
+  final m = ms ~/ 60000;
+  if (m < 1) return '${ms ~/ 1000}s';
+  if (m < 90) return '${m}min';
+  final h = m ~/ 60;
+  if (h < 48) return '${h}h ${m % 60}min';
+  return '${h ~/ 24}d ${h % 24}h';
+}
+
+Future<void> humanSleep(ConversationRun run, int ms) {
+  if (ms <= 0 || run.cancelled) return Future.value();
+  final c = Completer<void>();
+  final timer = Timer(Duration(milliseconds: ms), () {
+    if (!c.isCompleted) c.complete();
+  });
+  void wake() {
+    timer.cancel();
+    if (!c.isCompleted) c.complete();
+  }
+
+  run.token.addListener(wake);
+  return c.future.whenComplete(() => run.token.removeListener(wake));
+}
+
+double humanDice(String a, String b) {
+  Set<String> grams(String s) {
+    final t = s.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+    if (t.length < 2) return {t};
+    return {for (var i = 0; i + 1 < t.length; i++) t.substring(i, i + 2)};
+  }
+
+  final x = grams(a), y = grams(b);
+  if (x.isEmpty || y.isEmpty) return 0;
+  return 2 * x.intersection(y).length / (x.length + y.length);
+}
+
+/// What a bubble may never contain, before any style is applied: a break tag
+/// the parser let through, and the `[m:abc123 14:02]` ids the model keeps
+/// copying out of its own history into the answer, usually as a speaker label.
+String cleanBubble(String text) {
+  final lines = stripBrTags(text)
+      .replaceAllMapped(
+          RegExp(r'[<\[]m:[^\n<>[\]]{0,40}[>\]][ \t]?'), (_) => '')
+      .replaceAllMapped(
+          RegExp(r'^[ \t]*m:\w{1,16}[ \t]+\d{1,2}:\d{2}[ \t]*',
+              multiLine: true),
+          (_) => '')
+      .split('\n');
+  final out = <String>[];
+  var inCode = false;
+  for (final line in lines) {
+    if (RegExp(r'^\s*```').hasMatch(line)) {
+      inCode = !inCode;
+      out.add(line.trim());
+      continue;
+    }
+    // prose gets the tidying, code keeps its own spacing
+    out.add(inCode ? line : line.replaceAll(RegExp(r'[ \t]{2,}'), ' '));
+  }
+  return out
+      .join('\n')
+      .replaceAll(RegExp(r'\n{3,}'), '\n\n')
+      .trim();
+}
+
+/// True when [text] carries an unclosed ``` fence anywhere in it, or is
+/// entirely inside one. The punctuation passes and the space collapsing are
+/// prose shaping; neither may touch a code block.
+bool inFence(String text) {
+  var fence = false;
+  for (final line in text.split('\n')) {
+    if (RegExp(r'^\s*```').hasMatch(line)) fence = !fence;
+  }
+  return fence;
+}

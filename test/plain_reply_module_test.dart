@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/ai/content.dart';
 import 'package:paradise/data/ai/conversation_model.dart';
@@ -23,7 +21,6 @@ void main() {
   Future<void> reply(
     ConversationModel model, {
     List<HTool> tools = const [],
-    CharacterPacing? pacing,
   }) =>
       runPlainReply(
         chat: chat,
@@ -56,7 +53,6 @@ void main() {
         advance: (from, to) {},
         notice: notices.add,
         endReasoning: () {},
-        pacing: pacing,
       );
 
   test('agent tool results feed the next pass and text paints in one message',
@@ -93,26 +89,15 @@ void main() {
     expect(notices, isEmpty);
   });
 
-  test('stopping while character bubbles wait completes without sending them',
+  test('the standard pipeline keeps one bubble even when text has newlines',
       () async {
-    final queued = Completer<void>();
     final model = _ScriptedModel((messages, tools, onText) {
       onText('First bubble.\nSecond bubble.');
-      queued.complete();
       return const ConversationPass(text: 'First bubble.\nSecond bubble.');
     });
-    final pending = reply(model,
-        pacing: const CharacterPacing(
-          stripMarkdown: false,
-          firstBubbleDelayMs: 60000,
-          bubbleGapScale: 1,
-          jitter: 0,
-        ));
-    await queued.future;
-    await Future<void>.delayed(Duration.zero);
-    cancel.cancel();
-    await pending.timeout(const Duration(seconds: 2));
-    expect(chat.msgs, isEmpty);
+    await reply(model);
+    expect(chat.msgs, hasLength(1));
+    expect(chat.msgs.single.text, 'First bubble.\nSecond bubble.');
     expect(notices, isEmpty);
   });
 }

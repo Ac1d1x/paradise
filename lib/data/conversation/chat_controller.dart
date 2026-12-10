@@ -1138,17 +1138,7 @@ class ChatController {
     chat.touch();
     _advance(chat, St.sending, St.sent);
 
-    final config = host.ai!;
-    final settingsValue = config.settings;
     final agent = settings.agentFor(chat);
-    final pacing = settingsValue.replyMode == ReplyMode.character
-        ? CharacterPacing(
-            stripMarkdown: settingsValue.stripMarkdownInCharacterMode,
-            firstBubbleDelayMs: settingsValue.firstBubbleDelayMs,
-            bubbleGapScale: settingsValue.bubbleGapScale,
-            jitter: settingsValue.pacingJitter,
-          )
-        : null;
 
     try {
       await runPlainReply(
@@ -1167,7 +1157,6 @@ class ChatController {
         onReasoning: settings.thinkingFor(chat)
             ? (delta) => traces.traceThinking(chat, delta)
             : null,
-        pacing: pacing,
       );
     } finally {
       for (final message in chat.msgs.where((message) => message.streaming)) {

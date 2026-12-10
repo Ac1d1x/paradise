@@ -1,11 +1,8 @@
-import 'dart:async';
-import 'dart:convert';
 import 'dart:math' show max;
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:http/http.dart' as http;
 
 import '../../l10n/errors.dart';
 import '../../l10n/x.dart';
@@ -19,18 +16,20 @@ import '../conversation/reply_tool.dart';
 import '../conversation/tool_loop.dart';
 import '../models.dart';
 import '../world_book/world_store.dart';
-import 'br_parser.dart';
+import 'engine/br_parser.dart';
+import 'engine/human_live_context.dart';
+import 'engine/human_pacing.dart';
+import 'engine/human_scheduler_runner.dart';
 import 'hub.dart';
-import 'human_prompt.dart' as prompt;
+import 'engine/human_engine_prompt.dart' as engine_prompt;
 import 'human_models.dart';
-import 'notifications.dart';
 import 'scheduler.dart';
-import 'sticker_lib.dart';
 import 'tools/companion_chat_tools.dart';
 import 'tools/companion_media_tools.dart';
 import 'tools/companion_memory_tools.dart';
 import 'tools/companion_schedule_tools.dart';
 import 'tools/companion_tool_context.dart';
+import 'tools/human_tools_prompt.dart' as tools_prompt;
 
 // One generation = a loop of model passes. Each pass streams text through the
 // BrParser, every finished segment is queued for display, and any tool calls
@@ -51,75 +50,7 @@ import 'tools/companion_tool_context.dart';
 //    so nothing waits when a chat is opened or a connection is restored.
 
 export '../conversation/tikz_guard.dart' show looksLikeTikz;
-
-String shortId(String id) => id.length <= 6 ? id : id.substring(id.length - 6);
-
-
-String _ago(int ms) {
-  if (ms < 0) return 'just now';
-  final m = ms ~/ 60000;
-  if (m < 1) return '${ms ~/ 1000}s';
-  if (m < 90) return '${m}min';
-  final h = m ~/ 60;
-  if (h < 48) return '${h}h ${m % 60}min';
-  return '${h ~/ 24}d ${h % 24}h';
-}
-
-Future<void> _sleep(ConversationRun run, int ms) {
-  if (ms <= 0 || run.cancelled) return Future.value();
-  final c = Completer<void>();
-  final timer = Timer(Duration(milliseconds: ms), () {
-    if (!c.isCompleted) c.complete();
-  });
-  void wake() {
-    timer.cancel();
-    if (!c.isCompleted) c.complete();
-  }
-
-  run.token.addListener(wake);
-  return c.future.whenComplete(() => run.token.removeListener(wake));
-}
-
-double _dice(String a, String b) {
-  Set<String> grams(String s) {
-    final t = s.toLowerCase().replaceAll(RegExp(r'\s+'), '');
-    if (t.length < 2) return {t};
-    return {for (var i = 0; i + 1 < t.length; i++) t.substring(i, i + 2)};
-  }
-
-  final x = grams(a), y = grams(b);
-  if (x.isEmpty || y.isEmpty) return 0;
-  return 2 * x.intersection(y).length / (x.length + y.length);
-}
-
-/// What a bubble may never contain, before any style is applied: a break tag the
-/// parser let through, and the `[m:abc123 14:02]` ids the model keeps copying out
-/// of its own history into the answer, usually as a speaker label. Those ids are
-/// tool arguments, they belong in no bubble. The model never writes the prefix
-/// the same way twice, so the opening and closing bracket are matched apart:
-/// `[m:a]`, `<m:a]`, `[m:a>` and a bare `m:a 19:29` at the start of a line are
-/// all the same leak.
-///
-/// Lines inside a ``` fence are left untouched: collapsing runs of spaces
-/// there would flatten the indentation of every code block the model sends,
-/// which for Python is not a cosmetic loss.
-String cleanBubble(String text) {
-  final lines = stripBrTags(text).replaceAllMapped(RegExp(r'[<\[]m:[^\n<>[\]]{0,40}[>\]][ \t]?'), (_) => '').replaceAllMapped(RegExp(r'^[ \t]*m:\w{1,16}[ \t]+\d{1,2}:\d{2}[ \t]*', multiLine: true), (_) => '').split('\n');
-  final out = <String>[];
-  var inCode = false;
-  for (final line in lines) {
-    if (RegExp(r'^\s*```').hasMatch(line)) {
-      inCode = !inCode;
-      out.add(line.trim());
-      continue;
-    }
-    // prose gets the tidying, code keeps its own spacing: collapsing the runs
-    // of spaces inside a fence would flatten the indentation, which for Python
-    // is not a cosmetic loss
-    out.add(inCode ? line : line.replaceAll(RegExp(r'[ \t]{2,}'), ' '));
-  }
-  return out.join('\n').replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
-}
+export 'engine/human_pacing.dart' show cleanBubble, shortId;
 
 class CompanionEngine {
   CompanionEngine({
@@ -218,6 +149,21 @@ class CompanionEngine {
   final void Function(String) _cancelAskForChat;
   final WorldStore _worldBooks;
 
+  late final _schedulerRunner = HumanSchedulerRunner(
+    hub: () => _hub(),
+    chats: _chats,
+    latestChat: _latestChat,
+    activeRuns: _activeRuns,
+    nowMs: () => _nowMs,
+    modelFor: _modelFor,
+    history: _history,
+    systemPrompt: _systemPrompt,
+    nextId: _nextId,
+    save: _save,
+    reply: humanReply,
+    openChatId: _openChatId,
+  );
+
   bool get humanOn => _hub()?.settings.enabled ?? false;
   int get _nowMs => DateTime.now().millisecondsSinceEpoch;
   bool get _foreground => WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
@@ -270,175 +216,8 @@ class CompanionEngine {
     return '[m:${shortId(m.id)} ${hm(m.time)}] $body';
   }
 
-  String _timeBlock(Chat c, int now) {
-    final st = c.human;
-    final d = DateTime.fromMillisecondsSinceEpoch(now);
-    final off = d.timeZoneOffset;
-    final sign = off.isNegative ? '-' : '+';
-    final tz = 'UTC$sign${off.inHours.abs().toString().padLeft(2, '0')}:${(off.inMinutes.abs() % 60).toString().padLeft(2, '0')} (${d.timeZoneName})';
-    final hs = _hub()!.settings;
-    final userGap = st.lastUserAt == 0 ? 'never' : '${_ago(now - st.lastUserAt)} ago';
-    final aiGap = st.lastAiAt == 0 ? 'never' : '${_ago(now - st.lastAiAt)} ago';
-    return [
-      'Current time: ${d.toIso8601String().substring(0, 19).replaceFirst('T', ' ')} $tz, ${const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d.weekday - 1]}, timestamp ${now}ms.',
-      'Last message from the user: ${st.lastUserAt == 0 ? 'none' : hm(st.lastUserAt)} ($userGap). Last message from you: ${st.lastAiAt == 0 ? 'none' : hm(st.lastAiAt)} ($aiGap).',
-      'User quiet hours: ${hs.quiet ? '${_clock(hs.quietStart)}-${_clock(hs.quietEnd)}' : 'off'}${hs.inQuietHours(now) ? ' (it is quiet hours NOW, do not schedule or send anything non-urgent)' : ''}. Do-not-disturb: ${hs.dnd ? 'ON' : 'off'}. Proactive messages in a row so far: ${st.consecutiveProactive}/${hs.maxConsecutive}.',
-    ].join('\n');
-  }
-
-  static String _clock(int m) => '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
-
-  /// The turn-local half of the prompt: everything that genuinely changes
-  /// between two replies. It is attached to the last user turn instead of the
-  /// system prompt, so the static prefix above stays byte-identical.
-  String humanLiveContext(Chat c,
-      {ScheduledTask? task, required String lastUserText}) {
-    final hh = _hub()!;
-    final hs = hh.settings;
-    final st = c.human;
-    final now = _nowMs;
-    final b = <String>[];
-
-    b.add('# Live context (refreshed for this very turn)\n${_timeBlock(c, now)}');
-
-    final life = st.activeLife(now);
-    final moodHint = st.mood >= 70
-        ? 'good mood: say a little more, warmer and playful'
-        : (st.mood <= 35
-            ? 'low mood: shorter, flatter, fewer exclamation marks'
-            : 'ordinary mood');
-    final energyHint = st.energy <= 30
-        ? 'tired: very short messages, you may take longer to answer'
-        : (st.energy >= 75 ? 'energetic' : 'normal energy');
-    final stageHint = switch (st.stage) {
-      Stage.stranger =>
-        'stranger: polite, no pet names, never check up on the user, rarely start conversations',
-      Stage.acquaintance =>
-        'acquaintance: friendly, normal address, may greet and ask how things are, moderate initiative',
-      Stage.close =>
-        'close: affectionate, pet names allowed, may check up on the user and tease, boundaries are looser, high initiative',
-    };
-    b.add([
-      '# Your state (numbers 0-100)',
-      'Status: ${statusWire(st.effective(now, dnd: hs.dnd))}. Mood ${st.mood.round()} ($moodHint). Affection ${st.affection.round()}. Energy ${st.energy.round()} ($energyHint).',
-      'Relationship stage: $stageHint.',
-      if (life != null)
-        'Right now you are: ${life.title} (until ${hm(life.end)}). Keep replies brief and mention it only if natural.',
-      'If the user praises or insults you, or the mood really changes, call chat_action set_state.',
-    ].join('\n'));
-
-    final mem = hh.memory.forContext('$lastUserText ${task?.prompt ?? ''}');
-    if (mem.isNotEmpty) {
-      b.add(
-          '# Long term memory (ids are for memory complete)\n${mem.map((m) => '- ${m.id} [${m.type.name}] ${m.content}${m.dueAt > 0 ? ' (due ${DateTime.fromMillisecondsSinceEpoch(m.dueAt).toIso8601String().substring(0, 16)})' : ''}').join('\n')}\nUse memory action save for new preferences, events, promises, todos and conflicts. Open promises and todos stay until you complete them.');
-    }
-
-    final open = hh.scheduler.open(chatId: c.id);
-    if (open.isNotEmpty) {
-      b.add(
-          '# Scheduled messages you set up earlier\n${open.map((t) => '- ${t.id} in ${_ago(t.fireAt - now)} [${proactiveWire(t.type)}] condition=${t.condition} prompt="${t.prompt}"${t.status == TaskStatus.suspended ? ' (PARKED: the user just wrote, call schedule action update to keep it, otherwise it is cancelled after this reply)' : ''}').join('\n')}');
-    }
-
-    final stickerLine = hs.stickerFreq <= 0.02
-        ? 'The user asked you not to send stickers on your own.'
-        : 'Use a sticker in roughly ${(hs.stickerFreq * 100).round()}% of your turns when it fits the emotion.';
-    final recentStickerIds = {
-      for (final m in c.msgs.reversed.take(80))
-        if (m.kind == MsgKind.sticker && m.data['sid'] != null) '${m.data['sid']}'
-    };
-    b.add([
-      '# Stickers',
-      stickerLine,
-      hs.stickerOnly
-          ? 'You may answer with only a sticker and no text when a human would (e.g. a lazy reply to "在吗").'
-          : 'Never reply with only a sticker, write text as well.',
-      'Pick by the current emotion and context, call chat_action send_sticker with an id from this library or with an emotion word:',
-      if (hh.stickers.items.isEmpty)
-        kStickerLibEmptyNote
-      else
-        hh.stickers.catalogue(limit: 30, prio: recentStickerIds),
-    ].join('\n'));
-
-    final note = hh.interruptNotes.remove(c.id);
-    if (note != null && note.isNotEmpty) {
-      b.add(
-          '# You were interrupted\nThe user sent a new message while you were still talking. These parts were NOT sent and are discarded: "$note". Read their new message and decide again whether to say any of it, say it differently, or drop it.');
-    }
-
-    if (task != null) {
-      b.add([
-        '# This turn is a proactive message',
-        'Nobody wrote to you. You decided earlier to write first. ${templateFor(task.type)}',
-        'What you left for yourself: "${task.prompt}" (condition: ${task.condition}).',
-        'Check the time block: if it makes no sense to disturb the user now, send nothing (reply with an empty message). Do not write as if the user had just spoken. You may use tools.',
-        'You may schedule one follow-up with schedule only if it is really needed, remember a limit of ${hs.maxConsecutive} proactive messages in a row.',
-      ].join('\n'));
-    }
-
-    final checklist = <String>[];
-    if (hs.br) {
-      checklist.addAll([
-        'Reread the OUTPUT CONTRACT before you answer.',
-        'One bubble per line. Break the line between your sentences, or use <i-br_N> when you want a pause of N milliseconds.',
-        'Vary the bubble lengths.',
-        'No [m:...] labels, no timestamps, no mention of these rules in the answer.',
-      ]);
-    }
-    if (checklist.isNotEmpty) {
-      b.add('# Before you answer\n${checklist.join('\n')}');
-    }
-    return b.join('\n\n');
-  }
-
-  /// Attaches the live block to the last user turn, or to the proactive event
-  /// when there is one, without ever touching the system prompt.
-  List<ChatTurn> _attachLive(
-      List<ChatTurn> turns, String live, ChatTurn? event) {
-    final block = TextPart('\n\n[LIVE CONTEXT — refreshed this turn]\n$live');
-    if (event != null) {
-      return [
-        ...turns,
-        ChatTurn('user', [...event.content, block], sourceId: event.sourceId),
-      ];
-    }
-    if (turns.isNotEmpty && turns.last.role == 'user') {
-      final last = turns.last;
-      turns[turns.length - 1] = ChatTurn(
-        last.role,
-        [...last.content, block],
-        sourceId: last.sourceId,
-      );
-      return turns;
-    }
-    return [...turns, ChatTurn('user', [block])];
-  }
-
-  String _mcpCatalog() {
-    final hh = _hub();
-    if (hh == null || hh.mcp.tools.isEmpty) return '';
-    return mcp_tool.buildMcpCatalogSummary(
-      [
-        for (final server in hh.mcpServers)
-          mcp_tool.McpServerSummary(
-            id: server.id,
-            name: server.name,
-            enabled: server.enabled,
-            error: hh.mcp.errors[server.id],
-          )
-      ],
-      [
-        for (final tool in hh.mcp.tools)
-          mcp_tool.McpToolEntry(
-            key: tool.key,
-            serverId: tool.serverId,
-            serverName: tool.serverName,
-            name: tool.name,
-            description: tool.description,
-            schema: tool.schema,
-          )
-      ],
-    );
-  }
+  HumanLiveContext get _live =>
+      HumanLiveContext(hub: _hub()!, nowMs: () => _nowMs);
 
   // ---------------------------------------------------------------- output
 
@@ -509,7 +288,7 @@ class CompanionEngine {
       if (now - m.time > window) break;
       if (m.out || m.service || m.recalled) continue;
       final hay = (m.text.isEmpty ? m.preview : m.text).toLowerCase();
-      final score = k.isEmpty ? 0.5 : (hay.contains(k) ? 1.0 : _dice(hay, k));
+      final score = k.isEmpty ? 0.5 : (hay.contains(k) ? 1.0 : humanDice(hay, k));
       // a newer message wins a tie, it is the one that was just said
       if (score > bestScore + 0.001 || (best == null && score >= 0.34)) {
         best = m;
@@ -631,14 +410,14 @@ class CompanionEngine {
       // the pause before this bubble is a hesitation between thoughts, not
       // typing, so the indicator stays off through it
       final hesitate = env.nextAt - _nowMs;
-      if (hesitate > 0) await _sleep(run, hesitate);
+      if (hesitate > 0) await humanSleep(run, hesitate);
       // now the typing itself, timed by the length of the bubble being typed
       final typeMs = typingMs(seg.text, random: rng.raw, spread: hs.randomRange) * (st.energy < 50 ? 1.3 : 1.0);
       if (!run.cancelled && typeMs > 0) {
         c.typing = true;
         st.status = StatusKind.typing;
         c.touch();
-        await _sleep(run, typeMs.round());
+        await humanSleep(run, typeMs.round());
       }
       queued.remove(seg.text);
       if (run.cancelled) return;
@@ -689,20 +468,22 @@ class CompanionEngine {
       final toolList = humanTools(c, env, workspaceTools: workspace);
       final wsBlock = await _workspacePrompt(c);
       if (run.cancelled) return false;
-      final mcpCatalog = _mcpCatalog();
+      final liveContext = _live;
+      final mcpCatalog = liveContext.mcpCatalog();
       final system = [
         _systemPrompt(c),
-        prompt.humanStaticPrompt(
+        engine_prompt.humanEngineStaticPrompt(hh, c),
+        tools_prompt.humanToolsStaticPrompt(
           hh,
           c,
-          editableWorld: prompt.hasEditableWorld(_worldBooks, c),
+          editableWorld: tools_prompt.hasEditableWorld(_worldBooks, c),
         ),
         if (wsBlock != null) wsBlock,
         if (mcpCatalog.isNotEmpty) '# MCP catalogue\n$mcpCatalog',
       ].join('\n\n');
-      final live = humanLiveContext(c, task: task, lastUserText: lastUser);
+      final live = liveContext.build(c, task: task, lastUserText: lastUser);
       final event = task == null ? null : ChatTurn('user', [TextPart('[system event: proactive turn] ${templateFor(task.type)}\nYour own note: ${task.prompt}')]);
-      final turns = _attachLive(
+      final turns = liveContext.attachLive(
         [...await _preparedHistory(c, system, cancel: run.token)],
         live,
         event,
@@ -726,7 +507,7 @@ class CompanionEngine {
           if (run.cancelled) return null;
           final rebuilt = await _compact(c, attemptNode, cancel: run.token);
           if (rebuilt == null || run.cancelled) return null;
-          return _attachLive([...rebuilt], live, event);
+          return liveContext.attachLive([...rebuilt], live, event);
         },
         executeTool: (call, table) => _executeTool(c, run, call, table),
         onPass: (pass) async {
@@ -798,7 +579,7 @@ class CompanionEngine {
             if (!proactive && failure == null) {
               final annoyed = hs.annoyScore >= 4.5;
               final t2 = hh.scheduler.rollProactive(chatId: c.id, s: st, cfg: hs, now: _nowMs, rng: rng, userAnnoyed: annoyed, maxConsecutive: c.persona.clingyCap ? c.persona.clingyMax : null);
-              if (t2 != null) hh.logGate('${c.persona.name} ${t2.id} [${proactiveWire(t2.type)}] queued by the post reply dice, fires in ${_ago(t2.fireAt - _nowMs)}');
+              if (t2 != null) hh.logGate('${c.persona.name} ${t2.id} [${proactiveWire(t2.type)}] queued by the post reply dice, fires in ${humanAgo(t2.fireAt - _nowMs)}');
             }
           }
         }
@@ -813,267 +594,18 @@ class CompanionEngine {
     return failure == null && !run.cancelled;
   }
 
+
+  // ------------------------------------------------------------------ tools
+
   // ------------------------------------------------------------- scheduling
 
-  /// Foreground and background heartbeat. Creates automatic tasks, applies the
-  /// gate to the due ones and lets the assistant write the messages.
-  Future<void> humanTick() async {
-    final hh = _hub();
-    if (hh == null) {
-      _clingyTick();
-      return;
-    }
-    if (hh.ticking) return;
-    if (!hh.settings.enabled) {
-      // the humanize pipeline is off, but persona clinginess is a standalone
-      // switch and still owes the chat its check-ins
-      _clingyTick();
-      return;
-    }
-    hh.ticking = true;
-    try {
-      final hs = hh.settings;
-      var now = _nowMs;
-      hh.memory.decay(now: now);
-      for (final c in _chats()) {
-        c.human.tick(now);
-        hh.scheduler.autoTasks(chatId: c.id, s: c.human, cfg: hs, now: now, persona: c.persona);
-      }
-      // todos that came due become reminder tasks on the most recent chat
-      final due = hh.memory.dueReminders(now);
-      final recent = due.isEmpty ? null : _latestChat();
-      if (recent != null) {
-        for (final m in due) {
-          m.reminded = true;
-          hh.scheduler.schedule(chatId: recent.id, delayMs: 0, prompt: 'Reminder due: ${m.content}', type: ProactiveType.reminder, urgent: true, now: now);
-        }
-      }
-      for (final task in hh.scheduler.due(now)) {
-        if (_activeRuns.containsKey(task.chatId)) continue;
-        final c = _chats().where((e) => e.id == task.chatId).firstOrNull;
-        if (c == null) {
-          task.status = TaskStatus.cancelled;
-          task.note = 'chat is gone';
-          continue;
-        }
-        now = _nowMs;
-        final rng = HumanRandom.forTurn(hs, c.id, c.human.turn + 31);
-        final g = hh.scheduler.gate(task, c.human, hs, now, rng, maxConsecutive: c.persona.clingyCap ? c.persona.clingyMax : null);
-        hh.logGate('${c.persona.name} ${task.id} [${proactiveWire(task.type)}] -> ${g.verdict.name}: ${g.reason}');
-        if (g.verdict == Verdict.skip) {
-          task.status = TaskStatus.skipped;
-          task.note = g.reason;
-        } else if (g.verdict == Verdict.defer) {
-          task.fireAt = max(g.until, now + 60000);
-          task.note = 'deferred: ${g.reason}';
-        } else {
-          await _fireTask(task, c);
-        }
-      }
-      hh.scheduler.trim();
-      hh.changed();
-      unawaited(syncNudges());
-    } finally {
-      hh.ticking = false;
-    }
-  }
+  Future<void> humanTick() => _schedulerRunner.humanTick();
 
-  Future<void> _fireTask(ScheduledTask task, Chat c) async {
-    final hh = _hub()!;
-    task.status = TaskStatus.firing;
-    unawaited(Notifier.instance.cancel('task_${task.id}'));
-    final ok = await humanReply(c, task: task);
-    task.firedAt = _nowMs;
-    if (ok) {
-      task.status = TaskStatus.done;
-    } else {
-      task.failures++;
-      if (task.failures >= 3) {
-        task.status = TaskStatus.failed;
-      } else {
-        task.status = TaskStatus.pending;
-        task.fireAt = _nowMs + task.failures * 2 * 60000;
-      }
-    }
-    hh.changed();
-  }
+  Future<void> triggerTaskNow(String id) => _schedulerRunner.triggerTaskNow(id);
 
-  // ------------------------------------------------------- standalone clingy
+  Future<void> runDueHeadless() => _schedulerRunner.runDueHeadless();
 
-  /// Persona clinginess without the humanize pipeline: the 15 second heartbeat
-  /// reaches here whenever the global humanize switch is off, and a chat whose
-  /// persona misses the user gets at most one check-in per silence period.
-  /// When humanize is on, its own scheduler keeps owning the clingy switch.
-  void _clingyTick() {
-    if (humanOn) return;
-    final now = _nowMs;
-    for (final c in _chats()) {
-      final p = c.persona;
-      if (!_clingyDue(c, p, now)) continue;
-      unawaited(_clingyFire(c, p));
-    }
-  }
-
-  /// The full "is this chat owed a check-in right now" test, shared by the
-  /// foreground heartbeat and the headless WorkManager sweep.
-  bool _clingyDue(Chat c, Persona p, int now) {
-    if (!p.clingy || p.clingySilentMin <= 0) return false;
-    if (c.muted || _activeRuns.containsKey(c.id)) return false;
-    if (c.msgs.isEmpty) return false;
-    // silence counts from the newest message on either side, so a check-in
-    // that just went out restarts the wait instead of chaining forever
-    final newest = c.msgs.last.time;
-    final silentFor = now - (newest > c.human.lastAiAt ? newest : c.human.lastAiAt);
-    if (silentFor < p.clingySilentMin * 60000) return false;
-    if (p.clingyCap) {
-      // trailing incoming bubbles since the user's last message; the user
-      // sending again breaks the run, which is the refresh the cap promises
-      var proactive = 0;
-      for (final m in c.msgs.reversed) {
-        if (m.service) continue;
-        if (m.out) break;
-        proactive++;
-      }
-      if (proactive >= p.clingyMax) return false;
-    }
-    return true;
-  }
-
-  /// The headless half of the standalone clingy switch: the WorkManager job
-  /// calls this when the humanize pipeline is off, so check-ins fire while
-  /// the app is swiped away, not only once it comes back to the front.
-  Future<void> runClingyHeadless() async {
-    final now = _nowMs;
-    for (final c in _chats()) {
-      if (!_clingyDue(c, c.persona, now)) continue;
-      await _clingyFire(c, c.persona, notify: true);
-    }
-  }
-
-  Future<void> _clingyFire(Chat c, Persona p, {bool notify = false}) async {
-    // the config check comes first: marking the chat as spoken before knowing
-    // we can actually speak would silently swallow a whole silence period
-    final model = _modelFor(c, trackServing: false);
-    if (model == null || model.unavailableReason() != null) return;
-    final run = ConversationRun();
-    _activeRuns[c.id] = run;
-    // mark before the request so a slow model cannot retrigger on the next tick
-    c.human.noteAi(_nowMs, proactive: true);
-    c.typing = true;
-    c.touch();
-    final buf = StringBuffer();
-    try {
-      final turns = <ChatTurn>[
-        ...await _history(c),
-        ChatTurn('user', [
-          TextPart('[The user has been quiet for about ${p.clingySilentMin} minutes. You miss them. Send one short, natural message to check in, in your own tone. Do not nag and do not mention this note.]'),
-        ]),
-      ];
-      if (run.cancelled) return;
-      await model.runPass(
-        system: _systemPrompt(c),
-        messages: turns,
-        cancel: run.token,
-        onText: (delta) {
-          if (!run.cancelled) buf.write(delta);
-        },
-      );
-      if (run.cancelled) return;
-      final text = buf.toString().trim();
-      if (text.isNotEmpty) {
-        c.msgs.add(Msg(id: _nextId(), out: false, text: text, time: _nowMs));
-        if (_openChatId() != c.id) c.unread++;
-        // headless send: the user is not inside the app, so the check-in
-        // would sit unread forever without a nudge in the shade
-        if (notify) unawaited(Notifier.instance.show('clingy_${c.id}', c.persona.name, text));
-      }
-      // an empty or failed check-in stays silent: it retries on a later
-      // silence and never surfaces a service row that would read like a crash
-    } catch (_) {
-      // same reasoning: silence is the right failure mode for a nudge
-    } finally {
-      if (identical(_activeRuns[c.id], run)) {
-        _activeRuns.remove(c.id);
-        c.typing = false;
-        c.touch();
-      }
-      _save();
-    }
-  }
-
-  /// Debug panel button: run a task right now, ignoring time and gate.
-  Future<void> triggerTaskNow(String id) async {
-    final hh = _hub();
-    final task = hh?.scheduler.byId(id);
-    if (hh == null || task == null || !task.open) return;
-    final c = _chats().where((e) => e.id == task.chatId).firstOrNull;
-    if (c == null || _activeRuns.containsKey(c.id)) return;
-    hh.logGate('manual trigger of ${task.id}');
-    await _fireTask(task, c);
-  }
-
-  /// WorkManager entry: runs everything that is due without a UI.
-  Future<void> runDueHeadless() async {
-    await Notifier.instance.init();
-    final hh = _hub();
-    if (hh == null) {
-      // no humanize pipeline: persona clinginess is a standalone switch and
-      // still owes its check-ins, the foreground must not be a requirement
-      await runClingyHeadless();
-      return;
-    }
-    hh.onNotify = (chatId, msgId, title, body) => unawaited(Notifier.instance.show(msgId, title, body));
-    hh.onCancelNotify = (msgId) => unawaited(Notifier.instance.cancel(msgId));
-    if (hh.settings.enabled) {
-      await humanTick();
-    } else {
-      await runClingyHeadless();
-    }
-    await syncNudges();
-  }
-
-  /// Keeps one OS alarm per open task, so a killed app still nudges the user.
-  Future<void> syncNudges() async {
-    final hh = _hub();
-    if (hh == null) return;
-    for (final t in hh.scheduler.tasks) {
-      final key = 'task_${t.id}';
-      if (t.open) {
-        final c = _chats().where((e) => e.id == t.chatId).firstOrNull;
-        await Notifier.instance.schedule(key, t.fireAt + 20000, c?.persona.name ?? 'Message', 'tap to open the chat');
-      } else if (t.status != TaskStatus.firing) {
-        await Notifier.instance.cancel(key);
-      }
-    }
-    await syncServer();
-  }
-
-  /// Server side fallback: mirror the queue to the backend and ask it which
-  /// tasks it considers due, a device that was asleep catches up that way.
-  Future<void> syncServer() async {
-    final hh = _hub();
-    final url = hh?.settings.serverUrl.trim() ?? '';
-    if (hh == null || url.isEmpty) return;
-    try {
-      final base = url.replaceAll(RegExp(r'/+$'), '');
-      final body = jsonEncode({
-        'deviceId': hh.settings.deviceId,
-        'tasks': [
-          for (final t in hh.scheduler.tasks.where((t) => t.open || t.status == TaskStatus.done))
-            {'id': t.id, 'chatId': t.chatId, 'fireAt': t.fireAt, 'title': _chats().where((e) => e.id == t.chatId).firstOrNull?.persona.name ?? 'Message', 'status': t.open ? 'pending' : 'done'},
-        ],
-      });
-      await _httpPost('$base/api/schedule/sync', body);
-      final res = await _httpGet('$base/api/schedule/due?deviceId=${Uri.encodeComponent(hh.settings.deviceId)}');
-      final j = jsonDecode(res);
-      for (final e in (j['due'] as List? ?? const [])) {
-        final t = hh.scheduler.byId('${(e as Map)['id']}');
-        if (t != null && t.status == TaskStatus.pending && t.fireAt > _nowMs) t.fireAt = _nowMs;
-      }
-    } catch (_) {
-      // the server is only a fallback, a failure must stay invisible
-    }
-  }
+  Future<void> runClingyHeadless() => _schedulerRunner.runClingyHeadless();
 
   // ------------------------------------------------------------------ tools
 
@@ -1085,7 +617,7 @@ class CompanionEngine {
       await env.flush();
       if (env.run.cancelled) return null;
       final wait = env.nextAt - _nowMs;
-      if (wait > 0) await _sleep(env.run, wait);
+      if (wait > 0) await humanSleep(env.run, wait);
       if (env.run.cancelled) return null;
       final m = humanSay(c, text, kind: kind, data: data, reply: reply ?? env.quote, proactive: env.proactive);
       env.quote = null;
@@ -1103,10 +635,10 @@ class CompanionEngine {
       waitForPoll: _waitForPoll,
       findMsg: findMsg,
       recallMessage: humanRecall,
-      timeBlock: _timeBlock,
+      timeBlock: (c, now) => _live.timeBlock(c),
       sendNow: sendNow,
       readWorkspaceBytes: (path) => _workspaceReadBytes(c, path),
-      sleep: (ms) => _sleep(env.run, ms),
+      sleep: (ms) => humanSleep(env.run, ms),
     );
 
     final tools = <HTool>[
@@ -1181,8 +713,4 @@ class CompanionEngine {
     return tools;
   }
 
-  Future<String> _httpGet(String url) async => (await http.get(Uri.parse(url)).timeout(const Duration(seconds: 15))).body;
-  Future<void> _httpPost(String url, String body) async {
-    await http.post(Uri.parse(url), headers: {'Content-Type': 'application/json'}, body: body).timeout(const Duration(seconds: 15));
-  }
 }
