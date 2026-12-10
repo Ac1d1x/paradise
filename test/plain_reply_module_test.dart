@@ -2,59 +2,62 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/ai/content.dart';
 import 'package:paradise/data/ai/conversation_model.dart';
 import 'package:paradise/data/ai/provider_types.dart' show ProviderKind;
-import 'package:paradise/data/conversation/plain_reply.dart';
+import 'package:paradise/data/conversation/reply_pipeline.dart';
+import 'package:paradise/data/conversation/reply_run.dart';
+import 'package:paradise/data/conversation/reply_sink.dart';
 import 'package:paradise/data/conversation/reply_tool.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/l10n/x.dart';
 
 void main() {
   late Chat chat;
-  late AiCancel cancel;
   late List<String> notices;
 
   setUp(() {
     chat =
         Chat(id: 'chat', persona: Persona(name: 'Test', prompt: '', color: 0));
-    cancel = AiCancel();
     notices = [];
   });
 
   Future<void> reply(
     ConversationModel model, {
     List<HTool> tools = const [],
-  }) =>
-      runPlainReply(
-        chat: chat,
-        model: model,
-        cancel: cancel,
-        maxPass: 2,
-        prepare: () async => (
-          system: 'Test',
-          turns: [
-            ChatTurn('user', [const TextPart('Hello')])
-          ],
-          tools: tools,
-        ),
-        compact: (_) async => null,
-        executeTool: (call, table) async => ToolResultPart(
-          callId: call.id,
-          name: call.name,
-          result: await table[call.name]!.run(call.args),
-        ),
-        append: (text, {required streaming}) {
-          final message = Msg(
-              id: 'reply-${chat.msgs.length}',
-              out: false,
-              text: text,
-              time: 0,
-              streaming: streaming);
-          chat.msgs.add(message);
-          return message;
-        },
-        advance: (from, to) {},
-        notice: notices.add,
-        endReasoning: () {},
-      );
+  }) async {
+    final run = ConversationRun();
+    final sink = StreamReplySink(
+      chat: chat,
+      cancel: run.token,
+      append: (text, {required streaming}) {
+        final message = Msg(
+            id: 'reply-${chat.msgs.length}',
+            out: false,
+            text: text,
+            time: 0,
+            streaming: streaming);
+        chat.msgs.add(message);
+        return message;
+      },
+      advance: (from, to) {},
+      notice: notices.add,
+    );
+    await runReplyPipeline(
+      run: run,
+      model: model,
+      maxPass: 2,
+      system: 'Test',
+      turns: [
+        ChatTurn('user', [const TextPart('Hello')])
+      ],
+      tools: tools,
+      sink: sink,
+      compact: (_) async => null,
+      executeTool: (call, table) async => ToolResultPart(
+        callId: call.id,
+        name: call.name,
+        result: await table[call.name]!.run(call.args),
+      ),
+    );
+  }
 
   test('agent tool results feed the next pass and text paints in one message',
       () async {
@@ -71,12 +74,7 @@ void main() {
         );
       }
       expect(messages.map((turn) => turn.role), ['user', 'assistant', 'tool']);
-      expect(
-          messages[1]
-              .content
-              .whereType<ReasoningPart>()
-              .single
-              .text,
+      expect(messages[1].content.whereType<ReasoningPart>().single.text,
           'I should look it up');
       expect((messages.last.content.single as ToolResultPart).result, 'result');
       onText('First ');

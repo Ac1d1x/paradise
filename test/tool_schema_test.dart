@@ -3,7 +3,7 @@ import 'package:paradise/data/agent/agent_mode.dart';
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/conversation/ask_tool.dart';
 import 'package:paradise/data/conversation/reply_tool.dart';
-import 'package:paradise/data/human/generation_tools.dart';
+import 'package:paradise/data/conversation/generation_tools.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/speech_config.dart';
 import 'package:paradise/data/store.dart';

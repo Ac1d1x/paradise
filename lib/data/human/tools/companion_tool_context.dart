@@ -2,26 +2,13 @@ import 'dart:typed_data';
 
 import '../human_models.dart';
 import '../hub.dart';
+import '../engine/human_run_state.dart';
 import '../../conversation/reply_run.dart';
 import '../../models.dart';
 import '../../world_book/world_store.dart';
 
 /// Per generation scratch shared between the engine and the tools.
-class ToolEnv {
-  ToolEnv({required this.chat, required this.run, required this.rng, required this.proactive, required this.flush});
-  final Chat chat;
-  final ConversationRun run;
-  final HumanRandom rng;
-  final bool proactive;
-
-  /// resolves when every queued bubble of this run has been shown
-  final Future<void> Function() flush;
-
-  String? quote;
-  int textSent = 0;
-  int toolMsgs = 0;
-  int nextAt = 0;
-}
+typedef ToolEnv = HumanRunState;
 
 typedef CompanionToolSend = Future<Msg?> Function(String text,
     {MsgKind kind, Map<String, dynamic>? data});
@@ -79,8 +66,9 @@ String strArg(Map<String, dynamic> a, String k, [String d = '']) =>
 int intArg(Map<String, dynamic> a, String k, int d) =>
     a[k] is num ? (a[k] as num).toInt() : (int.tryParse('${a[k] ?? ''}') ?? d);
 
-double numArg(Map<String, dynamic> a, String k, double d) =>
-    a[k] is num ? (a[k] as num).toDouble() : (double.tryParse('${a[k] ?? ''}') ?? d);
+double numArg(Map<String, dynamic> a, String k, double d) => a[k] is num
+    ? (a[k] as num).toDouble()
+    : (double.tryParse('${a[k] ?? ''}') ?? d);
 
 String ago(int ms) {
   if (ms < 0) return 'just now';
@@ -91,4 +79,3 @@ String ago(int ms) {
   if (h < 48) return '${h}h ${m % 60}min';
   return '${h ~/ 24}d ${h % 24}h';
 }
-

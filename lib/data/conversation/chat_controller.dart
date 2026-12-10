@@ -29,10 +29,10 @@ import '../world_book/world_book.dart';
 import '../world_book/world_store.dart';
 import 'chat_host.dart';
 import 'conversation_history.dart';
-import 'plain_reply.dart';
 import 'reply_run.dart';
+import 'reply_pipeline.dart';
+import 'reply_sink.dart';
 import 'reply_tool.dart';
-import 'tool_loop.dart';
 import 'trace_store.dart';
 
 /// The chat transcript runtime: list CRUD, message rows, persistence and the
@@ -253,8 +253,7 @@ class ChatController {
     return l;
   }
 
-  int unreadOf(Chat c) =>
-      c.unread > 0 ? c.unread : (c.markedUnread ? 1 : 0);
+  int unreadOf(Chat c) => c.unread > 0 ? c.unread : (c.markedUnread ? 1 : 0);
 
   int get totalUnread => chats
       .where((c) => settings.countMuted || !c.muted)
@@ -281,7 +280,8 @@ class ChatController {
     }
   }
 
-  List<(Chat, Msg)> searchAll(String q, {Chat? only, bool Function(Msg)? where}) {
+  List<(Chat, Msg)> searchAll(String q,
+      {Chat? only, bool Function(Msg)? where}) {
     final t = q.trim().toLowerCase();
     final out = <(Chat, Msg)>[];
     for (final c in only == null ? chats : [only]) {
@@ -379,7 +379,8 @@ class ChatController {
     _lastSaveAt = DateTime.now();
     final db = _db;
     if (db == null) {
-      prefs.setString('chats', jsonEncode(chats.map((e) => e.toJson()).toList()));
+      prefs.setString(
+          'chats', jsonEncode(chats.map((e) => e.toJson()).toList()));
       _dirtyIds.clear();
       _dirtyMsgs.clear();
       _dirtyIdsFallback.clear();
@@ -395,8 +396,8 @@ class ChatController {
     unawaited(_saveChats(db, ids, dirty, fallback));
   }
 
-  Future<void> _saveChats(
-      ChatDb db, List<String> ids, Map<String, Set<int>> dirty, Set<String> fallback) async {
+  Future<void> _saveChats(ChatDb db, List<String> ids,
+      Map<String, Set<int>> dirty, Set<String> fallback) async {
     _writes = _writes.then((_) => _saveChatsNow(db, ids, dirty, fallback));
     return _writes;
   }
@@ -412,7 +413,8 @@ class ChatController {
         } else {
           final c = chats[at];
           _chatOrd[id] ??= maxOrd + 1;
-          final rows = fallback.contains(id) ? null : (dirty[id] ?? const <int>{});
+          final rows =
+              fallback.contains(id) ? null : (dirty[id] ?? const <int>{});
           await db.saveChat(c, _chatOrd[id]!, msgs: c.msgs, dirty: rows);
         }
       } catch (_) {}
@@ -530,7 +532,6 @@ class ChatController {
     scheduleSave();
     return c;
   }
-
 
   void editPersona(
     Chat c,
@@ -660,7 +661,8 @@ class ChatController {
     if ('${m.data['renderError'] ?? ''}' == trimmed) return;
     m.data['renderError'] = trimmed;
     c.touch();
-    if (kDebugMode) debugPrint('ParaStore: canvasRenderFailed [${m.kind.name}] $trimmed');
+    if (kDebugMode)
+      debugPrint('ParaStore: canvasRenderFailed [${m.kind.name}] $trimmed');
   }
 
   void togglePin(Chat c) {
@@ -706,7 +708,9 @@ class ChatController {
   }
 
   void send(Chat c, String text,
-      {String? reply, MsgKind kind = MsgKind.text, Map<String, dynamic>? data}) {
+      {String? reply,
+      MsgKind kind = MsgKind.text,
+      Map<String, dynamic>? data}) {
     final t = text.trim();
     if (t.isEmpty && kind == MsgKind.text) return;
     final active = runs[c.id];
@@ -730,7 +734,8 @@ class ChatController {
     if (items.isEmpty) return;
     final active = runs[c.id];
     if (active != null && active.steerable) {
-      final joiner = items.map((e) => e.text).where((e) => e.isNotEmpty).join(' ');
+      final joiner =
+          items.map((e) => e.text).where((e) => e.isNotEmpty).join(' ');
       if (host.humanOn) host.humanOnUser(c, joiner);
       if (joiner.isNotEmpty) active.steeringQueue.add(joiner);
       for (var i = 0; i < items.length; i++) {
@@ -749,7 +754,11 @@ class ChatController {
     }
     for (var i = 0; i < items.length; i++) {
       final it = items[i];
-      addOut(c, text: it.text, kind: it.kind, data: it.data, reply: i == 0 ? reply : null);
+      addOut(c,
+          text: it.text,
+          kind: it.kind,
+          data: it.data,
+          reply: i == 0 ? reply : null);
     }
     replyTo(c);
   }
@@ -845,7 +854,10 @@ class ChatController {
         c.msgs.removeLast();
       }
     }
-    if (!host.humanOn && c.msgs.isNotEmpty && !c.msgs.last.out && !c.msgs.last.service) {
+    if (!host.humanOn &&
+        c.msgs.isNotEmpty &&
+        !c.msgs.last.out &&
+        !c.msgs.last.service) {
       c.msgs.removeLast();
     }
     while (c.msgs.isNotEmpty && c.msgs.last.service) {
@@ -921,13 +933,18 @@ class ChatController {
       items: _historyItems(chat),
       messages: chat.msgs,
       checkpoint: config?.compactionOf(chat.id),
-      capabilities:
-          config == null ? const ModelCaps() : chainCaps(config.settings, chainFor(chat)),
+      capabilities: config == null
+          ? const ModelCaps()
+          : chainCaps(config.settings, chainFor(chat)),
       historyImages: config?.settings.historyImages ?? defaultHistoryImages,
       injectDepth: (turns) => _injectDepth(chat, turns),
       contextWindow: () {
         if (config == null) return null;
-        final node = config.gateway.plan(nodes: chainFor(chat)).targets.firstOrNull?.node;
+        final node = config.gateway
+            .plan(nodes: chainFor(chat))
+            .targets
+            .firstOrNull
+            ?.node;
         return node == null ? null : config.gateway.contextWindowFor(node);
       },
     );
@@ -1172,36 +1189,32 @@ class ChatController {
     _advance(chat, St.sending, St.sent);
 
     try {
-      await runPlainReply(
+      final prepared = await _preparePlainReply(chat, run);
+      final sink = StreamReplySink(
         chat: chat,
-        model: model,
         cancel: run.token,
-        maxPass: settings.agentMaxPass,
-        prepare: () => _preparePlainReply(chat, run),
-        compact: (node) => _compact(chat, node, cancel: run.token),
-        executeTool: (call, tool) => _executeTool(chat, run, call, tool),
         append: (text, {required streaming}) =>
             _appendReply(chat, text, streaming: streaming),
         advance: (from, to) => _advance(chat, from, to),
         notice: (text) => service(chat, text),
-        endReasoning: () => traces.endThinking(chat),
+      );
+      await runReplyPipeline(
+        run: run,
+        model: model,
+        maxPass: settings.agentMaxPass,
+        system: prepared.system,
+        turns: prepared.turns,
+        tools: prepared.tools,
+        sink: sink,
+        compact: (node) => _compact(chat, node, cancel: run.token),
+        executeTool: (call, tool) => _executeTool(chat, run, call, tool),
+        endReasoning: () async => traces.endThinking(chat),
         onReasoning: settings.showThinkingFor(chat)
             ? (delta) => traces.traceThinking(chat, delta)
             : null,
         pollSteering: () async {
           if (run.steeringQueue.isEmpty) return null;
           return run.steeringQueue.removeAt(0);
-        },
-        onEvent: (event) async {
-          if (event is LoopPassStart) {
-            run.steerable = false;
-          } else if (event is LoopPassEnd && event.pass.hasCalls) {
-            run.steerable = true;
-          } else if (event is LoopSteeringInjected) {
-            service(chat, L10n.current.loopSteeringApplied);
-          } else if (event is LoopDone) {
-            run.steerable = false;
-          }
         },
       );
     } finally {

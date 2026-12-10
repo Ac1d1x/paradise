@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'human_models.dart';
-import 'mcp_client.dart';
+import '../mcp/mcp_client.dart';
 import 'memory.dart';
 import 'scheduler.dart';
 import 'sticker_lib.dart';

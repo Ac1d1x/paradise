@@ -9,19 +9,20 @@ import '../../l10n/errors.dart';
 import '../../l10n/x.dart';
 import '../ai/content.dart' show TextPart, ToolResultPart;
 import '../ai/conversation_model.dart';
-import '../ai/segmenter.dart' show typingMs;
 import '../conversation/ask_tool.dart' show askQuestionTool;
 import '../conversation/capability_assembler.dart';
 import '../conversation/fetch_tool.dart';
 import '../conversation/mcp_tool.dart' as mcp_tool;
+import '../conversation/reply_pipeline.dart';
 import '../conversation/reply_run.dart';
 import '../conversation/reply_tool.dart';
-import '../conversation/tool_loop.dart';
 import '../models.dart';
 import '../world_book/world_store.dart';
 import 'engine/br_parser.dart';
 import 'engine/human_live_context.dart';
 import 'engine/human_pacing.dart';
+import 'engine/human_reply_sink.dart';
+import 'engine/human_run_state.dart';
 import 'engine/human_scheduler_runner.dart';
 import 'hub.dart';
 import 'engine/human_engine_prompt.dart' as engine_prompt;
@@ -70,8 +71,11 @@ class CompanionEngine {
     required String Function(Msg) describe,
     required String Function(Chat) systemPrompt,
     required Future<List<ChatTurn>> Function(Chat) history,
-    required Future<List<ChatTurn>> Function(Chat, String, {AiCancel? cancel}) preparedHistory,
-    required Future<List<ChatTurn>?> Function(Chat, ChainNode?, {AiCancel? cancel}) compact,
+    required Future<List<ChatTurn>> Function(Chat, String, {AiCancel? cancel})
+        preparedHistory,
+    required Future<List<ChatTurn>?> Function(Chat, ChainNode?,
+            {AiCancel? cancel})
+        compact,
     required ConversationModel? Function(Chat, {bool trackServing}) modelFor,
     required bool Function(Chat) thinkingFor,
     required CapabilitySwitches Function(Chat) capabilitySwitches,
@@ -85,44 +89,48 @@ class CompanionEngine {
     required Future<Uint8List> Function(Chat, String) workspaceReadBytes,
     void Function(String chatId)? closeWorkspaceSessions,
     required HTool? Function(Chat) skillToolFor,
-    required List<HTool> Function(Chat, {required CompanionToolSend send, AiCancel? cancel}) genTools,
-    required Future<ToolResultPart> Function(Chat, ConversationRun, ToolCallPart, Map<String, HTool>) executeTool,
+    required List<HTool> Function(Chat,
+            {required CompanionToolSend send, AiCancel? cancel})
+        genTools,
+    required Future<ToolResultPart> Function(
+            Chat, ConversationRun, ToolCallPart, Map<String, HTool>)
+        executeTool,
     required Future<String> Function(Chat, Msg, ConversationRun) waitForPoll,
     required void Function(String) cancelAskForChat,
     required WorldStore worldBooks,
-  }) : _hub = hub,
-       _chats = chats,
-       _latestChat = latestChat,
-       _activeRuns = activeRuns,
-       _nextId = nextId,
-       _openChatId = openChatId,
-       _hapticsEnabled = hapticsEnabled,
-       _advance = advance,
-       _save = save,
-       _service = service,
-       _describe = describe,
-       _systemPrompt = systemPrompt,
-       _history = history,
-       _preparedHistory = preparedHistory,
-       _compact = compact,
-       _modelFor = modelFor,
-       _thinkingFor = thinkingFor,
-       _capabilitySwitches = capabilitySwitches,
-       _skillPrompt = skillPrompt,
-       _maxPasses = maxPasses,
-       _canSeeImages = canSeeImages,
-       _traceThinking = traceThinking,
-       _endThinking = endThinking,
-       _workspaceTools = workspaceTools,
-       _workspacePrompt = workspacePrompt,
-       _workspaceReadBytes = workspaceReadBytes,
-       _closeWorkspaceSessions = closeWorkspaceSessions,
-       _skillToolFor = skillToolFor,
-       _genTools = genTools,
-       _executeTool = executeTool,
-       _waitForPoll = waitForPoll,
-       _cancelAskForChat = cancelAskForChat,
-       _worldBooks = worldBooks;
+  })  : _hub = hub,
+        _chats = chats,
+        _latestChat = latestChat,
+        _activeRuns = activeRuns,
+        _nextId = nextId,
+        _openChatId = openChatId,
+        _hapticsEnabled = hapticsEnabled,
+        _advance = advance,
+        _save = save,
+        _service = service,
+        _describe = describe,
+        _systemPrompt = systemPrompt,
+        _history = history,
+        _preparedHistory = preparedHistory,
+        _compact = compact,
+        _modelFor = modelFor,
+        _thinkingFor = thinkingFor,
+        _capabilitySwitches = capabilitySwitches,
+        _skillPrompt = skillPrompt,
+        _maxPasses = maxPasses,
+        _canSeeImages = canSeeImages,
+        _traceThinking = traceThinking,
+        _endThinking = endThinking,
+        _workspaceTools = workspaceTools,
+        _workspacePrompt = workspacePrompt,
+        _workspaceReadBytes = workspaceReadBytes,
+        _closeWorkspaceSessions = closeWorkspaceSessions,
+        _skillToolFor = skillToolFor,
+        _genTools = genTools,
+        _executeTool = executeTool,
+        _waitForPoll = waitForPoll,
+        _cancelAskForChat = cancelAskForChat,
+        _worldBooks = worldBooks;
 
   final HumanHub? Function() _hub;
   final Iterable<Chat> Function() _chats;
@@ -137,8 +145,10 @@ class CompanionEngine {
   final String Function(Msg) _describe;
   final String Function(Chat) _systemPrompt;
   final Future<List<ChatTurn>> Function(Chat) _history;
-  final Future<List<ChatTurn>> Function(Chat, String, {AiCancel? cancel}) _preparedHistory;
-  final Future<List<ChatTurn>?> Function(Chat, ChainNode?, {AiCancel? cancel}) _compact;
+  final Future<List<ChatTurn>> Function(Chat, String, {AiCancel? cancel})
+      _preparedHistory;
+  final Future<List<ChatTurn>?> Function(Chat, ChainNode?, {AiCancel? cancel})
+      _compact;
   final ConversationModel? Function(Chat, {bool trackServing}) _modelFor;
   final bool Function(Chat) _thinkingFor;
   final CapabilitySwitches Function(Chat) _capabilitySwitches;
@@ -152,8 +162,10 @@ class CompanionEngine {
   final Future<Uint8List> Function(Chat, String) _workspaceReadBytes;
   final void Function(String chatId)? _closeWorkspaceSessions;
   final HTool? Function(Chat) _skillToolFor;
-  final List<HTool> Function(Chat, {required CompanionToolSend send, AiCancel? cancel}) _genTools;
-  final Future<ToolResultPart> Function(Chat, ConversationRun, ToolCallPart, Map<String, HTool>) _executeTool;
+  final List<HTool> Function(Chat,
+      {required CompanionToolSend send, AiCancel? cancel}) _genTools;
+  final Future<ToolResultPart> Function(
+      Chat, ConversationRun, ToolCallPart, Map<String, HTool>) _executeTool;
   final Future<String> Function(Chat, Msg, ConversationRun) _waitForPoll;
   final void Function(String) _cancelAskForChat;
   final WorldStore _worldBooks;
@@ -175,7 +187,8 @@ class CompanionEngine {
 
   bool get humanOn => _hub()?.settings.enabled ?? false;
   int get _nowMs => DateTime.now().millisecondsSinceEpoch;
-  bool get _foreground => WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+  bool get _foreground =>
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
   Msg? findMsg(Chat c, String ref) {
     final r = ref.trim().replaceAll(RegExp(r'^#|^m:'), '');
@@ -211,14 +224,18 @@ class CompanionEngine {
     final st = c.human;
     st.noteUser(text, now);
     final n = hh.scheduler.suspendForChat(c.id);
-    if (n > 0) hh.logGate('user replied: $n pending task(s) of ${c.persona.name} parked for review');
+    if (n > 0)
+      hh.logGate(
+          'user replied: $n pending task(s) of ${c.persona.name} parked for review');
     hh.changed();
   }
 
   // ------------------------------------------------------------ describing
 
   String humanDescribe(Msg m, {bool hasAnyTools = true}) {
-    var body = m.recalled ? '(you recalled this message${m.recalledText.isEmpty ? '' : ': ${m.recalledText}'})' : _describe(m);
+    var body = m.recalled
+        ? '(you recalled this message${m.recalledText.isEmpty ? '' : ': ${m.recalledText}'})'
+        : _describe(m);
     if (m.edited) body += ' (edited)';
     if (m.pinned) body += ' (pinned)';
     if (m.reply != null) body = '(replying to #${shortId(m.reply!)}) $body';
@@ -233,8 +250,20 @@ class CompanionEngine {
   // ---------------------------------------------------------------- output
 
   /// One bubble from the assistant, with notification handling.
-  Msg humanSay(Chat c, String text, {MsgKind kind = MsgKind.text, Map<String, dynamic>? data, String? reply, bool proactive = false}) {
-    final m = Msg(id: _nextId(), out: false, text: text, time: _nowMs, reply: reply, kind: kind, data: data, proactive: proactive);
+  Msg humanSay(Chat c, String text,
+      {MsgKind kind = MsgKind.text,
+      Map<String, dynamic>? data,
+      String? reply,
+      bool proactive = false}) {
+    final m = Msg(
+        id: _nextId(),
+        out: false,
+        text: text,
+        time: _nowMs,
+        reply: reply,
+        kind: kind,
+        data: data,
+        proactive: proactive);
     c.msgs.add(m);
     c.human.noteAi(m.time, proactive: proactive);
     c.human.adjust(energy: -0.15);
@@ -256,33 +285,6 @@ class CompanionEngine {
     return m;
   }
 
-  String _styled(String text, HumanSettings hs) {
-    final t = cleanBubble(text);
-    if (t.isEmpty) return '';
-    if (_inFence(t)) return t; // a code block keeps its own punctuation
-    String? tidied;
-    if (hs.punct == 1) {
-      tidied = t.replaceAll(RegExp(r'[。.]+$'), '').replaceAll('。', ' ').trim();
-    } else if (hs.punct == 2) {
-      tidied = t.replaceAll(RegExp(r'[。.，,！!]+$'), '').replaceAll('，', ' ').trim();
-    }
-    // punctuation style may tidy a bubble but it must never empty it: an
-    // answer that vanishes leaves a hole in the model's own history and it
-    // ends up asking what it had just said
-    return tidied == null || tidied.isEmpty ? t : tidied;
-  }
-
-  /// True when [text] carries an unclosed ``` fence anywhere in it, or is
-  /// entirely inside one. The punctuation passes and the space collapsing are
-  /// prose shaping; neither may touch a code block.
-  bool _inFence(String text) {
-    var fence = false;
-    for (final line in text.split('\n')) {
-      if (RegExp(r'^\s*```').hasMatch(line)) fence = !fence;
-    }
-    return fence;
-  }
-
   // -------------------------------------------------------------- recalling
 
   String humanRecall(Chat c, String keyword, {String reason = ''}) {
@@ -290,7 +292,8 @@ class CompanionEngine {
     final st = c.human;
     final now = _nowMs;
     if (!hs.recall) return 'Error: the user disabled message recall.';
-    if (st.recallsInLastHour(now) >= hs.recallPerHour) return 'Error: recall limit reached for this hour. Leave the message as it is.';
+    if (st.recallsInLastHour(now) >= hs.recallPerHour)
+      return 'Error: recall limit reached for this hour. Leave the message as it is.';
     final window = hs.recallWindowSec * 1000;
     Msg? best;
     var bestScore = 0.0;
@@ -299,14 +302,16 @@ class CompanionEngine {
       if (now - m.time > window) break;
       if (m.out || m.service || m.recalled) continue;
       final hay = (m.text.isEmpty ? m.preview : m.text).toLowerCase();
-      final score = k.isEmpty ? 0.5 : (hay.contains(k) ? 1.0 : humanDice(hay, k));
+      final score =
+          k.isEmpty ? 0.5 : (hay.contains(k) ? 1.0 : humanDice(hay, k));
       // a newer message wins a tie, it is the one that was just said
       if (score > bestScore + 0.001 || (best == null && score >= 0.34)) {
         best = m;
         bestScore = score;
       }
     }
-    if (best == null || bestScore < 0.34) return 'Error: no message of yours in the last ${hs.recallWindowSec}s matches "$keyword". Only delivered bubbles can be recalled.';
+    if (best == null || bestScore < 0.34)
+      return 'Error: no message of yours in the last ${hs.recallWindowSec}s matches "$keyword". Only delivered bubbles can be recalled.';
     best.recalled = true;
     best.recalledText = best.text;
     best.recalledAfterRead = best.data['seen'] == true;
@@ -333,7 +338,15 @@ class CompanionEngine {
         m.text = parts.first;
         final at = c.msgs.indexOf(m);
         for (var i = 1; i < parts.length; i++) {
-          c.msgs.insert(at + i, Msg(id: _nextId(), out: false, text: parts[i], time: m.time + i, edited: true, edits: [m.edits.last]));
+          c.msgs.insert(
+              at + i,
+              Msg(
+                  id: _nextId(),
+                  out: false,
+                  text: parts[i],
+                  time: m.time + i,
+                  edited: true,
+                  edits: [m.edits.last]));
         }
       }
     }
@@ -385,111 +398,74 @@ class CompanionEngine {
     final rng = HumanRandom.forTurn(hs, c.id, st.turn++);
     // the no tag fallback cut wanders per turn like everything else here,
     // a fixed width would put every long bubble at the same size
-    final parser = BrParser(defaultDelayMs: hs.brDefaultMs, enabled: hs.br, autoSplitChars: max(48, rng.jitter(72, hs.randomRange)));
+    final parser = BrParser(
+        defaultDelayMs: hs.brDefaultMs,
+        enabled: hs.br,
+        autoSplitChars: max(48, rng.jitter(72, hs.randomRange)));
     final proactive = task != null;
     // a run that starts while a stale typing flag is up recovers to online,
     // the flag itself is owned by the show loop from here on
-    final restore = st.status == StatusKind.typing ? StatusKind.online : st.status;
+    final restore =
+        st.status == StatusKind.typing ? StatusKind.online : st.status;
     c.typing = false;
 
-    var pipeline = Future<void>.value();
-    final env = ToolEnv(chat: c, run: run, rng: rng, proactive: proactive, flush: () => pipeline);
-    final queued = <String>[];
-    run.onInterrupt = () {
-      final tail = parser.abort().droppedText.trim();
-      final dropped = [...queued, if (tail.isNotEmpty) tail];
-      if (dropped.isNotEmpty) hh.interruptNotes[c.id] = dropped.join(' | ');
-      queued.clear();
-      if (st.status == StatusKind.typing) st.status = restore;
-    };
-    var accepted = false;
-    var delivered = 0;
+    late final HumanReplySink sink;
+    final env = HumanRunState(
+      chat: c,
+      run: run,
+      rng: rng,
+      proactive: proactive,
+      flush: () => sink.flushBeforeTools(),
+    );
+    sink = HumanReplySink(
+      chat: c,
+      run: run,
+      settings: hs,
+      state: st,
+      rng: rng,
+      parser: parser,
+      env: env,
+      proactive: proactive,
+      restoreStatus: restore,
+      say: (text, {kind = MsgKind.text, data, reply, proactive = false}) =>
+          humanSay(c, text,
+              kind: kind, data: data, reply: reply, proactive: proactive),
+      advance: (from, to) => _advance(c, from, to),
+      service: (text) => _service(c, text),
+      sleep: (ms) => humanSleep(run, ms),
+      noteInterrupted: (note) {
+        final previous = hh.interruptNotes[c.id];
+        hh.interruptNotes[c.id] = [
+          if (previous != null && previous.isNotEmpty) previous,
+          note,
+        ].join(' | ');
+      },
+    );
     var toolRuns = 0;
-    var displayGeneration = 0;
+    var delivered = 0;
     String? failure;
-
-    // pause that a person would take, slower when tired, scaled by the knob
-    int pause(int ms) {
-      final slow = st.energy < 50 ? 1 + (50 - st.energy) / 100 * 0.8 : 1.0;
-      return rng.jitter((ms * slow * hs.paceScale).round(), hs.randomRange);
-    }
-
-    Future<void> show(BrSegment seg, {required int generation}) async {
-      if (generation != displayGeneration) return;
-      if (run.cancelled) return;
-      // the double check lands when the reply starts being typed: composing
-      // is proof the message was read. Idempotent, later bubbles no-op it.
-      _advance(c, St.sent, St.read);
-      // the pause before this bubble is a hesitation between thoughts, not
-      // typing, so the indicator stays off through it
-      final hesitate = env.nextAt - _nowMs;
-      if (hesitate > 0) await humanSleep(run, hesitate);
-      // now the typing itself, timed by the length of the bubble being typed
-      final typeMs = typingMs(seg.text, random: rng.raw, spread: hs.randomRange) * (st.energy < 50 ? 1.3 : 1.0);
-      if (!run.cancelled && typeMs > 0) {
-        c.typing = true;
-        st.status = StatusKind.typing;
-        c.touch();
-        await humanSleep(run, typeMs.round());
-      }
-      queued.remove(seg.text);
-      if (run.cancelled) return;
-      final text = _styled(seg.text, hs);
-      if (text.isEmpty) return;
-      humanSay(c, text, reply: env.quote, proactive: proactive);
-      env.quote = null;
-      env.textSent++;
-      delivered++;
-      final bubblePause = humanBubblePause(
-        seg.text,
-        fixed: hs.pauseMode == 'fixed',
-        fixedMs: hs.brDefaultMs,
-      );
-      env.nextAt = _nowMs + (bubblePause > 0 ? pause(bubblePause) : 0);
-      // between bubbles the persona drops back to its baseline, the typing
-      // indicator comes back on with the next typing phase or never
-      if (!run.cancelled) {
-        st.status = restore;
-        c.touch();
-      }
-    }
-
-    void enqueue(List<BrSegment> segs) {
-      for (final s in segs) {
-        // the urgent quiet-hours check answers exactly <silent> when nothing
-        // qualified; that answer is a decision, not a message
-        if (s.text.trim() == '<silent>') continue;
-        queued.add(s.text);
-        final generation = displayGeneration;
-        pipeline = pipeline.then(
-          (_) => generation == displayGeneration
-              ? show(s, generation: generation)
-              : Future<void>.value(),
-        );
-      }
-    }
-
-    void onText(String delta) {
-      if (run.cancelled) return;
-      if (!accepted) {
-        accepted = true;
-        c.touch();
-      }
-      enqueue(parser.push(delta));
-    }
 
     try {
       final workspace = await _workspaceTools(c, run);
-      if (run.cancelled) return false;
+      if (run.cancelled) {
+        await sink.abort();
+        return false;
+      }
       // read time before the first bubble, the same reason a person does not
       // answer while the message is still whooshing away. The typing indicator
       // stays off through the read and comes on only when the first segment
       // starts waiting to be shown
       env.nextAt = _nowMs + rng.jitter(hs.replyDelayMs, hs.randomRange);
       _advance(c, St.sending, St.sent);
-      final lastUser = c.msgs.lastWhere((m) => m.out && !m.service, orElse: () => Msg(id: 'x', out: true, text: '', time: 0)).text;
+      final lastUser = c.msgs
+          .lastWhere((m) => m.out && !m.service,
+              orElse: () => Msg(id: 'x', out: true, text: '', time: 0))
+          .text;
       final wsBlock = await _workspacePrompt(c);
-      if (run.cancelled) return false;
+      if (run.cancelled) {
+        await sink.abort();
+        return false;
+      }
       final liveContext = _live;
       final mcpCatalog = liveContext.mcpCatalog();
       final caps = _capabilities(
@@ -513,21 +489,26 @@ class CompanionEngine {
         proactiveToolsEnabled: hs.proactive,
         hasAnyTools: toolList.isNotEmpty,
       );
-      final event = task == null ? null : ChatTurn('user', [TextPart('[system event: proactive turn] ${templateFor(task.type)}\nYour own note: ${task.prompt}')]);
+      final event = task == null
+          ? null
+          : ChatTurn('user', [
+              TextPart(
+                  '[system event: proactive turn] ${templateFor(task.type)}\nYour own note: ${task.prompt}')
+            ]);
       final turns = liveContext.attachLive(
         [...await _preparedHistory(c, system, cancel: run.token)],
         live,
         event,
       );
 
-      final loop = await runToolLoop(
+      final loop = await runReplyPipeline(
+        run: run,
         model: model,
-        cancel: run.token,
         maxPass: toolList.isEmpty ? 1 : _maxPasses(),
         system: system,
         turns: turns,
         tools: toolList,
-        onText: (delta) async => onText(delta),
+        sink: sink,
         onReasoning: showThink
             ? (delta) {
                 if (!run.cancelled) _traceThinking(c, delta);
@@ -545,79 +526,18 @@ class CompanionEngine {
           if (run.steeringQueue.isEmpty) return null;
           return run.steeringQueue.removeAt(0);
         },
-        onEvent: (event) async {
-          if (event is LoopPassStart) {
-            run.steerable = false;
-            parser.resetForNextPass();
-          } else if (event is LoopPassEnd && event.pass.hasCalls) {
-            run.steerable = true;
-            enqueue(parser.finish());
-            await pipeline;
-          } else if (event is LoopSteeringInjected) {
-            run.steerable = false;
-            displayGeneration++;
-            final dropped = [...queued];
-            queued.clear();
-            if (dropped.isNotEmpty) {
-              final previous = hh.interruptNotes[c.id];
-              hh.interruptNotes[c.id] = [
-                if (previous != null && previous.isNotEmpty) previous,
-                ...dropped,
-              ].join(' | ');
-            }
-            if (!proactive) _service(c, L10n.current.loopSteeringApplied);
-          } else if (event is LoopDone && event.result.finishReason == 'length') {
-            run.steerable = false;
-            if (!proactive) _service(c, L10n.current.loopOutputTruncated);
-          } else if (event is LoopDone) {
-            run.steerable = false;
-          }
-        },
-        onPass: (pass) async {
-          final passFailure = pass.failure;
-          if (passFailure != null && pass.hasText) {
-            enqueue(parser.release());
-            failure = passFailure;
-            if (!proactive) _service(c, L10n.current.errorStoppedEarly(passFailure));
-            return true;
-          }
-          enqueue(parser.finish());
-          if (passFailure != null && !pass.hasCalls) {
-            failure = passFailure;
-            if (!proactive) {
-              _advance(c, St.sending, St.failed);
-              _service(c, passFailure);
-            }
-            return true;
-          }
-          return !pass.hasCalls;
-        },
       );
-      toolRuns += loop.toolRuns;
-
-      await pipeline;
-      if (!run.cancelled) {
-        _advance(c, St.sending, St.sent);
-        if (delivered == 0 && toolRuns == 0 && failure == null) {
-          if (st.status == StatusKind.readNoReply || proactive) {
-            // a deliberate silence, nothing to apologise for
-          } else {
-            _advance(c, St.sent, St.read);
-            _service(c, L10n.current.errorEmpty);
-          }
-        }
-        _advance(c, St.sent, St.read);
-      }
+      toolRuns += loop?.toolRuns ?? 0;
+      failure = loop?.failure ?? (loop == null ? 'reply failed' : null);
+      delivered = sink.deliveredOutputCount;
     } catch (error) {
       if (!run.cancelled) {
-        enqueue(parser.release());
         failure = error is AiError ? describeErrorL10n(error) : '$error';
-        _advance(c, St.sending, St.failed);
-        if (!proactive) _service(c, error is AiError ? describeErrorL10n(error) : '${L10n.current.errorUnknown}: $error');
+        await sink.onFatalFailure(failure);
       }
-      await pipeline.catchError((Object _) {});
     } finally {
       run.onInterrupt = null;
+      delivered = sink.deliveredOutputCount;
       if (identical(_activeRuns[c.id], run)) {
         _endThinking(c);
         c.typing = false;
@@ -629,7 +549,9 @@ class CompanionEngine {
           }
           if (!proactive) {
             final n = hh.scheduler.settleSuspended(c.id);
-            if (n > 0) hh.logGate('${c.persona.name}: $n parked task(s) dropped after the reply');
+            if (n > 0)
+              hh.logGate(
+                  '${c.persona.name}: $n parked task(s) dropped after the reply');
           }
           st.adjust(energy: -0.6);
           // a user who is satisfied slowly lifts affection
@@ -641,8 +563,18 @@ class CompanionEngine {
             // proactive message, that chain is capped elsewhere.
             if (!proactive && failure == null) {
               final annoyed = hs.annoyScore >= 4.5;
-              final t2 = hh.scheduler.rollProactive(chatId: c.id, s: st, cfg: hs, now: _nowMs, rng: rng, userAnnoyed: annoyed, maxConsecutive: c.persona.clingyCap ? c.persona.clingyMax : null);
-              if (t2 != null) hh.logGate('${c.persona.name} ${t2.id} [${proactiveWire(t2.type)}] queued by the post reply dice, fires in ${humanAgo(t2.fireAt - _nowMs)}');
+              final t2 = hh.scheduler.rollProactive(
+                  chatId: c.id,
+                  s: st,
+                  cfg: hs,
+                  now: _nowMs,
+                  rng: rng,
+                  userAnnoyed: annoyed,
+                  maxConsecutive:
+                      c.persona.clingyCap ? c.persona.clingyMax : null);
+              if (t2 != null)
+                hh.logGate(
+                    '${c.persona.name} ${t2.id} [${proactiveWire(t2.type)}] queued by the post reply dice, fires in ${humanAgo(t2.fireAt - _nowMs)}');
             }
           }
         }
@@ -652,11 +584,13 @@ class CompanionEngine {
       }
       hh.changed();
       _save();
-      task?.note = failure ?? (delivered == 0 && toolRuns == 0 ? 'the assistant chose to stay silent' : 'sent $delivered bubble(s)');
+      task?.note = failure ??
+          (delivered == 0 && toolRuns == 0
+              ? 'the assistant chose to stay silent'
+              : 'sent $delivered bubble(s)');
     }
     return failure == null && !run.cancelled;
   }
-
 
   // ------------------------------------------------------------------ tools
 
@@ -682,13 +616,20 @@ class CompanionEngine {
     final hh = _hub()!;
     final hs = hh.settings;
 
-    Future<Msg?> sendNow(String text, {MsgKind kind = MsgKind.text, Map<String, dynamic>? data, String? reply}) async {
+    Future<Msg?> sendNow(String text,
+        {MsgKind kind = MsgKind.text,
+        Map<String, dynamic>? data,
+        String? reply}) async {
       await env.flush();
       if (env.run.cancelled) return null;
       final wait = env.nextAt - _nowMs;
       if (wait > 0) await humanSleep(env.run, wait);
       if (env.run.cancelled) return null;
-      final m = humanSay(c, text, kind: kind, data: data, reply: reply ?? env.quote, proactive: env.proactive);
+      final m = humanSay(c, text,
+          kind: kind,
+          data: data,
+          reply: reply ?? env.quote,
+          proactive: env.proactive);
       env.quote = null;
       env.toolMsgs++;
       env.nextAt = _nowMs + env.rng.jitter(350, hs.randomRange);
@@ -778,37 +719,36 @@ class CompanionEngine {
         const CapabilityAssembler().assemble(
           switches: switches,
           inputs: CapabilityInputs(
-        baseTools: [
-          ...companionMediaTools(ctx),
-          ask,
-          fetchUrlTool(fetchPage: (url, {required headers}) async {
-            final response = await http.get(url, headers: headers);
-            return (statusCode: response.statusCode, body: response.body);
-          }),
-        ],
-        humanTools: humanTools,
-        workspaceTools: workspaceTools,
-        mcpTool: progressive,
-        skillTool: _skillToolFor(c),
-        generationTools: generationTools,
-        humanEnginePromptBlocks: [
-          engine_prompt.humanEngineStaticPrompt(hh, c, hasTools: hasTools),
-        ],
-        humanToolsPromptBlocks: [
-          tools_prompt.humanToolsStaticPrompt(
-            hh,
-            c,
-            editableWorld: tools_prompt.hasEditableWorld(_worldBooks, c),
-          ),
-        ],
-        workspacePrompt: workspacePrompt,
-        mcpPrompt: mcpPrompt.isEmpty ? null : '# MCP catalogue\n$mcpPrompt',
-        skillsPrompt: _skillPrompt(c),
-        workspaceReady: workspaceTools.isNotEmpty,
+            baseTools: [
+              ...companionMediaTools(ctx),
+              ask,
+              fetchUrlTool(fetchPage: (url, {required headers}) async {
+                final response = await http.get(url, headers: headers);
+                return (statusCode: response.statusCode, body: response.body);
+              }),
+            ],
+            humanTools: humanTools,
+            workspaceTools: workspaceTools,
+            mcpTool: progressive,
+            skillTool: _skillToolFor(c),
+            generationTools: generationTools,
+            humanEnginePromptBlocks: [
+              engine_prompt.humanEngineStaticPrompt(hh, c, hasTools: hasTools),
+            ],
+            humanToolsPromptBlocks: [
+              tools_prompt.humanToolsStaticPrompt(
+                hh,
+                c,
+                editableWorld: tools_prompt.hasEditableWorld(_worldBooks, c),
+              ),
+            ],
+            workspacePrompt: workspacePrompt,
+            mcpPrompt: mcpPrompt.isEmpty ? null : '# MCP catalogue\n$mcpPrompt',
+            skillsPrompt: _skillPrompt(c),
+            workspaceReady: workspaceTools.isNotEmpty,
           ),
         );
     final assembled = build(true);
     return assembled.tools.isEmpty ? build(false) : assembled;
   }
-
 }

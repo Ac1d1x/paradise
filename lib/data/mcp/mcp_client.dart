@@ -9,25 +9,45 @@ import 'package:http/http.dart' as http;
 // servers cannot run inside an Android app, so only URL servers are listed.
 
 class McpServerConfig {
-  McpServerConfig({required this.id, required this.name, required this.url, Map<String, String>? headers, this.enabled = true}) : headers = headers ?? {};
+  McpServerConfig(
+      {required this.id,
+      required this.name,
+      required this.url,
+      Map<String, String>? headers,
+      this.enabled = true})
+      : headers = headers ?? {};
   final String id;
   String name;
   String url;
   final Map<String, String> headers;
   bool enabled;
 
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'url': url, 'headers': headers, 'enabled': enabled};
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'url': url,
+        'headers': headers,
+        'enabled': enabled
+      };
   factory McpServerConfig.fromJson(Map<String, dynamic> j) => McpServerConfig(
         id: j['id'] as String,
         name: j['name'] as String? ?? '',
         url: j['url'] as String? ?? '',
-        headers: {for (final e in ((j['headers'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'},
+        headers: {
+          for (final e in ((j['headers'] as Map?) ?? const {}).entries)
+            '${e.key}': '${e.value}'
+        },
         enabled: j['enabled'] as bool? ?? true,
       );
 }
 
 class McpTool {
-  McpTool({required this.serverId, required this.serverName, required this.name, required this.description, required this.schema});
+  McpTool(
+      {required this.serverId,
+      required this.serverName,
+      required this.name,
+      required this.description,
+      required this.schema});
   final String serverId;
   final String serverName;
   final String name;
@@ -35,7 +55,8 @@ class McpTool {
   final Map<String, dynamic> schema;
 
   /// the name the model sees, unique across servers
-  String get key => 'mcp_${serverId}_$name'.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+  String get key =>
+      'mcp_${serverId}_$name'.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
 }
 
 class McpException implements Exception {
@@ -59,12 +80,18 @@ class McpClient {
         ...config.headers,
       };
 
-  Future<Map<String, dynamic>?> _post(Map<String, dynamic> body, {bool expectReply = true}) async {
-    final res = await http.post(Uri.parse(config.url), headers: _headers, body: jsonEncode(body)).timeout(const Duration(seconds: 30));
+  Future<Map<String, dynamic>?> _post(Map<String, dynamic> body,
+      {bool expectReply = true}) async {
+    final res = await http
+        .post(Uri.parse(config.url), headers: _headers, body: jsonEncode(body))
+        .timeout(const Duration(seconds: 30));
     final sid = res.headers['mcp-session-id'];
     if (sid != null) _session = sid;
-    if (res.statusCode == 202 || (!expectReply && res.statusCode < 300)) return null;
-    if (res.statusCode >= 300) throw McpException('HTTP ${res.statusCode}: ${res.body.length > 200 ? res.body.substring(0, 200) : res.body}');
+    if (res.statusCode == 202 || (!expectReply && res.statusCode < 300))
+      return null;
+    if (res.statusCode >= 300)
+      throw McpException(
+          'HTTP ${res.statusCode}: ${res.body.length > 200 ? res.body.substring(0, 200) : res.body}');
     final type = res.headers['content-type'] ?? '';
     final text = utf8.decode(res.bodyBytes);
     Map<String, dynamic>? found;
@@ -73,20 +100,30 @@ class McpClient {
         if (!line.startsWith('data:')) continue;
         try {
           final j = jsonDecode(line.substring(5).trim());
-          if (j is Map && j['id'] == body['id']) found = Map<String, dynamic>.from(j);
+          if (j is Map && j['id'] == body['id'])
+            found = Map<String, dynamic>.from(j);
         } catch (_) {}
       }
     } else if (text.trim().isNotEmpty) {
       final j = jsonDecode(text);
       if (j is Map) found = Map<String, dynamic>.from(j);
     }
-    if (found == null) throw McpException('empty response to ${body['method']}');
-    if (found['error'] != null) throw McpException('${(found['error'] as Map)['message'] ?? found['error']}');
+    if (found == null)
+      throw McpException('empty response to ${body['method']}');
+    if (found['error'] != null)
+      throw McpException(
+          '${(found['error'] as Map)['message'] ?? found['error']}');
     return found;
   }
 
-  Future<Map<String, dynamic>> _rpc(String method, [Map<String, dynamic>? params]) async {
-    final res = await _post({'jsonrpc': '2.0', 'id': ++_id, 'method': method, if (params != null) 'params': params});
+  Future<Map<String, dynamic>> _rpc(String method,
+      [Map<String, dynamic>? params]) async {
+    final res = await _post({
+      'jsonrpc': '2.0',
+      'id': ++_id,
+      'method': method,
+      if (params != null) 'params': params
+    });
     return Map<String, dynamic>.from((res?['result'] as Map?) ?? const {});
   }
 
@@ -97,7 +134,8 @@ class McpClient {
       'capabilities': <String, dynamic>{},
       'clientInfo': {'name': 'lib3', 'version': '1.0.0'},
     });
-    await _post({'jsonrpc': '2.0', 'method': 'notifications/initialized'}, expectReply: false);
+    await _post({'jsonrpc': '2.0', 'method': 'notifications/initialized'},
+        expectReply: false);
     _ready = true;
   }
 
@@ -106,7 +144,8 @@ class McpClient {
     final out = <McpTool>[];
     String? cursor;
     do {
-      final r = await _rpc('tools/list', cursor == null ? null : {'cursor': cursor});
+      final r =
+          await _rpc('tools/list', cursor == null ? null : {'cursor': cursor});
       for (final t in (r['tools'] as List? ?? const [])) {
         final m = Map<String, dynamic>.from(t as Map);
         out.add(McpTool(
@@ -114,7 +153,9 @@ class McpClient {
           serverName: config.name,
           name: m['name'] as String,
           description: m['description'] as String? ?? '',
-          schema: m['inputSchema'] is Map ? Map<String, dynamic>.from(m['inputSchema'] as Map) : {'type': 'object', 'properties': <String, dynamic>{}},
+          schema: m['inputSchema'] is Map
+              ? Map<String, dynamic>.from(m['inputSchema'] as Map)
+              : {'type': 'object', 'properties': <String, dynamic>{}},
         ));
       }
       cursor = r['nextCursor'] as String?;
@@ -131,13 +172,15 @@ class McpClient {
       if (m['type'] == 'text') {
         parts.add('${m['text']}');
       } else if (m['type'] == 'resource' && m['resource'] is Map) {
-        parts.add('${(m['resource'] as Map)['text'] ?? (m['resource'] as Map)['uri']}');
+        parts.add(
+            '${(m['resource'] as Map)['text'] ?? (m['resource'] as Map)['uri']}');
       } else {
         parts.add('[${m['type']} content]');
       }
     }
     final text = parts.join('\n');
-    if (r['isError'] == true) throw McpException(text.isEmpty ? 'tool reported an error' : text);
+    if (r['isError'] == true)
+      throw McpException(text.isEmpty ? 'tool reported an error' : text);
     return text.isEmpty ? 'ok' : text;
   }
 }
@@ -152,7 +195,8 @@ class McpHub {
     tools.clear();
     errors.clear();
     _clients.removeWhere((id, _) => !servers.any((s) => s.id == id));
-    for (final s in servers.where((s) => s.enabled && s.url.trim().isNotEmpty)) {
+    for (final s
+        in servers.where((s) => s.enabled && s.url.trim().isNotEmpty)) {
       final client = _clients[s.id] = McpClient(s);
       try {
         tools.addAll(await client.listTools());
@@ -165,7 +209,8 @@ class McpHub {
 
   Future<String> call(McpTool t, Map<String, dynamic> args) {
     final c = _clients[t.serverId];
-    if (c == null) throw McpException('server ${t.serverName} is not connected');
+    if (c == null)
+      throw McpException('server ${t.serverName} is not connected');
     return c.callTool(t.name, args);
   }
 }

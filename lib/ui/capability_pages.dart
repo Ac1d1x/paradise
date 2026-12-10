@@ -8,7 +8,7 @@ import '../core/theme.dart';
 import '../core/ui_kit.dart';
 import '../data/human/hub.dart';
 import '../data/human/human_models.dart' show ToolPerm;
-import '../data/human/mcp_client.dart';
+import '../data/mcp/mcp_client.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
 import 'human_widgets.dart' show HPage, hOpen, kBaseTools;

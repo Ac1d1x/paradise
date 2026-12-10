@@ -9,7 +9,7 @@ import '../core/theme.dart';
 import '../core/ui_kit.dart';
 import '../data/human/hub.dart';
 import '../data/human/human_models.dart';
-import '../data/human/mcp_client.dart';
+import '../data/mcp/mcp_client.dart';
 import '../data/human/memory.dart';
 import '../data/human/sticker_lib.dart';
 import '../data/store.dart';

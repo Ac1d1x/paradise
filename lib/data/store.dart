@@ -25,7 +25,7 @@ import 'conversation/reply_tool.dart';
 import 'conversation/trace_store.dart';
 import 'speech_config.dart';
 import 'human/companion_conversation.dart';
-import 'human/generation_tools.dart';
+import 'conversation/generation_tools.dart';
 import 'human/hub.dart';
 import 'human/notifications.dart';
 import 'human/scheduler.dart';
