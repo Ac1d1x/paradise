@@ -373,6 +373,32 @@ void main() {
     expect(result.finishReason, 'length');
   });
 
+  test('a later final-text finishReason replaces the tool_calls round reason',
+      () async {
+    final model = _ScriptedModel([
+      (_, __, ___) async => const ConversationPass(
+            finishReason: 'tool_calls',
+            toolCalls: [
+              ToolCallPart(
+                id: '1',
+                name: 'lookup',
+                args: <String, dynamic>{},
+              ),
+            ],
+          ),
+      (_, __, ___) async => const ConversationPass(
+            text: 'the answer was cut',
+            finishReason: 'length',
+          ),
+    ]);
+    final result = await _run(
+      model,
+      turns: [const ChatTurn('user', [TextPart('go')])],
+      tools: [HTool('lookup', '', {}, (_) async => 'result')],
+    );
+    expect(result.finishReason, 'length');
+  });
+
   test('tool output truncation keeps head and tail and is idempotent', () {
     final text = 'H' * 11000 + 'T' * 9000;
     final cut = truncateToolOutput(text, maxOutputChars: 1000);

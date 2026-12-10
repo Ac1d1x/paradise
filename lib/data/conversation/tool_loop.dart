@@ -185,7 +185,10 @@ Future<ToolLoopResult> runToolLoop({
     if (cancel.cancelled) return (outcome: outcome, handled: true);
     await endReasoning();
     passes++;
-    finishReason ??= outcome.finishReason;
+    // A tool round normally ends with `tool_calls`. Keeping that first value
+    // would hide a later final-text `length` (or overwrite a later `stop`),
+    // so the loop reports the last non-null finish reason it actually saw.
+    if (outcome.finishReason != null) finishReason = outcome.finishReason;
     final passFailure = outcome.unavailableReason ??
         (outcome.error == null
             ? null
