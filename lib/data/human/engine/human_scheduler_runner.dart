@@ -4,7 +4,7 @@ import 'dart:math' show max;
 
 import 'package:http/http.dart' as http;
 
-import '../../ai/content.dart' show ChatTurn, TextPart;
+import '../../ai/content.dart' show TextPart;
 import '../../ai/conversation_model.dart';
 import '../../conversation/reply_run.dart';
 import '../../models.dart';
@@ -12,7 +12,6 @@ import '../hub.dart';
 import '../human_models.dart';
 import '../notifications.dart';
 import '../scheduler.dart';
-import 'human_pacing.dart';
 
 /// The proactive half of the companion engine: heartbeat, due gates, the
 /// standalone clingy switch and the headless WorkManager entry points.
