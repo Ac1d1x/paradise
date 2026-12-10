@@ -3081,6 +3081,12 @@ abstract class AppLocalizations {
   /// **'The reply reached this model\'s output limit and may be incomplete.'**
   String get loopOutputTruncated;
 
+  /// Service notice when a new user message turns an active tool loop
+  ///
+  /// In en, this message translates to:
+  /// **'New instruction received; adjusting the current run.'**
+  String get loopSteeringApplied;
+
   /// Count of votes on a poll, also covers zero
   ///
   /// In en, this message translates to:
@@ -3990,26 +3996,44 @@ abstract class AppLocalizations {
   /// Section header of the break tag settings
   ///
   /// In en, this message translates to:
-  /// **'Break tag <i-br>'**
+  /// **'Multiple bubbles'**
   String get humanBrHeader;
 
   /// Section footer of the break tag settings
   ///
   /// In en, this message translates to:
-  /// **'The model writes <i-br_500> between bubbles. The pause counts from the moment the previous bubble was shown.'**
+  /// **'When on, a plain newline separates bubbles. The app calculates every pause and typing time; the model writes no tags.'**
   String get humanBrFooter;
 
   /// Checkbox row
   ///
   /// In en, this message translates to:
-  /// **'Split messages with <i-br>'**
+  /// **'Split on newlines'**
   String get humanBrToggle;
 
   /// Slider row label
   ///
   /// In en, this message translates to:
-  /// **'Default pause'**
+  /// **'Base pause'**
   String get humanBrPause;
+
+  /// Row label for by-length versus fixed bubble pauses
+  ///
+  /// In en, this message translates to:
+  /// **'Pause calculation'**
+  String get humanPauseMode;
+
+  /// Pause mode that grows with the bubble text
+  ///
+  /// In en, this message translates to:
+  /// **'Estimate by length'**
+  String get humanPauseByLength;
+
+  /// Pause mode that always uses the base pause
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed interval'**
+  String get humanPauseFixed;
 
   /// Slider row label
   ///

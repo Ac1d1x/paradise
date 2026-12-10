@@ -1675,6 +1675,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The reply reached this model\'s output limit and may be incomplete.';
 
   @override
+  String get loopSteeringApplied =>
+      'New instruction received; adjusting the current run.';
+
+  @override
   String pluralVotes(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2213,17 +2217,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get humanBehaviourTitle => 'Typing and randomness';
 
   @override
-  String get humanBrHeader => 'Break tag <i-br>';
+  String get humanBrHeader => 'Multiple bubbles';
 
   @override
   String get humanBrFooter =>
-      'The model writes <i-br_500> between bubbles. The pause counts from the moment the previous bubble was shown.';
+      'When on, a plain newline separates bubbles. The app calculates every pause and typing time; the model writes no tags.';
 
   @override
-  String get humanBrToggle => 'Split messages with <i-br>';
+  String get humanBrToggle => 'Split on newlines';
 
   @override
-  String get humanBrPause => 'Default pause';
+  String get humanBrPause => 'Base pause';
+
+  @override
+  String get humanPauseMode => 'Pause calculation';
+
+  @override
+  String get humanPauseByLength => 'Estimate by length';
+
+  @override
+  String get humanPauseFixed => 'Fixed interval';
 
   @override
   String get humanReplyDelay => 'Read time before the first bubble';

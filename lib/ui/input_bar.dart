@@ -30,10 +30,9 @@ class InputBar extends StatelessWidget {
   final FocusNode focus;
   final bool busy;
 
-  /// False hides the stop state: the circle stays a send button even while the
-  /// assistant is busy, so sending the next line is the only way to interrupt.
-  /// An assistant that is just chatting back has no job to cancel, and cutting
-  /// it off mid sentence is not something the reader gets to do anyway.
+  /// False hides the stop state even when the assistant is busy. Typed text
+  /// always wins: send/steer while there is something to send, stop only when
+  /// the field is empty and the current run can be cancelled.
   final bool canStop;
   final Msg? reply;
   final String replyName;
@@ -51,9 +50,10 @@ class InputBar extends StatelessWidget {
       valueListenable: ctl,
       builder: (context, v, _) {
         final has = v.text.trim().isNotEmpty;
-        // without the stop state the circle only exists when there is text to
-        // send, otherwise it is a dead button that does nothing on tap
-        final show = (busy && canStop) || has;
+        // Typed text turns the circle into send/steer. Only an empty field
+        // while busy shows stop, so both interruption paths stay reachable.
+        final showStop = busy && canStop && !has;
+        final show = showStop || has;
         return Padding(
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -65,7 +65,7 @@ class InputBar extends StatelessWidget {
             ),
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Expanded(child: _pill(context, p, v.text)),
-              _sendButton(p, show),
+              _sendButton(p, show, showStop),
             ]),
           ]),
         );
@@ -166,7 +166,7 @@ class InputBar extends StatelessWidget {
   }
 
   // scale 0.1 to 1 and fade over 220ms quint like the mic to send switch
-  Widget _sendButton(Pal p, bool show) {
+  Widget _sendButton(Pal p, bool show, bool showStop) {
     return TweenAnimationBuilder<double>(
       tween: Tween(end: show ? 1.0 : 0.0),
       duration: const Duration(milliseconds: 220),
@@ -189,7 +189,7 @@ class InputBar extends StatelessWidget {
                   padding: const EdgeInsets.only(left: 8),
                   child: Tap(
                     scale: .9,
-                    onTap: busy && canStop ? onStop : onSend,
+                    onTap: showStop ? onStop : onSend,
                     child: Container(
                       width: 44,
                       height: 44,
@@ -197,7 +197,7 @@ class InputBar extends StatelessWidget {
                       child: AnimatedSwitcher(
                         duration: const Duration(milliseconds: 150),
                         transitionBuilder: (c, a) => ScaleTransition(scale: a, child: FadeTransition(opacity: a, child: c)),
-                        child: TgIcon(busy && canStop ? Ic.stop : Ic.send, key: ValueKey(busy && canStop), color: const Color(0xFFFFFFFF), size: 26),
+                        child: TgIcon(showStop ? Ic.stop : Ic.send, key: ValueKey(showStop), color: const Color(0xFFFFFFFF), size: 26),
                       ),
                     ),
                   ),

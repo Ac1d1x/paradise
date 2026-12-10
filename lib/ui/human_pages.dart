@@ -146,6 +146,14 @@ class _BehaviorState extends State<HumanBehaviorPage> {
         return [
           TgSection(header: l.humanBrHeader, footer: l.humanBrFooter, children: [
             TgCheckCell(title: l.humanBrToggle, value: s.br, onChanged: (v) => set(() => s.br = v)),
+            TgTextCell(
+              title: l.humanPauseMode,
+              value: s.pauseMode == 'fixed'
+                  ? l.humanPauseFixed
+                  : l.humanPauseByLength,
+              onTap: () => set(() => s.pauseMode =
+                  s.pauseMode == 'fixed' ? 'byLength' : 'fixed'),
+            ),
             hSlider(p, l.humanBrPause, s.brDefaultMs.toDouble(), 100, 3000, (v) => set(() => s.brDefaultMs = (v / 50).round() * 50), fmt: (v) => '${v.round()} ms'),
             hSlider(p, l.humanReplyDelay, s.replyDelayMs.toDouble(), 0, 8000, (v) => set(() => s.replyDelayMs = (v / 100).round() * 100), fmt: (v) => '${v.round()} ms'),
           ]),

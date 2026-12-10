@@ -1620,6 +1620,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get loopOutputTruncated => '回复已达到本次输出上限，可能没有写完。';
 
   @override
+  String get loopSteeringApplied => '已收到新指令，正在调整当前回复。';
+
+  @override
   String pluralVotes(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2145,16 +2148,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get humanBehaviourTitle => '正在输入与随机性';
 
   @override
-  String get humanBrHeader => '截断标签 <i-br>';
+  String get humanBrHeader => '多气泡拆分';
 
   @override
-  String get humanBrFooter => '模型会在气泡之间写入 <i-br_500>，停顿从上一条气泡显示的那一刻开始计时。';
+  String get humanBrFooter => '开启后，普通换行即可分隔气泡。停顿与打字时长全部由应用计算，模型不写任何标签。';
 
   @override
-  String get humanBrToggle => '用 <i-br> 拆分消息';
+  String get humanBrToggle => '按换行自动拆分';
 
   @override
-  String get humanBrPause => '默认停顿';
+  String get humanBrPause => '基础停顿';
+
+  @override
+  String get humanPauseMode => '停顿计算方式';
+
+  @override
+  String get humanPauseByLength => '按字数自动估算';
+
+  @override
+  String get humanPauseFixed => '固定间隔';
 
   @override
   String get humanReplyDelay => '首条消息前的读消息时间';
@@ -6655,6 +6667,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get loopOutputTruncated => '回覆已達到本次輸出上限，可能沒有寫完。';
 
   @override
+  String get loopSteeringApplied => '已收到新指令，正在調整目前回覆。';
+
+  @override
   String pluralVotes(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -7180,16 +7195,25 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get humanBehaviourTitle => '正在輸入與隨機性';
 
   @override
-  String get humanBrHeader => '截斷標籤 <i-br>';
+  String get humanBrHeader => '多氣泡拆分';
 
   @override
-  String get humanBrFooter => '模型會在氣泡之間寫入 <i-br_500>，停頓自上一則氣泡顯示的那一刻開始計算。';
+  String get humanBrFooter => '開啟後，普通換行即可分隔氣泡。停頓與打字時長全部由應用程式計算，模型不寫任何標籤。';
 
   @override
-  String get humanBrToggle => '用 <i-br> 拆分訊息';
+  String get humanBrToggle => '按換行自動拆分';
 
   @override
-  String get humanBrPause => '預設停頓';
+  String get humanBrPause => '基礎停頓';
+
+  @override
+  String get humanPauseMode => '停頓計算方式';
+
+  @override
+  String get humanPauseByLength => '按字數自動估算';
+
+  @override
+  String get humanPauseFixed => '固定間隔';
 
   @override
   String get humanReplyDelay => '首則訊息前的讀訊息時間';

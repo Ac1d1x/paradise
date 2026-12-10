@@ -32,6 +32,7 @@ import 'conversation_history.dart';
 import 'plain_reply.dart';
 import 'reply_run.dart';
 import 'reply_tool.dart';
+import 'tool_loop.dart';
 import 'trace_store.dart';
 
 /// The chat transcript runtime: list CRUD, message rows, persistence and the
@@ -708,6 +709,13 @@ class ChatController {
       {String? reply, MsgKind kind = MsgKind.text, Map<String, dynamic>? data}) {
     final t = text.trim();
     if (t.isEmpty && kind == MsgKind.text) return;
+    final active = runs[c.id];
+    if (active != null && active.steerable) {
+      if (host.humanOn) host.humanOnUser(c, t);
+      active.steeringQueue.add(t);
+      addOut(c, text: t, kind: kind, data: data, reply: reply);
+      return;
+    }
     if (host.humanOn) {
       host.humanInterrupt(c);
       host.humanOnUser(c, t);
@@ -720,6 +728,21 @@ class ChatController {
       List<({MsgKind kind, Map<String, dynamic> data, String text})> items,
       {String? reply}) {
     if (items.isEmpty) return;
+    final active = runs[c.id];
+    if (active != null && active.steerable) {
+      final joiner = items.map((e) => e.text).where((e) => e.isNotEmpty).join(' ');
+      if (host.humanOn) host.humanOnUser(c, joiner);
+      if (joiner.isNotEmpty) active.steeringQueue.add(joiner);
+      for (var i = 0; i < items.length; i++) {
+        final it = items[i];
+        addOut(c,
+            text: it.text,
+            kind: it.kind,
+            data: it.data,
+            reply: i == 0 ? reply : null);
+      }
+      return;
+    }
     if (host.humanOn) {
       host.humanInterrupt(c);
       host.humanOnUser(c, items.map((e) => e.text).join(' '));
@@ -1165,6 +1188,21 @@ class ChatController {
         onReasoning: settings.showThinkingFor(chat)
             ? (delta) => traces.traceThinking(chat, delta)
             : null,
+        pollSteering: () async {
+          if (run.steeringQueue.isEmpty) return null;
+          return run.steeringQueue.removeAt(0);
+        },
+        onEvent: (event) async {
+          if (event is LoopPassStart) {
+            run.steerable = false;
+          } else if (event is LoopPassEnd && event.pass.hasCalls) {
+            run.steerable = true;
+          } else if (event is LoopSteeringInjected) {
+            service(chat, L10n.current.loopSteeringApplied);
+          } else if (event is LoopDone) {
+            run.steerable = false;
+          }
+        },
       );
     } finally {
       for (final message in chat.msgs.where((message) => message.streaming)) {

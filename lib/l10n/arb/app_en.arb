@@ -2047,6 +2047,10 @@
   "@loopOutputTruncated": {
     "description": "Service notice when the provider reports a length stop"
   },
+  "loopSteeringApplied": "New instruction received; adjusting the current run.",
+  "@loopSteeringApplied": {
+    "description": "Service notice when a new user message turns an active tool loop"
+  },
   "pluralVotes": "{count, plural, =0{No votes yet} =1{1 vote} other{{count} votes}}",
   "@pluralVotes": {
     "description": "Count of votes on a poll, also covers zero",
@@ -2636,21 +2640,33 @@
   "@humanBehaviourTitle": {
     "description": "Title of the behaviour page"
   },
-  "humanBrHeader": "Break tag <i-br>",
+  "humanBrHeader": "Multiple bubbles",
   "@humanBrHeader": {
     "description": "Section header of the break tag settings"
   },
-  "humanBrFooter": "The model writes <i-br_500> between bubbles. The pause counts from the moment the previous bubble was shown.",
+  "humanBrFooter": "When on, a plain newline separates bubbles. The app calculates every pause and typing time; the model writes no tags.",
   "@humanBrFooter": {
     "description": "Section footer of the break tag settings"
   },
-  "humanBrToggle": "Split messages with <i-br>",
+  "humanBrToggle": "Split on newlines",
   "@humanBrToggle": {
     "description": "Checkbox row"
   },
-  "humanBrPause": "Default pause",
+  "humanBrPause": "Base pause",
   "@humanBrPause": {
     "description": "Slider row label"
+  },
+  "humanPauseMode": "Pause calculation",
+  "@humanPauseMode": {
+    "description": "Row label for by-length versus fixed bubble pauses"
+  },
+  "humanPauseByLength": "Estimate by length",
+  "@humanPauseByLength": {
+    "description": "Pause mode that grows with the bubble text"
+  },
+  "humanPauseFixed": "Fixed interval",
+  "@humanPauseFixed": {
+    "description": "Pause mode that always uses the base pause"
   },
   "humanReplyDelay": "Read time before the first bubble",
   "@humanReplyDelay": {

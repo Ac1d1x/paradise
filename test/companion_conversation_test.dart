@@ -328,6 +328,29 @@ void main() {
     expect(fixture.executeSaw.single, '先说过场');
   });
 
+  test('a steering message queued mid-run becomes a user turn for the next pass',
+      () async {
+    final fixture = await _Fixture.load();
+    const call = ToolCallPart(id: 'workspace', name: 'read_file', args: {});
+    final model = _Model([
+      (_) {
+        fixture.runs[fixture.chat.id]!.steeringQueue.add('try the other file');
+        return const ConversationPass(toolCalls: [call]);
+      },
+      (request) {
+        expect(partsToText(request.messages.last.content),
+            contains('try the other file'));
+        expect(request.messages.last.role, 'user');
+        return const ConversationPass(text: 'done');
+      },
+    ]);
+    fixture.model = model;
+
+    expect(await fixture.companion.humanReply(fixture.chat), isTrue);
+    expect(fixture.serviceRows, [L10n.current.loopSteeringApplied]);
+    expect(model.requests, hasLength(2));
+  });
+
   test('switches trim the companion tool surface instead of leaving dead actions',
       () async {
     final fixture = await _Fixture.load();

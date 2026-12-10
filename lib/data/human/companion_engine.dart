@@ -541,13 +541,20 @@ class CompanionEngine {
           return liveContext.attachLive([...rebuilt], live, event);
         },
         executeTool: (call, table) => _executeTool(c, run, call, table),
+        pollSteering: () async {
+          if (run.steeringQueue.isEmpty) return null;
+          return run.steeringQueue.removeAt(0);
+        },
         onEvent: (event) async {
           if (event is LoopPassStart) {
+            run.steerable = false;
             parser.resetForNextPass();
           } else if (event is LoopPassEnd && event.pass.hasCalls) {
+            run.steerable = true;
             enqueue(parser.finish());
             await pipeline;
           } else if (event is LoopSteeringInjected) {
+            run.steerable = false;
             displayGeneration++;
             final dropped = [...queued];
             queued.clear();
@@ -558,8 +565,12 @@ class CompanionEngine {
                 ...dropped,
               ].join(' | ');
             }
+            if (!proactive) _service(c, L10n.current.loopSteeringApplied);
           } else if (event is LoopDone && event.result.finishReason == 'length') {
+            run.steerable = false;
             if (!proactive) _service(c, L10n.current.loopOutputTruncated);
+          } else if (event is LoopDone) {
+            run.steerable = false;
           }
         },
         onPass: (pass) async {

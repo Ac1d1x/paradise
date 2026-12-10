@@ -1854,6 +1854,10 @@
   "@loopOutputTruncated": {
     "description": "Service notice when the provider reports a length stop"
   },
+  "loopSteeringApplied": "已收到新指令，正在调整当前回复。",
+  "@loopSteeringApplied": {
+    "description": "Service notice when a new user message turns an active tool loop"
+  },
   "pluralVotes": "{count, plural, =0{还没有投票} =1{1 票} other{{count} 票}}",
   "@pluralVotes": {
     "description": "Count of votes on a poll, also covers zero"
@@ -2468,21 +2472,33 @@
   "@humanBehaviourTitle": {
     "description": "Title of the behaviour page"
   },
-  "humanBrHeader": "截断标签 <i-br>",
+  "humanBrHeader": "多气泡拆分",
   "@humanBrHeader": {
     "description": "Section header of the break tag settings"
   },
-  "humanBrFooter": "模型会在气泡之间写入 <i-br_500>，停顿从上一条气泡显示的那一刻开始计时。",
+  "humanBrFooter": "开启后，普通换行即可分隔气泡。停顿与打字时长全部由应用计算，模型不写任何标签。",
   "@humanBrFooter": {
     "description": "Section footer of the break tag settings"
   },
-  "humanBrToggle": "用 <i-br> 拆分消息",
+  "humanBrToggle": "按换行自动拆分",
   "@humanBrToggle": {
     "description": "Checkbox row"
   },
-  "humanBrPause": "默认停顿",
+  "humanBrPause": "基础停顿",
   "@humanBrPause": {
     "description": "Slider row label"
+  },
+  "humanPauseMode": "停顿计算方式",
+  "@humanPauseMode": {
+    "description": "Row label for by-length versus fixed bubble pauses"
+  },
+  "humanPauseByLength": "按字数自动估算",
+  "@humanPauseByLength": {
+    "description": "Pause mode that grows with the bubble text"
+  },
+  "humanPauseFixed": "固定间隔",
+  "@humanPauseFixed": {
+    "description": "Pause mode that always uses the base pause"
   },
   "humanReplyDelay": "首条消息前的读消息时间",
   "@humanReplyDelay": {

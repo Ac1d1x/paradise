@@ -363,6 +363,19 @@ class Store extends ChangeNotifier {
   void regenerate(Chat c) => _chat.regenerate(c);
   bool busy(Chat c) => _chat.busy(c);
   void stop(Chat c) => _chat.stop(c);
+
+  @visibleForTesting
+  ConversationRun? debugActiveRun(Chat c) => _chat.runs[c.id];
+
+  @visibleForTesting
+  void debugSetActiveRun(Chat c, ConversationRun? run) {
+    if (run == null) {
+      _chat.runs.remove(c.id);
+    } else {
+      _chat.runs[c.id] = run;
+    }
+  }
+
   void saveChat(Chat c) => _chat.saveChat(c);
   void setChatWallpaper(Chat c, String? path) => _chat.setChatWallpaper(c, path);
   void chatsChanged() => _chat.chatsChanged();

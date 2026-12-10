@@ -261,6 +261,17 @@ Future<ToolLoopResult> runToolLoop({
   for (var pass = 0;; pass++) {
     if (cancel.cancelled) break;
     if (maxPass > 0 && pass >= maxPass) break;
+    // Close the tiny race between the last batch poll and the next model pass:
+    // a message that arrived in that window still turns the run instead of
+    // sitting in the queue until the answer is over.
+    if (pass > 0 && pollSteering != null) {
+      final late = await pollSteering();
+      if (late != null && late.trim().isNotEmpty) {
+        steeringCount++;
+        await emit(LoopSteeringInjected(late.trim()));
+        turns.add(ChatTurn('user', [TextPart(late.trim())]));
+      }
+    }
     final step = await runModelPass(
       isWrapUp: false,
       pass: pass,
