@@ -54,7 +54,7 @@ List<HTool> generationTools(
           'the image model reads it literally and has no memory of this conversation. '
           'Use it when the user asks to see something, or when a picture carries the answer '
           'better than words. For a diagram, a chart, a mockup or anything with text in it, '
-          'prefer send_svg or send_html: an image model cannot spell.',
+          'prefer send_card with kind "svg" or "html": an image model cannot spell.',
       {
         'prompt': _p(
             'string', 'A detailed english description of the picture to draw.'),

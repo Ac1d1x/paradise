@@ -511,34 +511,6 @@
   "@aiRetriesNone": {
     "description": "Option for zero retries"
   },
-  "aiRepliesHeader": "回覆",
-  "@aiRepliesHeader": {
-    "description": "Section header of the reply settings"
-  },
-  "aiRepliesFooter": "人格化模式會把一則回覆拆成幾則短訊息，就像真人傳訊息那樣。",
-  "@aiRepliesFooter": {
-    "description": "Section footer of the reply settings"
-  },
-  "aiReplyStyle": "回覆風格",
-  "@aiReplyStyle": {
-    "description": "Row and selector title for the reply style"
-  },
-  "aiReplyStyleFull": "完整",
-  "@aiReplyStyleFull": {
-    "description": "One of the two reply styles"
-  },
-  "aiReplyStyleCharacter": "人格化",
-  "@aiReplyStyleCharacter": {
-    "description": "One of the two reply styles"
-  },
-  "aiReplyStyleFullSub": "逐字串流輸出，並顯示思考過程",
-  "@aiReplyStyleFullSub": {
-    "description": "Subtitle of the full reply style"
-  },
-  "aiReplyStyleCharacterSub": "像真人一樣分成幾則短訊息發送",
-  "@aiReplyStyleCharacterSub": {
-    "description": "Subtitle of the character reply style"
-  },
   "aiFirstBubbleDelay": "回覆前的讀訊息時間",
   "@aiFirstBubbleDelay": {
     "description": "Row and selector title for the delay before the first bubble"
@@ -2090,10 +2062,6 @@
   "aiReplyTitle": "AI 回覆",
   "@aiReplyTitle": {
     "description": "Title of the AI replies page"
-  },
-  "aiReplyStyleHeader": "節奏",
-  "@aiReplyStyleHeader": {
-    "description": "Section header of the reply style and pacing rows"
   },
   "aiReplyVisibleHeader": "你能看到的內容",
   "@aiReplyVisibleHeader": {

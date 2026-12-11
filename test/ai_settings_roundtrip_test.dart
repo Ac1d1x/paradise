@@ -53,7 +53,6 @@ void main() {
     final settings = AiSettings(
       providers: [provider],
       chain: [node],
-      replyMode: ReplyMode.character,
       temperature: 0.7,
       maxOutput: 8192,
       firstBubbleDelayMs: 950,
@@ -87,7 +86,6 @@ void main() {
           'schema',
           'providers',
           'chain',
-          'replyMode',
           'temperature',
           'maxOutput',
           'firstBubbleDelayMs',

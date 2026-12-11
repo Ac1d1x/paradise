@@ -4,6 +4,37 @@ import 'provider_model.dart';
 import 'router.dart';
 import 'tool_wire.dart';
 
+/// Provider-reported token accounting, normalized across protocols.
+class TokenUsage {
+  const TokenUsage({
+    this.inputTokens = 0,
+    this.outputTokens = 0,
+    this.cacheReadTokens = 0,
+    this.cacheWriteTokens = 0,
+  });
+
+  final int inputTokens;
+  final int outputTokens;
+  final int cacheReadTokens;
+  final int cacheWriteTokens;
+
+  bool get isEmpty =>
+      inputTokens == 0 &&
+      outputTokens == 0 &&
+      cacheReadTokens == 0 &&
+      cacheWriteTokens == 0;
+
+  TokenUsage merge(TokenUsage other) => TokenUsage(
+        inputTokens: other.inputTokens > 0 ? other.inputTokens : inputTokens,
+        outputTokens: other.outputTokens > 0 ? other.outputTokens : outputTokens,
+        cacheReadTokens:
+            other.cacheReadTokens > 0 ? other.cacheReadTokens : cacheReadTokens,
+        cacheWriteTokens: other.cacheWriteTokens > 0
+            ? other.cacheWriteTokens
+            : cacheWriteTokens,
+      );
+}
+
 // a stream produces either visible text or a reasoning trace, they are kept apart
 // so a thinking model never leaks its scratchpad into the message bubble
 class StreamChunk {
@@ -15,7 +46,8 @@ class StreamChunk {
         signature = null,
         encrypted = null,
         itemId = null,
-        redacted = null;
+        redacted = null,
+        usage = null;
   const StreamChunk.reasoning(
     this.delta, {
     this.reasoningIndex = 0,
@@ -25,6 +57,7 @@ class StreamChunk {
     this.redacted,
   })  : reasoning = true,
         call = null,
+        usage = null,
         finishReason = null;
   const StreamChunk.tool(ToolCallPart this.call)
       : delta = '',
@@ -34,11 +67,23 @@ class StreamChunk {
         signature = null,
         encrypted = null,
         itemId = null,
-        redacted = null;
+        redacted = null,
+        usage = null;
   const StreamChunk.finish(String this.finishReason)
       : delta = '',
         reasoning = false,
         call = null,
+        reasoningIndex = 0,
+        signature = null,
+        encrypted = null,
+        itemId = null,
+        redacted = null,
+        usage = null;
+  const StreamChunk.usage(TokenUsage this.usage)
+      : delta = '',
+        reasoning = false,
+        call = null,
+        finishReason = null,
         reasoningIndex = 0,
         signature = null,
         encrypted = null,
@@ -60,9 +105,12 @@ class StreamChunk {
   final String? encrypted;
   final String? itemId;
   final String? redacted;
+  final TokenUsage? usage;
 
   bool get isFinish => finishReason != null;
-  bool get isText => !reasoning && call == null && finishReason == null;
+  bool get isUsage => usage != null;
+  bool get isText =>
+      !reasoning && call == null && finishReason == null && usage == null;
   bool get isReasoning => reasoning;
 
   @override

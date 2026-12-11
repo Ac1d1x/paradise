@@ -123,6 +123,10 @@ Map<String, dynamic> _buildChatBody(
   };
   if (compat.streamOptions) body['stream_options'] = {'include_usage': true};
   if (req.tools.isNotEmpty) body['tools'] = openAiTools(req.tools);
+  if (compat.official) {
+    final cacheKey = _clampPromptCacheKey(req.sessionId);
+    if (cacheKey != null) body['prompt_cache_key'] = cacheKey;
+  }
 
   final effort = _chatEffort(req, compat);
   if (compat.deepSeek && compat.reasoningModel) {
@@ -276,6 +280,23 @@ class _ChatParser {
   final splitter = ThinkSplitter();
 
   Iterable<StreamChunk> parse(Map<String, dynamic> event) sync* {
+    // OpenAI's usage chunk often carries `choices: []`, so it has to be read
+    // before the choices check or it is silently dropped.
+    final usage = event['usage'];
+    if (usage is Map) {
+      final promptDetails = usage['prompt_tokens_details'];
+      final cached = promptDetails is Map
+          ? (promptDetails['cached_tokens'] as num?)?.toInt() ?? 0
+          : 0;
+      final deepSeekCached =
+          (usage['prompt_cache_hit_tokens'] as num?)?.toInt() ?? 0;
+      final merged = TokenUsage(
+        inputTokens: (usage['prompt_tokens'] as num?)?.toInt() ?? 0,
+        outputTokens: (usage['completion_tokens'] as num?)?.toInt() ?? 0,
+        cacheReadTokens: cached > 0 ? cached : deepSeekCached,
+      );
+      if (!merged.isEmpty) yield StreamChunk.usage(merged);
+    }
     final choices = event['choices'];
     if (choices is! List || choices.isEmpty) return;
     final choice = choices.first as Map;
@@ -307,6 +328,21 @@ class _ResponsesParser {
 
   Iterable<StreamChunk> parse(Map<String, dynamic> event) sync* {
     final type = event['type'] is String ? event['type'] as String : '';
+    if (type == 'response.completed' || type == 'response.incomplete') {
+      final response = event['response'];
+      final usage = response is Map ? response['usage'] : null;
+      if (usage is Map) {
+        final details = usage['input_tokens_details'];
+        final cached =
+            details is Map ? (details['cached_tokens'] as num?)?.toInt() ?? 0 : 0;
+        final merged = TokenUsage(
+          inputTokens: (usage['input_tokens'] as num?)?.toInt() ?? 0,
+          outputTokens: (usage['output_tokens'] as num?)?.toInt() ?? 0,
+          cacheReadTokens: cached,
+        );
+        if (!merged.isEmpty) yield StreamChunk.usage(merged);
+      }
+    }
     if (type == 'response.incomplete') {
       final response = event['response'];
       final details = response is Map ? response['incomplete_details'] : null;
@@ -375,7 +411,35 @@ class _AnthropicParser {
   Iterable<StreamChunk> parse(Map<String, dynamic> event) sync* {
     final type = event['type'];
     final index = (event['index'] as num?)?.toInt() ?? 0;
+    if (type == 'message_start') {
+      final message = event['message'];
+      final usage = message is Map ? message['usage'] : null;
+      if (usage is Map) {
+        final merged = TokenUsage(
+          inputTokens: (usage['input_tokens'] as num?)?.toInt() ?? 0,
+          outputTokens: (usage['output_tokens'] as num?)?.toInt() ?? 0,
+          cacheReadTokens:
+              (usage['cache_read_input_tokens'] as num?)?.toInt() ?? 0,
+          cacheWriteTokens:
+              (usage['cache_creation_input_tokens'] as num?)?.toInt() ?? 0,
+        );
+        if (!merged.isEmpty) yield StreamChunk.usage(merged);
+      }
+      return;
+    }
     if (type == 'message_delta') {
+      final usage = event['usage'];
+      if (usage is Map) {
+        final merged = TokenUsage(
+          inputTokens: (usage['input_tokens'] as num?)?.toInt() ?? 0,
+          outputTokens: (usage['output_tokens'] as num?)?.toInt() ?? 0,
+          cacheReadTokens:
+              (usage['cache_read_input_tokens'] as num?)?.toInt() ?? 0,
+          cacheWriteTokens:
+              (usage['cache_creation_input_tokens'] as num?)?.toInt() ?? 0,
+        );
+        if (!merged.isEmpty) yield StreamChunk.usage(merged);
+      }
       final delta = event['delta'];
       final reason = delta is Map
           ? _normalizeFinishReason(delta['stop_reason'] as String?)

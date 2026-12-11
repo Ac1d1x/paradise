@@ -10,7 +10,6 @@ void main() {
     final s = AiSettings(
       providers: const [],
       chain: const [],
-      replyMode: ReplyMode.character,
       temperature: 1,
       maxOutput: 0,
       firstBubbleDelayMs: 2500,
@@ -23,7 +22,6 @@ void main() {
     expect(back.firstBubbleDelayMs, 2500);
     expect(back.bubbleGapScale, 2.5);
     expect(back.pacingJitter, 0.6);
-    expect(back.replyMode, ReplyMode.character);
   });
 
   test('ai settings without pacing keys load with defaults', () {

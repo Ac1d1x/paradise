@@ -150,26 +150,22 @@ class WorkspaceTools {
     'LANG': 'C.UTF-8',
   };
 
-  static String promptFragment(
-    WsContext ctx, {
+  static String promptFragment({
     required String name,
-    required bool linuxReady,
     required bool managed,
   }) {
     final b = StringBuffer('<workspace>\n');
-    b.writeln('Workspace "$name", current directory ${ctx.paths.cwd}.');
+    b.writeln('Workspace "$name".');
     b.writeln(
         'Mounts: /workspace, /chat, /skills (read only), /tmp. Host files outside these roots are not visible.');
-    if (linuxReady) {
+    b.writeln(
+        'Linux: Alpine 3.23 with musl libc and BusyBox ash. Use apk, not apt; bash is not preinstalled.');
+    if (!managed) {
       b.writeln(
-          'Linux: Alpine 3.23 with musl libc and BusyBox ash. Use apk, not apt; bash is not preinstalled.');
-      if (!managed) {
-        b.writeln(
-            'This is a linked folder. Commands cannot write it and exec_command is not available.');
-      }
+          'This is a linked folder. Commands cannot write it and exec_command is not available.');
     } else {
       b.writeln(
-          'Linux is not installed. apply_patch and view_image work on host files only.');
+          'This is a managed workspace. exec_command and write_stdin are available when the Linux runtime is ready.');
     }
     b.writeln(
         r'Cite a produced file as [name](paradise://workspace/relative/path).');

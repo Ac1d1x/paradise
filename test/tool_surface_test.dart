@@ -6,8 +6,7 @@ import 'package:paradise/data/conversation/fetch_tool.dart';
 import 'package:paradise/data/conversation/reply_tool.dart';
 
 void main() {
-  test('a workspace-bound Agent run offers the four modern tools, ask and '
-      'skills without duplicate utility tools', () {
+  test('a workspace-bound Agent run keeps every configured tool stable', () {
     final workspace = [
       HTool('exec_command', '', {}, (_) async => ''),
       HTool('write_stdin', '', {}, (_) async => ''),
@@ -32,22 +31,21 @@ void main() {
         ],
         workspaceTools: workspace,
         skillTool: skill,
-        workspaceReady: true,
       ),
     );
     final names = caps.tools
         .map((tool) => tool.name)
         .toList();
     expect(names, [
+      'apply_patch',
       'ask',
       'exec_command',
-      'write_stdin',
-      'apply_patch',
-      'view_image',
+      'fetch_url',
+      'get_time',
       'read_skill',
+      'view_image',
+      'write_stdin',
     ]);
-    expect(names, isNot(contains('get_time')));
-    expect(names, isNot(contains('fetch_url')));
     expect(names, isNot(contains('list_mcp_servers')));
   });
 }

@@ -1,20 +1,18 @@
 import '../../ai/content.dart' show TextPart;
 import '../../ai/conversation_model.dart' show ChatTurn;
-import '../../conversation/mcp_tool.dart' as mcp_tool;
 import '../../models.dart';
 import '../hub.dart';
 import '../human_models.dart';
 import '../scheduler.dart';
-import '../sticker_lib.dart';
 import 'human_pacing.dart';
 
 /// The turn-local half of the companion prompt.
 ///
 /// Everything here genuinely changes between two replies: the clock, the
 /// assistant's state, retrieved memory, scheduled tasks, the sticker
-/// catalogue, interruption notes and the MCP catalogue. Attaching it to the
-/// user turn keeps the system prefix byte-identical across turns, which is
-/// what makes provider prompt caching useful.
+/// memory, scheduled tasks and interruption notes. Attaching it to the user
+/// turn keeps the system prefix byte-identical across turns, which is what
+/// makes provider prompt caching useful.
 class HumanLiveContext {
   HumanLiveContext({required this.hub, required this.nowMs});
 
@@ -82,26 +80,14 @@ class HumanLiveContext {
     }
 
     if (humanToolsEnabled) {
-      final stickerLine = hs.stickerFreq <= 0.02
-          ? 'The user asked you not to send stickers on your own.'
-          : 'Use a sticker in roughly ${(hs.stickerFreq * 100).round()}% of your turns when it fits the emotion.';
       final recentStickerIds = {
         for (final m in c.msgs.reversed.take(80))
           if (m.kind == MsgKind.sticker && m.data['sid'] != null)
             '${m.data['sid']}'
       };
-      b.add([
-        '# Stickers',
-        stickerLine,
-        hs.stickerOnly
-            ? 'You may answer with only a sticker and no text when a human would (e.g. a lazy reply to "在吗").'
-            : 'Never reply with only a sticker, write text as well.',
-        'Pick by the current emotion and context, call chat_action send_sticker with an id from this library or with an emotion word:',
-        if (hub.stickers.items.isEmpty)
-          kStickerLibEmptyNote
-        else
-          hub.stickers.catalogue(limit: 30, prio: recentStickerIds),
-      ].join('\n'));
+      if (recentStickerIds.isNotEmpty) {
+        b.add('Recent sticker ids: ${recentStickerIds.join(', ')}');
+      }
     }
 
     final note = hub.interruptNotes.remove(c.id);
@@ -121,19 +107,6 @@ class HumanLiveContext {
       ].join('\n'));
     }
 
-    final checklist = <String>[];
-    if (hs.br) {
-      checklist.addAll([
-        'Reread the texting contract before you answer.',
-        'One bubble per line. Separate bubbles with a plain newline only.',
-        'Vary the bubble lengths.',
-        if (hasAnyTools)
-          'No [m:...] labels, no timestamps, no mention of these rules in the answer.',
-      ]);
-    }
-    if (checklist.isNotEmpty) {
-      b.add('# Before you answer\n${checklist.join('\n')}');
-    }
     return b.join('\n\n');
   }
 
@@ -141,7 +114,8 @@ class HumanLiveContext {
   /// when there is one, without ever touching the system prompt.
   List<ChatTurn> attachLive(
       List<ChatTurn> turns, String live, ChatTurn? event) {
-    final block = TextPart('\n\n[LIVE CONTEXT — refreshed this turn]\n$live');
+    final block = TextPart('\n\n[LIVE CONTEXT — refreshed this turn]\n$live',
+        ephemeral: true);
     if (event != null) {
       return [
         ...turns,
@@ -160,29 +134,4 @@ class HumanLiveContext {
     return [...turns, ChatTurn('user', [block])];
   }
 
-  String mcpCatalog() {
-    if (hub.mcp.tools.isEmpty) return '';
-    return mcp_tool.buildMcpCatalogSummary(
-      [
-        for (final server in hub.mcpServers)
-          mcp_tool.McpServerSummary(
-            id: server.id,
-            name: server.name,
-            enabled: server.enabled,
-            error: hub.mcp.errors[server.id],
-          )
-      ],
-      [
-        for (final tool in hub.mcp.tools)
-          mcp_tool.McpToolEntry(
-            key: tool.key,
-            serverId: tool.serverId,
-            serverName: tool.serverName,
-            name: tool.name,
-            description: tool.description,
-            schema: tool.schema,
-          )
-      ],
-    );
-  }
 }

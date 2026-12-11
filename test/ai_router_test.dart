@@ -4,7 +4,7 @@ import 'package:paradise/data/ai/health.dart';
 import 'package:paradise/data/ai/provider_model.dart';
 import 'package:paradise/data/ai/router.dart';
 
-const _base = AiSettings(providers: [], chain: [], replyMode: ReplyMode.full, temperature: 1, maxOutput: 0,
+const _base = AiSettings(providers: [], chain: [], temperature: 1, maxOutput: 0,
   firstBubbleDelayMs: 0, bubbleGapScale: 1, pacingJitter: 0, stripMarkdownInCharacterMode: false, compaction: CompactionSettings());
 const _key = ResolvedKey(id: 'key', label: 'Primary', secret: 'fixture-secret');
 const _backupKey = ResolvedKey(id: 'backup', label: 'Backup', secret: 'other-fixture-secret');

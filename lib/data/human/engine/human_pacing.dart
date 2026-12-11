@@ -1,7 +1,29 @@
 import 'dart:async';
+import 'dart:math';
 
 import '../../conversation/reply_run.dart';
 import 'br_parser.dart';
+
+// a cjk char is one keystroke worth, a latin letter about half, so an english
+// bubble does not read as ten times the typing of a chinese one
+bool _wide(int r) =>
+    (r >= 0x3000 && r <= 0x9FFF) ||
+    (r >= 0xF900 && r <= 0xFAFF) ||
+    (r >= 0xFF00 && r <= 0xFFEF);
+
+// typing a bubble out costs time proportional to its length at a phone
+// keyboard pace, the cap keeps one enormous bubble from stalling the whole
+// timeline and the floor keeps a two char bubble from flashing by
+int typingMs(String text, {Random? random, double spread = 0.2}) {
+  var w = 0.0;
+  for (final r in text.runes) {
+    w += _wide(r) ? 1 : 0.5;
+  }
+  if (w <= 0) return 0;
+  final r = random ?? Random();
+  final f = 1 - spread + r.nextDouble() * spread * 2;
+  return min(12000, max(500, (w / 8 * f * 1000).round()));
+}
 
 String shortId(String id) => id.length <= 6 ? id : id.substring(id.length - 6);
 

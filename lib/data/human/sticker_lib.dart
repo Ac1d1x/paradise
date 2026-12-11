@@ -170,13 +170,11 @@ class StickerLib {
     return l.take(limit).toList();
   }
 
-  /// The catalogue shown to the model, id plus emotion plus tags, favourites
-  /// and often used first so the list stays short. [prio] ids are the
-  /// stickers this conversation actually used recently: they win the cut so
-  /// a sticker the model sees in the history keeps its meaning available
-  /// instead of falling off a long library
-  String catalogue({int limit = 40, Set<String>? prio}) {
-    final l = [...items]..sort((a, b) => ((prio?.contains(b.id) ?? false ? 1000 : 0) + (b.favorite ? 5 : 0) + b.uses).compareTo((prio?.contains(a.id) ?? false ? 1000 : 0) + (a.favorite ? 5 : 0) + a.uses));
+  /// The catalogue shown to the model, id plus emotion plus tags. It is
+  /// sorted by id and never by usage: sends bump `uses`, and that must not
+  /// rewrite the cached system prefix between turns.
+  String catalogue({int limit = 30}) {
+    final l = [...items]..sort((a, b) => a.id.compareTo(b.id));
     return l.take(limit).map((s) => '${s.id} [${s.emotion.isEmpty ? '-' : s.emotion}] ${s.tags.take(4).join('/')}${s.kind == StickerKind.emoji ? ' ${s.value}' : ' (${s.kind.name})'}').join('\n');
   }
 

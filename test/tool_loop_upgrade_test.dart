@@ -247,7 +247,7 @@ void main() {
     expect(result.toolRuns, 4);
   });
 
-  test('maxPass ends with a tools-free wrap-up pass, not a silent cut',
+  test('maxPass ends with a cache-identical wrap-up pass, not a silent cut',
       () async {
     final events = <AgentLoopEvent>[];
     final model = _ScriptedModel([
@@ -255,7 +255,7 @@ void main() {
             ToolCallPart(id: '1', name: 'lookup', args: <String, dynamic>{}),
           ]),
       (_, tools, __) async {
-        expect(tools, isEmpty);
+        expect(tools.map((tool) => tool.name), ['lookup']);
         return const ConversationPass(text: 'finished what I could');
       },
     ]);
@@ -268,7 +268,7 @@ void main() {
     );
     expect(result.wrappedUp, isTrue);
     expect(result.passes, 2);
-    expect(model.toolLists.last, isEmpty);
+    expect(model.toolLists.last.map((tool) => tool.name), ['lookup']);
     expect(
       events.whereType<LoopPassStart>().map((event) => event.isWrapUp),
       [false, true],

@@ -53,7 +53,6 @@ class ConversationCompaction {
       final result = await _compactAndRebuild(
         config,
         node,
-        _systemPrompt(),
         _historyItems(),
         cancel: cancel,
       );
@@ -118,7 +117,6 @@ class ConversationCompaction {
       final (:checkpoint, turns: after) = await _compactAndRebuild(
         config,
         node,
-        system,
         items,
       );
       final cut =
@@ -153,13 +151,11 @@ class ConversationCompaction {
   Future<({Compaction checkpoint, List<ChatTurn> turns})> _compactAndRebuild(
     AiConfig config,
     ChainNode node,
-    String system,
     List<HistoryItem> items, {
     AiCancel? cancel,
   }) async {
     final checkpoint = await compactHistory(
       gateway: config.gateway,
-      system: system,
       history: items,
       previous: config.compactionOf(_chatId),
       node: node,

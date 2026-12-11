@@ -21,6 +21,7 @@ import 'conversation/conversation_history.dart';
 import 'conversation/reply_run.dart';
 import 'conversation/reply_tool.dart';
 import 'conversation/trace_store.dart';
+import 'gen_prefs.dart';
 import 'speech_config.dart';
 import 'human/companion_conversation.dart';
 import 'conversation/generation_tools.dart';
@@ -207,6 +208,31 @@ class Store extends ChangeNotifier {
         mcpEnabled: _settings.mcpEnabled,
         skillsEnabled: _settings.skillsEnabled,
       );
+
+  /// Whether this chat can actually put a tool on the wire. The switch set
+  /// alone is not enough: an enabled MCP toggle with no configured server or
+  /// a skills toggle with an empty shelf contributes nothing. This mirrors
+  /// `CapabilityAssembler` closely enough to decide whether the history
+  /// carries `[m:...]` ids, and it stays a pure synchronous question.
+  bool humanHasAnyTool(Chat chat) {
+    final switches = capabilitySwitches(chat);
+    if (switches.baseToolsEnabled) return true;
+    if (switches.humanEngineEnabled && switches.humanToolsEnabled) return true;
+    if (switches.workspaceEnabled &&
+        _conversationWorkspace.forChat(chat) != null) {
+      return true;
+    }
+    if (switches.mcpEnabled && (human?.mcpServers.any((s) => s.enabled) ?? false)) {
+      return true;
+    }
+    if (switches.skillsEnabled && _chat.skillToolFor(chat) != null) return true;
+    return generationToolsFor(chat,
+            send: (text,
+                    {MsgKind kind = MsgKind.text,
+                    Map<String, dynamic>? data}) async =>
+                null)
+        .isNotEmpty;
+  }
   void setHaptics(bool v) => _settings.setHaptics(v);
   void setCountMuted(bool v) => _settings.setCountMuted(v);
   void setShowThinking(bool v) => _settings.setShowThinking(v);
@@ -439,7 +465,6 @@ class Store extends ChangeNotifier {
     service: _chat.service,
     describe: (Msg m) => describeConversationMessage(m, stickerMeaning: stickerMeaning),
     systemPrompt: _chat.systemPrompt,
-    history: _chat.historyFor,
     preparedHistory: _chat.preparedHistory,
     compact: _chat.compact,
     modelFor: (Chat chat, {bool trackServing = true}) =>
@@ -458,6 +483,8 @@ class Store extends ChangeNotifier {
         unawaited(_conversationWorkspace.closeExecSessions(chatId)),
     skillToolFor: _chat.skillToolFor,
     genTools: generationToolsFor,
+    worldEditablePrompt: worldEditableBlock,
+    genPrompt: genPromptFor,
     executeTool: _chat.executeTool,
     waitForPoll: _traces.waitForPoll,
     cancelAskForChat: cancelAskForChat,
@@ -469,7 +496,7 @@ class Store extends ChangeNotifier {
   void humanOnUser(Chat chat, String text) => _companion.humanOnUser(chat, text);
   String humanDescribe(Msg message) => _companion.humanDescribe(message);
   String humanDescribeFor(Chat chat, Msg message) =>
-      _companion.humanDescribe(message, hasAnyTools: !capabilitySwitches(chat).allOff);
+      _companion.humanDescribe(message, hasAnyTools: humanHasAnyTool(chat));
   Msg humanSay(Chat chat, String text, {MsgKind kind = MsgKind.text, Map<String, dynamic>? data, String? reply, bool proactive = false}) =>
       _companion.humanSay(chat, text, kind: kind, data: data, reply: reply, proactive: proactive);
   void humanEdit(Chat chat, Msg message, String text) => _companion.humanEdit(chat, message, text);
@@ -563,6 +590,12 @@ class Store extends ChangeNotifier {
   WorldContext worldContextFor(Chat c, {List<String>? recentMessages}) =>
       _chat.worldContextFor(c, recentMessages: recentMessages);
   String worldEditableBlock(Chat c) => _chat.worldEditableBlock(c);
+  String genPromptFor(Chat c) {
+    final cfg = _ai;
+    final voice = _speech;
+    if (cfg == null || voice == null) return '';
+    return genCapabilityBlock(genPrefsFor(c, cfg.settings, voice));
+  }
   @visibleForTesting
   String worldSystemPromptFor(Chat c) => _chat.systemPrompt(c);
   @visibleForTesting

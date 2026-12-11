@@ -30,7 +30,6 @@ PromptInput input({String desc = 'a tester', PersonaPosition pos = PersonaPositi
       userBio: bio,
       userDescription: desc,
       userPosition: pos,
-      replyMode: ReplyMode.full,
     );
 
 void main() {
@@ -367,9 +366,13 @@ void main() {
       expect(s.contains('About them:\nshort\n\na tester'), true);
     });
 
-    test('top note goes ahead of everything', () {
+    test('top note follows the base instruction but leads the persona', () {
       final s = buildSystemPrompt(input(desc: 'a tester', pos: PersonaPosition.topNote));
-      expect(s.startsWith('About the person you are talking to:\na tester'), true);
+      expect(s.startsWith('You are chatting with someone'), true);
+      expect(s.indexOf('About the person you are talking to:\na tester'),
+          greaterThan(s.indexOf('You are chatting with someone')));
+      expect(s.indexOf('About the person you are talking to:\na tester'),
+          lessThan(s.indexOf('Your name is')));
     });
 
     test('bottom note goes last', () {

@@ -1,12 +1,8 @@
-import 'dart:typed_data';
-
 import '../ai/content.dart';
 import '../ai/conversation_model.dart' show AiCancel;
 import '../ai_config.dart';
 import '../models.dart';
-import '../speech_config.dart';
 import 'capability_assembler.dart';
-import 'card_tool.dart';
 import 'reply_tool.dart';
 import 'reply_run.dart';
 
@@ -26,7 +22,6 @@ abstract class ChatRuntimeHost {
   void backupDirty();
 
   AiConfig? get ai;
-  SpeechConfig? get speech;
   void noteServing(String model);
 
   bool get humanOn;
@@ -34,7 +29,6 @@ abstract class ChatRuntimeHost {
   void humanInterrupt(Chat chat);
   void humanOnUser(Chat chat, String text);
   Future<bool> humanReply(Chat chat);
-  String humanDescribe(Msg message);
   String humanDescribeFor(Chat chat, Msg message);
   String stickerMeaning(String id);
 
@@ -44,22 +38,13 @@ abstract class ChatRuntimeHost {
     AiCancel? cancel,
   });
 
-  bool canSeeImages(Chat chat);
-  bool humanToolsOn(Chat chat);
-  CapabilitySwitches capabilitySwitches(Chat chat);
   Future<AssembledCapabilities> capabilitiesFor(
     Chat chat,
     ConversationRun run, {
     required GenerationSend send,
   });
 
-  Future<List<HTool>> workspaceTools(Chat chat, [ConversationRun? run]);
-  Future<String?> workspacePrompt(Chat chat);
-  int workspaceLocalToolCount(Chat chat);
-  Future<Uint8List> workspaceReadBytes(Chat chat, String path);
   void closeWorkspaceSessions(String chatId);
-
-  HTool? sendCardTool(Chat chat, {required CardSend send});
 
   Future<ToolResultPart> invokeTool(
       ToolCallPart call, Map<String, HTool> tools);

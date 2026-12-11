@@ -47,7 +47,7 @@ void main() {
     log = RequestLog();
     settings = AiSettings(
       providers: [Provider.defaults(id: 'main', name: 'Main'), Provider.defaults(id: 'backup', name: 'Backup')],
-      chain: const [_primary, _backup], replyMode: ReplyMode.full, temperature: 1, maxOutput: 0,
+      chain: const [_primary, _backup], temperature: 1, maxOutput: 0,
       firstBubbleDelayMs: 0, bubbleGapScale: 1, pacingJitter: 0, stripMarkdownInCharacterMode: false,
       compaction: const CompactionSettings(),
     );

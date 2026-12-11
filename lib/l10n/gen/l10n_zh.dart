@@ -579,27 +579,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiRetriesNone => '不重试';
 
   @override
-  String get aiRepliesHeader => '回复';
-
-  @override
-  String get aiRepliesFooter => '人格化模式会把一条回复拆成几条短消息，就像真人发消息那样。';
-
-  @override
-  String get aiReplyStyle => '回复风格';
-
-  @override
-  String get aiReplyStyleFull => '完整';
-
-  @override
-  String get aiReplyStyleCharacter => '人格化';
-
-  @override
-  String get aiReplyStyleFullSub => '逐字流式输出，并显示思考过程';
-
-  @override
-  String get aiReplyStyleCharacterSub => '像真人一样分成几条短消息发送';
-
-  @override
   String get aiFirstBubbleDelay => '回复前的读消息时间';
 
   @override
@@ -1845,9 +1824,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiReplyTitle => 'AI 回复';
-
-  @override
-  String get aiReplyStyleHeader => '节奏';
 
   @override
   String get aiReplyVisibleHeader => '你能看到的内容';
@@ -5580,27 +5556,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get aiRetriesNone => '不重試';
 
   @override
-  String get aiRepliesHeader => '回覆';
-
-  @override
-  String get aiRepliesFooter => '人格化模式會把一則回覆拆成幾則短訊息，就像真人傳訊息那樣。';
-
-  @override
-  String get aiReplyStyle => '回覆風格';
-
-  @override
-  String get aiReplyStyleFull => '完整';
-
-  @override
-  String get aiReplyStyleCharacter => '人格化';
-
-  @override
-  String get aiReplyStyleFullSub => '逐字串流輸出，並顯示思考過程';
-
-  @override
-  String get aiReplyStyleCharacterSub => '像真人一樣分成幾則短訊息發送';
-
-  @override
   String get aiFirstBubbleDelay => '回覆前的讀訊息時間';
 
   @override
@@ -6846,9 +6801,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get aiReplyTitle => 'AI 回覆';
-
-  @override
-  String get aiReplyStyleHeader => '節奏';
 
   @override
   String get aiReplyVisibleHeader => '你能看到的內容';

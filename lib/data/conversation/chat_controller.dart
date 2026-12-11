@@ -16,7 +16,6 @@ import '../ai/conversation_model.dart';
 import '../ai/prompt.dart';
 import '../ai/provider_model.dart';
 import '../db.dart';
-import '../gen_prefs.dart';
 import '../models.dart';
 import '../persona/persona_store.dart';
 import '../settings/store_settings.dart';
@@ -983,7 +982,6 @@ class ChatController {
   }
 
   String systemPrompt(Chat c) {
-    final cfg = host.ai;
     final card = personas.personaFor(c);
     final base = buildSystemPrompt(
       PromptInput(
@@ -996,7 +994,6 @@ class ChatController {
         userDescription:
             expandMacros(card.description, c.persona.name, card.name),
         userPosition: card.position,
-        replyMode: cfg?.settings.replyMode ?? ReplyMode.full,
       ),
     );
     final world = _worldForReply(c);
@@ -1007,17 +1004,7 @@ class ChatController {
       base,
       if (mid.isNotEmpty) mid,
     ].join('\n\n');
-    if (host.humanToolsOn(c)) {
-      final editable = worldEditableBlock(c);
-      if (editable.isNotEmpty) prompt = '$prompt\n\n$editable';
-    }
-    final voice = host.speech;
-    final genBlock = cfg == null || voice == null
-        ? ''
-        : genCapabilityBlock(genPrefsFor(c, cfg.settings, voice));
-    final extra = [
-      if (genBlock.isNotEmpty) genBlock,
-    ];
+    final extra = <String>[];
     final tail = world.staticTextFor(EntryPosition.bottomNote);
     if (tail.isNotEmpty) extra.add(tail);
     if (extra.isEmpty) return prompt;
@@ -1083,7 +1070,8 @@ class ChatController {
   List<ChatTurn> _attachWorldTail(Chat chat, List<ChatTurn> turns) {
     final lore = _worldForReply(chat).dynamicTriggerText().trim();
     if (lore.isEmpty) return turns;
-    final block = TextPart('\n\n[WORLD LORE — triggered this turn]\n$lore');
+    final block = TextPart('\n\n[WORLD LORE — triggered this turn]\n$lore',
+        ephemeral: true);
     for (var i = turns.length - 1; i >= 0; i--) {
       if (turns[i].role != 'user') continue;
       final out = List<ChatTurn>.of(turns);

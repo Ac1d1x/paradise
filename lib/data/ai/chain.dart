@@ -14,7 +14,7 @@ import 'router.dart';
 import 'tool_wire.dart';
 
 class AttemptReport {
-  const AttemptReport({required this.node, required this.ok, required this.attempts, this.error, this.keyLabel, this.ttftMs, this.totalMs = 0});
+  const AttemptReport({required this.node, required this.ok, required this.attempts, this.error, this.keyLabel, this.ttftMs, this.totalMs = 0, this.usage});
 
   final ChainNode node;
   final bool ok;
@@ -23,6 +23,7 @@ class AttemptReport {
   final String? keyLabel;
   final int? ttftMs;
   final int totalMs;
+  final TokenUsage? usage;
 }
 
 enum ChainEventKind { node, degraded, failed, skipped, keyRotated, cooling }
@@ -233,7 +234,7 @@ Future<ChainOutcome> runChain({
           break;
         }
 
-        late final ({AiError? error, int? ttftMs}) result;
+        late final ({AiError? error, int? ttftMs, TokenUsage? usage}) result;
         late final Stopwatch clock;
         try {
           if (previousKey == null) {
@@ -253,7 +254,7 @@ Future<ChainOutcome> runChain({
 
         final error = options.cancel?.cancelled == true ? _stopped : result.error;
         final report = AttemptReport(node: node, ok: error == null, attempts: nodeAttempts, error: error,
-          keyLabel: keyLabel, ttftMs: result.ttftMs, totalMs: clock.elapsedMilliseconds);
+          keyLabel: keyLabel, ttftMs: result.ttftMs, totalMs: clock.elapsedMilliseconds, usage: result.usage);
         details.add(report);
         final affectsKey = error?.kind.affectsKeyHealth ?? false;
         final affectsTarget = error?.kind.affectsTargetHealth ?? false;
@@ -266,7 +267,11 @@ Future<ChainOutcome> runChain({
           log?.add(RequestLogEntry(at: DateTime.now(), kind: kind, providerName: provider.name, model: node.modelId,
             keyLabel: key.label, protocol: kindWire(provider.kind), outcome: error == null ? 'ok' : error.kind == AiErrorKind.aborted ? 'stopped' : 'error',
             status: error?.status ?? 0, errorKind: error?.kind, message: error?.message ?? '', ttftMs: result.ttftMs ?? 0,
-            totalMs: report.totalMs, attempts: nodeAttempts), secrets: secrets);
+            totalMs: report.totalMs, attempts: nodeAttempts,
+            inputTokens: result.usage?.inputTokens ?? 0,
+            outputTokens: result.usage?.outputTokens ?? 0,
+            cacheReadTokens: result.usage?.cacheReadTokens ?? 0,
+            cacheWriteTokens: result.usage?.cacheWriteTokens ?? 0), secrets: secrets);
         }
 
         if (error == null) {
@@ -343,7 +348,7 @@ Future<ChainOutcome> runChain({
   return outcome(lastError ?? const AiError(AiErrorKind.unknown, ''));
 }
 
-Future<({AiError? error, int? ttftMs})> _attempt(
+Future<({AiError? error, int? ttftMs, TokenUsage? usage})> _attempt(
   ResolvedTarget target,
   ResolvedKey key,
   String system,
@@ -360,6 +365,7 @@ Future<({AiError? error, int? ttftMs})> _attempt(
   final reasoningTime = Stopwatch();
   int? ttftMs;
   AiError? error;
+  var usage = const TokenUsage();
 
   void finishReasoning() {
     if (pending.isEmpty) return;
@@ -379,6 +385,10 @@ Future<({AiError? error, int? ttftMs})> _attempt(
     );
     await for (final chunk in adapter.stream(request)) {
       if (options.cancel?.cancelled == true) throw _stopped;
+      if (chunk.isUsage) {
+        usage = usage.merge(chunk.usage!);
+        continue;
+      }
       if (chunk.isFinish) {
         run.finishReason = chunk.finishReason;
         options.onChunk(chunk);
@@ -406,5 +416,5 @@ Future<({AiError? error, int? ttftMs})> _attempt(
     error = toAiError(cause).redacted(secrets);
   }
   if (ttftMs != null) finishReasoning();
-  return (error: error, ttftMs: ttftMs);
+  return (error: error, ttftMs: ttftMs, usage: usage.isEmpty ? null : usage);
 }

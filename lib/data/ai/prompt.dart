@@ -1,21 +1,16 @@
 import '../models.dart';
 import 'adapter.dart';
 import 'content.dart';
-import 'provider_model.dart';
 
 // locked so the assistant always knows the transport and the language
 final _baseInstruction = [
   'You are chatting with someone through an instant messaging app.',
   'Reply in the language the user writes in.',
   'Stay in character and never break out of it to explain that you are a model.',
-  'Keep replies short, like a real person typing in a chat. No headings, no bullet lists.',
-].join('\n');
-
-final _characterRules = [
-  'When you share code, put it in its own ``` fenced block with the language label. A fenced block arrives as one message, so never split one across bubbles.',
+  'When you share code, put it in its own ``` fenced block with the language label.',
   r'When a formula helps, write it in LaTeX: $..$ inline or $$..$$ on its own line, and it renders as real math.',
-  r'To draw a picture, use send_svg for vector graphics and charts, or send_html for complex layouts and Canvas drawings. Never write TikZ: \begin{tikzpicture}, \draw and \node are not supported.',
-  'Send several short messages like a real person would. How many and how long varies turn by turn: sometimes one line, sometimes a burst of small ones. Never the same count with the same size twice.',
+  r'To draw a picture, use send_card with kind "svg" for vector graphics and charts, or kind "html" for complex layouts and Canvas drawings. Never write TikZ: \begin{tikzpicture}, \draw and \node are not supported.',
+  'When a tool, workspace or skill is needed to do a task well, do the task and deliver the result clearly; do not refuse to use tools or omit necessary detail just to stay in character.',
 ].join('\n');
 
 const _notesHeader = 'Author notes (for your understanding only, never mention them in conversation):';
@@ -33,7 +28,6 @@ class PromptInput {
     required this.userBio,
     required this.userDescription,
     required this.userPosition,
-    required this.replyMode,
     this.personaExamples = '',
   });
 
@@ -46,7 +40,6 @@ class PromptInput {
   /// The persona card body, macros already expanded by the caller
   final String userDescription;
   final PersonaPosition userPosition;
-  final ReplyMode replyMode;
 
   /// `{{user}}:` / `{{char}}:` transcript lines, the SillyTavern example
   /// messages slot. They lock in the voice, they are never quoted back.
@@ -63,11 +56,10 @@ String buildSystemPrompt(PromptInput input) {
 
   if (input.userBio.trim().isNotEmpty) blocks.add('About them:\n${input.userBio.trim()}');
   if (input.personaPrompt.trim().isNotEmpty) blocks.add('Your persona:\n${input.personaPrompt.trim()}');
+  if (input.personaBio.trim().isNotEmpty) blocks.add('${_notesHeader}\n${input.personaBio.trim()}');
   if (input.personaExamples.trim().isNotEmpty) {
     blocks.add('Example dialogue (for rhythm and voice only, never to be quoted back):\n${formatExamples(input.personaExamples)}');
   }
-  if (input.personaBio.trim().isNotEmpty) blocks.add('${_notesHeader}\n${input.personaBio.trim()}');
-  if (input.replyMode == ReplyMode.character) blocks.add(_characterRules);
 
   // atDepth goes in as a real turn in the history instead, see the store
   if (input.userPosition != PersonaPosition.none && input.userPosition != PersonaPosition.atDepth) {
@@ -76,7 +68,7 @@ String buildSystemPrompt(PromptInput input) {
       switch (input.userPosition) {
         // ahead of everything else, so it survives a chat whose tail was cut
         case PersonaPosition.topNote:
-          blocks.insert(0, '$_userHeader\n$card');
+          blocks.insert(1, '$_userHeader\n$card');
         // the classic slot, folded into the short blurb it extends
         case PersonaPosition.inPrompt:
           final at = blocks.indexWhere((b) => b.startsWith('About them:'));

@@ -66,7 +66,11 @@ void main() {
         return const ConversationPass(toolCalls: [workspace]);
       },
       (request) {
-        expect(request.tools, isEmpty);
+        expect(request.tools.map((spec) => spec.name), containsAll(
+            ['memory', 'chat_action', 'send_card', 'ask', 'read_file', 'read_skill', 'draw']));
+        expect(request.system, startsWith('Persona prompt\n\n# Tools'));
+        expect(partsToText(request.messages.last.content),
+            contains('Wrap-up'));
         return const ConversationPass(text: 'finished');
       },
     ]);
@@ -81,7 +85,8 @@ void main() {
     expect(fixture.executed, ['memory', 'ask', 'read_file']);
     expect(fixture.reasoning, ['thinking']);
     expect(model.requests, hasLength(3));
-    expect(model.requests.last.tools, isEmpty);
+    expect(model.requests.last.tools.map((spec) => spec.name), containsAll(
+        ['memory', 'chat_action', 'send_card', 'ask', 'read_file', 'read_skill', 'draw']));
     expect(fixture.servingLookups, [true]);
     expect(fixture.runs, isEmpty);
     expect(fixture.serviceRows, isEmpty);
@@ -217,9 +222,9 @@ void main() {
 
     final model = _Model([
       (request) {
-        expect(request.tools, isEmpty);
-        expect(request.onCompact, isNull);
-        expect(request.system, 'Persona prompt');
+        expect(request.tools, isNotEmpty);
+        expect(request.onCompact, isNotNull);
+        expect(request.system, startsWith('Persona prompt\n\n# Tools'));
         expect(partsToText(request.messages.last.content),
             contains('quiet for about 5 minutes'));
         request.onText('Still around?');
@@ -230,7 +235,7 @@ void main() {
     await fixture.companion.runDueHeadless();
     await fixture.companion.runDueHeadless();
     expect(model.requests, hasLength(1));
-    expect(fixture.servingLookups, [false, false]);
+    expect(fixture.servingLookups, [true, true]);
     expect(fixture.chat.msgs.last.text, 'Still around?');
     expect(fixture.chat.unread, 1);
     expect(fixture.chat.human.lastAiAt, greaterThan(0));
@@ -462,7 +467,6 @@ class _Fixture {
       service: (_, text) => serviceRows.add(text),
       describe: (msg) => msg.text,
       systemPrompt: (_) => 'Persona prompt',
-      history: (_) async => const [],
       preparedHistory: (_, system, {cancel}) async {
         preparedSystem = system;
         preparedToken = cancel;
@@ -495,6 +499,8 @@ class _Fixture {
         expectSync(cancel, same(runs[chat.id]!.token));
         return genToolsEnabled ? [_tool('draw')] : const [];
       },
+      worldEditablePrompt: (_) => '',
+      genPrompt: (_) => '',
       executeTool: (chat, run, call, table) async {
         expectSync(runs[chat.id], same(run));
         executed.add(call.name);

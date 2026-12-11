@@ -69,8 +69,7 @@ void main() {
   });
 
   Future<ChainOutcome> run(NetPolicy net, {AiCancel? cancel, void Function(StreamChunk)? onChunk}) {
-    final settings = AiSettings(providers: [Provider.defaults(id: 'provider', name: 'Provider')], chain: const [node],
-      replyMode: ReplyMode.full, temperature: 1, maxOutput: 0, firstBubbleDelayMs: 0, bubbleGapScale: 1,
+    final settings = AiSettings(providers: [Provider.defaults(id: 'provider', name: 'Provider')], chain: const [node], temperature: 1, maxOutput: 0, firstBubbleDelayMs: 0, bubbleGapScale: 1,
       pacingJitter: 0, stripMarkdownInCharacterMode: false, compaction: const CompactionSettings(), net: net);
     return runChain(targets: Router(health).plan(settings: settings, keysOf: (_) => const [key]).targets,
       system: '', messages: const [], settings: settings, health: health, options: ChainOptions(onChunk: onChunk ?? (_) {}, cancel: cancel))

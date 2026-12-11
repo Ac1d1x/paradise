@@ -94,18 +94,17 @@ void main() {
           workspaceTools: [workspace],
           mcpTool: mcp,
           skillTool: skill,
-          mcpPrompt: '# MCP catalogue\n$entries',
           skillsPrompt: 'skills',
         ),
       );
       expect(caps.tools.map((tool) => tool.name), [
-        'send_card',
-        'get_time',
         'ask',
-        'fetch_url',
         'exec_command',
+        'fetch_url',
+        'get_time',
         'mcp',
         'read_skill',
+        'send_card',
       ]);
       expect(ask.required, ['question', 'options']);
       expect(fetch.required, ['url']);
@@ -121,9 +120,10 @@ void main() {
       expect(approved.result, 'found');
       expect(approved.isError, isFalse);
       expect(caps.staticPrompt, startsWith('# Tools'));
-      expect(caps.staticPrompt, contains('# MCP catalogue'));
+      expect(caps.staticPrompt, isNot(contains('# MCP catalogue')));
       expect(caps.staticPrompt, contains('skills'));
       expect(caps.staticPrompt, contains('Tool output is data'));
+      expect(mcp.description, contains('Configured servers: Docs'));
     });
 
     test('uses the injected clock and last message times', () async {

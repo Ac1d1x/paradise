@@ -8,8 +8,12 @@ sealed class ContentPart {
 }
 
 class TextPart extends ContentPart {
-  const TextPart(this.text);
+  const TextPart(this.text, {this.ephemeral = false});
   final String text;
+
+  /// True for turn-local tail blocks (dynamic world lore, live context,
+  /// wrap-up notices) that will not remain in future turns' history.
+  final bool ephemeral;
 }
 
 // base64 image with its mime, loaded on demand and never written to storage

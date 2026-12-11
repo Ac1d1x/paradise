@@ -71,7 +71,9 @@ class WorldInjector {
           if (hits.contains(hit)) continue;
           final text = pass == 0 ? scanWindow(recentMessages, e.scanDepth).join('\n') : chained!;
           if (!e.constant && !_fires(e, text)) continue;
-          if (!_rolls(e, dice)) continue;
+          // A constant entry is always on: probability is a per-turn dice
+          // for triggered lore, not for the facts the author pinned.
+          if (!e.constant && !_rolls(e, dice)) continue;
           bookHits.add(hit);
         }
         final surviving = _pickGroups(bookHits);
@@ -145,7 +147,12 @@ class WorldInjector {
   /// highest priority, then the earliest entry. Entries without a group all
   /// stay.
   static List<WorldHit> _pickGroups(List<WorldHit> hits) {
-    final grouped = hits.where((h) => h.entry.inclusionGroup.trim().isNotEmpty).toList();
+    // Constants never compete with dynamic entries for an inclusion slot:
+    // a lucky keyword hit must not knock a pinned fact out of the prefix.
+    final grouped = hits
+        .where((h) =>
+            !h.constant && h.entry.inclusionGroup.trim().isNotEmpty)
+        .toList();
     if (grouped.length <= 1) return hits;
     final winners = <String, WorldHit>{};
     for (final h in grouped) {
@@ -154,7 +161,13 @@ class WorldInjector {
       if (prev == null || _beats(h.entry, prev.entry)) winners[g] = h;
     }
     final keep = winners.values.toSet();
-    return [for (final h in hits) if (h.entry.inclusionGroup.trim().isEmpty || keep.contains(h)) h];
+    return [
+      for (final h in hits)
+        if (h.constant ||
+            h.entry.inclusionGroup.trim().isEmpty ||
+            keep.contains(h))
+          h
+    ];
   }
 
   static bool _beats(WorldEntry a, WorldEntry b) {

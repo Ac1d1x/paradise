@@ -33,7 +33,6 @@ class CompanionConversation extends CompanionEngine {
     required void Function(Chat, String) service,
     required String Function(Msg) describe,
     required String Function(Chat) systemPrompt,
-    required Future<List<ChatTurn>> Function(Chat) history,
     required Future<List<ChatTurn>> Function(Chat, String,
             {AiCancel? cancel})
         preparedHistory,
@@ -56,6 +55,8 @@ class CompanionConversation extends CompanionEngine {
     required List<HTool> Function(Chat,
             {required CompanionToolSend send, AiCancel? cancel})
         genTools,
+    required String Function(Chat) worldEditablePrompt,
+    required String Function(Chat) genPrompt,
     required Future<ToolResultPart> Function(
             Chat, ConversationRun, ToolCallPart, Map<String, HTool>)
         executeTool,
@@ -75,7 +76,6 @@ class CompanionConversation extends CompanionEngine {
           service: service,
           describe: describe,
           systemPrompt: systemPrompt,
-          history: history,
           preparedHistory: preparedHistory,
           compact: compact,
           modelFor: modelFor,
@@ -92,6 +92,8 @@ class CompanionConversation extends CompanionEngine {
           closeWorkspaceSessions: closeWorkspaceSessions,
           skillToolFor: skillToolFor,
           genTools: genTools,
+          worldEditablePrompt: worldEditablePrompt,
+          genPrompt: genPrompt,
           executeTool: executeTool,
           waitForPoll: waitForPoll,
           cancelAskForChat: cancelAskForChat,

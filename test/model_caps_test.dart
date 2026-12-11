@@ -24,7 +24,6 @@ ModelMeta _m(String id, {bool vision = false, bool video = false}) => ModelMeta(
 AiSettings _settings(List<ModelMeta> models, List<ChainNode> chain) => AiSettings(
       providers: [Provider.defaults(id: 'p1', name: 'P1', models: models)],
       chain: chain,
-      replyMode: ReplyMode.full,
       temperature: 1,
       maxOutput: 0,
       firstBubbleDelayMs: 0,

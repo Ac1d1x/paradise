@@ -1,6 +1,7 @@
 import '../../models.dart';
 import '../../world_book/world_store.dart';
 import '../hub.dart';
+import '../sticker_lib.dart';
 
 /// The cache-stable half of the companion tool instructions.
 ///
@@ -15,7 +16,7 @@ String humanToolsStaticPrompt(
   final hs = hub.settings;
   final b = <String>[];
   b.add([
-    '# Tools',
+    '# Companion tools',
     'memory: action search looks up what you know, save stores a preference, event, promise, todo or conflict, complete closes a todo or promise.'
         '${editableWorld ? ' update_world refines one of your own editable world-book entries.' : ''}',
     if (hs.proactive)
@@ -23,6 +24,21 @@ String humanToolsStaticPrompt(
     'chat_action: quote an earlier message, send_sticker from the library, set_status to change presence.'
         '${hs.recall ? ' recall withdraws a delivered bubble.' : ''}'
         '${hs.aiSaveSticker ? ' save_sticker keeps an image the user sent.' : ''}',
+  ].join('\n'));
+
+  b.add([
+    '# Stickers',
+    hs.stickerFreq <= 0.02
+        ? 'The user asked you not to send stickers on your own.'
+        : 'Use a sticker in roughly ${(hs.stickerFreq * 100).round()}% of your turns when it fits the emotion.',
+    hs.stickerOnly
+        ? 'You may answer with only a sticker and no text when a human would (e.g. a lazy reply to "在吗").'
+        : 'Never reply with only a sticker, write text as well.',
+    'Pick by the current emotion and context, call chat_action send_sticker with an id from this library or with an emotion word:',
+    if (hub.stickers.items.isEmpty)
+      kStickerLibEmptyNote
+    else
+      hub.stickers.catalogue(limit: 30),
   ].join('\n'));
 
   if (hs.recall) {

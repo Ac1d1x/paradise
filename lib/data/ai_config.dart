@@ -82,7 +82,6 @@ const relayPublicKey = 'public';
 AiSettings defaultAiSettings() => AiSettings(
       providers: _seedProviders(),
       chain: const [],
-      replyMode: ReplyMode.full,
       temperature: 1,
       maxOutput: 0,
       firstBubbleDelayMs: 1000,
@@ -124,7 +123,6 @@ AiSettings sanitizeAiSettings(Object? value) {
   return AiSettings(
     providers: providers,
     chain: chain,
-    replyMode: replyModeOf(raw['replyMode'] as String? ?? 'full'),
     temperature: (raw['temperature'] as num?)?.toDouble() ?? base.temperature,
     maxOutput: (raw['maxOutput'] as num?)?.toInt() ?? base.maxOutput,
     firstBubbleDelayMs: (raw['firstBubbleDelayMs'] as num?)?.toInt() ?? base.firstBubbleDelayMs,

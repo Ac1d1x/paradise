@@ -46,39 +46,6 @@ typedef McpPermission = ToolPerm? Function(String tool,
 typedef McpApproval = Future<bool> Function(
     String tool, Map<String, dynamic> args);
 
-/// A stable, short catalogue of what the remote servers currently offer.
-///
-/// The summary is appended to the system prompt once per turn, so it has to
-/// stay inside a 1 KB wire budget and keep its leading bytes stable: server
-/// names first, then tool keys, and only then the descriptions, which are
-/// shortened fairly until everything fits.
-String buildMcpCatalogSummary(
-  Iterable<McpServerSummary> servers,
-  Iterable<McpToolEntry> tools, {
-  int maxBytes = 1024,
-}) {
-  final serverList = servers.where((server) => server.enabled).toList();
-  final toolList = tools.toList();
-  if (serverList.isEmpty && toolList.isEmpty) return '';
-
-  final counts = <String, int>{};
-  for (final tool in toolList) {
-    counts.update(tool.serverId, (value) => value + 1, ifAbsent: () => 1);
-  }
-  final names = [
-    for (final server in serverList)
-      '${server.name} (${counts[server.id] ?? 0})'
-  ];
-  final header = names.isEmpty ? '' : 'MCP servers: ${names.join(', ')}';
-  final prefixes = [
-    for (final tool in toolList) '${tool.key} [${tool.serverName}]: '
-  ];
-  final descriptions = [
-    for (final tool in toolList) _firstSentence(tool.description)
-  ];
-  return _capCatalog(header, prefixes, descriptions, maxBytes);
-}
-
 /// The single progressive `mcp` tool, or null when no server has any tool.
 ///
 /// The model discovers remotely callable tools through `list`, reads one
@@ -93,7 +60,18 @@ HTool? progressiveMcpTool({
   McpPermission? permFor,
   McpApproval? askHandler,
 }) {
-  if (tools().isEmpty) return null;
+  // The tool stays on the wire as long as the user configured an enabled
+  // server. Discovery can be empty or temporarily broken; `list`/`call` have
+  // their own runtime fallback, and hiding the tool would make the tool list
+  // flip between turns.
+  if (!servers().any((server) => server.enabled)) return null;
+
+  final enabled = [
+    for (final server in servers().where((server) => server.enabled)) server
+  ]..sort((a, b) => a.id.compareTo(b.id));
+  final serverNote = enabled.isEmpty
+      ? ''
+      : '\nConfigured servers: ${enabled.map((server) => server.name).join(', ')}.';
 
   return HTool(
     'mcp',
@@ -101,7 +79,7 @@ HTool? progressiveMcpTool({
         'progressive entry point. Use action "list" with an optional query or '
         'server to see what exists, action "inspect" with a tool key to read '
         'its compacted argument schema, and action "call" to run one tool. '
-        'Remote calls keep their own permission rule.',
+        'Remote calls keep their own permission rule.$serverNote',
     {
       'action': {
         'type': 'string',
@@ -277,44 +255,6 @@ String _firstSentence(String raw) {
   final cut = flat.indexOf('. ');
   final sentence = cut >= 0 ? flat.substring(0, cut + 1) : flat;
   return sentence.length <= 160 ? sentence : sentence.substring(0, 160);
-}
-
-/// Keeps [header] and every kept tool prefix intact, shortening only the
-/// descriptions fairly and then dropping whole trailing rows once there is no
-/// description left to give. A 120-tool server therefore still opens with its
-/// name instead of a half-cut "MCP servers:" line.
-String _capCatalog(
-  String header,
-  List<String> prefixes,
-  List<String> descriptions,
-  int maxBytes,
-) {
-  var count = prefixes.length;
-  String joined() => [
-        if (header.isNotEmpty) header,
-        for (var i = 0; i < count; i++) '- ${prefixes[i]}${descriptions[i]}',
-      ].join('\n');
-
-  var guard = 0;
-  while (utf8.encode(joined()).length > maxBytes && count > 0 && guard++ < 512) {
-    final excess = utf8.encode(joined()).length - maxBytes;
-    final share = max(1, (excess / count).ceil() + 1);
-    var changed = false;
-    for (var i = 0; i < count; i++) {
-      final description = descriptions[i];
-      if (description.isEmpty) continue;
-      descriptions[i] = description.length <= share
-          ? ''
-          : description.substring(0, description.length - share);
-      changed = true;
-    }
-    if (!changed) count--;
-  }
-  var out = joined();
-  while (utf8.encode(out).length > maxBytes && out.isNotEmpty) {
-    out = out.substring(0, out.length - 1);
-  }
-  return out;
 }
 
 String _capLines(List<String> lines, int maxBytes) {

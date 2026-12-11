@@ -29,6 +29,16 @@ class CapabilitySwitches {
       !workspaceEnabled &&
       !mcpEnabled &&
       !skillsEnabled;
+
+  /// Whether this switch set can put at least one tool on the wire. The
+  /// companion engine itself is not a tool surface: a chat with only
+  /// [humanEngineEnabled] on stays a pure text conversation.
+  bool get anyToolSurface =>
+      baseToolsEnabled ||
+      (humanEngineEnabled && humanToolsEnabled) ||
+      workspaceEnabled ||
+      mcpEnabled ||
+      skillsEnabled;
 }
 
 /// Tool and prompt providers assembled by the composition layer.
@@ -45,11 +55,12 @@ class CapabilityInputs {
     this.skillTool,
     this.generationTools = const [],
     this.humanEnginePromptBlocks = const [],
+    this.humanEnginePrompt,
     this.humanToolsPromptBlocks = const [],
+    this.worldEditablePrompt,
+    this.genPrompt,
     this.workspacePrompt,
-    this.mcpPrompt,
     this.skillsPrompt,
-    this.workspaceReady = false,
   });
 
   final List<HTool> baseTools;
@@ -59,11 +70,12 @@ class CapabilityInputs {
   final HTool? skillTool;
   final List<HTool> generationTools;
   final List<String> humanEnginePromptBlocks;
+  final String Function(bool hasTools)? humanEnginePrompt;
   final List<String> humanToolsPromptBlocks;
+  final String? worldEditablePrompt;
+  final String? genPrompt;
   final String? workspacePrompt;
-  final String? mcpPrompt;
   final String? skillsPrompt;
-  final bool workspaceReady;
 }
 
 class AssembledCapabilities {
@@ -102,13 +114,8 @@ class CapabilityAssembler {
 
     if (switches.baseToolsEnabled) {
       for (final tool in inputs.baseTools) {
-        // The human engine already puts the clock in the live context. A
-        // ready workspace provides its own time and network-backed tools.
+        // The human engine already puts the clock in the live context.
         if (switches.humanEngineEnabled && tool.name == 'get_time') continue;
-        if (inputs.workspaceReady &&
-            (tool.name == 'get_time' || tool.name == 'fetch_url')) {
-          continue;
-        }
         add(tool);
       }
     }
@@ -127,6 +134,10 @@ class CapabilityAssembler {
     for (final tool in inputs.generationTools) {
       add(tool);
     }
+    // A stable lexical order makes the serialized tool list independent of
+    // how the composition layer happened to collect its providers.
+    tools.sort((a, b) => a.name.compareTo(b.name));
+    final hasTools = tools.isNotEmpty;
 
     final blocks = <String>[];
     if (switches.baseToolsEnabled && inputs.baseTools.isNotEmpty) {
@@ -134,15 +145,22 @@ class CapabilityAssembler {
     }
     if (switches.humanEngineEnabled) {
       blocks.addAll(inputs.humanEnginePromptBlocks.where(_present));
+      final prompt = inputs.humanEnginePrompt?.call(hasTools);
+      if (_present(prompt)) blocks.add(prompt!.trim());
     }
     if (switches.humanEngineEnabled && switches.humanToolsEnabled) {
       blocks.addAll(inputs.humanToolsPromptBlocks.where(_present));
     }
+    if (switches.humanEngineEnabled &&
+        switches.humanToolsEnabled &&
+        _present(inputs.worldEditablePrompt)) {
+      blocks.add(inputs.worldEditablePrompt!.trim());
+    }
+    if (_present(inputs.genPrompt)) {
+      blocks.add(inputs.genPrompt!.trim());
+    }
     if (switches.workspaceEnabled && _present(inputs.workspacePrompt)) {
       blocks.add(inputs.workspacePrompt!.trim());
-    }
-    if (switches.mcpEnabled && _present(inputs.mcpPrompt)) {
-      blocks.add(inputs.mcpPrompt!.trim());
     }
     if (switches.skillsEnabled && _present(inputs.skillsPrompt)) {
       blocks.add(inputs.skillsPrompt!.trim());

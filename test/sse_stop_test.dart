@@ -22,7 +22,6 @@ import 'package:paradise/data/ai/sse.dart';
 AiSettings _settings(String baseUrl) => AiSettings(
       providers: [Provider.defaults(id: 'p', name: 'P', kind: ProviderKind.openaiChat, baseUrl: baseUrl)],
       chain: const [ChainNode(id: 'n', providerId: 'p', modelId: 'm')],
-      replyMode: ReplyMode.full,
       temperature: 1,
       maxOutput: 0,
       firstBubbleDelayMs: 0,

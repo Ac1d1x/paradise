@@ -1113,48 +1113,6 @@ abstract class AppLocalizations {
   /// **'No retries'**
   String get aiRetriesNone;
 
-  /// Section header of the reply settings
-  ///
-  /// In en, this message translates to:
-  /// **'Replies'**
-  String get aiRepliesHeader;
-
-  /// Section footer of the reply settings
-  ///
-  /// In en, this message translates to:
-  /// **'Character mode splits a reply into several short messages, the way people text.'**
-  String get aiRepliesFooter;
-
-  /// Row and selector title for the reply style
-  ///
-  /// In en, this message translates to:
-  /// **'Reply style'**
-  String get aiReplyStyle;
-
-  /// One of the two reply styles
-  ///
-  /// In en, this message translates to:
-  /// **'Full'**
-  String get aiReplyStyleFull;
-
-  /// One of the two reply styles
-  ///
-  /// In en, this message translates to:
-  /// **'Character'**
-  String get aiReplyStyleCharacter;
-
-  /// Subtitle of the full reply style
-  ///
-  /// In en, this message translates to:
-  /// **'Streams character by character and shows reasoning'**
-  String get aiReplyStyleFullSub;
-
-  /// Subtitle of the character reply style
-  ///
-  /// In en, this message translates to:
-  /// **'Sends several short messages like a real person'**
-  String get aiReplyStyleCharacterSub;
-
   /// Row and selector title for the delay before the first bubble
   ///
   /// In en, this message translates to:
@@ -3428,12 +3386,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'AI replies'**
   String get aiReplyTitle;
-
-  /// Section header of the reply style and pacing rows
-  ///
-  /// In en, this message translates to:
-  /// **'Pacing'**
-  String get aiReplyStyleHeader;
 
   /// Section header of the two reply switches
   ///

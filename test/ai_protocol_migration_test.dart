@@ -293,9 +293,13 @@ void main() {
         ]),
       ],
     );
-    expect((redacted['messages'] as List).single['content'], [
-      {'type': 'redacted_thinking', 'data': 'opaque'},
-      {'type': 'text', 'text': 'visible'},
-    ]);
+    final content = (redacted['messages'] as List).single['content'] as List;
+    final first = content.first as Map;
+    expect(first['type'], 'redacted_thinking');
+    expect(first['data'], 'opaque');
+    expect(
+        content,
+        contains(predicate(
+            (block) => block is Map && block['text'] == 'visible')));
   });
 }

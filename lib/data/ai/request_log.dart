@@ -58,6 +58,10 @@ class RequestLogEntry {
     this.ttftMs = 0,
     this.totalMs = 0,
     this.attempts = 1,
+    this.inputTokens = 0,
+    this.outputTokens = 0,
+    this.cacheReadTokens = 0,
+    this.cacheWriteTokens = 0,
   });
 
   final DateTime at;
@@ -73,6 +77,10 @@ class RequestLogEntry {
   final int ttftMs;
   final int totalMs;
   final int attempts;
+  final int inputTokens;
+  final int outputTokens;
+  final int cacheReadTokens;
+  final int cacheWriteTokens;
 
   RequestLogEntry redacted(Iterable<String> secrets) {
     String safe(String value) =>
@@ -94,6 +102,10 @@ class RequestLogEntry {
       ttftMs: ttftMs,
       totalMs: totalMs,
       attempts: attempts,
+      inputTokens: inputTokens,
+      outputTokens: outputTokens,
+      cacheReadTokens: cacheReadTokens,
+      cacheWriteTokens: cacheWriteTokens,
     );
   }
 }
@@ -133,6 +145,12 @@ class RequestLog extends ChangeNotifier {
             'TTFT=${entry.ttftMs}ms',
             'total=${entry.totalMs}ms',
             'attempts=${entry.attempts}',
+            if (entry.inputTokens > 0) 'in=${entry.inputTokens}',
+            if (entry.outputTokens > 0) 'out=${entry.outputTokens}',
+            if (entry.cacheReadTokens > 0)
+              'cache_read=${entry.cacheReadTokens}',
+            if (entry.cacheWriteTokens > 0)
+              'cache_write=${entry.cacheWriteTokens}',
             if (entry.message.isNotEmpty) entry.message,
           ].join('\t'))
       .join('\n');

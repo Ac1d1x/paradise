@@ -128,6 +128,18 @@ class _EntryCell extends StatelessWidget {
               Text(l.aiHealthTtft(entry.ttftMs)),
               Text(l.aiDiagTotal(entry.totalMs)),
               Text(l.aiDiagAttempts(entry.attempts)),
+              if (entry.inputTokens > 0 ||
+                  entry.outputTokens > 0 ||
+                  entry.cacheReadTokens > 0 ||
+                  entry.cacheWriteTokens > 0)
+                Text([
+                  if (entry.inputTokens > 0) 'in ${entry.inputTokens}',
+                  if (entry.cacheReadTokens > 0)
+                    'hit ${entry.cacheReadTokens}',
+                  if (entry.cacheWriteTokens > 0)
+                    'write ${entry.cacheWriteTokens}',
+                  if (entry.outputTokens > 0) 'out ${entry.outputTokens}',
+                ].join(' · ')),
             ]),
           ),
           if (entry.errorKind != null || entry.status != 0 || entry.message.isNotEmpty)

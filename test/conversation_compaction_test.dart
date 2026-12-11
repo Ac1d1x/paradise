@@ -117,7 +117,7 @@ void main() {
         history: history ?? rebuild,
       );
 
-  test('prepare uses the routed window, full system and live setting',
+  test('prepare uses the routed window and a neutral summary system',
       () async {
     final compaction = session();
     final fullSystem = 'agent context ' * 100;
@@ -134,7 +134,8 @@ void main() {
 
     final request = summarizer.requests.single;
     expect(request.model, _summaryNode.modelId);
-    expect(request.system, _personaSystem);
+    expect(request.system, contains('summarize chat transcripts'));
+    expect(request.system, isNot(contains('persona')));
     expect(request.cancel, same(cancel));
     expect(request.maxOutput, _targetChars);
     expect(config.compactionOf(_chatId)?.upToMessageId, 'message-3');

@@ -644,34 +644,6 @@
   "@aiRetriesNone": {
     "description": "Option for zero retries"
   },
-  "aiRepliesHeader": "Replies",
-  "@aiRepliesHeader": {
-    "description": "Section header of the reply settings"
-  },
-  "aiRepliesFooter": "Character mode splits a reply into several short messages, the way people text.",
-  "@aiRepliesFooter": {
-    "description": "Section footer of the reply settings"
-  },
-  "aiReplyStyle": "Reply style",
-  "@aiReplyStyle": {
-    "description": "Row and selector title for the reply style"
-  },
-  "aiReplyStyleFull": "Full",
-  "@aiReplyStyleFull": {
-    "description": "One of the two reply styles"
-  },
-  "aiReplyStyleCharacter": "Character",
-  "@aiReplyStyleCharacter": {
-    "description": "One of the two reply styles"
-  },
-  "aiReplyStyleFullSub": "Streams character by character and shows reasoning",
-  "@aiReplyStyleFullSub": {
-    "description": "Subtitle of the full reply style"
-  },
-  "aiReplyStyleCharacterSub": "Sends several short messages like a real person",
-  "@aiReplyStyleCharacterSub": {
-    "description": "Subtitle of the character reply style"
-  },
   "aiFirstBubbleDelay": "Read time before replying",
   "@aiFirstBubbleDelay": {
     "description": "Row and selector title for the delay before the first bubble"
@@ -2228,10 +2200,6 @@
   "aiReplyTitle": "AI replies",
   "@aiReplyTitle": {
     "description": "Title of the AI replies page"
-  },
-  "aiReplyStyleHeader": "Pacing",
-  "@aiReplyStyleHeader": {
-    "description": "Section header of the reply style and pacing rows"
   },
   "aiReplyVisibleHeader": "What you get to see",
   "@aiReplyVisibleHeader": {

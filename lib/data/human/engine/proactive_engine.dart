@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'dart:math' show max;
 
-import '../../ai/content.dart' show TextPart;
-import '../../ai/conversation_model.dart';
 import '../../conversation/reply_run.dart';
 import '../../models.dart';
 import '../hub.dart';
@@ -19,13 +17,7 @@ class ProactiveEngine {
     required this.latestChat,
     required this.activeRuns,
     required this.nowMs,
-    required this.modelFor,
-    required this.history,
-    required this.systemPrompt,
-    required this.nextId,
-    required this.save,
     required this.reply,
-    required this.openChatId,
   });
 
   final HumanHub? Function() hub;
@@ -33,13 +25,8 @@ class ProactiveEngine {
   final Chat? Function() latestChat;
   final Map<String, ConversationRun> activeRuns;
   final int Function() nowMs;
-  final ConversationModel? Function(Chat, {bool trackServing}) modelFor;
-  final Future<List<ChatTurn>> Function(Chat) history;
-  final String Function(Chat) systemPrompt;
-  final String Function() nextId;
-  final void Function() save;
-  final Future<bool> Function(Chat, {ScheduledTask? task}) reply;
-  final String? Function() openChatId;
+  final Future<bool> Function(Chat,
+      {ScheduledTask? task, String? clingyNote}) reply;
 
   Future<void> humanTick() async {
     final hh = hub();
@@ -165,49 +152,16 @@ class ProactiveEngine {
   }
 
   Future<void> _clingyFire(Chat c, Persona p, {bool notify = false}) async {
-    final model = modelFor(c, trackServing: false);
-    if (model == null || model.unavailableReason() != null) return;
-    final run = ConversationRun();
-    activeRuns[c.id] = run;
-    c.human.noteAi(nowMs(), proactive: true);
-    c.typing = true;
-    c.touch();
-    final buffer = StringBuffer();
-    try {
-      final turns = <ChatTurn>[
-        ...await history(c),
-        ChatTurn('user', [
-          TextPart(
-              '[The user has been quiet for about ${p.clingySilentMin} minutes. You miss them. Send one short, natural check-in in your own tone. Do not mention this note.]'),
-        ]),
-      ];
-      await model.runPass(
-        system: systemPrompt(c),
-        messages: turns,
-        cancel: run.token,
-        onText: (delta) {
-          if (!run.cancelled) buffer.write(delta);
-        },
-      );
-      final text = buffer.toString().trim();
-      if (!run.cancelled && text.isNotEmpty) {
-        c.msgs.add(Msg(id: nextId(), out: false, text: text, time: nowMs()));
-        if (openChatId() != c.id) c.unread++;
-        if (notify) {
-          unawaited(
-              Notifier.instance.show('clingy_${c.id}', c.persona.name, text));
-        }
-      }
-    } catch (_) {
-      // Silence is the right failure mode for a nudge.
-    } finally {
-      if (identical(activeRuns[c.id], run)) {
-        activeRuns.remove(c.id);
-        c.typing = false;
-        c.touch();
-      }
-      save();
-    }
+    // The nudge rides the same pipeline as a normal reply: one system
+    // prefix, one capability set, one prepared history. Only this turn-local
+    // note tells the model why nobody just spoke.
+    await reply(
+      c,
+      clingyNote:
+          '[The user has been quiet for about ${p.clingySilentMin} minutes. '
+          'You miss them. Send one short, natural check-in in your own tone. '
+          'Do not mention this note.]',
+    );
   }
 
   Future<void> triggerTaskNow(String id) async {

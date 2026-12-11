@@ -253,9 +253,12 @@ Future<String> _summarizeSplitting(
   }
 }
 
+const String _summarySystemPrompt =
+    'You summarize chat transcripts accurately and concisely. Output only the '
+    'summary body.';
+
 Future<Compaction> compactHistory({
   required AiGateway gateway,
-  required String system,
   required List<HistoryItem> history,
   required Compaction? previous,
   required ChainNode node,
@@ -274,8 +277,8 @@ Future<Compaction> compactHistory({
   // the summary model answers inside its own budget, whatever the chat model
   // was configured for
   final bounded = node.copyWith(params: node.params.copyWith(maxOutput: summaryTokenBudget(targetChars)));
-  Future<String> summarize(String text) => _summarizeOnce(gateway: gateway, system: system, node: bounded, cancel: cancel, prompt: '${[..._mapPrompt, _budgetRule(targetChars)].join('\n')}\n\n$text');
-  Future<String> merge(String text) => _summarizeOnce(gateway: gateway, system: system, node: bounded, cancel: cancel, prompt: '${[..._reducePrompt, _budgetRule(targetChars)].join('\n')}\n\n$text');
+  Future<String> summarize(String text) => _summarizeOnce(gateway: gateway, system: _summarySystemPrompt, node: bounded, cancel: cancel, prompt: '${[..._mapPrompt, _budgetRule(targetChars)].join('\n')}\n\n$text');
+  Future<String> merge(String text) => _summarizeOnce(gateway: gateway, system: _summarySystemPrompt, node: bounded, cancel: cancel, prompt: '${[..._reducePrompt, _budgetRule(targetChars)].join('\n')}\n\n$text');
 
   String summary;
   if (parts.length == 1) {

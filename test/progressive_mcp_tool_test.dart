@@ -21,7 +21,7 @@ McpToolEntry _entry(
     );
 
 void main() {
-  test('no tools means no progressive tool', () {
+  test('no enabled server means no progressive tool', () {
     expect(
         progressiveMcpTool(
           servers: () => const [],
@@ -29,6 +29,16 @@ void main() {
           call: (_, __) async => '',
         ),
         isNull);
+  });
+
+  test('an enabled server keeps the tool even while discovery is empty', () {
+    final tool = progressiveMcpTool(
+      servers: () => const [McpServerSummary(id: 's1', name: 'docs')],
+      tools: () => const [],
+      call: (_, __) async => '',
+    );
+    expect(tool, isNotNull);
+    expect(tool!.description, contains('Configured servers: docs'));
   });
 
   test('list filters, ranks and caps the catalogue', () async {
@@ -140,15 +150,4 @@ void main() {
     ]);
   });
 
-  test('the static catalogue summary stays inside one kilobyte', () {
-    final summary = buildMcpCatalogSummary(
-      const [McpServerSummary(id: 's1', name: 'docs')],
-      [
-        for (var i = 0; i < 120; i++)
-          _entry('mcp_docs_tool_$i', description: 'A long description ' * 20),
-      ],
-    );
-    expect(utf8.encode(summary).length, lessThanOrEqualTo(1024));
-    expect(summary, startsWith('MCP servers: docs (120)'));
-  });
 }

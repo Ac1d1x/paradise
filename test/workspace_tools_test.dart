@@ -70,29 +70,29 @@ void main() {
       expect(st.wsActive(c), isFalse);
     });
 
-    test('switch on plus bound offers the host tools', () async {
+    test('switch on plus bound offers the full managed table', () async {
       final c = st.createChat('A', 'p');
       final w = await st.workspace.create(name: 'notes');
       c.ws = WorkspaceBinding(workspaceId: w.id);
       st.workspace.setToolsEnabled(true);
       final tools = await st.wsTools(c, null);
       expect(tools.map((t) => t.name).toSet(),
-          WorkspaceTools.toolsWithoutEnvironment);
-      expect(tools.map((t) => t.name), isNot(contains('exec_command')));
-      expect(tools.map((t) => t.name), isNot(contains('write_stdin')));
+          {...WorkspaceTools.toolsWithoutEnvironment, 'exec_command', 'write_stdin'});
       expect(st.wsActive(c), isTrue);
       expect(st.wsLocalToolCount(c),
           WorkspaceTools.toolsWithoutEnvironment.length);
       expect(await st.wsPrompt(c), contains('/workspace'));
+      expect(await st.wsPrompt(c), isNot(contains('current directory')));
     });
 
-    test('the command pair waits for a ready environment', () async {
+    test('the command pair stays visible even without a ready environment',
+        () async {
       final c = st.createChat('A', 'p');
       final w = await st.workspace.create(name: 'notes');
       c.ws = WorkspaceBinding(workspaceId: w.id);
       st.workspace.setToolsEnabled(true);
       expect((await st.wsTools(c, null)).map((t) => t.name),
-          isNot(contains('exec_command')));
+          containsAll(['exec_command', 'write_stdin']));
 
       workspaceRuntimeProvider
           .debugSetStatus(const RuntimeStatus(ready: true, engine: 'proot'));
@@ -106,7 +106,8 @@ void main() {
       final c = st.createChat('A', 'p');
       final w = await st.workspace.create(name: 'notes');
       c.ws = WorkspaceBinding(workspaceId: w.id);
-      w.disabledTools.addAll({'apply_patch', 'view_image'});
+      w.disabledTools.addAll(
+          {'apply_patch', 'view_image', 'exec_command', 'write_stdin'});
       st.workspace.setToolsEnabled(true);
       final tools = await st.wsTools(c, null);
       expect(tools, isEmpty);

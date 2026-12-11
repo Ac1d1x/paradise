@@ -4,9 +4,6 @@ import '../core/anim.dart';
 import '../core/overlays.dart';
 import '../core/theme.dart';
 import '../core/ui_kit.dart';
-import '../data/ai/provider_model.dart' show ReplyMode;
-import '../data/ai_config.dart';
-import '../l10n/x.dart';
 import 'ai_model_picker.dart';
 import 'tg_cells.dart';
 
@@ -76,20 +73,6 @@ class AiTag extends StatelessWidget {
       child: Text(label, style: TextStyle(color: p.subtitle, fontSize: 10, height: 1.3, decoration: TextDecoration.none, fontWeight: FontWeight.w500)),
     );
   }
-}
-
-Future<void> pickReplyMode(BuildContext context, AiConfig config) async {
-  final l = context.l;
-  final mode = await showAiSelect<ReplyMode>(
-    context,
-    title: l.aiReplyStyle,
-    value: config.settings.replyMode,
-    options: [
-      (value: ReplyMode.full, label: l.aiReplyStyleFull, sub: l.aiReplyStyleFullSub),
-      (value: ReplyMode.character, label: l.aiReplyStyleCharacter, sub: l.aiReplyStyleCharacterSub),
-    ],
-  );
-  if (mode != null) config.update((settings) => settings.copyWith(replyMode: mode));
 }
 
 /// Single choice list presented as a sheet, used for every enum picker.

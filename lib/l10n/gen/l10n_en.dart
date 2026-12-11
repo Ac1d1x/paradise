@@ -590,30 +590,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiRetriesNone => 'No retries';
 
   @override
-  String get aiRepliesHeader => 'Replies';
-
-  @override
-  String get aiRepliesFooter =>
-      'Character mode splits a reply into several short messages, the way people text.';
-
-  @override
-  String get aiReplyStyle => 'Reply style';
-
-  @override
-  String get aiReplyStyleFull => 'Full';
-
-  @override
-  String get aiReplyStyleCharacter => 'Character';
-
-  @override
-  String get aiReplyStyleFullSub =>
-      'Streams character by character and shows reasoning';
-
-  @override
-  String get aiReplyStyleCharacterSub =>
-      'Sends several short messages like a real person';
-
-  @override
   String get aiFirstBubbleDelay => 'Read time before replying';
 
   @override
@@ -1906,9 +1882,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiReplyTitle => 'AI replies';
-
-  @override
-  String get aiReplyStyleHeader => 'Pacing';
 
   @override
   String get aiReplyVisibleHeader => 'What you get to see';

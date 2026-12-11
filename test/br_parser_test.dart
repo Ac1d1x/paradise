@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paradise/data/human/br_parser.dart';
+import 'package:paradise/data/human/engine/br_parser.dart';
 
 /// Runs a whole turn through the parser the way the engine does and returns
 /// what would have reached the chat.

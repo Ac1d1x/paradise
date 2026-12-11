@@ -417,12 +417,6 @@ class ChainNode {
       );
 }
 
-enum ReplyMode { full, character }
-
-ReplyMode replyModeOf(String raw) => raw == 'character' ? ReplyMode.character : ReplyMode.full;
-
-String replyWire(ReplyMode m) => m == ReplyMode.character ? 'character' : 'full';
-
 class CompactionSettings {
   const CompactionSettings({this.enabled = true, this.providerId = '', this.modelId = '', this.targetChars = 1200, this.triggerRatio = 0.75});
 
@@ -465,7 +459,6 @@ class AiSettings {
   const AiSettings({
     required this.providers,
     required this.chain,
-    required this.replyMode,
     required this.temperature,
     required this.maxOutput,
     required this.firstBubbleDelayMs,
@@ -486,7 +479,6 @@ class AiSettings {
 
   final List<Provider> providers;
   final List<ChainNode> chain;
-  final ReplyMode replyMode;
   final double temperature;
   final int maxOutput;
 
@@ -531,7 +523,6 @@ class AiSettings {
   AiSettings copyWith({
     List<Provider>? providers,
     List<ChainNode>? chain,
-    ReplyMode? replyMode,
     double? temperature,
     int? maxOutput,
     int? firstBubbleDelayMs,
@@ -552,7 +543,6 @@ class AiSettings {
       AiSettings(
         providers: providers ?? this.providers,
         chain: chain ?? this.chain,
-        replyMode: replyMode ?? this.replyMode,
         temperature: temperature ?? this.temperature,
         maxOutput: maxOutput ?? this.maxOutput,
         firstBubbleDelayMs: firstBubbleDelayMs ?? this.firstBubbleDelayMs,
@@ -575,7 +565,6 @@ class AiSettings {
         'schema': schemaVersion,
         'providers': providers.map((e) => e.toJson()).toList(),
         'chain': chain.map((e) => e.toJson()).toList(),
-        'replyMode': replyWire(replyMode),
         'temperature': temperature,
         'maxOutput': maxOutput,
         'firstBubbleDelayMs': firstBubbleDelayMs,
@@ -597,7 +586,6 @@ class AiSettings {
   static AiSettings fromJson(Map<String, dynamic> j) => AiSettings(
         providers: ((j['providers'] as List?) ?? const []).map((e) => Provider.fromJson(e as Map<String, dynamic>)).toList(),
         chain: ((j['chain'] as List?) ?? const []).map((e) => ChainNode.fromJson(e as Map<String, dynamic>)).toList(),
-        replyMode: replyModeOf(j['replyMode'] as String? ?? 'full'),
         temperature: (j['temperature'] as num?)?.toDouble() ?? 1,
         maxOutput: (j['maxOutput'] as num?)?.toInt() ?? 0,
         firstBubbleDelayMs: (j['firstBubbleDelayMs'] as num?)?.toInt() ?? 1000,

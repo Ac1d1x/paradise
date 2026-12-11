@@ -144,7 +144,7 @@ void main() {
     expect(find.text('Pick a chat'), findsOneWidget);
   });
 
-  testWidgets('advanced tab lists reply and sampling knobs', (t) async {
+  testWidgets('advanced tab lists sampling and network knobs', (t) async {
     final (_, ai) = await boot(t);
     await t.tap(find.text('Settings').last);
     await settle(t, 700);
@@ -154,7 +154,8 @@ void main() {
     await t.tap(find.text('Advanced'));
     await settle(t, 500);
 
-    expect(find.text('Reply style'), findsOneWidget);
+    // the old reply-style row is retired: pacing lives on the AI replies page
+    expect(find.text('Reply style'), findsNothing);
     expect(find.text('Temperature'), findsOneWidget);
     expect(find.text(ai.settings.temperature.toStringAsFixed(2)), findsOneWidget);
     expect(find.text('Max output'), findsOneWidget);

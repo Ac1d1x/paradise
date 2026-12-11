@@ -290,11 +290,13 @@ Future<ToolLoopResult> runToolLoop({
     if (cancel.cancelled) break;
     await microCompact();
     if (maxPass > 0 && pass + 1 >= maxPass && enableWrapUp) {
+      turns.add(
+          ChatTurn('user', [TextPart(_wrapUpPrompt.trim(), ephemeral: true)]));
       final wrapped = await runModelPass(
         isWrapUp: true,
         pass: pass + 1,
-        passTools: const [],
-        passSystem: '$system$_wrapUpPrompt',
+        passTools: specs,
+        passSystem: system,
       );
       wrappedUp = true;
       if (cancel.cancelled) break;

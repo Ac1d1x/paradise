@@ -7,10 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 HTool _tool(String name) => HTool(name, '', {}, (_) async => name);
 
-CapabilityInputs _inputs({
-  bool workspaceReady = false,
-  bool generation = false,
-}) =>
+CapabilityInputs _inputs({bool generation = false}) =>
     CapabilityInputs(
       baseTools: [
         _tool('send_card'),
@@ -30,9 +27,7 @@ CapabilityInputs _inputs({
       humanEnginePromptBlocks: const ['# OUTPUT CONTRACT'],
       humanToolsPromptBlocks: const ['# Memory tool'],
       workspacePrompt: 'workspace',
-      mcpPrompt: 'mcp',
       skillsPrompt: 'skills',
-      workspaceReady: workspaceReady,
     );
 
 void main() {
@@ -68,7 +63,7 @@ void main() {
       inputs: _inputs(),
     );
     expect(caps.tools.map((tool) => tool.name),
-        ['send_card', 'ask', 'fetch_url']);
+        ['ask', 'fetch_url', 'send_card']);
     expect(caps.staticPrompt, contains('# OUTPUT CONTRACT'));
     expect(caps.staticPrompt, isNot(contains('# Memory tool')));
     expect(caps.tools.map((tool) => tool.name), isNot(contains('memory')));
@@ -87,20 +82,21 @@ void main() {
       inputs: _inputs(),
     );
     expect(caps.tools.map((tool) => tool.name),
-        ['memory', 'schedule', 'chat_action']);
+        ['chat_action', 'memory', 'schedule']);
     expect(caps.staticPrompt, contains('# OUTPUT CONTRACT'));
     expect(caps.staticPrompt, contains('# Memory tool'));
   });
 
-  test('workspace ready removes duplicate base clock and fetch tools', () {
+  test('workspace tools stay even when base tools cover the same ground', () {
     final caps = const CapabilityAssembler().assemble(
       switches: const CapabilitySwitches(workspaceEnabled: true),
-      inputs: _inputs(workspaceReady: true),
+      inputs: _inputs(),
     );
     final names = caps.tools.map((tool) => tool.name).toList();
-    expect(names, containsAll(['send_card', 'ask', 'exec_command', 'view_image']));
-    expect(names, isNot(contains('get_time')));
-    expect(names, isNot(contains('fetch_url')));
+    expect(names,
+        containsAll(['send_card', 'ask', 'exec_command', 'view_image']));
+    expect(names, contains('get_time'));
+    expect(names, contains('fetch_url'));
   });
 
   test('mcp and skills can be switched independently', () {

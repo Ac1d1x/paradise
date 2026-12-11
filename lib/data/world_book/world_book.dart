@@ -363,8 +363,18 @@ class WorldContext {
 
   /// Only the entries that were declared constant for one slot. These are the
   /// bytes safe to keep in the cacheable system prefix.
-  String staticTextFor(EntryPosition p) =>
-      worldBlock([for (final hit in of(p)) if (hit.constant) hit]);
+  String staticTextFor(EntryPosition p) {
+    final hits = [for (final hit in of(p)) if (hit.constant) hit]
+      ..sort((a, b) {
+        final byKind = a.book.kind.index.compareTo(b.book.kind.index);
+        if (byKind != 0) return byKind;
+        final byBook = a.book.id.compareTo(b.book.id);
+        if (byBook != 0) return byBook;
+        final byPriority = b.entry.priority.compareTo(a.entry.priority);
+        return byPriority != 0 ? byPriority : a.entry.id.compareTo(b.entry.id);
+      });
+    return worldBlock(hits);
+  }
 
   /// Key-triggered entries outside [EntryPosition.atDepth]. They belong at the
   /// tail of this turn's user message, never in the system prefix.

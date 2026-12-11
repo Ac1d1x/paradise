@@ -103,7 +103,7 @@ class ConversationWorkspace {
     await _getStack()?.ensureEnvironment();
     return [
       for (final name in _toolNamesFor(ws))
-        if (ctx.allows(name) && available(name))
+        if (ctx.allows(name))
           HTool.rich(
             name,
             WorkspaceTools.descriptionFor(name),
@@ -127,9 +127,7 @@ class ConversationWorkspace {
 
   Set<String> _toolNamesFor(Workspace ws, {Set<String>? disabled}) {
     final out = <String>{'apply_patch', 'view_image'};
-    if (ws.kind == WorkspaceKind.managed &&
-        available('exec_command') &&
-        available('write_stdin')) {
+    if (ws.kind == WorkspaceKind.managed) {
       out.addAll(const ['exec_command', 'write_stdin']);
     }
     final off = disabled ?? _wsDisabledTools(ws);
@@ -359,9 +357,7 @@ class ConversationWorkspace {
     final ws = forChat(chat);
     if (ctx == null || ws == null) return null;
     return WorkspaceTools.promptFragment(
-      ctx,
       name: ws.name,
-      linuxReady: available('exec_command'),
       managed: ws.kind == WorkspaceKind.managed,
     );
   }

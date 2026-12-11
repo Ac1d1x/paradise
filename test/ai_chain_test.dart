@@ -34,7 +34,6 @@ AiSettings _settings(List<ChainNode> chain) => AiSettings(
         Provider.defaults(id: 'p2', name: 'P2'),
       ],
       chain: chain,
-      replyMode: ReplyMode.full,
       temperature: 1,
       maxOutput: 0,
       firstBubbleDelayMs: 0,

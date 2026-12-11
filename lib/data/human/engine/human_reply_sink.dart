@@ -1,5 +1,5 @@
 import '../../../l10n/x.dart';
-import '../../ai/segmenter.dart' show typingMs;
+import 'human_pacing.dart' show typingMs;
 import '../../conversation/loop_events.dart';
 import '../../conversation/reply_run.dart';
 import '../../conversation/reply_sink.dart';

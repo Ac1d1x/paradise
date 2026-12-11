@@ -1,6 +1,4 @@
 import 'dart:convert';
-import 'dart:math';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/ai/adapter.dart';
 import 'package:paradise/data/ai/compaction.dart';
@@ -10,7 +8,6 @@ import 'package:paradise/data/ai/model_id.dart';
 import 'package:paradise/data/ai/model_catalog.dart';
 import 'package:paradise/data/ai/provider_model.dart';
 import 'package:paradise/data/ai/registry.dart';
-import 'package:paradise/data/ai/segmenter.dart';
 import 'package:paradise/data/ai/tokenizer.dart';
 import 'package:paradise/l10n/errors.dart';
 
@@ -344,96 +341,6 @@ void main() {
     });
   });
 
-  group('segmenter', () {
-    test('splits on newline', () {
-      // the merge dice sometimes hold a short first line back, so the shape is
-      // asserted as the two extremes the dice can pick, never a mix
-      for (var i = 0; i < 20; i++) {
-        final s = Segmenter(strip: false, random: Random(i));
-        final a = s.push('你好呀\n今天');
-        s.push('怎么样？');
-        final f = s.flush();
-        if (a.isEmpty) {
-          // held back, everything fuses into the tail
-          expect(f, ['你好呀今天怎么样？'], reason: 'seed $i held the first line');
-        } else {
-          expect(a, ['你好呀'], reason: 'seed $i let the first line through');
-          expect(f, ['今天怎么样？'], reason: 'seed $i tail');
-        }
-      }
-    });
-
-    test('splits on br tags', () {
-      // the three char first bubble is inside merge dice range, both shapes
-      // are legal as long as nothing is dropped
-      for (var i = 0; i < 20; i++) {
-        final s = Segmenter(strip: false, random: Random(i));
-        final a = s.push('第一句<br/>第二句');
-        final b = s.push('<br>第三句');
-        final f = s.flush();
-        if (a.isEmpty) {
-          expect(b, ['第一句第二句'], reason: 'seed $i fused');
-          expect(f, ['第三句'], reason: 'seed $i');
-        } else {
-          expect(a, ['第一句'], reason: 'seed $i split');
-          expect(b, ['第二句'], reason: 'seed $i');
-          expect(f, ['第三句'], reason: 'seed $i');
-        }
-      }
-    });
-
-    test('length cap fires with no newline', () {
-      final s = Segmenter(strip: false);
-      final out = s.push('啊' * 200);
-      expect(out, isNotEmpty);
-      expect(out.first.length, inInclusiveRange(80, 170));
-    });
-
-    test('tiny fragments merge instead of vanishing', () {
-      // the merge dice decides whether the first fragment rides at once or
-      // fuses with the second, both ways nothing is dropped
-      for (var i = 0; i < 20; i++) {
-        final s = Segmenter(strip: false, random: Random(i));
-        final a = s.push('嗯\n');
-        final b = s.push('好\n');
-        final f = s.flush();
-        if (a.isEmpty) {
-          expect(b, ['嗯好'], reason: 'seed $i fused on the second push');
-          expect(f, isEmpty, reason: 'seed $i');
-        } else {
-          expect(a, ['嗯'], reason: 'seed $i let the fragment through');
-          expect(b, ['好'], reason: 'seed $i');
-        }
-      }
-    });
-
-    test('markdown is stripped in character mode', () {
-      // the stripped bubble is two chars, the merge dice may hold it back so
-      // the shape is asserted across the seed range instead of pinned
-      for (var i = 0; i < 20; i++) {
-        final s = Segmenter(strip: true, random: Random(i));
-        final out = s.push('**粗体**\n');
-        final tail = s.flush();
-        expect([...out, ...tail], ['粗体'], reason: 'seed $i');
-      }
-      expect(stripMarkdown('# 标题\n\n- 项目一'), contains('标题'));
-      // the fence survives: a model's code block must reach the bubble whole,
-      // only the emphasis around it is stripped
-      expect(stripMarkdown('```js\ncode\n```'), contains('```'));
-      expect(stripMarkdown('**bold** and `code`'), 'bold and code');
-    });
-
-    test('human delays stay in range', () {
-      for (final len in [1, 10, 40, 120]) {
-        for (var i = 0; i < 30; i++) {
-          final d = humanDelay('字' * len);
-          expect(d, greaterThanOrEqualTo(180));
-          expect(d, lessThanOrEqualTo(1700));
-        }
-      }
-    });
-  });
-
   group('compaction', () {
     List<HistoryItem> historyOf(int n) => List.generate(n, (i) => HistoryItem(id: 'm$i', role: i.isEven ? 'user' : 'assistant', content: 'line $i'));
     List<ChatTurn> turnsOf(int n) => List.generate(n, (i) => ChatTurn(i.isEven ? 'user' : 'assistant', [TextPart('line $i')]));
@@ -529,7 +436,6 @@ void main() {
             ChainNode(id: 'n1', providerId: 'openai', modelId: 'gpt-4o'),
             ChainNode(id: 'n2', providerId: 'mine', modelId: 'local', enabled: false),
           ],
-          replyMode: ReplyMode.full,
           temperature: 1,
           maxOutput: 0,
           firstBubbleDelayMs: 0,

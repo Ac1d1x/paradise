@@ -40,7 +40,6 @@ AiSettings _settings({ChainNode? node, int maxOutput = 0, int contextWindow = 32
         Provider.defaults(id: 'p1', name: 'P1', models: [ModelMeta(id: 'm1', name: 'm1', contextWindow: contextWindow, maxOutput: 4096, vision: false, textToImage: false, reasoning: false, source: ModelSource.manual, video: false)]),
       ],
       chain: [node ?? const ChainNode(id: 'n1', providerId: 'p1', modelId: 'm1', retries: 0, enabled: true)],
-      replyMode: ReplyMode.full,
       temperature: 1,
       maxOutput: maxOutput,
       firstBubbleDelayMs: 0,
@@ -64,7 +63,6 @@ Future<Compaction> _compact(_Summarizer fake, {List<HistoryItem>? history, int t
   config.saveApiKey('p1', 'k1');
   return compactHistory(
     gateway: config.gateway,
-    system: 'sys',
     history: history ?? _history(20),
     previous: null,
     node: _node,

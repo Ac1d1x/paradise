@@ -26,18 +26,6 @@ class AiAdvancedTab extends StatelessWidget {
       children: [
         const SizedBox(height: 12),
         TgSection(
-          header: l.aiRepliesHeader,
-          footer: l.aiRepliesFooter,
-          children: [
-            TgTextCell(
-              icon: Ic.chats,
-              title: l.aiReplyStyle,
-              value: s.replyMode == ReplyMode.full ? l.aiReplyStyleFull : l.aiReplyStyleCharacter,
-              onTap: () => pickReplyMode(context, cfg),
-            ),
-          ],
-        ),
-        TgSection(
           header: l.aiSamplingHeader,
           footer: l.aiSamplingFooter,
           children: [

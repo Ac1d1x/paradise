@@ -1,7 +1,5 @@
 import 'dart:async';
-import 'dart:typed_data';
 
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ai/content.dart';
@@ -11,10 +9,7 @@ import 'backup/backup_host.dart';
 import 'conversation/capability_assembler.dart';
 import 'conversation/chat_host.dart';
 import 'conversation/card_tool.dart' as cards;
-import 'conversation/ask_tool.dart';
-import 'conversation/clock_tool.dart';
-import 'conversation/fetch_tool.dart';
-import 'conversation/mcp_tool.dart';
+import 'capability_composer.dart';
 import 'conversation/reply_run.dart';
 import 'conversation/reply_tool.dart';
 import 'conversation/reply_tool_executor.dart';
@@ -184,8 +179,6 @@ class StoreChatHost implements ChatRuntimeHost {
   @override
   AiConfig? get ai => _s.aiOrNull;
   @override
-  SpeechConfig? get speech => _s.speechOrNull;
-  @override
   void noteServing(String model) => _s.lastServedBy = model;
   @override
   bool get humanOn => _s.humanOn;
@@ -199,8 +192,6 @@ class StoreChatHost implements ChatRuntimeHost {
   @override
   Future<bool> humanReply(Chat chat) => _s.humanReply(chat);
   @override
-  String humanDescribe(Msg message) => _s.humanDescribe(message);
-  @override
   String humanDescribeFor(Chat chat, Msg message) =>
       _s.humanDescribeFor(chat, message);
   @override
@@ -209,13 +200,6 @@ class StoreChatHost implements ChatRuntimeHost {
   List<HTool> generationTools(Chat chat,
           {required GenerationSend send, AiCancel? cancel}) =>
       _s.generationToolsFor(chat, send: send, cancel: cancel);
-  @override
-  bool canSeeImages(Chat chat) => _s.canSeeImages(chat);
-  @override
-  bool humanToolsOn(Chat chat) => _s.humanToolsOn(chat);
-  @override
-  CapabilitySwitches capabilitySwitches(Chat chat) =>
-      _s.capabilitySwitches(chat);
   @override
   Future<AssembledCapabilities> capabilitiesFor(
     Chat chat,
@@ -227,99 +211,30 @@ class StoreChatHost implements ChatRuntimeHost {
       send: send,
       readBytes: (path) => _s.wsReadBytes(chat, path),
     );
-    final hub = _s.human;
-    final mcpEntries = [
-      for (final tool in hub?.mcp.tools ?? const [])
-        McpToolEntry(
-          key: tool.key,
-          serverId: tool.serverId,
-          serverName: tool.serverName,
-          name: tool.name,
-          description: tool.description,
-          schema: tool.schema,
-        ),
-    ];
-    final mcpServers = [
-      for (final server in hub?.mcpServers ?? const [])
-        McpServerSummary(
-          id: server.id,
-          name: server.name,
-          enabled: server.enabled,
-          error: hub?.mcp.errors[server.id],
-        ),
-    ];
-    final mcpTool = progressiveMcpTool(
-      servers: () => mcpServers,
-      tools: () => mcpEntries,
-      call: (entry, args) {
-        final tool = hub?.mcp.tools
-            .where((candidate) => candidate.key == entry.key)
-            .firstOrNull;
-        if (tool == null) {
-          return Future.value('Error: that MCP tool is gone.');
-        }
-        return hub!.mcp.call(tool, args);
-      },
-      permFor: hub?.permFor,
-      askHandler: hub?.askHandler,
-    );
-    final baseTools = [
-      sendCard,
-      clockTool(() => (
-            nowMs: _s.nowMs,
-            lastUserAt: chat.human.lastUserAt,
-            lastAiAt: chat.human.lastAiAt,
-          )),
-      askQuestionTool((question, options, {required multi}) =>
-          _s.askQuestionPoll(chat, run, question, options, multi: multi)),
-      fetchUrlTool(
-        fetchPage: (url, {required headers}) async {
-          final response = await http.get(url, headers: headers);
-          return (statusCode: response.statusCode, body: response.body);
-        },
-      ),
-    ];
     final workspaceTools = switches.workspaceEnabled
         ? await _s.wsTools(chat, run)
         : const <HTool>[];
     final generationTools = _s.generationToolsFor(chat, send: send);
-    final mcpPrompt = buildMcpCatalogSummary(mcpServers, mcpEntries);
-    return const CapabilityAssembler().assemble(
+    return CapabilityComposer(hub: _s.human, nowMs: () => _s.nowMs).assemble(
+      chat: chat,
       switches: switches,
-      inputs: CapabilityInputs(
-        baseTools: baseTools,
-        workspaceTools: workspaceTools,
-        mcpTool: mcpTool,
-        skillTool: _s.skillToolFor(chat),
-        generationTools: generationTools,
-        workspacePrompt:
-            switches.workspaceEnabled ? await _s.wsPrompt(chat) : null,
-        mcpPrompt: mcpPrompt.isEmpty ? null : '# MCP catalogue\n$mcpPrompt',
-        skillsPrompt: _s.skillFragmentFor(chat),
-        workspaceReady: workspaceTools.isNotEmpty,
-      ),
+      sendCard: sendCard,
+      ask: (question, options, {required multi}) =>
+          _s.askQuestionPoll(chat, run, question, options, multi: multi),
+      workspaceTools: workspaceTools,
+      workspacePrompt:
+          switches.workspaceEnabled ? await _s.wsPrompt(chat) : null,
+      worldEditablePrompt: _s.worldEditableBlock(chat),
+      genPrompt: _s.genPromptFor(chat),
+      skillTool: _s.skillToolFor(chat),
+      skillsPrompt: _s.skillFragmentFor(chat),
+      generationTools: generationTools,
     );
   }
-  @override
-  Future<List<HTool>> workspaceTools(Chat chat, [ConversationRun? run]) =>
-      _s.wsTools(chat, run);
-  @override
-  Future<String?> workspacePrompt(Chat chat) => _s.wsPrompt(chat);
-  @override
-  int workspaceLocalToolCount(Chat chat) => _s.wsLocalToolCount(chat);
-  @override
-  Future<Uint8List> workspaceReadBytes(Chat chat, String path) =>
-      _s.wsReadBytes(chat, path);
   @override
   void closeWorkspaceSessions(String chatId) =>
       _s.closeWorkspaceSessions(chatId);
 
-  @override
-  HTool? sendCardTool(Chat chat, {required cards.CardSend send}) =>
-      cards.sendCardTool(
-        send: send,
-        readBytes: (path) => _s.wsReadBytes(chat, path),
-      );
   @override
   Future<ToolResultPart> invokeTool(ToolCallPart call, Map<String, HTool> tools) {
     final hub = _s.human;

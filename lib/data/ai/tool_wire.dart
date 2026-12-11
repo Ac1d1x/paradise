@@ -298,6 +298,7 @@ List<Map<String, dynamic>> anthropicMessages(
   String? targetModelId,
 }) {
   final out = <Map<String, dynamic>>[];
+  final ephemeralBlocks = <Map<String, dynamic>, bool>{};
 
   void append(String role, List<Map<String, dynamic>> blocks) {
     if (blocks.isEmpty) return;
@@ -312,7 +313,11 @@ List<Map<String, dynamic>> anthropicMessages(
     final blocks = <Map<String, dynamic>>[];
     for (final p in t.content) {
       if (p is TextPart) {
-        if (p.text.isNotEmpty) blocks.add({'type': 'text', 'text': p.text});
+        if (p.text.isNotEmpty) {
+          final block = <String, dynamic>{'type': 'text', 'text': p.text};
+          if (p.ephemeral) ephemeralBlocks[block] = true;
+          blocks.add(block);
+        }
       } else if (p is ImagePart) {
         blocks.add({
           'type': 'image',
@@ -354,7 +359,7 @@ List<Map<String, dynamic>> anthropicMessages(
                   },
               ]
             : (p.result.isEmpty ? '(no tool output)' : p.result);
-        blocks.add({
+        blocks.add(<String, dynamic>{
           'type': 'tool_result',
           'tool_use_id': p.callId,
           'content': content,
@@ -365,15 +370,58 @@ List<Map<String, dynamic>> anthropicMessages(
     append(t.role == 'assistant' ? 'assistant' : 'user', blocks);
   }
   if (cacheControl != null) {
+    Map<String, dynamic>? stableAnchor;
+    // The stable anchor is the newest real user text. A turn-local tail
+    // (world lore, live context) sits behind it and disappears next turn, so
+    // marking that tail would guarantee a cache miss.
     for (var i = out.length - 1; i >= 0; i--) {
       if (out[i]['role'] != 'user') continue;
       final blocks = out[i]['content'];
-      if (blocks is List &&
-          blocks.isNotEmpty &&
-          blocks.last is Map<String, dynamic>) {
-        (blocks.last as Map<String, dynamic>)['cache_control'] = cacheControl;
+      if (blocks is! List) continue;
+      for (var j = blocks.length - 1; j >= 0; j--) {
+        final block = blocks[j];
+        if (block is! Map<String, dynamic>) continue;
+        if (ephemeralBlocks[block] == true) continue;
+        if (block['type'] == 'tool_result') continue;
+        stableAnchor = block;
+        break;
       }
-      break;
+      if (stableAnchor != null) break;
+    }
+    // No user text at all (proactive-only turn): fall back to the newest
+    // non-ephemeral historical block, such as the last assistant reply.
+    if (stableAnchor == null) {
+      for (var i = out.length - 1; i >= 0 && stableAnchor == null; i--) {
+        final blocks = out[i]['content'];
+        if (blocks is! List) continue;
+        for (var j = blocks.length - 1; j >= 0; j--) {
+          final block = blocks[j];
+          if (block is! Map<String, dynamic>) continue;
+          if (ephemeralBlocks[block] == true) continue;
+          if (block['type'] == 'tool_result') continue;
+          stableAnchor = block;
+          break;
+        }
+      }
+    }
+    stableAnchor?['cache_control'] = cacheControl;
+
+    // A tool-loop pass ends with a user turn carrying tool_result blocks.
+    // Give that tail its own breakpoint so the next pass hits this pass's
+    // tool call and result, while still staying under Anthropic's limit of
+    // four breakpoints (tools + system + two message anchors).
+    if (out.isNotEmpty && out.last['role'] == 'user') {
+      final blocks = out.last['content'];
+      if (blocks is List &&
+          blocks.any((block) =>
+              block is Map<String, dynamic> &&
+              block['type'] == 'tool_result')) {
+        final tail = blocks.last;
+        if (tail is Map<String, dynamic> &&
+            !identical(tail, stableAnchor)) {
+          tail['cache_control'] = cacheControl;
+        }
+      }
     }
   }
   return out;

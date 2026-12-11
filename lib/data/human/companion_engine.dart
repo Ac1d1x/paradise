@@ -3,16 +3,13 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:http/http.dart' as http;
 
 import '../../l10n/errors.dart';
 import '../../l10n/x.dart';
 import '../ai/content.dart' show TextPart, ToolResultPart;
 import '../ai/conversation_model.dart';
-import '../conversation/ask_tool.dart' show askQuestionTool;
+import '../capability_composer.dart';
 import '../conversation/capability_assembler.dart';
-import '../conversation/fetch_tool.dart';
-import '../conversation/mcp_tool.dart' as mcp_tool;
 import '../conversation/reply_pipeline.dart';
 import '../conversation/reply_run.dart';
 import '../conversation/reply_tool.dart';
@@ -70,7 +67,6 @@ class CompanionEngine {
     required void Function(Chat, String) service,
     required String Function(Msg) describe,
     required String Function(Chat) systemPrompt,
-    required Future<List<ChatTurn>> Function(Chat) history,
     required Future<List<ChatTurn>> Function(Chat, String, {AiCancel? cancel})
         preparedHistory,
     required Future<List<ChatTurn>?> Function(Chat, ChainNode?,
@@ -92,6 +88,8 @@ class CompanionEngine {
     required List<HTool> Function(Chat,
             {required CompanionToolSend send, AiCancel? cancel})
         genTools,
+    required String Function(Chat) worldEditablePrompt,
+    required String Function(Chat) genPrompt,
     required Future<ToolResultPart> Function(
             Chat, ConversationRun, ToolCallPart, Map<String, HTool>)
         executeTool,
@@ -110,7 +108,6 @@ class CompanionEngine {
         _service = service,
         _describe = describe,
         _systemPrompt = systemPrompt,
-        _history = history,
         _preparedHistory = preparedHistory,
         _compact = compact,
         _modelFor = modelFor,
@@ -127,6 +124,8 @@ class CompanionEngine {
         _closeWorkspaceSessions = closeWorkspaceSessions,
         _skillToolFor = skillToolFor,
         _genTools = genTools,
+        _worldEditablePrompt = worldEditablePrompt,
+        _genPrompt = genPrompt,
         _executeTool = executeTool,
         _waitForPoll = waitForPoll,
         _cancelAskForChat = cancelAskForChat,
@@ -144,7 +143,6 @@ class CompanionEngine {
   final void Function(Chat, String) _service;
   final String Function(Msg) _describe;
   final String Function(Chat) _systemPrompt;
-  final Future<List<ChatTurn>> Function(Chat) _history;
   final Future<List<ChatTurn>> Function(Chat, String, {AiCancel? cancel})
       _preparedHistory;
   final Future<List<ChatTurn>?> Function(Chat, ChainNode?, {AiCancel? cancel})
@@ -164,6 +162,8 @@ class CompanionEngine {
   final HTool? Function(Chat) _skillToolFor;
   final List<HTool> Function(Chat,
       {required CompanionToolSend send, AiCancel? cancel}) _genTools;
+  final String Function(Chat) _worldEditablePrompt;
+  final String Function(Chat) _genPrompt;
   final Future<ToolResultPart> Function(
       Chat, ConversationRun, ToolCallPart, Map<String, HTool>) _executeTool;
   final Future<String> Function(Chat, Msg, ConversationRun) _waitForPoll;
@@ -176,13 +176,7 @@ class CompanionEngine {
     latestChat: _latestChat,
     activeRuns: _activeRuns,
     nowMs: () => _nowMs,
-    modelFor: _modelFor,
-    history: _history,
-    systemPrompt: _systemPrompt,
-    nextId: _nextId,
-    save: _save,
     reply: humanReply,
-    openChatId: _openChatId,
   );
 
   bool get humanOn => _hub()?.settings.enabled ?? false;
@@ -368,7 +362,8 @@ class CompanionEngine {
 
   // ------------------------------------------------------------ the engine
 
-  Future<bool> humanReply(Chat c, {ScheduledTask? task}) async {
+  Future<bool> humanReply(Chat c,
+      {ScheduledTask? task, String? clingyNote}) async {
     final hh = _hub();
     if (hh == null || _activeRuns.containsKey(c.id)) return false;
     final hs = hh.settings;
@@ -461,13 +456,11 @@ class CompanionEngine {
         return false;
       }
       final liveContext = _live;
-      final mcpCatalog = liveContext.mcpCatalog();
       final caps = _capabilities(
         c,
         env,
         workspaceTools: workspace,
         workspacePrompt: wsBlock,
-        mcpPrompt: mcpCatalog,
       );
       final toolList = caps.tools;
       final switches = _capabilitySwitches(c);
@@ -483,11 +476,15 @@ class CompanionEngine {
         proactiveToolsEnabled: hs.proactive,
         hasAnyTools: toolList.isNotEmpty,
       );
-      final event = task == null
+      final event = task == null && clingyNote == null
           ? null
           : ChatTurn('user', [
               TextPart(
-                  '[system event: proactive turn] ${templateFor(task.type)}\nYour own note: ${task.prompt}')
+                clingyNote == null
+                    ? '[system event: proactive turn]'
+                    : '[system event: proactive turn]\n$clingyNote',
+                ephemeral: clingyNote != null,
+              )
             ]);
       final turns = liveContext.attachLive(
         [...await _preparedHistory(c, system, cancel: run.token)],
@@ -581,7 +578,6 @@ class CompanionEngine {
     ToolEnv env, {
     required List<HTool> workspaceTools,
     required String? workspacePrompt,
-    required String mcpPrompt,
   }) {
     final hh = _hub()!;
     final hs = hh.settings;
@@ -627,7 +623,8 @@ class CompanionEngine {
       ...companionChatTools(ctx),
     ];
 
-    final ask = askQuestionTool((question, options, {required multi}) async {
+    Future<String> askPoll(
+        String question, List<String> options, {required bool multi}) async {
       final message = await sendNow('', kind: MsgKind.poll, data: {
         'q': question,
         'opts': options,
@@ -641,42 +638,7 @@ class CompanionEngine {
       });
       if (message == null) return 'Interrupted.';
       return _waitForPoll(c, message, env.run);
-    });
-
-    final mcpEntries = [
-      for (final t in hh.mcp.tools)
-        mcp_tool.McpToolEntry(
-          key: t.key,
-          serverId: t.serverId,
-          serverName: t.serverName,
-          name: t.name,
-          description: t.description,
-          schema: t.schema,
-        )
-    ];
-    final progressive = mcp_tool.progressiveMcpTool(
-      servers: () => [
-        for (final server in hh.mcpServers)
-          mcp_tool.McpServerSummary(
-            id: server.id,
-            name: server.name,
-            enabled: server.enabled,
-            error: hh.mcp.errors[server.id],
-          )
-      ],
-      tools: () => mcpEntries,
-      call: (entry, args) {
-        final tool = hh.mcp.tools
-            .where((candidate) => candidate.key == entry.key)
-            .firstOrNull;
-        if (tool == null) {
-          return Future.value('Error: that MCP tool is gone.');
-        }
-        return hh.mcp.call(tool, args);
-      },
-      permFor: hh.permFor,
-      askHandler: hh.askHandler,
-    );
+    }
 
     final switches = _capabilitySwitches(c);
     final generationTools = _genTools(
@@ -685,40 +647,29 @@ class CompanionEngine {
           sendNow(text, kind: kind, data: data),
       cancel: env.run.token,
     );
-    AssembledCapabilities build(bool hasTools) =>
-        const CapabilityAssembler().assemble(
-          switches: switches,
-          inputs: CapabilityInputs(
-            baseTools: [
-              ...companionMediaTools(ctx),
-              ask,
-              fetchUrlTool(fetchPage: (url, {required headers}) async {
-                final response = await http.get(url, headers: headers);
-                return (statusCode: response.statusCode, body: response.body);
-              }),
-            ],
-            humanTools: humanTools,
-            workspaceTools: workspaceTools,
-            mcpTool: progressive,
-            skillTool: _skillToolFor(c),
-            generationTools: generationTools,
-            humanEnginePromptBlocks: [
-              engine_prompt.humanEngineStaticPrompt(hh, c, hasTools: hasTools),
-            ],
-            humanToolsPromptBlocks: [
-              tools_prompt.humanToolsStaticPrompt(
-                hh,
-                c,
-                editableWorld: tools_prompt.hasEditableWorld(_worldBooks, c),
-              ),
-            ],
-            workspacePrompt: workspacePrompt,
-            mcpPrompt: mcpPrompt.isEmpty ? null : '# MCP catalogue\n$mcpPrompt',
-            skillsPrompt: _skillPrompt(c),
-            workspaceReady: workspaceTools.isNotEmpty,
-          ),
-        );
-    final assembled = build(true);
-    return assembled.tools.isEmpty ? build(false) : assembled;
+    final sendCard = companionMediaTools(ctx).single;
+    return CapabilityComposer(hub: hh, nowMs: () => _nowMs).assemble(
+      chat: c,
+      switches: switches,
+      ask: askPoll,
+      sendCard: sendCard,
+      humanTools: humanTools,
+      workspaceTools: workspaceTools,
+      humanEnginePrompt: (hasTools) =>
+          engine_prompt.humanEngineStaticPrompt(hh, c, hasTools: hasTools),
+      humanToolsPromptBlocks: [
+        tools_prompt.humanToolsStaticPrompt(
+          hh,
+          c,
+          editableWorld: tools_prompt.hasEditableWorld(_worldBooks, c),
+        ),
+      ],
+      workspacePrompt: workspacePrompt,
+      worldEditablePrompt: _worldEditablePrompt(c),
+      genPrompt: _genPrompt(c),
+      skillTool: _skillToolFor(c),
+      skillsPrompt: _skillPrompt(c),
+      generationTools: generationTools,
+    );
   }
 }
