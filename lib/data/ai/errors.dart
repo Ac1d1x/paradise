@@ -1,7 +1,55 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'request_log.dart' show redactSecrets;
+/// Scrubs every credential the caller knows about out of a message before it
+/// reaches a log, a bulletin or an exported diagnostics file.
+///
+/// It lives beside [AiError] rather than in the request log because redaction
+/// is what an error is for: the log is one consumer, and putting it there made
+/// the log and the error type import each other. A plain string function has no
+/// business depending on the module that happens to call it first.
+///
+/// Each secret is matched in four shapes, because a key can reach a message as
+/// a bare string, URL encoded, query encoded, or JSON escaped inside a body.
+/// Matching only the bare form leaves the other three in the log.
+final _credentials = RegExp(
+  r'''(\b(?:(?:api[_-]?key|key|secret|x-(?:goog-)?api-key)["']?\s*[:=]\s*|Bearer\s+))(?:\[redacted\]|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s&,;"'<>}\]]+)''',
+  caseSensitive: false,
+);
+
+String redactSecrets(String text, Iterable<String> secrets) {
+  final variants = <String>{};
+  for (final secret in secrets) {
+    if (secret.trim().isEmpty) continue;
+    final encoded = jsonEncode(secret);
+    variants.addAll({
+      secret,
+      Uri.encodeComponent(secret),
+      Uri.encodeQueryComponent(secret),
+      encoded.substring(1, encoded.length - 1),
+    });
+  }
+  final ordered = variants.toList()
+    ..sort((left, right) => right.length.compareTo(left.length));
+  final known = ordered.isEmpty
+      ? null
+      : RegExp([r'\[redacted\]', ...ordered.map(RegExp.escape)].join('|'));
+  String scrub(String value) => known == null ? value : value.replaceAll(known, '[redacted]');
+  final result = StringBuffer();
+  var offset = 0;
+  for (final match in _credentials.allMatches(text)) {
+    if (match.start < offset) continue;
+    final prefix = match[1]!;
+    final knownEnd = known?.matchAsPrefix(text, match.start + prefix.length)?.end;
+    result
+      ..write(scrub(text.substring(offset, match.start)))
+      ..write(prefix)
+      ..write('[redacted]');
+    offset = knownEnd != null && knownEnd > match.end ? knownEnd : match.end;
+  }
+  result.write(scrub(text.substring(offset)));
+  return result.toString();
+}
 
 // failures are classified so the chain knows what is worth retrying and what
 // has to fall through to the next node right away

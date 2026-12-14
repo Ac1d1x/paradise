@@ -10,7 +10,6 @@ import '../../core/ui_kit.dart';
 import '../../data/ai/errors.dart';
 import '../../data/ai/health.dart';
 import '../../data/ai/provider_model.dart';
-import '../../data/ai/request_log.dart';
 import '../../data/ai/tokenizer.dart';
 import '../../data/ai_config.dart';
 import '../../l10n/errors.dart';

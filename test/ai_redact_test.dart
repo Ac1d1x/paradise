@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paradise/data/ai/errors.dart';
 import 'package:paradise/data/ai/request_log.dart';
 
 void main() {

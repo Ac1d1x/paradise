@@ -1,47 +1,6 @@
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
 
 import 'errors.dart';
-
-final _credentials = RegExp(
-  r'''(\b(?:(?:api[_-]?key|key|secret|x-(?:goog-)?api-key)["']?\s*[:=]\s*|Bearer\s+))(?:\[redacted\]|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s&,;"'<>}\]]+)''',
-  caseSensitive: false,
-);
-
-String redactSecrets(String text, Iterable<String> secrets) {
-  final variants = <String>{};
-  for (final secret in secrets) {
-    if (secret.trim().isEmpty) continue;
-    final encoded = jsonEncode(secret);
-    variants.addAll({
-      secret,
-      Uri.encodeComponent(secret),
-      Uri.encodeQueryComponent(secret),
-      encoded.substring(1, encoded.length - 1),
-    });
-  }
-  final ordered = variants.toList()
-    ..sort((left, right) => right.length.compareTo(left.length));
-  final known = ordered.isEmpty
-      ? null
-      : RegExp([r'\[redacted\]', ...ordered.map(RegExp.escape)].join('|'));
-  String scrub(String value) => known == null ? value : value.replaceAll(known, '[redacted]');
-  final result = StringBuffer();
-  var offset = 0;
-  for (final match in _credentials.allMatches(text)) {
-    if (match.start < offset) continue;
-    final prefix = match[1]!;
-    final knownEnd = known?.matchAsPrefix(text, match.start + prefix.length)?.end;
-    result
-      ..write(scrub(text.substring(offset, match.start)))
-      ..write(prefix)
-      ..write('[redacted]');
-    offset = knownEnd != null && knownEnd > match.end ? knownEnd : match.end;
-  }
-  result.write(scrub(text.substring(offset)));
-  return result.toString();
-}
 
 class RequestLogEntry {
   const RequestLogEntry({

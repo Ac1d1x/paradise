@@ -9,7 +9,6 @@ import '../../data/ai/errors.dart';
 import '../../data/ai/fetcher.dart';
 import '../../data/ai/gateway.dart';
 import '../../data/ai/provider_model.dart';
-import '../../data/ai/request_log.dart';
 import '../../data/ai_config.dart';
 import '../../l10n/x.dart';
 import '../ai_model_picker.dart';
