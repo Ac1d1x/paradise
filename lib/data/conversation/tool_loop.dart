@@ -154,9 +154,12 @@ Future<ToolLoopResult> runToolLoop({
         );
         final rebuilt = await compact(node);
         if (rebuilt == null || cancel.cancelled) return;
+        // Rebuilt storage history first, then the in-flight tail. Keeping that
+        // tail is what prevents the old "compaction makes the model forget the
+        // tool it just ran" bug.
         turns
           ..clear()
-          ..addAll(mergeCompactedHistory(rebuilt, report.turns));
+          ..addAll([...rebuilt, ...report.turns]);
         baseTurnCount = rebuilt.length;
       },
     );

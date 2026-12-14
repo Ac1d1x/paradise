@@ -140,11 +140,3 @@ MicroCompactionReport microCompactInFlight(
   );
 }
 
-/// Rebuilt storage history first, then the assistant/tool turns produced by
-/// this loop. Keeping the in-flight tail is what prevents the old
-/// "compaction makes the model forget the tool it just ran" bug.
-List<ChatTurn> mergeCompactedHistory(
-  List<ChatTurn> rebuilt,
-  List<ChatTurn> inFlight,
-) =>
-    [...rebuilt, ...inFlight];
