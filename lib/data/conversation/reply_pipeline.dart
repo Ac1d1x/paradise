@@ -78,8 +78,6 @@ Future<ToolLoopResult?> runReplyPipeline({
           case LoopDone(:final result):
             run.steerable = false;
             await sink.onLoopResult(result);
-          default:
-            break;
         }
       },
       pollSteering: pollSteering,

@@ -32,7 +32,6 @@ class ToolLoopResult {
     this.finishReason,
     this.wrappedUp = false,
     this.steeringCount = 0,
-    this.microCompactedCount = 0,
   });
 
   final int passes;
@@ -41,11 +40,17 @@ class ToolLoopResult {
   final String? finishReason;
   final bool wrappedUp;
   final int steeringCount;
-  final int microCompactedCount;
 }
 
 /// Structural loop events. The kernel emits these; the presentation layers
 /// decide what, if anything, they should render.
+///
+/// Every class here has a handler in `reply_pipeline.dart`. An event with no
+/// handler is worse than no event: it allocates on every stream delta or tool
+/// call, and it invites a future reader to trust a stream that is never
+/// delivered. Text and reasoning deltas already travel through the `onText` /
+/// `onReasoning` callbacks and tool results through `onPass`, so a delta or
+/// tool event has nothing left to say.
 sealed class AgentLoopEvent {
   const AgentLoopEvent();
 }
@@ -54,16 +59,6 @@ class LoopPassStart extends AgentLoopEvent {
   const LoopPassStart(this.pass, {this.isWrapUp = false});
   final int pass;
   final bool isWrapUp;
-}
-
-class LoopTextDelta extends AgentLoopEvent {
-  const LoopTextDelta(this.delta);
-  final String delta;
-}
-
-class LoopReasoningDelta extends AgentLoopEvent {
-  const LoopReasoningDelta(this.delta);
-  final String delta;
 }
 
 class LoopPassEnd extends AgentLoopEvent {
@@ -77,27 +72,10 @@ class LoopToolBatchStart extends AgentLoopEvent {
   final bool parallel;
 }
 
-class LoopToolEnd extends AgentLoopEvent {
-  const LoopToolEnd(this.call, this.result);
-  final ToolCallPart call;
-  final ToolResultPart result;
-}
-
 class LoopSteeringInjected extends AgentLoopEvent {
   const LoopSteeringInjected(this.text, {this.skippedTools = 0});
   final String text;
   final int skippedTools;
-}
-
-class LoopMicroCompacted extends AgentLoopEvent {
-  const LoopMicroCompacted(this.foldedResults, this.savedChars);
-  final int foldedResults;
-  final int savedChars;
-}
-
-class LoopCompacted extends AgentLoopEvent {
-  const LoopCompacted(this.preservedInFlightTurns);
-  final int preservedInFlightTurns;
 }
 
 class LoopDone extends AgentLoopEvent {

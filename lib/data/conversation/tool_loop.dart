@@ -62,7 +62,6 @@ Future<ToolLoopResult> runToolLoop({
   var passes = 0;
   var toolRuns = 0;
   var steeringCount = 0;
-  var microCompactedCount = 0;
   var wrappedUp = false;
   String? failure;
   String? finishReason;
@@ -84,10 +83,6 @@ Future<ToolLoopResult> runToolLoop({
     turns
       ..removeRange(baseTurnCount, turns.length)
       ..addAll(report.turns);
-    microCompactedCount += report.foldedResults;
-    await emit(
-      LoopMicroCompacted(report.foldedResults, report.savedChars),
-    );
   }
 
   Future<ToolResultPart> noteResult(
@@ -133,9 +128,7 @@ Future<ToolLoopResult> runToolLoop({
         isError: true,
       );
     }
-    final noted = await noteResult(call, result);
-    await emit(LoopToolEnd(call, noted));
-    return noted;
+    return noteResult(call, result);
   }
 
   Future<({ConversationPass outcome, bool handled})> runModelPass({
@@ -150,16 +143,8 @@ Future<ToolLoopResult> runToolLoop({
       messages: turns,
       tools: passTools,
       cancel: cancel,
-      onText: (delta) {
-        onEvent?.call(LoopTextDelta(delta));
-        unawaited(onText(delta));
-      },
-      onReasoning: onReasoning == null
-          ? null
-          : (delta) {
-              onEvent?.call(LoopReasoningDelta(delta));
-              onReasoning(delta);
-            },
+      onText: (delta) => unawaited(onText(delta)),
+      onReasoning: onReasoning,
       onCompact: (node) async {
         if (cancel.cancelled) return;
         final inFlight = turns.sublist(baseTurnCount);
@@ -169,17 +154,10 @@ Future<ToolLoopResult> runToolLoop({
         );
         final rebuilt = await compact(node);
         if (rebuilt == null || cancel.cancelled) return;
-        if (report.changed) {
-          microCompactedCount += report.foldedResults;
-          await emit(
-            LoopMicroCompacted(report.foldedResults, report.savedChars),
-          );
-        }
         turns
           ..clear()
           ..addAll(mergeCompactedHistory(rebuilt, report.turns));
         baseTurnCount = rebuilt.length;
-        await emit(LoopCompacted(report.turns.length));
       },
     );
     if (cancel.cancelled) return (outcome: outcome, handled: true);
@@ -242,7 +220,6 @@ Future<ToolLoopResult> runToolLoop({
         );
         results.add(skippedResult);
         skipped++;
-        await emit(LoopToolEnd(call, skippedResult));
       }
       break;
     }
@@ -312,7 +289,6 @@ Future<ToolLoopResult> runToolLoop({
     finishReason: finishReason,
     wrappedUp: wrappedUp,
     steeringCount: steeringCount,
-    microCompactedCount: microCompactedCount,
   );
   await emit(LoopDone(result));
   return result;
