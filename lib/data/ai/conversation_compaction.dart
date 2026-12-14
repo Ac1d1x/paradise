@@ -4,8 +4,10 @@ import 'adapter.dart' show ChatTurn;
 import 'compaction.dart';
 import 'content.dart' show partsToText;
 import 'errors.dart' show AiCancel, AiError, AiErrorKind;
-import 'provider_model.dart' show ChainNode, contextWindowOf, unknownContext;
-import 'tokenizer.dart' show estimateTokens;
+import 'provider_model.dart'
+    show ChainNode, Compaction, contextWindowOf, unknownContext;
+import 'tokenizer.dart'
+    show estimateRequestTokens, estimateTokens, needsCompaction;
 
 /// Compaction policy and diagnostics for one conversation, using live inputs.
 class ConversationCompaction {

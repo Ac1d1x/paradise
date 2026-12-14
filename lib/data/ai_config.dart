@@ -5,12 +5,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/x.dart';
 import 'ai/adapter.dart';
-import 'ai/compaction.dart';
 import 'ai/gateway.dart';
 import 'ai/health.dart';
 import 'ai/provider_model.dart';
 import 'ai/registry.dart';
 import 'ai/request_log.dart';
+import 'ai/tokenizer.dart' show needsCompaction;
 
 const _settingsKey = 'ai.settings';
 const _keyPrefix = 'paradise.keys.';

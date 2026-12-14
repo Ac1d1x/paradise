@@ -6,7 +6,8 @@ import 'package:paradise/data/ai/content.dart';
 import 'package:paradise/data/ai/conversation_compaction.dart';
 import 'package:paradise/data/ai/errors.dart';
 import 'package:paradise/data/ai/provider_model.dart';
-import 'package:paradise/data/ai/tokenizer.dart' show estimateTokens;
+import 'package:paradise/data/ai/tokenizer.dart'
+    show estimateRequestTokens, estimateTokens;
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/l10n/x.dart' show L10n;
 import 'package:shared_preferences/shared_preferences.dart';

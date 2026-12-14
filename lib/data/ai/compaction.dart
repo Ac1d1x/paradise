@@ -5,7 +5,6 @@ import 'content.dart';
 import 'errors.dart';
 import 'gateway.dart';
 import 'provider_model.dart';
-import 'tokenizer.dart';
 import 'adapter.dart';
 
 class HistoryItem {
@@ -15,24 +14,6 @@ class HistoryItem {
   // 'user' | 'assistant' | 'system'
   final String role;
   final String content;
-}
-
-class Compaction {
-  const Compaction({required this.summary, required this.upToMessageId, required this.reasoningDigest, required this.createdAt});
-
-  final String summary;
-  final String upToMessageId;
-  final String reasoningDigest;
-  final int createdAt;
-
-  Map<String, dynamic> toJson() => {'summary': summary, 'upToMessageId': upToMessageId, 'reasoningDigest': reasoningDigest, 'createdAt': createdAt};
-
-  static Compaction fromJson(Map<String, dynamic> j) => Compaction(
-        summary: j['summary'] as String? ?? '',
-        upToMessageId: j['upToMessageId'] as String? ?? '',
-        reasoningDigest: j['reasoningDigest'] as String? ?? '',
-        createdAt: (j['createdAt'] as num?)?.toInt() ?? 0,
-      );
 }
 
 const _summaryHeader = 'Below is a compressed summary of your earlier conversation with the user. Use it to stay consistent in character and keep the story continuous:';
@@ -127,31 +108,6 @@ List<ChatTurn> assembleTurns(List<HistoryItem> history, Compaction? checkpoint) 
     turns.add(ChatTurn(item.role == 'user' ? 'user' : 'assistant', [textPart(item.content)], sourceId: item.id));
   }
   return turns;
-}
-
-/// What one request costs the window, pictures included.
-///
-/// This walks the assembled turns rather than the text transcript on purpose.
-/// The transcript describes a photo as five words, so counting it there prices
-/// a window full of pictures at nothing; the turns are what actually goes over
-/// the wire, and each [ImagePart] carries the resolution its own cost is
-/// derived from. [system] is counted too, because a persona, a world book and
-/// a skill listing are the part of the request the transcript never sees.
-int estimateRequestTokens(List<ChatTurn> turns, {String system = '', int overheadPerTurn = 4}) {
-  var total = system.isEmpty ? 0 : overheadPerTurn + estimateTokens(system);
-  for (final turn in turns) {
-    var own = 0;
-    for (final part in turn.content) {
-      own += estimatePartTokens(part);
-    }
-    total += overheadPerTurn + own;
-  }
-  return total;
-}
-
-bool needsCompaction(List<ChatTurn> turns, int contextWindow, double triggerRatio, {String system = ''}) {
-  if (contextWindow <= 0) return false;
-  return estimateRequestTokens(turns, system: system) > contextWindow * triggerRatio;
 }
 
 List<List<HistoryItem>> _chunk(List<HistoryItem> items, int size) {
@@ -374,16 +330,3 @@ class CompactionReport {
   final String summary;
 }
 
-// guaranteed backstop when compaction is off or failed
-// hysteresis keeps the cut point still instead of moving every turn
-List<ChatTurn> truncateHistory(List<ChatTurn> turns, int contextWindow, {double keepRatio = 0.5}) {
-  if (contextWindow <= 0) return turns;
-  if (estimateRequestTokens(turns) <= contextWindow * 0.9) return turns;
-  final targetCount = max(4, (turns.length * keepRatio).round());
-  // do not orphan a reply from its question
-  var cut = max(0, turns.length - targetCount);
-  while (cut > 0 && turns[cut].role == 'assistant') {
-    cut--;
-  }
-  return turns.sublist(cut);
-}

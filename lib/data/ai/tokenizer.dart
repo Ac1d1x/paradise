@@ -1,4 +1,7 @@
+import 'dart:math' show max;
+
 import '../../l10n/x.dart';
+import 'adapter.dart';
 import 'content.dart';
 
 // rough token estimate for mixed cjk and latin
@@ -80,3 +83,42 @@ String formatTokens(num value) {
 String _trim(double v) => v >= 10 ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
 
 String formatDuration(int ms) => ms < 1000 ? '${ms.round()}ms' : '${(ms / 1000).toStringAsFixed(1)}s';
+
+/// What one request costs the window, pictures included.
+///
+/// This walks the assembled turns rather than the text transcript on purpose.
+/// The transcript describes a photo as five words, so counting it there prices
+/// a window full of pictures at nothing; the turns are what actually goes over
+/// the wire, and each [ImagePart] carries the resolution its own cost is
+/// derived from. [system] is counted too, because a persona, a world book and
+/// a skill listing are the part of the request the transcript never sees.
+int estimateRequestTokens(List<ChatTurn> turns, {String system = '', int overheadPerTurn = 4}) {
+  var total = system.isEmpty ? 0 : overheadPerTurn + estimateTokens(system);
+  for (final turn in turns) {
+    var own = 0;
+    for (final part in turn.content) {
+      own += estimatePartTokens(part);
+    }
+    total += overheadPerTurn + own;
+  }
+  return total;
+}
+
+bool needsCompaction(List<ChatTurn> turns, int contextWindow, double triggerRatio, {String system = ''}) {
+  if (contextWindow <= 0) return false;
+  return estimateRequestTokens(turns, system: system) > contextWindow * triggerRatio;
+}
+
+// guaranteed backstop when compaction is off or failed
+// hysteresis keeps the cut point still instead of moving every turn
+List<ChatTurn> truncateHistory(List<ChatTurn> turns, int contextWindow, {double keepRatio = 0.5}) {
+  if (contextWindow <= 0) return turns;
+  if (estimateRequestTokens(turns) <= contextWindow * 0.9) return turns;
+  final targetCount = max(4, (turns.length * keepRatio).round());
+  // do not orphan a reply from its question
+  var cut = max(0, turns.length - targetCount);
+  while (cut > 0 && turns[cut].role == 'assistant') {
+    cut--;
+  }
+  return turns.sublist(cut);
+}

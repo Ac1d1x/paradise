@@ -7,7 +7,7 @@ ProviderKind providerKindOf(String raw) => switch (raw) {
       'openai-chat' => ProviderKind.openaiChat,
       'openai-responses' => ProviderKind.openaiResponses,
       'anthropic' => ProviderKind.anthropic,
-      // Gemini is no longer a native BASS protocol. Old settings and backups
+      // Gemini is no longer a native Paradise protocol. Old settings and backups
       // are read as an OpenAI-compatible endpoint instead of failing to load.
       'gemini' || 'google-generative-ai' => ProviderKind.openaiChat,
       _ => ProviderKind.openaiChat,
@@ -414,6 +414,24 @@ class ChainNode {
         enabled: j['enabled'] as bool? ?? true,
         params: ModelParams.fromJson(j['params']),
         net: j['net'] is Map ? NetPolicy.fromJson(j['net'], partial: true) : null,
+      );
+}
+
+class Compaction {
+  const Compaction({required this.summary, required this.upToMessageId, required this.reasoningDigest, required this.createdAt});
+
+  final String summary;
+  final String upToMessageId;
+  final String reasoningDigest;
+  final int createdAt;
+
+  Map<String, dynamic> toJson() => {'summary': summary, 'upToMessageId': upToMessageId, 'reasoningDigest': reasoningDigest, 'createdAt': createdAt};
+
+  static Compaction fromJson(Map<String, dynamic> j) => Compaction(
+        summary: j['summary'] as String? ?? '',
+        upToMessageId: j['upToMessageId'] as String? ?? '',
+        reasoningDigest: j['reasoningDigest'] as String? ?? '',
+        createdAt: (j['createdAt'] as num?)?.toInt() ?? 0,
       );
 }
 
