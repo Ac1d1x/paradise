@@ -106,13 +106,3 @@ String cleanBubble(String text) {
       .trim();
 }
 
-/// True when [text] carries an unclosed ``` fence anywhere in it, or is
-/// entirely inside one. The punctuation passes and the space collapsing are
-/// prose shaping; neither may touch a code block.
-bool inFence(String text) {
-  var fence = false;
-  for (final line in text.split('\n')) {
-    if (RegExp(r'^\s*```').hasMatch(line)) fence = !fence;
-  }
-  return fence;
-}

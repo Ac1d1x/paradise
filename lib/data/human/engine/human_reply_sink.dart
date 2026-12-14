@@ -157,6 +157,10 @@ class HumanReplySink implements ReplySink {
     return tidied == null || tidied.isEmpty ? trimmed : tidied;
   }
 
+  /// True when [text] carries an unclosed ``` fence anywhere in it, or is
+  /// entirely inside one. The punctuation passes are prose shaping and must
+  /// not touch a code block. It lives here rather than in `human_pacing.dart`
+  /// because this is its only caller; the pacing copy was never used.
   bool _inFence(String text) {
     var fence = false;
     for (final line in text.split('\n')) {
