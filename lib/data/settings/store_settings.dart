@@ -48,8 +48,12 @@ class StoreSettings {
   bool mcpEnabled = true;
   bool skillsEnabled = true;
 
-  /// Legacy switch, kept for old personas and backup round-trips. New code
-  /// must not use it to decide whether tools or traces are available.
+  /// Legacy switch, kept for old personas and backup round-trips.
+  ///
+  /// No production code reads it to decide behaviour; `baseToolsEnabled`
+  /// replaced it, and [showToolCallsFor] reads `showToolCalls`. It cannot be
+  /// deleted because old persona blobs and old backups still carry the key,
+  /// and dropping it would make restoring one silently lose the setting.
   bool agentMode = false;
   int agentMaxPass = 8;
   bool onboarded = false;

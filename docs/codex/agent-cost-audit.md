@@ -69,6 +69,9 @@ Two defaults multiply that:
 
 ## 2. Over-built, safe to delete
 
+Everything in this section has been deleted. The entries are kept as a record
+of what the audit found and why each deletion was safe, not as a to-do list.
+
 ### 2.1 Four loop events are emitted and never consumed
 
 `loop_events.dart` declares eleven event classes. `reply_pipeline.dart` handles
@@ -103,7 +106,16 @@ It has one call site. Its comment — keeping the in-flight tail is what stops
 compaction from erasing the tool result the model just produced — is worth
 keeping, but that belongs at the call site, not behind a named function.
 
-### 2.5 Two capability-assembly paths that no test compares
+### 2.5 `hasEditableWorld` and `_hasEditableWorld` were two sources of truth
+
+The public one in `human_tools_prompt.dart` decided whether the prompt prose
+mentioned `update_world`; the private one in `companion_memory_tools.dart`
+decided whether the `memory` tool's action enum contained it. A mismatch meant
+the prose advertised an action the schema rejected, and the model then spent a
+whole pass on a retry — a full context resend for nothing. Both now read
+`CompanionToolContext.editableWorld`.
+
+### 2.6 Two capability-assembly paths that no test compares
 
 `StoreChatHost.capabilitiesFor` takes twelve named arguments and does not pass
 `humanTools`. `CompanionEngine._capabilities` takes fifteen and does. Both feed
