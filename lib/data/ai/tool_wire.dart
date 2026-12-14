@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'content.dart';
 import 'provider_types.dart';
 
-// Native tool calling for the three wire protocols BASS speaks. The shape of
+// Native tool calling for the three wire protocols Paradise speaks. The shape of
 // a call differs per vendor, so every protocol gets a request side (history to
 // wire messages, tool list to wire tools) and a stream side (events to calls).
 // The stream side is stateful because OpenAI and Anthropic dribble the JSON

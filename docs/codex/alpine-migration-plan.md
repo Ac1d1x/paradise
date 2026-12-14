@@ -1,9 +1,12 @@
 # Alpine Runtime Migration Plan
 
 This is the concrete execution plan for replacing the downloaded Ubuntu rootfs
-with a pinned Alpine minirootfs. The source brief is
-`alpine_migration_guide.md`; this document records the decisions made after
-checking the current tree.
+with a pinned Alpine minirootfs. This document records the decisions made after
+checking the current tree, and it is the whole record: the earlier brief it was
+written against lived in `docs/codex/*_guide.md`, which `.git/info/exclude`
+keeps out of the repository on purpose. Pointing a committed document at an
+uncommitted one only ever produced a dead link, so the decisions that mattered
+are restated below instead of referenced.
 
 ## Constraints
 

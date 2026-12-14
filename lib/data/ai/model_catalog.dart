@@ -1,6 +1,6 @@
 // trimmed subset of models.dev
 // cold start fallback when the catalog fetch fails
-// Embedding and rerank entries are omitted on purpose: BASS has no embedding
+// Embedding and rerank entries are omitted on purpose: Paradise has no embedding
 // or rerank endpoint, so carrying their metadata only widened the fallback
 // matching surface.
 class CatalogModel {
