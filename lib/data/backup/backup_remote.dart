@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
+import 'sig_v4.dart';
+
 /// Remote backup targets: where an automatic backup travels besides the phone.
 ///
 /// Two shapes cover the self hosted setups this app is aimed at: WebDAV, which
@@ -225,13 +227,22 @@ class S3Backup implements RemoteBackup {
     required this.secretKey,
     String prefix = '',
     this.forcePathStyle = false,
+    DateTime Function()? clock,
   })  : prefix = _stripSlashes(prefix),
-        _endpoint = _parseEndpoint(endpoint);
+        _endpoint = _parseEndpoint(endpoint),
+        _clock = clock ?? DateTime.now;
 
   final String region;
   final String bucket;
   final String accessKey;
   final String secretKey;
+
+  /// Where "now" comes from. A SigV4 signature is a pure function of the
+  /// request and the timestamp, so a signer that reaches for the wall clock
+  /// cannot be checked against the published AWS vectors — the test would have
+  /// to guess the second it ran in. Taking the clock as a parameter costs one
+  /// field and makes the signature reproducible.
+  final DateTime Function() _clock;
 
   /// Folder the backup lives under, normalised to have no leading or trailing
   /// slash so `prefix + '/' + name` is always a valid key.
@@ -267,11 +278,11 @@ class S3Backup implements RemoteBackup {
       if (prefix.isNotEmpty) ...prefix.split('/'),
       if (name.isNotEmpty) ...name.split('/'),
     ];
-    return '/${segments.where((s) => s.isNotEmpty).map(_uriEncode).join('/')}';
+    return '/${segments.where((s) => s.isNotEmpty).map(awsUriEncode).join('/')}';
   }
 
   Uri _uriFor(String path, Map<String, String> query) {
-    final q = query.isEmpty ? '' : '?${_canonicalQuery(query)}';
+    final q = query.isEmpty ? '' : '?${canonicalQueryString(query)}';
     return Uri.parse('${_endpoint.scheme}://$_host$path$q');
   }
 
@@ -390,83 +401,18 @@ class S3Backup implements RemoteBackup {
     required String path,
     required Map<String, String> query,
     required String payloadHash,
-  }) {
-    final now = DateTime.now().toUtc();
-    final amzDate = _amzTimestamp(now);
-    final dateStamp = amzDate.substring(0, 8);
-    final scope = '$dateStamp/$region/s3/aws4_request';
-    final canonicalQuery = _canonicalQuery(query);
-
-    // Sorted by header name: the signer and the server must agree on the order,
-    // and the alphabetical order is the one the spec pins.
-    final canonicalHeaders = 'host:$_host\n'
-        'x-amz-content-sha256:$payloadHash\n'
-        'x-amz-date:$amzDate\n';
-    const signedHeaders = 'host;x-amz-content-sha256;x-amz-date';
-
-    final canonicalRequest =
-        '$method\n$path\n$canonicalQuery\n$canonicalHeaders\n$signedHeaders\n$payloadHash';
-    final stringToSign = 'AWS4-HMAC-SHA256\n$amzDate\n$scope\n'
-        '${sha256.convert(utf8.encode(canonicalRequest))}';
-
-    // Derive the signing key one step at a time; the chain, not the secret
-    // alone, is what scopes the signature to this day, region and service.
-    final kDate = Hmac(sha256, utf8.encode('AWS4$secretKey')).convert(utf8.encode(dateStamp)).bytes;
-    final kRegion = Hmac(sha256, kDate).convert(utf8.encode(region)).bytes;
-    final kService = Hmac(sha256, kRegion).convert(utf8.encode('s3')).bytes;
-    final kSigning = Hmac(sha256, kService).convert(utf8.encode('aws4_request')).bytes;
-    final signature = Hmac(sha256, kSigning).convert(utf8.encode(stringToSign)).toString();
-
-    return {
-      'Host': _host,
-      'x-amz-date': amzDate,
-      'x-amz-content-sha256': payloadHash,
-      'Authorization': 'AWS4-HMAC-SHA256 '
-          'Credential=$accessKey/$scope, '
-          'SignedHeaders=$signedHeaders, '
-          'Signature=$signature',
-    };
-  }
-
-  /// `yyyyMMdd'T'HHmmss'Z'`, always UTC: the date is part of the signature and
-  /// a local-time skew makes every request fail as if the key were wrong.
-  static String _amzTimestamp(DateTime t) {
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${t.year.toString().padLeft(4, '0')}${two(t.month)}${two(t.day)}T'
-        '${two(t.hour)}${two(t.minute)}${two(t.second)}Z';
-  }
-
-  /// Canonical query string: parameters sorted by name, both halves encoded
-  /// with the AWS rules, joined by `&`.
-  static String _canonicalQuery(Map<String, String> params) {
-    final keys = params.keys.toList()..sort();
-    return keys.map((k) => '${_uriEncode(k)}=${_uriEncode(params[k]!)}').join('&');
-  }
-
-  /// AWS percent-encoding: unreserved characters stay literal, a slash survives
-  /// only when the caller says so, everything else becomes an uppercase escape.
-  /// A lowercase hex digit here is the classic reason a hand rolled signer gets
-  /// a 403 with a "signature does not match" body and no other clue.
-  static String _uriEncode(String input, {bool encodeSlash = true}) {
-    final out = StringBuffer();
-    for (final b in utf8.encode(input)) {
-      final unreserved = (b >= 0x41 && b <= 0x5A) || // A-Z
-          (b >= 0x61 && b <= 0x7A) || // a-z
-          (b >= 0x30 && b <= 0x39) || // 0-9
-          b == 0x2D || // -
-          b == 0x2E || // .
-          b == 0x5F || // _
-          b == 0x7E; // ~
-      if (unreserved) {
-        out.writeCharCode(b);
-      } else if (b == 0x2F && !encodeSlash) {
-        out.write('/');
-      } else {
-        out.write('%${b.toRadixString(16).toUpperCase().padLeft(2, '0')}');
-      }
-    }
-    return out.toString();
-  }
+  }) =>
+      sigV4Headers(
+        host: _host,
+        region: region,
+        accessKey: accessKey,
+        secretKey: secretKey,
+        method: method,
+        path: path,
+        query: query,
+        payloadHash: payloadHash,
+        at: _clock(),
+      );
 
   // ---------------------------------------------------------- parsing endpoint
 
