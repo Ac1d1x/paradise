@@ -3,7 +3,7 @@ import '../../ai/conversation_model.dart' show ChatTurn;
 import '../../models.dart';
 import '../hub.dart';
 import '../human_models.dart';
-import '../scheduler.dart';
+import 'proactive_queue.dart';
 import 'human_pacing.dart';
 
 /// The turn-local half of the companion prompt.

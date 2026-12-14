@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/human/human_models.dart';
-import 'package:paradise/data/human/scheduler.dart';
+import 'package:paradise/data/human/engine/proactive_queue.dart';
 
 void main() {
   final now = DateTime.now().millisecondsSinceEpoch;

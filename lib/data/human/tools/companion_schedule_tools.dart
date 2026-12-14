@@ -1,5 +1,5 @@
 import '../../conversation/reply_tool.dart';
-import '../scheduler.dart';
+import '../engine/proactive_queue.dart';
 import 'companion_tool_context.dart';
 
 /// One `schedule` tool, mounted only while proactive messaging is on.

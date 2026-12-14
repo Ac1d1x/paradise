@@ -10,7 +10,7 @@ import 'package:paradise/data/conversation/reply_tool.dart';
 import 'package:paradise/data/human/companion_conversation.dart';
 import 'package:paradise/data/human/hub.dart';
 import 'package:paradise/data/human/human_models.dart' show StatusKind;
-import 'package:paradise/data/human/scheduler.dart';
+import 'package:paradise/data/human/engine/proactive_queue.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/world_book/world_store.dart';
 import 'package:paradise/l10n/errors.dart';

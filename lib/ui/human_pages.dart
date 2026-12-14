@@ -10,7 +10,7 @@ import '../core/anim.dart';
 import '../core/overlays.dart';
 import '../core/ui_kit.dart';
 import '../data/human/human_models.dart';
-import '../data/human/scheduler.dart';
+import '../data/human/engine/proactive_queue.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';

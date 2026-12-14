@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'human_models.dart';
 import '../mcp/mcp_client.dart';
 import 'memory.dart';
-import 'scheduler.dart';
+import 'engine/proactive_queue.dart';
 import 'sticker_lib.dart';
 
 /// Owner of everything the humanize layer persists. The engine itself lives in

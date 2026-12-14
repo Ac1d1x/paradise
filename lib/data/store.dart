@@ -24,7 +24,7 @@ import 'human/companion_conversation.dart';
 import 'conversation/generation_tools.dart';
 import 'human/hub.dart';
 import 'human/notifications.dart';
-import 'human/scheduler.dart';
+import 'human/engine/proactive_queue.dart' show ScheduledTask;
 import 'human/sticker_lib.dart';
 import 'models.dart';
 import 'persona/persona_store.dart';
