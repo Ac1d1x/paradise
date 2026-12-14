@@ -14,7 +14,7 @@ List<HTool> companionMemoryTools(CompanionToolContext ctx) {
     'search',
     'save',
     'complete',
-    if (_hasEditableWorld(ctx)) 'update_world',
+    if (ctx.editableWorld) 'update_world',
   ];
 
   return [
@@ -82,19 +82,6 @@ List<HTool> companionMemoryTools(CompanionToolContext ctx) {
       required: ['action'],
     ),
   ];
-}
-
-bool _hasEditableWorld(CompanionToolContext ctx) {
-  try {
-    for (final id in ctx.chat.persona.worldBookIds ?? const <String>[]) {
-      final book = ctx.worldBooks.byId(id);
-      if (book == null) continue;
-      if (book.entries.any((entry) => entry.aiEditable && entry.enabled)) {
-        return true;
-      }
-    }
-  } catch (_) {}
-  return false;
 }
 
 Future<String> _updateWorld(

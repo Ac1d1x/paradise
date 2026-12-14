@@ -49,6 +49,26 @@ class CompanionToolContext {
   HumanSettings get settings => hub.settings;
   HumanState get state => chat.human;
   int get nowMs => DateTime.now().millisecondsSinceEpoch;
+
+  /// True when one of this chat's world books exposes an AI-editable entry.
+  ///
+  /// Both the `memory` tool's action enum and the prompt prose that advertises
+  /// that action read this. They used to compute it in two places with two
+  /// copies of the same loop, and a mismatch meant the prose promised an
+  /// action the schema rejected: the model called it, the tool refused, and a
+  /// whole pass was resent to retry.
+  bool get editableWorld {
+    try {
+      for (final id in chat.persona.worldBookIds ?? const <String>[]) {
+        final book = worldBooks.byId(id);
+        if (book == null) continue;
+        if (book.entries.any((entry) => entry.aiEditable && entry.enabled)) {
+          return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
 }
 
 Map<String, dynamic> p(String type, String desc, {List<String>? values}) =>

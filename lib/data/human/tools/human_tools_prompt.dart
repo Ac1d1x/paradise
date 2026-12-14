@@ -1,5 +1,4 @@
 import '../../models.dart';
-import '../../world_book/world_store.dart';
 import '../hub.dart';
 import '../sticker_lib.dart';
 
@@ -56,16 +55,3 @@ String humanToolsStaticPrompt(
   return b.join('\n\n');
 }
 
-/// True when one of the role's world books exposes an AI-editable entry.
-bool hasEditableWorld(WorldStore worldBooks, Chat c) {
-  try {
-    for (final id in c.persona.worldBookIds ?? const <String>[]) {
-      final book = worldBooks.byId(id);
-      if (book == null) continue;
-      if (book.entries.any((entry) => entry.aiEditable && entry.enabled)) {
-        return true;
-      }
-    }
-  } catch (_) {}
-  return false;
-}

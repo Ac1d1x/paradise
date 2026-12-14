@@ -664,7 +664,7 @@ class CompanionEngine {
         tools_prompt.humanToolsStaticPrompt(
           hh,
           c,
-          editableWorld: tools_prompt.hasEditableWorld(_worldBooks, c),
+          editableWorld: ctx.editableWorld,
         ),
       ],
       workspacePrompt: workspacePrompt,
