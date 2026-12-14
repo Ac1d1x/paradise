@@ -106,4 +106,15 @@ void main() {
       expect((locked[dep.name] as YamlMap)['version'], dep.version, reason: dep.name);
     }
   });
+
+  // `appVersion` is a hand written constant because reading it at runtime
+  // costs a plugin and turns a startup value into a Future that then has to be
+  // threaded through the update check and the whats-new sheet. The trade only
+  // holds while the constant and the manifest agree, so the manifest is the
+  // one that wins and this is what says so on the commit that drifts.
+  test('the version the app reports is the version the manifest ships', () {
+    final manifest = loadYaml(File('pubspec.yaml').readAsStringSync()) as YamlMap;
+    final version = (manifest['version'] as String).split('+').first;
+    expect(appVersion, version);
+  });
 }
