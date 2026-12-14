@@ -5,11 +5,29 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SHORT_SERVICE" tools:node="remove"/>
 
+    <!-- allowBackup is off on purpose. Android's Auto Backup would upload
+         paradise.db and the shared_preferences blob (which holds the plain
+         text API keys) to the user's Drive, and this app already ships its own
+         explicit backup: the v2 archive, WebDAV, S3 and local snapshots. Two
+         backup systems means the implicit one silently duplicates the data
+         that the user chose to keep on device. Leaving it on and adding
+         dataExtractionRules to carve the keys back out would be surgery on a
+         channel that should not exist.
+
+         usesCleartextTraffic is on because the shipped Ollama preset points at
+         http://127.0.0.1:11434 and a self hosted LAN endpoint is the same
+         shape. targetSdk 36 blocks cleartext by default, so without this the
+         preset the provider wizard offers would fail at the first request.
+         A networkSecurityConfig cannot express "private ranges only" — it
+         matches domains, not subnets — so it would only look stricter. -->
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher_round">
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:usesCleartextTraffic="true">
         <service android:name="androidx.work.impl.foreground.SystemForegroundService" tools:node="remove"/>
         <activity
             android:name=".MainActivity"
