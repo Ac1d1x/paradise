@@ -90,12 +90,3 @@ double numArg(Map<String, dynamic> a, String k, double d) => a[k] is num
     ? (a[k] as num).toDouble()
     : (double.tryParse('${a[k] ?? ''}') ?? d);
 
-String ago(int ms) {
-  if (ms < 0) return 'just now';
-  final m = ms ~/ 60000;
-  if (m < 1) return '${ms ~/ 1000}s';
-  if (m < 90) return '${m}min';
-  final h = m ~/ 60;
-  if (h < 48) return '${h}h ${m % 60}min';
-  return '${h ~/ 24}d ${h % 24}h';
-}

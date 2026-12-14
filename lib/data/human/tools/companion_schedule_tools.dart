@@ -1,4 +1,5 @@
 import '../../conversation/reply_tool.dart';
+import '../engine/human_pacing.dart' show humanAgo;
 import '../engine/proactive_queue.dart';
 import 'companion_tool_context.dart';
 
@@ -60,7 +61,7 @@ List<HTool> companionScheduleTools(CompanionToolContext ctx) {
                 ? ' Note: that moment is inside the user quiet hours, it will be deferred to the morning.'
                 : '';
             hh.changed();
-            return 'Scheduled ${t.id} for ${DateTime.fromMillisecondsSinceEpoch(t.fireAt).toIso8601String().substring(0, 16)} (in ${ago(delay)}).$warn';
+          return 'Scheduled ${t.id} for ${DateTime.fromMillisecondsSinceEpoch(t.fireAt).toIso8601String().substring(0, 16)} (in ${humanAgo(delay)}).$warn';
           case 'update':
             final id = strArg(a, 'id').trim();
             if (id.isEmpty) return 'Error: id is required.';
