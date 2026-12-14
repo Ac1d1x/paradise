@@ -92,11 +92,6 @@ class StoreSettings {
     skippedRelease = prefs.getString('skippedRelease') ?? '';
   }
 
-  /// Legacy compatibility: the raw thinking switch, before the process
-  /// master switch is applied. New code should call [showThinkingFor].
-  bool thinkingFor(Chat c) => c.persona.thinking ?? showThinking;
-  bool agentFor(Chat c) => c.persona.agent ?? agentMode;
-
   bool effectiveProcessDetails(Chat c) =>
       c.persona.processDetails ?? showProcessDetails;
   bool effectiveThinkingFlag(Chat c) => c.persona.thinking ?? showThinking;

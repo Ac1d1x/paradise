@@ -5,8 +5,10 @@ import 'package:paradise/data/ai/content.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/store.dart';
 
-// The two reply switches: thinking display and agent mode, global with a
-// per persona override, plus the trace rows they put into the chat.
+// The two process-details children (thinking, tool calls) under their master
+// switch, global with a per persona override, plus the trace rows they put
+// into the chat. The legacy `agentMode` key is exercised only as a migration
+// and backup concern: production reads `showToolCalls`, not it.
 
 void main() {
   group('reply switches', () {
@@ -41,14 +43,17 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final st = await Store.load();
       final c = st.createChat('A', 'p');
+      // the master switch gates both children, so it has to be on for this
+      // test to be about the persona override rather than about the gate
+      st.setShowProcessDetails(true);
       st.setShowThinking(true);
-      st.setAgentMode(true);
-      expect(st.thinkingFor(c), true);
-      expect(st.agentFor(c), true);
+      st.setShowToolCalls(true);
+      expect(st.showThinkingFor(c), true);
+      expect(st.showToolCallsFor(c), true);
       st.setShowThinking(false);
-      st.setAgentMode(false);
-      expect(st.thinkingFor(c), false);
-      expect(st.agentFor(c), false);
+      st.setShowToolCalls(false);
+      expect(st.showThinkingFor(c), false);
+      expect(st.showToolCallsFor(c), false);
     });
 
     test('a persona override beats the global switch both ways', () async {
@@ -56,26 +61,28 @@ void main() {
       final st = await Store.load();
       final a = st.createChat('A', 'p');
       final b = st.createChat('B', 'p');
+      st.setShowProcessDetails(true);
       st.setShowThinking(true);
-      st.setAgentMode(true);
+      st.setShowToolCalls(true);
       st.editPersona(b, 'B', 'p', thinking: false, agent: false);
-      expect(st.thinkingFor(a), true);
-      expect(st.thinkingFor(b), false);
-      expect(st.agentFor(a), true);
-      expect(st.agentFor(b), false);
+      expect(st.showThinkingFor(a), true);
+      expect(st.showThinkingFor(b), false);
+      expect(st.showToolCallsFor(a), true);
+      expect(st.showToolCallsFor(b), false);
       // and the other direction: off globally, on for one persona
       st.setShowThinking(false);
-      st.setAgentMode(false);
+      st.setShowToolCalls(false);
       st.editPersona(b, 'B', 'p', thinking: true, agent: true);
-      expect(st.thinkingFor(b), true);
-      expect(st.agentFor(b), true);
-      expect(st.thinkingFor(a), false);
+      expect(st.showThinkingFor(b), true);
+      expect(st.showToolCallsFor(b), true);
+      expect(st.showThinkingFor(a), false);
     });
 
     testWidgets('an override survives a reload, a missing key means follow', (t) async {
       SharedPreferences.setMockInitialValues({});
       final st = await Store.load();
       st.setShowThinking(true);
+      st.setShowProcessDetails(true);
       st.createChat('A', 'p', thinking: false);
       st.createChat('B', 'p', agent: true);
       // the chat blob is written on a debounce, let it land
@@ -85,11 +92,11 @@ void main() {
       final b = again.chats.where((c) => c.persona.name == 'B').single;
       // a stored false is a decision, an absent key is not
       expect(a.persona.thinking, false);
-      expect(again.thinkingFor(a), false);
+      expect(again.showThinkingFor(a), false);
       expect(b.persona.thinking, isNull);
-      expect(again.thinkingFor(b), true);
+      expect(again.showThinkingFor(b), true);
       expect(b.persona.agent, true);
-      expect(again.agentFor(b), true);
+      expect(again.showToolCallsFor(b), true);
     });
   });
 

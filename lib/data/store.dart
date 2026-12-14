@@ -191,8 +191,6 @@ class Store extends ChangeNotifier {
   set skippedRelease(String v) => _settings.skippedRelease = v;
   Locale? get locale => _settings.locale;
 
-  bool thinkingFor(Chat c) => _settings.thinkingFor(c);
-  bool agentFor(Chat c) => _settings.agentFor(c);
   bool showThinkingFor(Chat c) => _settings.showThinkingFor(c);
   bool showToolCallsFor(Chat c) => _settings.showToolCallsFor(c);
   bool humanToolsOn(Chat c) =>
