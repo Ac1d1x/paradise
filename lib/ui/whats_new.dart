@@ -27,7 +27,7 @@ void maybeShowWhatsNew(BuildContext context) {
       // best-effort, never worth crashing or blocking the first frame over
       return;
     }
-    if (seen == appVersion) return;
+    if (seen == appVersion || !context.mounted) return;
     await showWhatsNewDialog(context);
     try {
       await SharedPreferences.getInstance().then((sp) => sp.setString(_kSeenVersion, appVersion));

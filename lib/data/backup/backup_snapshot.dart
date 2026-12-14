@@ -1,12 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import '../ai/provider_model.dart' show Provider;
 import '../ai/provider_types.dart';
 import '../ai_config.dart';
 import '../../app_info.dart' show appVersion;

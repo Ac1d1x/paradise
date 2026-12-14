@@ -19,7 +19,7 @@ import 'ui/whats_new.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   final (store, ai) = await loadAppState();
   runApp(TgApp(store: store, ai: ai));
   // one automatic update check per launch, a couple of seconds after the
@@ -28,7 +28,7 @@ Future<void> main() async {
   // the timer or the network call.
   Future.delayed(const Duration(seconds: 2), () {
     final ctx = appNav.currentState?.overlay?.context;
-    if (ctx == null) return;
+    if (ctx == null || !ctx.mounted) return;
     unawaited(checkAndShowUpdate(ctx));
     maybeShowWhatsNew(ctx);
   });

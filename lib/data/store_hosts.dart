@@ -11,7 +11,6 @@ import 'conversation/chat_host.dart';
 import 'conversation/card_tool.dart' as cards;
 import 'capability_composer.dart';
 import 'conversation/reply_run.dart';
-import 'conversation/reply_tool.dart';
 import 'conversation/reply_tool_executor.dart';
 import 'human/hub.dart';
 import 'models.dart';

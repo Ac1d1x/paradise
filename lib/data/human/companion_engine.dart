@@ -1,5 +1,4 @@
 import 'dart:math' show max;
-import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -20,7 +19,6 @@ import 'engine/human_live_context.dart';
 import 'engine/human_pacing.dart';
 import 'engine/human_reply_sink.dart';
 import 'engine/human_run_state.dart';
-import 'engine/proactive_engine.dart';
 import 'hub.dart';
 import 'engine/human_engine_prompt.dart' as engine_prompt;
 import 'human_models.dart';

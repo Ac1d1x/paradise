@@ -202,7 +202,9 @@ class MediaStoreBackupSink implements BackupSink {
       if (data != null) return data;
     } on MissingPluginException {
       _broken = true;
-    } on PlatformException {}
+    } on PlatformException {
+      // Fall back to private directory backup.
+    }
     return (await _fb()).read();
   }
 
@@ -213,7 +215,9 @@ class MediaStoreBackupSink implements BackupSink {
       if (await _channel.invokeMethod<bool>('exists') == true) return true;
     } on MissingPluginException {
       _broken = true;
-    } on PlatformException {}
+    } on PlatformException {
+      // Fall back to private directory backup.
+    }
     return (await _fb()).exists();
   }
 }
@@ -279,7 +283,9 @@ class MediaStoreFullBackupSink implements FullBackupSink {
       if (data != null) return data;
     } on MissingPluginException {
       _broken = true;
-    } on PlatformException {}
+    } on PlatformException {
+      // Fall back to private directory backup.
+    }
     return (await _fb()).read();
   }
 
@@ -290,7 +296,9 @@ class MediaStoreFullBackupSink implements FullBackupSink {
       if (await _channel.invokeMethod<bool>('existsFull') == true) return true;
     } on MissingPluginException {
       _broken = true;
-    } on PlatformException {}
+    } on PlatformException {
+      // Fall back to private directory backup.
+    }
     return (await _fb()).exists();
   }
 }
@@ -316,7 +324,9 @@ Future<void> _deleteQuietly(FileSystemEntity entry,
     {bool recursive = false}) async {
   try {
     await entry.delete(recursive: recursive);
-  } on FileSystemException {}
+  } on FileSystemException {
+    // Best-effort cleanup of staging/temp entry.
+  }
 }
 
 Future<Uint8List?> _readFile(File file) async {

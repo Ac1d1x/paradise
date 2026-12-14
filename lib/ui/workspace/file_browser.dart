@@ -248,7 +248,9 @@ class _FileBrowserState extends State<FileBrowser> {
       if (!shared && scratch != null) {
         try {
           await scratch.delete(recursive: true);
-        } on FileSystemException {}
+        } on FileSystemException {
+          // Best-effort cleanup of temp zip directory.
+        }
       }
     }
   }

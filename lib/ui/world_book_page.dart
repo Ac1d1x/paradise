@@ -110,7 +110,7 @@ class WorldBookPickerPage extends StatefulWidget {
 }
 
 class _WorldBookPickerState extends State<WorldBookPickerPage> {
-  late Set<String> _ids = widget.selected.toSet();
+  late final Set<String> _ids = widget.selected.toSet();
 
   @override
   Widget build(BuildContext context) {
@@ -345,7 +345,7 @@ class WorldBooksPage extends StatelessWidget {
           ),
       ],
     );
-    if (v != null) st.setBudget(v);
+    if (v != null) await st.setBudget(v);
   }
 }
 
@@ -478,14 +478,16 @@ class WorldBookPage extends StatelessWidget {
 
   Future<void> _rename(BuildContext c, WorldBook book) async {
     final l = c.l;
+    final wb = Store.of(c).worldBooks;
     final name = await showTgInput(c, title: l.worldBookName, hint: l.worldBookNameHint, initial: book.name);
     if (name == null || name.trim().isEmpty) return;
     book.name = name.trim();
-    await Store.of(c).worldBooks.put(book);
+    await wb.put(book);
   }
 
   Future<void> _pickKind(BuildContext c, WorldBook book) async {
     final l = c.l;
+    final wb = Store.of(c).worldBooks;
     final v = await showAiSelect<String>(
       c,
       title: l.worldBookKind,
@@ -496,7 +498,7 @@ class WorldBookPage extends StatelessWidget {
     );
     if (v == null) return;
     book.kind = BookKind.of(v);
-    await Store.of(c).worldBooks.put(book);
+    await wb.put(book);
   }
 
   Future<void> _addEntry(BuildContext c, String bookId) async {
@@ -556,6 +558,7 @@ class WorldBookPage extends StatelessWidget {
 
   Future<void> _deleteEntry(BuildContext c, WorldBook book, WorldEntry e) async {
     final l = c.l;
+    final wb = Store.of(c).worldBooks;
     final r = await showTgDialog<bool>(
       c,
       title: l.worldBookEntryDelete,
@@ -565,11 +568,12 @@ class WorldBookPage extends StatelessWidget {
         DialogAction(l.actionDelete, true, danger: true),
       ],
     );
-    if (r == true) Store.of(c).worldBooks.removeEntry(book.id, e.id);
+    if (r == true) await wb.removeEntry(book.id, e.id);
   }
 
   Future<void> _deleteBook(BuildContext c, WorldBook book) async {
     final l = c.l;
+    final wb = Store.of(c).worldBooks;
     final r = await showTgDialog<bool>(
       c,
       title: l.worldBookDelete,
@@ -580,8 +584,7 @@ class WorldBookPage extends StatelessWidget {
       ],
     );
     if (r != true) return;
-    final st = Store.of(c);
-    await st.worldBooks.remove(book.id);
+    await wb.remove(book.id);
     if (c.mounted) Navigator.of(c).pop();
   }
 
@@ -888,6 +891,7 @@ class _WorldEntryEditorState extends State<WorldEntryEditorPage> {
               color: p.danger,
               divider: false,
               onTap: () async {
+                final wb = Store.of(c).worldBooks;
                 final r = await showTgDialog<bool>(
                   c,
                   title: l.worldBookEntryDelete,
@@ -898,7 +902,7 @@ class _WorldEntryEditorState extends State<WorldEntryEditorPage> {
                   ],
                 );
                 if (r != true) return;
-                await Store.of(c).worldBooks.removeEntry(widget.bookId, _draft.id);
+                await wb.removeEntry(widget.bookId, _draft.id);
                 if (c.mounted) Navigator.of(c).pop();
               },
             ),

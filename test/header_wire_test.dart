@@ -45,7 +45,7 @@ class _EchoServer {
   Future<String> get url async => 'http://127.0.0.1:${(await _server).port}/v1';
 
   Future<void> close() async {
-    (await _server).close(force: true);
+    await (await _server).close(force: true);
   }
 }
 

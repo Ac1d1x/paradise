@@ -39,7 +39,7 @@ class Notifier {
   Future<bool> requestPermission() async {
     if (!_ready) return true;
     try {
-      final impl = await _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      final impl = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
       final granted = await impl?.requestNotificationsPermission() ?? true;
       return granted;
     } catch (_) {

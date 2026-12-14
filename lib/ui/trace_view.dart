@@ -355,15 +355,16 @@ class _TraceViewState extends State<TraceView> {
     final chat = store.chats.where((c) => c.id == chatId).firstOrNull ?? _nearestBoundChat(store);
     final ctx = chat == null ? null : await store.wsContext(chat);
     if (ctx == null) {
-      if (context.mounted) showBulletin(context, L10n.current.wsPreviewMissing);
+      if (mounted) showBulletin(context, L10n.current.wsPreviewMissing);
       return;
     }
-    if (!context.mounted) return;
+    if (!mounted) return;
     try {
       final resolved = await ctx.paths.resolveReal(modelPath);
+      if (!mounted) return;
       await showFilePreview(context, File(resolved.hostPath), title: modelPath.split('/').last);
     } on PathResolutionException {
-      if (context.mounted) showBulletin(context, L10n.current.wsPreviewMissing);
+      if (mounted) showBulletin(context, L10n.current.wsPreviewMissing);
     }
   }
 

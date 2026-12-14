@@ -137,7 +137,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
   // endpoint and model overrides: empty follows the voice module, which is the
   // common case; a role that must use a different server can name its own.
   late String _ttsBaseUrl = widget.chat?.persona.ttsBaseUrl ?? '';
-  late String _ttsModel = widget.chat?.persona.ttsModel ?? '';
+  late final String _ttsModel = widget.chat?.persona.ttsModel ?? '';
   late String _ttsVoice = widget.chat?.persona.ttsVoice ?? '';
   late bool _ttsAutoSpeak = widget.chat?.persona.ttsAutoSpeak ?? false;
   int _preset = -1;
@@ -455,7 +455,7 @@ _clingy != c.clingy ||
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop || !mounted) return;
         // confirmed: a direct pop, so the guard does not see its own attempt
-        if (await _confirmLeave() && mounted) Navigator.of(context).pop();
+        if (await _confirmLeave() && context.mounted) Navigator.of(context).pop();
       },
       child: SwipeBack(
         confirm: _confirmLeave,

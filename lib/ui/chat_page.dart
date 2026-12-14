@@ -209,7 +209,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
     const factors = [1.0, 1.25, .8, 1.5, .65, 1.8];
     for (var i = 0; i < factors.length; i++) {
       final ctx = _keys[id]?.currentContext;
-      if (ctx != null) {
+      if (ctx != null && ctx.mounted) {
         await Scrollable.ensureVisible(ctx, alignment: .5, duration: const Duration(milliseconds: 380), curve: TgCurves.easeOutQuint);
         break;
       }
@@ -426,7 +426,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
     final m = chat.msgs.where((e) => !e.service && sameDay(e.time, d.millisecondsSinceEpoch)).toList();
     if (m.isEmpty) return;
     setState(() => _asList = false);
-    _reveal(m.first.id);
+    await _reveal(m.first.id);
   }
 
   @override

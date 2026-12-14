@@ -58,6 +58,7 @@ Future<String?> askName(BuildContext context,
   ctl.dispose();
   if (r != true) return null;
   if (!validate) return text.isEmpty ? null : text;
+  if (!context.mounted) return null;
   return _checkName(text, context) == null ? text : null;
 }
 

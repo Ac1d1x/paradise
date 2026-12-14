@@ -108,9 +108,11 @@ class _RemoteBackupPageState extends State<RemoteBackupPage> {
   /// the right thing when the target is not configured yet.
   Future<void> _run(Future<void> Function() body) async {
     final l = context.l;
-    await context.store.setRemoteBackup(_collect());
-    if (!context.store.remoteBackup.isConfigured) {
-      if (mounted) showBulletin(context, l.remoteBackupNotConfigured);
+    final store = context.store;
+    await store.setRemoteBackup(_collect());
+    if (!mounted) return;
+    if (!store.remoteBackup.isConfigured) {
+      showBulletin(context, l.remoteBackupNotConfigured);
       return;
     }
     setState(() => _busy = true);

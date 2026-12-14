@@ -119,7 +119,9 @@ class StreamChunk {
 
 class ChatTurn implements ChatTurnLike {
   const ChatTurn(this.role, this.content, {this.sourceId});
+  @override
   final String role;
+  @override
   final List<ContentPart> content;
 
   // the message this turn came from so attachments can be matched back

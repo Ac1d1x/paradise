@@ -8,7 +8,6 @@ import '../../core/anim.dart';
 import '../../core/overlays.dart';
 import '../../core/theme.dart';
 import '../../core/ui_kit.dart';
-import '../../data/backup/backup_module.dart' show readBackupExportedAt;
 import '../../data/backup/backup_module.dart';
 import '../../data/store.dart';
 import '../../l10n/x.dart';
@@ -116,7 +115,7 @@ class _OnboardingPageState extends State<OnboardingPage> implements OnboardingFl
       try {
         await _runRestore(await File(path).readAsBytes());
       } catch (_) {
-        if (context.mounted) showBulletin(context, context.l.autoBackupRestoreFailed);
+        if (mounted) showBulletin(context, context.l.autoBackupRestoreFailed);
       }
       return;
     }
@@ -146,7 +145,7 @@ class _OnboardingPageState extends State<OnboardingPage> implements OnboardingFl
       await FullBackup.restore(zip);
       await onRestored();
     } catch (_) {
-      if (context.mounted) showBulletin(context, l.fullBackupRestoreFailed);
+      if (mounted) showBulletin(context, l.fullBackupRestoreFailed);
     }
   }
 
@@ -180,13 +179,14 @@ class _OnboardingPageState extends State<OnboardingPage> implements OnboardingFl
     try {
       await store.importBackupArchive(bytes, overwrite: false);
       store.setOnboarded(true);
+      if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
         TgRoute(builder: (_) => const DialogsPage()),
         (route) => false,
       );
-      if (context.mounted) showBulletin(context, l.autoBackupRestored);
+      if (mounted) showBulletin(context, l.autoBackupRestored);
     } catch (_) {
-      if (context.mounted) showBulletin(context, l.autoBackupRestoreFailed);
+      if (mounted) showBulletin(context, l.autoBackupRestoreFailed);
     }
   }
 

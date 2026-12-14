@@ -122,7 +122,7 @@ class _AttachSheetState extends State<_AttachSheet> {
     try {
       await action();
     } catch (_) {
-      if (_active) showBulletin(context, errorMessage);
+      if (_active && mounted) showBulletin(context, errorMessage);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -92,7 +92,7 @@ void main() {
         value: stickerPath,
         name: 'meme',
         thumb: thumbPath);
-    (await SharedPreferences.getInstance()).setString(
+    await (await SharedPreferences.getInstance()).setString(
         'h_wallet', jsonEncode({'balance': 88.5, 'txs': <Object>[]}));
     a.human!.scheduler
         .schedule(chatId: 'c1', delayMs: 60000, prompt: 'check in');

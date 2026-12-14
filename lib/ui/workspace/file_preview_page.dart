@@ -27,11 +27,12 @@ import 'workspace_prompts.dart';
 /// where the file came from.
 Future<void> showFilePreview(BuildContext context, File file,
     {String? Function(String hostPath)? modelPathOf, String? title}) async {
-  if (!await file.exists()) {
+  final exists = await file.exists();
+  if (!context.mounted) return;
+  if (!exists) {
     showBulletin(context, context.l.wsPreviewMissing);
     return;
   }
-  if (!context.mounted) return;
   await Navigator.of(context).push(TgRoute(
       builder: (_) =>
           FilePreviewPage(file: file, modelPathOf: modelPathOf, title: title)));
