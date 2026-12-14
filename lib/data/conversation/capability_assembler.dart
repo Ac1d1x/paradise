@@ -21,24 +21,6 @@ class CapabilitySwitches {
   final bool workspaceEnabled;
   final bool mcpEnabled;
   final bool skillsEnabled;
-
-  bool get allOff =>
-      !baseToolsEnabled &&
-      !humanEngineEnabled &&
-      !humanToolsEnabled &&
-      !workspaceEnabled &&
-      !mcpEnabled &&
-      !skillsEnabled;
-
-  /// Whether this switch set can put at least one tool on the wire. The
-  /// companion engine itself is not a tool surface: a chat with only
-  /// [humanEngineEnabled] on stays a pure text conversation.
-  bool get anyToolSurface =>
-      baseToolsEnabled ||
-      (humanEngineEnabled && humanToolsEnabled) ||
-      workspaceEnabled ||
-      mcpEnabled ||
-      skillsEnabled;
 }
 
 /// Tool and prompt providers assembled by the composition layer.
@@ -86,8 +68,6 @@ class AssembledCapabilities {
 
   final List<HTool> tools;
   final String staticPrompt;
-
-  bool get isEmpty => tools.isEmpty && staticPrompt.isEmpty;
 }
 
 /// Shares one deterministic tool and prompt table between the standard reply
