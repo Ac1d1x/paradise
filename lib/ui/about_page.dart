@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../app_info.dart' show appVersion;
+import '../app_info.dart' show appVersion, repoUrl;
 import '../core/anim.dart';
 import '../core/overlays.dart';
 import '../core/theme.dart';
@@ -25,9 +25,10 @@ import 'tg_cells.dart';
 // character line. Nothing in there could be restyled, reordered or corrected
 // without editing that line. Everything here is a row, and a word is a title.
 
-// The repositories and the group invites. These are addresses, not words, so
-// they stay out of the arb where a translator would be tempted to break them.
-const repoUrl = 'https://github.com/Celvra/paradise';
+// The group invites. These are addresses, not words, so they stay out of the
+// arb where a translator would be tempted to break them. The repository is not
+// here because the update checker needs the same slug, so it lives in
+// app_info.dart and this file derives from it.
 const communityUrl = 'https://discord.gg/aQaNUHPsw';
 const qqGroupUrl = 'https://qm.qq.com/q/BeQPYWuzVS';
 const qqGroupNumber = '272298906';

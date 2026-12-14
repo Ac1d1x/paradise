@@ -5,3 +5,15 @@ const appVersion = '1.0.9';
 
 /// Sent as User-Agent on every ai request unless the user configured one.
 const defaultUserAgent = 'Paradise-Client/$appVersion';
+
+/// The repository that publishes releases.
+///
+/// The old owner name still resolves: GitHub redirects a renamed account, so
+/// every request made through it works today. That is exactly why it had to go.
+/// The redirect is a courtesy, not a guarantee — the moment someone registers
+/// the freed name, the update check starts reading releases from a stranger's
+/// repository, and an updater that trusts whoever answers is a supply chain.
+const repoSlug = 'Ac1d1x/paradise';
+
+/// The same address for humans. Derived, so the two cannot disagree.
+const repoUrl = 'https://github.com/$repoSlug';

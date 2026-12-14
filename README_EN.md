@@ -4,7 +4,7 @@
 
 An immersive AI chat app in the style of Telegram.
 
-[![CI](https://github.com/Celvra/paradise/actions/workflows/ci.yml/badge.svg)](https://github.com/Celvra/paradise/actions/workflows/ci.yml)
+[![CI](https://github.com/Ac1d1x/paradise/actions/workflows/ci.yml/badge.svg)](https://github.com/Ac1d1x/paradise/actions/workflows/ci.yml)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 [![Platform: Android](https://img.shields.io/badge/Platform-Android-3DDC84.svg)](https://developer.android.com)
 

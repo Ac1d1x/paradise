@@ -3,10 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-import '../app_info.dart' show defaultUserAgent;
-
-/// GitHub releases live here. The badge in README points at the same repo.
-const updateRepo = 'Celvra/paradise';
+import '../app_info.dart' show defaultUserAgent, repoSlug;
 
 /// The one release the update sheet shows.
 class AppRelease {
@@ -28,7 +25,7 @@ class AppRelease {
         tag: '${j['tag_name'] ?? ''}'.trim(),
         name: '${j['name'] ?? j['tag_name'] ?? ''}'.trim(),
         body: '${j['body'] ?? ''}',
-        htmlUrl: '${j['html_url'] ?? 'https://github.com/$updateRepo/releases/latest'}'.trim(),
+        htmlUrl: '${j['html_url'] ?? 'https://github.com/$repoSlug/releases/latest'}'.trim(),
         publishedAt: '${j['published_at'] ?? ''}'.trim(),
       );
 }
@@ -39,7 +36,7 @@ Future<AppRelease?> fetchLatestRelease({http.Client? client}) async {
   final c = client ?? http.Client();
   try {
     final res = await c.get(
-      Uri.parse('https://api.github.com/repos/$updateRepo/releases/latest'),
+      Uri.parse('https://api.github.com/repos/$repoSlug/releases/latest'),
       headers: const {
         'Accept': 'application/vnd.github+json',
         'User-Agent': defaultUserAgent,

@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-import '../app_info.dart' show defaultUserAgent;
+import '../app_info.dart' show defaultUserAgent, repoSlug;
 
 /// One GitHub contributor, as the about page shows them.
 ///
@@ -42,7 +42,7 @@ Future<List<Contributor>?> fetchContributors({http.Client? client}) async {
   final c = client ?? http.Client();
   try {
     final res = await c.get(
-      Uri.parse('https://api.github.com/repos/Celvra/paradise/contributors?per_page=100'),
+      Uri.parse('https://api.github.com/repos/$repoSlug/contributors?per_page=100'),
       headers: const {
         'Accept': 'application/vnd.github+json',
         'User-Agent': defaultUserAgent,
