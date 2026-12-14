@@ -40,6 +40,7 @@ class CompanionConversation extends CompanionEngine {
             {AiCancel? cancel})
         compact,
     required ConversationModel? Function(Chat, {bool trackServing}) modelFor,
+    int? Function(Chat)? contextWindowFor,
     required bool Function(Chat) thinkingFor,
     required CapabilitySwitches Function(Chat) capabilitySwitches,
     required String Function(Chat) skillPrompt,
@@ -79,6 +80,7 @@ class CompanionConversation extends CompanionEngine {
           preparedHistory: preparedHistory,
           compact: compact,
           modelFor: modelFor,
+          contextWindowFor: contextWindowFor,
           thinkingFor: thinkingFor,
           capabilitySwitches: capabilitySwitches,
           skillPrompt: skillPrompt,

@@ -435,4 +435,35 @@ void main() {
       isFalse,
     );
   });
+
+  test('microCompactInFlight ignores non-positive windows and scales for small windows',
+      () {
+    List<ChatTurn> threeToolRounds(int charsEach) => [
+          for (var i = 0; i < 3; i++) ...[
+            ChatTurn('assistant', [_call('$i', 'lookup')]),
+            ChatTurn('tool', [
+              ToolResultPart(
+                callId: '$i',
+                name: 'lookup',
+                result: 'r' * charsEach,
+              ),
+            ]),
+          ],
+        ];
+
+    final turns = threeToolRounds(1200);
+    expect(
+      microCompactInFlight(turns, contextWindowTokens: 0).changed,
+      isFalse,
+      reason: 'unknown context window (0) must fall back to hardTriggerChars',
+    );
+    expect(
+      microCompactInFlight(turns, contextWindowTokens: -1).changed,
+      isFalse,
+    );
+    final folded = microCompactInFlight(turns, contextWindowTokens: 1000);
+    expect(folded.changed, isTrue,
+        reason: 'small window (1000 tokens -> 2600 chars) folds older tool output early');
+    expect(folded.foldedResults, 1);
+  });
 }

@@ -71,10 +71,12 @@ dependency of a runtime module.
   contract and names no tool. Bubble splitting is plain newline only; the
   prompt never asks the model for `<i-br>` tags or timing numbers.
   `lib/data/human/tools/human_tools_prompt.dart`
-  owns the optional tool guidance. The live clock, mood, memory recall,
-  schedule queue, sticker catalogue and MCP catalogue are appended to the
-  latest user turn, never rewritten into the system prompt, so the provider can
-  reuse the same cached prefix for consecutive turns.
+  owns the optional static tool guidance and the ID-ordered sticker catalogue
+  (whose bytes stay stable across usage and favorite changes). The live clock,
+  status, memory recall, schedule queue, recent sticker ids and interrupt notes
+  are appended to the latest user turn as `[LIVE CONTEXT — refreshed this turn]`
+  (`ephemeral: true`), never rewritten into the system prompt, so the provider
+  can reuse the same cached prefix for consecutive turns.
 - The world book has two lanes. `constant == true` entries own the static
   system slots (`beforeChar`, `afterChar`, `bottomNote`) through
   `WorldContext.staticTextFor`. Key-triggered non-constant entries outside

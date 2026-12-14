@@ -71,6 +71,7 @@ class CompanionEngine {
             {AiCancel? cancel})
         compact,
     required ConversationModel? Function(Chat, {bool trackServing}) modelFor,
+    int? Function(Chat)? contextWindowFor,
     required bool Function(Chat) thinkingFor,
     required CapabilitySwitches Function(Chat) capabilitySwitches,
     required String Function(Chat) skillPrompt,
@@ -109,6 +110,7 @@ class CompanionEngine {
         _preparedHistory = preparedHistory,
         _compact = compact,
         _modelFor = modelFor,
+        _contextWindowFor = contextWindowFor,
         _thinkingFor = thinkingFor,
         _capabilitySwitches = capabilitySwitches,
         _skillPrompt = skillPrompt,
@@ -146,6 +148,7 @@ class CompanionEngine {
   final Future<List<ChatTurn>?> Function(Chat, ChainNode?, {AiCancel? cancel})
       _compact;
   final ConversationModel? Function(Chat, {bool trackServing}) _modelFor;
+  final int? Function(Chat)? _contextWindowFor;
   final bool Function(Chat) _thinkingFor;
   final CapabilitySwitches Function(Chat) _capabilitySwitches;
   final String Function(Chat) _skillPrompt;
@@ -511,6 +514,7 @@ class CompanionEngine {
           return liveContext.attachLive([...rebuilt], live, event);
         },
         executeTool: (call, table) => _executeTool(c, run, call, table),
+        contextWindowTokens: _contextWindowFor?.call(c),
         pollSteering: () async {
           if (run.steeringQueue.isEmpty) return null;
           return run.steeringQueue.removeAt(0);

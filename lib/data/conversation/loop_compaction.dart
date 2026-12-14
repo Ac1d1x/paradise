@@ -56,12 +56,13 @@ MicroCompactionReport microCompactInFlight(
       }
     }
   }
-  final contextTrigger = contextWindowTokens == null
-      ? hardTriggerChars
-      : math.min(
-          hardTriggerChars,
-          math.max(1, (contextWindowTokens * 4 * 0.65).round()),
-        );
+  final contextTrigger =
+      contextWindowTokens == null || contextWindowTokens <= 0
+          ? hardTriggerChars
+          : math.min(
+              hardTriggerChars,
+              math.max(1, (contextWindowTokens * 4 * 0.65).round()),
+            );
   if (totalChars < contextTrigger) {
     return MicroCompactionReport(
       turns: turns,

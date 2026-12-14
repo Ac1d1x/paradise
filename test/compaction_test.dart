@@ -54,7 +54,7 @@ const _node = ChainNode(id: 'n1', providerId: 'p1', modelId: 'm1', retries: 0, e
 List<HistoryItem> _history(int n, {String body = 'a line of conversation that happened once'}) =>
     List.generate(n, (i) => HistoryItem(id: 'm$i', role: i.isEven ? 'user' : 'assistant', content: '$body $i'));
 
-Future<Compaction> _compact(_Summarizer fake, {List<HistoryItem>? history, int targetChars = 1200, CompactionSettings compaction = const CompactionSettings(), AiSettings? settings}) async {
+Future<Compaction> _compact(_Summarizer fake, {List<HistoryItem>? history, Compaction? previous, int targetChars = 1200, CompactionSettings compaction = const CompactionSettings(), AiSettings? settings}) async {
   adapterOverride = (kind) => fake;
   SharedPreferences.setMockInitialValues({});
   final config = await AiConfig.load();
@@ -64,7 +64,7 @@ Future<Compaction> _compact(_Summarizer fake, {List<HistoryItem>? history, int t
   return compactHistory(
     gateway: config.gateway,
     history: history ?? _history(20),
-    previous: null,
+    previous: previous,
     node: _node,
     targetChars: targetChars,
   );
@@ -234,6 +234,51 @@ void main() {
 
     test('there is nothing to compact in a short chat', () async {
       await expectLater(_compact(_Summarizer((_) => 'x'), history: _history(3)), throwsA(isA<StateError>()));
+    });
+
+    test('incremental compaction carries the previous checkpoint summary forward', () async {
+      const prior = Compaction(
+        summary: 'They agreed to meet at Kyoto station at noon.',
+        upToMessageId: 'm8',
+        reasoningDigest: '',
+        createdAt: 1,
+      );
+      final fake = _Summarizer((_) => 'Kyoto station plan plus later dinner.');
+      final result = await _compact(fake, history: _history(20), previous: prior);
+      expect(fake.prompts, hasLength(1));
+      expect(fake.prompts.single, contains(prior.summary));
+      expect(fake.prompts.single, contains('happened once 8'));
+      expect(fake.prompts.single, isNot(contains('happened once 0')));
+      expect(result.upToMessageId, 'm13');
+    });
+
+    test('multi-chunk incremental compaction merges the previous summary in the reduce pass', () async {
+      const prior = Compaction(
+        summary: 'Earlier arc from chapter one.',
+        upToMessageId: 'm5',
+        reasoningDigest: '',
+        createdAt: 1,
+      );
+      final fake = _Summarizer((prompt) => prompt.contains('partial summaries') ? 'merged with prior' : 'chunk summary');
+      final history = _history(50, body: 'z' * 900);
+      final result = await _compact(fake, history: history, previous: prior, targetChars: 400);
+      final reducePrompts = fake.prompts.where((p) => p.contains('partial summaries')).toList();
+      expect(reducePrompts, hasLength(1));
+      expect(reducePrompts.single, contains('[Part 1]${prior.summary}'));
+      expect(result.summary, 'merged with prior');
+    });
+
+    test('stale checkpoint id restarts cleanly from the start without stale summary', () async {
+      const stale = Compaction(
+        summary: 'Obsolete deleted history summary.',
+        upToMessageId: 'deleted-id',
+        reasoningDigest: '',
+        createdAt: 1,
+      );
+      final fake = _Summarizer((_) => 'fresh summary');
+      await _compact(fake, history: _history(20), previous: stale);
+      expect(fake.prompts.single, isNot(contains(stale.summary)));
+      expect(fake.prompts.single, contains('happened once 0'));
     });
   });
 }

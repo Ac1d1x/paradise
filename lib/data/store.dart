@@ -466,6 +466,7 @@ class Store extends ChangeNotifier {
     compact: _chat.compact,
     modelFor: (Chat chat, {bool trackServing = true}) =>
         _chat.modelFor(chat, trackServing: trackServing),
+    contextWindowFor: _chat.contextWindowFor,
     thinkingFor: showThinkingFor,
     capabilitySwitches: capabilitySwitches,
     skillPrompt: skillFragmentFor,

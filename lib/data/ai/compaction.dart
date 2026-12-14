@@ -267,6 +267,7 @@ Future<Compaction> compactHistory({
 }) async {
   final cutIndex = previous == null ? -1 : history.indexWhere((m) => m.id == previous.upToMessageId);
   final start = cutIndex >= 0 ? cutIndex : 0;
+  final previousSummary = cutIndex >= 0 ? previous!.summary.trim() : '';
   // keep the recent turns verbatim, they carry the live thread
   final end = max(start, history.length - _keepTurns);
   final target = history.sublist(start, end);
@@ -282,10 +283,16 @@ Future<Compaction> compactHistory({
 
   String summary;
   if (parts.length == 1) {
-    summary = await summarizeWithContextRetry(_transcript(parts.single), summarize: summarize, merge: merge, cancel: cancel);
+    final transcript = _transcript(parts.single);
+    final input = previousSummary.isEmpty
+        ? transcript
+        : '[Earlier summary]\n$previousSummary\n\n[Newer messages]\n$transcript';
+    summary = await summarizeWithContextRetry(input, summarize: summarize, merge: merge, cancel: cancel);
   } else {
     // long histories are summarized in bounded chunks then merged
-    final partials = <String>[];
+    final partials = <String>[
+      if (previousSummary.isNotEmpty) previousSummary,
+    ];
     for (final part in parts) {
       partials.add(await summarizeWithContextRetry(_transcript(part), summarize: summarize, merge: merge, cancel: cancel));
     }

@@ -934,6 +934,19 @@ class ChatController {
             : null,
       );
 
+  int? contextWindowFor(Chat chat) {
+    final config = host.ai;
+    if (config == null) return null;
+    final node = config.gateway
+        .plan(nodes: chainFor(chat))
+        .targets
+        .firstOrNull
+        ?.node;
+    if (node == null) return null;
+    final window = config.gateway.contextWindowFor(node);
+    return window > 0 ? window : null;
+  }
+
   Future<List<ChatTurn>> _history(Chat chat) {
     final config = host.ai;
     return buildConversationTurns(
@@ -945,15 +958,7 @@ class ChatController {
           : chainCaps(config.settings, chainFor(chat)),
       historyImages: config?.settings.historyImages ?? defaultHistoryImages,
       injectDepth: (turns) => _injectDepth(chat, turns),
-      contextWindow: () {
-        if (config == null) return null;
-        final node = config.gateway
-            .plan(nodes: chainFor(chat))
-            .targets
-            .firstOrNull
-            ?.node;
-        return node == null ? null : config.gateway.contextWindowFor(node);
-      },
+      contextWindow: () => contextWindowFor(chat),
     );
   }
 
@@ -1263,6 +1268,7 @@ class ChatController {
         onReasoning: settings.showThinkingFor(chat)
             ? (delta) => traces.traceThinking(chat, delta)
             : null,
+        contextWindowTokens: contextWindowFor(chat),
         pollSteering: () async {
           if (run.steeringQueue.isEmpty) return null;
           return run.steeringQueue.removeAt(0);
