@@ -511,54 +511,6 @@
   "@aiRetriesNone": {
     "description": "Option for zero retries"
   },
-  "aiFirstBubbleDelay": "回覆前的讀訊息時間",
-  "@aiFirstBubbleDelay": {
-    "description": "Row and selector title for the delay before the first bubble"
-  },
-  "aiBubbleGapScale": "訊息間停頓倍率",
-  "@aiBubbleGapScale": {
-    "description": "Row and selector title for the inter bubble pause multiplier"
-  },
-  "aiPacingOff": "關閉",
-  "@aiPacingOff": {
-    "description": "Value shown when a pacing delay is zero"
-  },
-  "aiPacingDelayHint": "第一則訊息立即送達",
-  "@aiPacingDelayHint": {
-    "description": "Subtitle of the zero delay option"
-  },
-  "aiPacingJitter": "節奏隨機幅度",
-  "@aiPacingJitter": {
-    "description": "Row and selector title for the pacing jitter"
-  },
-  "aiPacingJitterLow": "輕微",
-  "@aiPacingJitterLow": {
-    "description": "One of the timing randomness levels"
-  },
-  "aiPacingJitterNormal": "標準",
-  "@aiPacingJitterNormal": {
-    "description": "One of the timing randomness levels"
-  },
-  "aiPacingJitterWild": "狂放",
-  "@aiPacingJitterWild": {
-    "description": "One of the timing randomness levels"
-  },
-  "aiPacingJitterHintOff": "每個停頓都和設定值一樣長",
-  "@aiPacingJitterHintOff": {
-    "description": "Subtitle of the off level"
-  },
-  "aiPacingJitterHintLow": "停頓在設定值附近輕微浮動",
-  "@aiPacingJitterHintLow": {
-    "description": "Subtitle of the subtle level"
-  },
-  "aiPacingJitterHintNormal": "每個停頓都有人類式的不均勻",
-  "@aiPacingJitterHintNormal": {
-    "description": "Subtitle of the normal level"
-  },
-  "aiPacingJitterHintWild": "難以預測，有時秒回有時磨蹭",
-  "@aiPacingJitterHintWild": {
-    "description": "Subtitle of the wild level"
-  },
   "aiSamplingHeader": "取樣",
   "@aiSamplingHeader": {
     "description": "Section header of the sampling settings"
@@ -2063,14 +2015,6 @@
   "@aiReplyTitle": {
     "description": "Title of the AI replies page"
   },
-  "aiReplyVisibleHeader": "你能看到的內容",
-  "@aiReplyVisibleHeader": {
-    "description": "Section header of the two reply switches"
-  },
-  "aiReplyVisibleFooter": "開啟顯示思考後，思考模型的推理過程會作為可展開的步驟寫在答案上方。Agent 模式讓模型呼叫工具，並為每次呼叫加上一列，顯示它的參數與結果。",
-  "@aiReplyVisibleFooter": {
-    "description": "Section footer of the two reply switches"
-  },
   "aiReplyMarkdown": "Markdown",
   "@aiReplyMarkdown": {
     "description": "Switch that renders Markdown in bubbles"
@@ -2078,30 +2022,6 @@
   "aiReplyMarkdownSub": "在氣泡裡渲染粗體、程式碼區塊與標題；關閉後人格化模式會去掉這些標記",
   "@aiReplyMarkdownSub": {
     "description": "Switch subtitle"
-  },
-  "aiReplyShowThinking": "顯示思考",
-  "@aiReplyShowThinking": {
-    "description": "Switch that writes the reasoning into the chat"
-  },
-  "aiReplyShowThinkingSub": "把推理過程寫進對話裡，而不是藏起來",
-  "@aiReplyShowThinkingSub": {
-    "description": "Switch subtitle"
-  },
-  "aiReplyAgentMode": "Agent 模式",
-  "@aiReplyAgentMode": {
-    "description": "Switch that lets the model call tools"
-  },
-  "aiReplyAgentModeSub": "工具與 MCP 呼叫，每一步即時顯示",
-  "@aiReplyAgentModeSub": {
-    "description": "Switch subtitle"
-  },
-  "aiReplyAgentPass": "工具輪次上限",
-  "@aiReplyAgentPass": {
-    "description": "Row that opens the tool pass limit picker"
-  },
-  "aiReplyAgentPassSub": "一次回覆最多執行多少輪工具呼叫",
-  "@aiReplyAgentPassSub": {
-    "description": "Subtitle of the tool pass limit row"
   },
   "aiReplyAgentPassUnlimited": "無限制",
   "@aiReplyAgentPassUnlimited": {
@@ -2120,32 +2040,12 @@
       }
     }
   },
-  "aiReplyToolsHeader": "工具",
-  "@aiReplyToolsHeader": {
-    "description": "Section header of the tools entry"
-  },
-  "aiReplyToolsFooter": "Agent 模式會給模型三個內建工具（時間、抓取網頁、列出 MCP 伺服器），再加上你的 MCP 伺服器提供的全部工具。每個工具都能在工具頁設為詢問、允許或拒絕。",
-  "@aiReplyToolsFooter": {
-    "description": "Section footer of the tools entry"
-  },
-  "aiReplyToolsRow": "工具、MCP 伺服器與權限",
-  "@aiReplyToolsRow": {
-    "description": "Row that opens the tools page"
-  },
-  "aiReplyToolsCount": "可用 MCP 工具 {count} 個",
-  "@aiReplyToolsCount": {
-    "description": "Subtitle of the tools row, how many MCP tools are live"
-  },
   "aiReplyPersonaFooter": "人設卡片可以為自己的聊天單獨覆寫這兩個開關中的任一個。選擇跟隨全域時，則沿用上面的設定。",
   "@aiReplyPersonaFooter": {
     "description": "Note explaining the per persona override"
   },
   "aiReplySummaryThinking": "思考",
   "@aiReplySummaryThinking": {
-    "description": "Chip in the settings row summary"
-  },
-  "aiReplySummaryAgent": "agent",
-  "@aiReplySummaryAgent": {
     "description": "Chip in the settings row summary"
   },
   "aiReplySummaryNone": "僅結果",
@@ -2376,11 +2276,7 @@
   "@humanToolsHeader": {
     "description": "Section header"
   },
-  "humanToolsRow": "工具、MCP 伺服器與權限",
-  "@humanToolsRow": {
-    "description": "Row that opens the tools page"
-  },
-  "humanDataHeader": "反饋與資料",
+  "humanDataHeader": "資料與進階",
   "@humanDataHeader": {
     "description": "Section header"
   },
@@ -2438,18 +2334,6 @@
   },
   "humanTypingSpread": "正在輸入速度的浮動範圍",
   "@humanTypingSpread": {
-    "description": "Slider row label"
-  },
-  "humanTypoChance": "錯字機率",
-  "@humanTypoChance": {
-    "description": "Slider row label"
-  },
-  "humanParticleChance": "語氣詞出現機率",
-  "@humanParticleChance": {
-    "description": "Slider row label"
-  },
-  "humanSplitChance": "拆成多則氣泡",
-  "@humanSplitChance": {
     "description": "Slider row label"
   },
   "humanPunctStyle": "標點風格",
@@ -2740,46 +2624,6 @@
   "@humanChatCardFooter": {
     "description": "Section footer that points at the world book"
   },
-  "humanChatSchedule": "每日行程",
-  "@humanChatSchedule": {
-    "description": "Section header of the daily schedule"
-  },
-  "humanChatScheduleFooter": "行程進行中時，狀態會改變，精力停止恢復，主動發信也會暫停；結束後助理可能會說自己回來了。",
-  "@humanChatScheduleFooter": {
-    "description": "Section footer of the daily schedule"
-  },
-  "humanChatScheduleNow": "現在",
-  "@humanChatScheduleNow": {
-    "description": "Marker of the schedule entry that is running"
-  },
-  "humanChatScheduleAdd": "新增項目（60 分鐘）",
-  "@humanChatScheduleAdd": {
-    "description": "Row that opens the add schedule prompt"
-  },
-  "humanChatScheduleWhat": "在做什麼？",
-  "@humanChatScheduleWhat": {
-    "description": "Prompt title for a new schedule entry"
-  },
-  "humanChatScheduleExample": "例如：在開會",
-  "@humanChatScheduleExample": {
-    "description": "Placeholder of the new schedule prompt"
-  },
-  "humanChatFeelings": "數值變動的原因",
-  "@humanChatFeelings": {
-    "description": "Section header of the feeling log"
-  },
-  "humanChatFeelingsMood": "心情",
-  "@humanChatFeelingsMood": {
-    "description": "Slider label of the mood value"
-  },
-  "humanChatFeelingsAffection": "好感",
-  "@humanChatFeelingsAffection": {
-    "description": "Slider label of the affection value"
-  },
-  "humanChatFeelingsEnergy": "精力",
-  "@humanChatFeelingsEnergy": {
-    "description": "Slider label of the energy value"
-  },
   "memoryTitle": "記憶",
   "@memoryTitle": {
     "description": "Title of the memory page"
@@ -2875,10 +2719,6 @@
   "toolMcpHeader": "MCP 工具",
   "@toolMcpHeader": {
     "description": "Section header of the MCP tool list"
-  },
-  "toolBuiltinHeader": "內建工具",
-  "@toolBuiltinHeader": {
-    "description": "Section header of the built in tool list"
   },
   "toolCountSuffix": "{count} 個工具",
   "@toolCountSuffix": {
@@ -3506,33 +3346,8 @@
   "wsWriteNoPreview": "無法顯示原內容",
   "wsWriteNoChange": "沒有改動",
   "toolDescGetTime": "讀取目前日期、時間、時區，以及雙方最後一次說話的時間",
-  "toolDescSchedule": "讓它之後主動給你發訊息",
-  "toolDescCancelScheduled": "取消一則還沒發出的定時訊息",
-  "toolDescModifyScheduled": "修改定時訊息的時間或內容",
-  "toolDescListScheduled": "檢視它已經安排好的全部訊息",
-  "toolDescSetStatus": "設定你在對話列表看到的狀態",
-  "toolDescAdjustFeeling": "在好壞時刻之後調整它的心情或好感",
-  "toolDescWriteMemory": "記下一件值得記住的事",
-  "toolDescReadMemory": "搜尋它已經記住的東西",
-  "toolDescCompleteTodo": "把它寫下的承諾或待辦標記完成",
-  "toolDescLifeSchedule": "聲明它正在忙，於是那段時間話少",
-  "toolDescPinMessage": "在對話裡置頂或取消置頂一則訊息",
-  "toolDescEditMessage": "改寫它自己先前發過的一則訊息",
-  "toolDescQuoteMessage": "引用某則訊息來回覆",
-  "toolDescRating": "根據你的回應調整它的自我調校",
-  "toolDescSendSticker": "從表情庫發一張貼紙",
-  "toolDescSaveSticker": "把你發過的梗圖存進表情庫",
-  "toolDescRecall": "像人一樣撤回剛發出的訊息",
-  "toolDescTypo": "發一則故意打錯的字，然後修正",
-  "toolDescSendImage": "從連結傳送一張圖片",
-  "toolDescSendFile": "寫一個文字檔並傳給你",
-  "toolDescSendSvg": "畫一張向量圖並傳給你",
-  "toolDescSendHtml": "在聊天裡直接渲染一個網頁",
-  "toolDescSendLatex": "在聊天裡直接渲染 LaTeX 數學公式",
-  "toolDescSendTransfer": "發一個假的紅包，點一下就收",
   "toolDescAsk": "向你提問並給出可點的選項，等你作答",
   "toolNoUrl": "（未填寫位址）",
-  "toolBuiltinFooter": "開啟工具並為對話綁定工作區後，會出現四個現代工作區工具。",
   "wsSubOn": "每個已綁定工作區的對話獲得命令、補丁和圖片工具",
   "wsToolDescExec": "在 Alpine Linux 裡執行命令，並可保持工作階段繼續輪詢輸出",
   "wsToolDescStdin": "向執行中的命令寫入輸入，或輪詢它的新輸出",
@@ -3570,7 +3385,6 @@
   "envCancel": "取消",
   "envRemove": "移除環境",
   "envUpdate": "有可用更新",
-  "envDownloading": "正在下載",
   "envPreparing": "正在準備",
   "envVerifying": "正在驗證壓縮檔",
   "envExtracting": "正在解壓",
@@ -3642,23 +3456,9 @@
   "onboardWsBody": "給助手一個自己的目錄：讀寫檔案、瀏覽網頁、跑終端機。每次改動都可以先問你。",
   "onboardWsTools": "啟用工具",
   "onboardWsConfirm": "寫入前確認",
-  "onboardWsEnvTitle": "Linux 環境",
-  "onboardWsEnvBody": "可選。下載一個小型 Alpine Linux rootfs，終端機和套件工具才能真正執行。",
-  "onboardWsEnvInstall": "下載並安裝",
-  "onboardWsEnvReady": "環境已就緒",
   "onboardHumanTitle": "沉浸聊天",
   "onboardHumanBody": "助手可以像真人一樣打字：拆成多條訊息、猶豫、打錯字再收回、主動找你。先選個脾氣，之後隨時細調。",
   "onboardHumanEnabled": "沉浸式回覆",
-  "onboardHumanPresetClingy": "黏人",
-  "onboardHumanPresetClingySub": "會主動找你，打字很快，不放過任何話題",
-  "onboardHumanPresetCold": "高冷",
-  "onboardHumanPresetColdSub": "回得慢、話少，幾乎不主動",
-  "onboardHumanPresetChatty": "話多",
-  "onboardHumanPresetChattySub": "什麼都要拆成很多條小訊息",
-  "onboardHumanPresetQuiet": "安靜省電",
-  "onboardHumanPresetQuietSub": "從不主動，標點乾淨，沒有錯別字",
-  "onboardHumanPresetBalanced": "平衡",
-  "onboardHumanPresetBalancedSub": "預設的手感",
   "onboardSelfTitle": "你自己",
   "onboardSelfBody": "助手們在和誰聊天。你的名片會進入每一段提示詞，名字和頭像也會出現在應用的各個角落。",
   "onboardSelfName": "你的名字",
@@ -4038,10 +3838,6 @@
   "humanChatCardMoved": "世界書裡的角色卡",
   "@humanChatCardMoved": {
     "description": "Row that opens the world book page"
-  },
-  "toolDescWorldEntry": "讓它緩慢微調自己的人設",
-  "@toolDescWorldEntry": {
-    "description": "What the memory action update_world does"
   },
   "worldBookTitle": "世界書",
   "@worldBookTitle": {
@@ -4623,8 +4419,6 @@
     "description": "Switch that disables a whole book"
   },
   "settingsGroupCore": "核心與對話",
-  "settingsGroupCompanion": "伴侶與知識",
-  "settingsGroupPlugins": "可插拔外掛",
   "settingsGroupGeneral": "通用與資料",
   "toolCoreHeader": "常駐工具",
   "toolCoreFooter": "兩種模式始終可用：豐富內容卡片、提問、網頁與時間備援、技能讀取。",
@@ -4689,7 +4483,6 @@
   "aiReplySummaryTools": "工具",
   "personaProcessHeader": "詳細流程",
   "personaProcessTitle": "顯示詳細流程",
-  "personaProcessSub": "跟隨全域總開關，或為這個角色單獨覆寫",
   "personaProcessThinking": "思考過程",
   "personaProcessTools": "工具呼叫",
   "personaProcessFollowing": "跟隨全域",
@@ -4712,7 +4505,6 @@
   "humanStageModeSub": "僅角色卡時由人設決定關係；里程碑只在跨階段時更新靜態前綴。",
   "humanStagePersona": "遵從角色卡",
   "humanStageMilestone": "按互動里程碑演進",
-  "humanDataHeader": "資料與進階",
   "humanAdvancedRow": "進階微調",
   "humanAdvancedSub": "節奏、撤回、表情與工具權限",
   "humanAdvancedTitle": "進階微調",

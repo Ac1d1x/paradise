@@ -590,44 +590,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiRetriesNone => 'No retries';
 
   @override
-  String get aiFirstBubbleDelay => 'Read time before replying';
-
-  @override
-  String get aiBubbleGapScale => 'Pause between messages, scale';
-
-  @override
-  String get aiPacingOff => 'Off';
-
-  @override
-  String get aiPacingDelayHint => 'The first bubble lands at once';
-
-  @override
-  String get aiPacingJitter => 'Timing randomness';
-
-  @override
-  String get aiPacingJitterLow => 'Subtle';
-
-  @override
-  String get aiPacingJitterNormal => 'Normal';
-
-  @override
-  String get aiPacingJitterWild => 'Wild';
-
-  @override
-  String get aiPacingJitterHintOff => 'Every pause is exactly as long as set';
-
-  @override
-  String get aiPacingJitterHintLow =>
-      'Pauses drift a little around the set values';
-
-  @override
-  String get aiPacingJitterHintNormal => 'A human unevenness in every pause';
-
-  @override
-  String get aiPacingJitterHintWild =>
-      'Unpredictable, sometimes instant sometimes slow';
-
-  @override
   String get aiSamplingHeader => 'Sampling';
 
   @override
@@ -1884,39 +1846,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiReplyTitle => 'AI replies';
 
   @override
-  String get aiReplyVisibleHeader => 'What you get to see';
-
-  @override
-  String get aiReplyVisibleFooter =>
-      'Show thinking writes the reasoning of a thinking model into the chat, above the answer, as a step you can open. Agent mode lets the model call tools and adds a row per call with its arguments and its result.';
-
-  @override
   String get aiReplyMarkdown => 'Markdown';
 
   @override
   String get aiReplyMarkdownSub =>
       'Render bold, code blocks and headings in bubbles; off strips them in character mode';
-
-  @override
-  String get aiReplyShowThinking => 'Show thinking';
-
-  @override
-  String get aiReplyShowThinkingSub =>
-      'Write the reasoning into the chat instead of hiding it';
-
-  @override
-  String get aiReplyAgentMode => 'Agent mode';
-
-  @override
-  String get aiReplyAgentModeSub =>
-      'Tools and MCP calls, each step shown as it runs';
-
-  @override
-  String get aiReplyAgentPass => 'Tool pass limit';
-
-  @override
-  String get aiReplyAgentPassSub =>
-      'How many tool rounds one reply may run before it is stopped';
 
   @override
   String get aiReplyAgentPassUnlimited => 'Unlimited';
@@ -1931,29 +1865,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get aiReplyToolsHeader => 'Tools';
-
-  @override
-  String get aiReplyToolsFooter =>
-      'Agent mode hands the model three built in tools (the time, fetch a page, list MCP servers) plus everything your MCP servers offer. Every tool can be set to ask, allow or deny on the tools page.';
-
-  @override
-  String get aiReplyToolsRow => 'Tools, MCP servers and permissions';
-
-  @override
-  String aiReplyToolsCount(int count) {
-    return '$count MCP tools available';
-  }
-
-  @override
   String get aiReplyPersonaFooter =>
       'A persona card can override either switch for its own conversations. On Follow global it keeps the setting above.';
 
   @override
   String get aiReplySummaryThinking => 'thinking';
-
-  @override
-  String get aiReplySummaryAgent => 'agent';
 
   @override
   String get aiReplySummaryNone => 'Results only';
@@ -2142,9 +2058,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get humanToolsHeader => 'Tools';
 
   @override
-  String get humanToolsRow => 'Tools, MCP servers and permissions';
-
-  @override
   String get humanDataHeader => 'Data and advanced';
 
   @override
@@ -2190,15 +2103,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get humanTypingSpread => 'Typing speed spread';
-
-  @override
-  String get humanTypoChance => 'Typo chance';
-
-  @override
-  String get humanParticleChance => 'Filler particle chance';
-
-  @override
-  String get humanSplitChance => 'Split into bubbles';
 
   @override
   String get humanPunctStyle => 'Punctuation style';
@@ -2432,37 +2336,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your character sheet now lives in the world book: one book per role, fired by keywords, bound on the role\'s own card.';
 
   @override
-  String get humanChatSchedule => 'Daily schedule';
-
-  @override
-  String get humanChatScheduleFooter =>
-      'While an entry runs, the status changes, energy stops recovering and proactive messages pause. When it ends the assistant may say it is back.';
-
-  @override
-  String get humanChatScheduleNow => 'now';
-
-  @override
-  String get humanChatScheduleAdd => 'Add an entry (60 min)';
-
-  @override
-  String get humanChatScheduleWhat => 'What is going on?';
-
-  @override
-  String get humanChatScheduleExample => 'e.g. in a meeting';
-
-  @override
-  String get humanChatFeelings => 'Why the numbers moved';
-
-  @override
-  String get humanChatFeelingsMood => 'mood';
-
-  @override
-  String get humanChatFeelingsAffection => 'affection';
-
-  @override
-  String get humanChatFeelingsEnergy => 'energy';
-
-  @override
   String get memoryTitle => 'Memory';
 
   @override
@@ -2535,9 +2408,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get toolMcpHeader => 'MCP tools';
-
-  @override
-  String get toolBuiltinHeader => 'Built in tools';
 
   @override
   String toolCountSuffix(int count) {
@@ -3262,87 +3132,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Read the current date, time zone and when either of you last wrote';
 
   @override
-  String get toolDescSchedule => 'Let it write to you later by itself';
-
-  @override
-  String get toolDescCancelScheduled =>
-      'Call off a message that has not arrived yet';
-
-  @override
-  String get toolDescModifyScheduled => 'Change when, or what, it will say';
-
-  @override
-  String get toolDescListScheduled => 'See everything it has queued up';
-
-  @override
-  String get toolDescSetStatus => 'Set the presence shown on your chat list';
-
-  @override
-  String get toolDescAdjustFeeling =>
-      'Shift its mood or affection after a good or bad moment';
-
-  @override
-  String get toolDescWriteMemory =>
-      'Store something worth remembering about you';
-
-  @override
-  String get toolDescReadMemory => 'Search what it already remembers';
-
-  @override
-  String get toolDescCompleteTodo => 'Close a promise or a todo it wrote down';
-
-  @override
-  String get toolDescLifeSchedule =>
-      'Say it is busy, so it writes less while it is';
-
-  @override
-  String get toolDescPinMessage => 'Pin or unpin a message in the chat';
-
-  @override
-  String get toolDescEditMessage => 'Rewrite one of its own earlier messages';
-
-  @override
-  String get toolDescQuoteMessage =>
-      'Reply while showing which message it replies to';
-
-  @override
-  String get toolDescRating =>
-      'Adjust how it tunes itself from how you replied';
-
-  @override
-  String get toolDescSendSticker => 'Send a sticker from the library';
-
-  @override
-  String get toolDescSaveSticker => 'Keep a meme you sent into the library';
-
-  @override
-  String get toolDescRecall =>
-      'Take back a message it just sent, like a person would';
-
-  @override
-  String get toolDescTypo =>
-      'Send a message with a deliberate typo, then fix it';
-
-  @override
-  String get toolDescSendImage => 'Send a picture from a link';
-
-  @override
-  String get toolDescSendFile => 'Write a text file and send it to you';
-
-  @override
-  String get toolDescSendTransfer =>
-      'Send a pretend red packet, taps to accept';
-
-  @override
   String get toolDescAsk =>
       'Ask you a question with tappable options and wait for the answer';
 
   @override
   String get toolNoUrl => '(no address)';
-
-  @override
-  String get toolBuiltinFooter =>
-      'The four modern workspace tools appear once you turn tools on and bind a chat to a workspace.';
 
   @override
   String get wsSubOn =>
@@ -3434,9 +3228,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get envUpdate => 'Update available';
-
-  @override
-  String get envDownloading => 'Downloading';
 
   @override
   String get envPreparing => 'Preparing';
@@ -3614,15 +3405,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get provHeadersHint => 'One per line, Name: Value';
 
   @override
-  String get toolDescSendSvg => 'Draw a vector picture and send it as a card';
-
-  @override
-  String get toolDescSendHtml => 'Render an html page straight into the chat';
-
-  @override
-  String get toolDescSendLatex => 'Render LaTeX math straight into the chat';
-
-  @override
   String get onboardSkip => 'Skip';
 
   @override
@@ -3761,19 +3543,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onboardWsConfirm => 'Confirm writes';
 
   @override
-  String get onboardWsEnvTitle => 'Linux environment';
-
-  @override
-  String get onboardWsEnvBody =>
-      'Optional. Downloads a small Alpine Linux rootfs so the terminal and package tools actually run.';
-
-  @override
-  String get onboardWsEnvInstall => 'Download and install';
-
-  @override
-  String get onboardWsEnvReady => 'Environment ready';
-
-  @override
   String get onboardHumanTitle => 'Immersive chat';
 
   @override
@@ -3782,40 +3551,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardHumanEnabled => 'Immersive replies';
-
-  @override
-  String get onboardHumanPresetClingy => 'Clingy';
-
-  @override
-  String get onboardHumanPresetClingySub =>
-      'Messages first, types fast, never lets a topic drop';
-
-  @override
-  String get onboardHumanPresetCold => 'Aloof';
-
-  @override
-  String get onboardHumanPresetColdSub =>
-      'Replies late and short, almost never texts first';
-
-  @override
-  String get onboardHumanPresetChatty => 'Chatty';
-
-  @override
-  String get onboardHumanPresetChattySub =>
-      'Splits everything into many small messages';
-
-  @override
-  String get onboardHumanPresetQuiet => 'Quiet';
-
-  @override
-  String get onboardHumanPresetQuietSub =>
-      'Never texts first, clean punctuation, no typos';
-
-  @override
-  String get onboardHumanPresetBalanced => 'Balanced';
-
-  @override
-  String get onboardHumanPresetBalancedSub => 'The default feel';
 
   @override
   String get onboardSelfTitle => 'You';
@@ -4495,9 +4230,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get humanChatCardMoved => 'Character card in the world book';
 
   @override
-  String get toolDescWorldEntry => 'Let it tune its own character sheet slowly';
-
-  @override
   String get worldBookTitle => 'World book';
 
   @override
@@ -4947,12 +4679,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsGroupCore => 'Core and dialogue';
 
   @override
-  String get settingsGroupCompanion => 'Companion and knowledge';
-
-  @override
-  String get settingsGroupPlugins => 'Pluggable packs';
-
-  @override
   String get settingsGroupGeneral => 'General and data';
 
   @override
@@ -5127,10 +4853,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get personaProcessTitle => 'Show process details';
-
-  @override
-  String get personaProcessSub =>
-      'Follow the global process switch or override it for this role';
 
   @override
   String get personaProcessThinking => 'Thinking';

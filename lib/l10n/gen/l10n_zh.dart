@@ -579,42 +579,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiRetriesNone => '不重试';
 
   @override
-  String get aiFirstBubbleDelay => '回复前的读消息时间';
-
-  @override
-  String get aiBubbleGapScale => '消息间停顿倍率';
-
-  @override
-  String get aiPacingOff => '关闭';
-
-  @override
-  String get aiPacingDelayHint => '第一条消息立即送达';
-
-  @override
-  String get aiPacingJitter => '节奏随机幅度';
-
-  @override
-  String get aiPacingJitterLow => '轻微';
-
-  @override
-  String get aiPacingJitterNormal => '标准';
-
-  @override
-  String get aiPacingJitterWild => '狂放';
-
-  @override
-  String get aiPacingJitterHintOff => '每个停顿都和设定值一样长';
-
-  @override
-  String get aiPacingJitterHintLow => '停顿在设定值附近轻微浮动';
-
-  @override
-  String get aiPacingJitterHintNormal => '每个停顿都有人类式的不均匀';
-
-  @override
-  String get aiPacingJitterHintWild => '难以预测，有时秒回有时磨蹭';
-
-  @override
   String get aiSamplingHeader => '采样';
 
   @override
@@ -1826,35 +1790,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiReplyTitle => 'AI 回复';
 
   @override
-  String get aiReplyVisibleHeader => '你能看到的内容';
-
-  @override
-  String get aiReplyVisibleFooter =>
-      '开启显示思考后，思考模型的推理过程会作为可展开的步骤写在答案上方。Agent 模式让模型调用工具，并为每次调用加上一行，显示它的参数和结果。';
-
-  @override
   String get aiReplyMarkdown => 'Markdown';
 
   @override
   String get aiReplyMarkdownSub => '气泡里渲染加粗、代码块和标题；关闭后人格化模式会去掉这些标记';
-
-  @override
-  String get aiReplyShowThinking => '显示思考';
-
-  @override
-  String get aiReplyShowThinkingSub => '把推理过程写进对话里，而不是藏起来';
-
-  @override
-  String get aiReplyAgentMode => 'Agent 模式';
-
-  @override
-  String get aiReplyAgentModeSub => '工具与 MCP 调用，每一步实时显示';
-
-  @override
-  String get aiReplyAgentPass => '工具轮次上限';
-
-  @override
-  String get aiReplyAgentPassSub => '一次回复最多执行多少轮工具调用';
 
   @override
   String get aiReplyAgentPassUnlimited => '无限制';
@@ -1868,29 +1807,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get aiReplyToolsHeader => '工具';
-
-  @override
-  String get aiReplyToolsFooter =>
-      'Agent 模式会给模型三个内置工具（时间、获取网页、列出 MCP 服务器），再加上你的 MCP 服务器提供的全部工具。每个工具都能在工具页设为询问、允许或拒绝。';
-
-  @override
-  String get aiReplyToolsRow => '工具、MCP 服务器与权限';
-
-  @override
-  String aiReplyToolsCount(int count) {
-    return '可用 MCP 工具 $count 个';
-  }
-
-  @override
   String get aiReplyPersonaFooter =>
       '人设卡片可以为自己的聊天单独覆盖这两个开关中的任意一个。选择跟随全局时，则沿用上面的设置。';
 
   @override
   String get aiReplySummaryThinking => '思考';
-
-  @override
-  String get aiReplySummaryAgent => 'agent';
 
   @override
   String get aiReplySummaryNone => '仅结果';
@@ -2076,9 +1997,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get humanToolsHeader => '工具';
 
   @override
-  String get humanToolsRow => '工具、MCP 服务器与权限';
-
-  @override
   String get humanDataHeader => '数据与进阶';
 
   @override
@@ -2122,15 +2040,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get humanTypingSpread => '正在输入速度的浮动范围';
-
-  @override
-  String get humanTypoChance => '错字概率';
-
-  @override
-  String get humanParticleChance => '语气词出现概率';
-
-  @override
-  String get humanSplitChance => '拆成多个气泡';
 
   @override
   String get humanPunctStyle => '标点风格';
@@ -2357,37 +2266,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get humanChatCardFooter => '人设现在住在世界书里：每个角色一本，按关键词触发，可从角色卡绑定。';
 
   @override
-  String get humanChatSchedule => '每日日程';
-
-  @override
-  String get humanChatScheduleFooter =>
-      '日程进行中时，状态会改变，精力停止恢复，主动发信也会暂停；结束后助手可能会说自己回来了。';
-
-  @override
-  String get humanChatScheduleNow => '现在';
-
-  @override
-  String get humanChatScheduleAdd => '添加条目（60 分钟）';
-
-  @override
-  String get humanChatScheduleWhat => '在做什么？';
-
-  @override
-  String get humanChatScheduleExample => '例如：在开会';
-
-  @override
-  String get humanChatFeelings => '数值变化的原因';
-
-  @override
-  String get humanChatFeelingsMood => '心情';
-
-  @override
-  String get humanChatFeelingsAffection => '好感';
-
-  @override
-  String get humanChatFeelingsEnergy => '精力';
-
-  @override
   String get memoryTitle => '记忆';
 
   @override
@@ -2460,9 +2338,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get toolMcpHeader => 'MCP 工具';
-
-  @override
-  String get toolBuiltinHeader => '内置工具';
 
   @override
   String toolCountSuffix(int count) {
@@ -3159,76 +3034,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get toolDescGetTime => '读取当前日期、时间、时区，以及双方最后一次说话的时间';
 
   @override
-  String get toolDescSchedule => '让它之后主动给你发消息';
-
-  @override
-  String get toolDescCancelScheduled => '取消一条还没发出的定时消息';
-
-  @override
-  String get toolDescModifyScheduled => '修改定时消息的时间或内容';
-
-  @override
-  String get toolDescListScheduled => '查看它已经安排好的全部消息';
-
-  @override
-  String get toolDescSetStatus => '设置你在会话列表看到的状态';
-
-  @override
-  String get toolDescAdjustFeeling => '在好坏时刻之后调整它的心情或好感';
-
-  @override
-  String get toolDescWriteMemory => '记下一件值得记住的事';
-
-  @override
-  String get toolDescReadMemory => '搜索它已经记住的东西';
-
-  @override
-  String get toolDescCompleteTodo => '把它写下的承诺或待办标记完成';
-
-  @override
-  String get toolDescLifeSchedule => '声明它正在忙，于是那段时间话少';
-
-  @override
-  String get toolDescPinMessage => '在会话里置顶或取消置顶一条消息';
-
-  @override
-  String get toolDescEditMessage => '改写它自己先前发过的一条消息';
-
-  @override
-  String get toolDescQuoteMessage => '引用某条消息来回复';
-
-  @override
-  String get toolDescRating => '根据你的回应调整它的自我调校';
-
-  @override
-  String get toolDescSendSticker => '从表情库发一张贴纸';
-
-  @override
-  String get toolDescSaveSticker => '把你发过的梗图存进表情库';
-
-  @override
-  String get toolDescRecall => '像人一样撤回刚发出的消息';
-
-  @override
-  String get toolDescTypo => '发一条故意打错的字，然后修正';
-
-  @override
-  String get toolDescSendImage => '从链接发送一张图片';
-
-  @override
-  String get toolDescSendFile => '写一个文本文件并发给你';
-
-  @override
-  String get toolDescSendTransfer => '发一个假的红包，点一下就收';
-
-  @override
   String get toolDescAsk => '向你提问并给出可点的选项，等你作答';
 
   @override
   String get toolNoUrl => '（未填写地址）';
-
-  @override
-  String get toolBuiltinFooter => '开启工具并为会话绑定工作区后，会出现四个现代工作区工具。';
 
   @override
   String get wsSubOn => '每个已绑定工作区的会话获得命令、补丁和图片工具';
@@ -3313,9 +3122,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get envUpdate => '有可用更新';
-
-  @override
-  String get envDownloading => '正在下载';
 
   @override
   String get envPreparing => '正在准备';
@@ -3484,15 +3290,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get provHeadersHint => '每行一个，格式：名称: 值';
 
   @override
-  String get toolDescSendSvg => '画一张矢量图并发给你';
-
-  @override
-  String get toolDescSendHtml => '在聊天里直接渲染一个网页';
-
-  @override
-  String get toolDescSendLatex => '在聊天里直接渲染 LaTeX 数学公式';
-
-  @override
   String get onboardSkip => '跳过';
 
   @override
@@ -3619,19 +3416,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onboardWsConfirm => '写入前确认';
 
   @override
-  String get onboardWsEnvTitle => 'Linux 环境';
-
-  @override
-  String get onboardWsEnvBody =>
-      '可选。下载一个小型 Alpine Linux rootfs，终端和软件包工具才能真正运行。';
-
-  @override
-  String get onboardWsEnvInstall => '下载并安装';
-
-  @override
-  String get onboardWsEnvReady => '环境已就绪';
-
-  @override
   String get onboardHumanTitle => '沉浸聊天';
 
   @override
@@ -3640,36 +3424,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get onboardHumanEnabled => '沉浸式回复';
-
-  @override
-  String get onboardHumanPresetClingy => '黏人';
-
-  @override
-  String get onboardHumanPresetClingySub => '会主动找你，打字很快，不放过任何话题';
-
-  @override
-  String get onboardHumanPresetCold => '高冷';
-
-  @override
-  String get onboardHumanPresetColdSub => '回得慢、话少，几乎不主动';
-
-  @override
-  String get onboardHumanPresetChatty => '话唠';
-
-  @override
-  String get onboardHumanPresetChattySub => '什么都要拆成很多条小消息';
-
-  @override
-  String get onboardHumanPresetQuiet => '安静省电';
-
-  @override
-  String get onboardHumanPresetQuietSub => '从不主动，标点干净，没有错别字';
-
-  @override
-  String get onboardHumanPresetBalanced => '平衡';
-
-  @override
-  String get onboardHumanPresetBalancedSub => '默认的手感';
 
   @override
   String get onboardSelfTitle => '你自己';
@@ -4294,9 +4048,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get humanChatCardMoved => '世界书里的角色卡';
 
   @override
-  String get toolDescWorldEntry => '让它缓慢微调自己的人设';
-
-  @override
   String get worldBookTitle => '世界书';
 
   @override
@@ -4723,12 +4474,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsGroupCore => '核心与对话';
 
   @override
-  String get settingsGroupCompanion => '伴侣与知识';
-
-  @override
-  String get settingsGroupPlugins => '可插拔外挂';
-
-  @override
   String get settingsGroupGeneral => '通用与数据';
 
   @override
@@ -4883,9 +4628,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get personaProcessTitle => '显示详细流程';
-
-  @override
-  String get personaProcessSub => '跟随全局总开关，或为这个角色单独覆写';
 
   @override
   String get personaProcessThinking => '思考过程';
@@ -5554,42 +5296,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get aiRetriesNone => '不重試';
-
-  @override
-  String get aiFirstBubbleDelay => '回覆前的讀訊息時間';
-
-  @override
-  String get aiBubbleGapScale => '訊息間停頓倍率';
-
-  @override
-  String get aiPacingOff => '關閉';
-
-  @override
-  String get aiPacingDelayHint => '第一則訊息立即送達';
-
-  @override
-  String get aiPacingJitter => '節奏隨機幅度';
-
-  @override
-  String get aiPacingJitterLow => '輕微';
-
-  @override
-  String get aiPacingJitterNormal => '標準';
-
-  @override
-  String get aiPacingJitterWild => '狂放';
-
-  @override
-  String get aiPacingJitterHintOff => '每個停頓都和設定值一樣長';
-
-  @override
-  String get aiPacingJitterHintLow => '停頓在設定值附近輕微浮動';
-
-  @override
-  String get aiPacingJitterHintNormal => '每個停頓都有人類式的不均勻';
-
-  @override
-  String get aiPacingJitterHintWild => '難以預測，有時秒回有時磨蹭';
 
   @override
   String get aiSamplingHeader => '取樣';
@@ -6803,35 +6509,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get aiReplyTitle => 'AI 回覆';
 
   @override
-  String get aiReplyVisibleHeader => '你能看到的內容';
-
-  @override
-  String get aiReplyVisibleFooter =>
-      '開啟顯示思考後，思考模型的推理過程會作為可展開的步驟寫在答案上方。Agent 模式讓模型呼叫工具，並為每次呼叫加上一列，顯示它的參數與結果。';
-
-  @override
   String get aiReplyMarkdown => 'Markdown';
 
   @override
   String get aiReplyMarkdownSub => '在氣泡裡渲染粗體、程式碼區塊與標題；關閉後人格化模式會去掉這些標記';
-
-  @override
-  String get aiReplyShowThinking => '顯示思考';
-
-  @override
-  String get aiReplyShowThinkingSub => '把推理過程寫進對話裡，而不是藏起來';
-
-  @override
-  String get aiReplyAgentMode => 'Agent 模式';
-
-  @override
-  String get aiReplyAgentModeSub => '工具與 MCP 呼叫，每一步即時顯示';
-
-  @override
-  String get aiReplyAgentPass => '工具輪次上限';
-
-  @override
-  String get aiReplyAgentPassSub => '一次回覆最多執行多少輪工具呼叫';
 
   @override
   String get aiReplyAgentPassUnlimited => '無限制';
@@ -6845,29 +6526,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get aiReplyToolsHeader => '工具';
-
-  @override
-  String get aiReplyToolsFooter =>
-      'Agent 模式會給模型三個內建工具（時間、抓取網頁、列出 MCP 伺服器），再加上你的 MCP 伺服器提供的全部工具。每個工具都能在工具頁設為詢問、允許或拒絕。';
-
-  @override
-  String get aiReplyToolsRow => '工具、MCP 伺服器與權限';
-
-  @override
-  String aiReplyToolsCount(int count) {
-    return '可用 MCP 工具 $count 個';
-  }
-
-  @override
   String get aiReplyPersonaFooter =>
       '人設卡片可以為自己的聊天單獨覆寫這兩個開關中的任一個。選擇跟隨全域時，則沿用上面的設定。';
 
   @override
   String get aiReplySummaryThinking => '思考';
-
-  @override
-  String get aiReplySummaryAgent => 'agent';
 
   @override
   String get aiReplySummaryNone => '僅結果';
@@ -7053,9 +6716,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get humanToolsHeader => '工具';
 
   @override
-  String get humanToolsRow => '工具、MCP 伺服器與權限';
-
-  @override
   String get humanDataHeader => '資料與進階';
 
   @override
@@ -7099,15 +6759,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get humanTypingSpread => '正在輸入速度的浮動範圍';
-
-  @override
-  String get humanTypoChance => '錯字機率';
-
-  @override
-  String get humanParticleChance => '語氣詞出現機率';
-
-  @override
-  String get humanSplitChance => '拆成多則氣泡';
 
   @override
   String get humanPunctStyle => '標點風格';
@@ -7334,37 +6985,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get humanChatCardFooter => '人設現在住在世界書裡：每個角色一本，按關鍵詞觸發，可從角色卡綁定。';
 
   @override
-  String get humanChatSchedule => '每日行程';
-
-  @override
-  String get humanChatScheduleFooter =>
-      '行程進行中時，狀態會改變，精力停止恢復，主動發信也會暫停；結束後助理可能會說自己回來了。';
-
-  @override
-  String get humanChatScheduleNow => '現在';
-
-  @override
-  String get humanChatScheduleAdd => '新增項目（60 分鐘）';
-
-  @override
-  String get humanChatScheduleWhat => '在做什麼？';
-
-  @override
-  String get humanChatScheduleExample => '例如：在開會';
-
-  @override
-  String get humanChatFeelings => '數值變動的原因';
-
-  @override
-  String get humanChatFeelingsMood => '心情';
-
-  @override
-  String get humanChatFeelingsAffection => '好感';
-
-  @override
-  String get humanChatFeelingsEnergy => '精力';
-
-  @override
   String get memoryTitle => '記憶';
 
   @override
@@ -7437,9 +7057,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get toolMcpHeader => 'MCP 工具';
-
-  @override
-  String get toolBuiltinHeader => '內建工具';
 
   @override
   String toolCountSuffix(int count) {
@@ -8136,76 +7753,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get toolDescGetTime => '讀取目前日期、時間、時區，以及雙方最後一次說話的時間';
 
   @override
-  String get toolDescSchedule => '讓它之後主動給你發訊息';
-
-  @override
-  String get toolDescCancelScheduled => '取消一則還沒發出的定時訊息';
-
-  @override
-  String get toolDescModifyScheduled => '修改定時訊息的時間或內容';
-
-  @override
-  String get toolDescListScheduled => '檢視它已經安排好的全部訊息';
-
-  @override
-  String get toolDescSetStatus => '設定你在對話列表看到的狀態';
-
-  @override
-  String get toolDescAdjustFeeling => '在好壞時刻之後調整它的心情或好感';
-
-  @override
-  String get toolDescWriteMemory => '記下一件值得記住的事';
-
-  @override
-  String get toolDescReadMemory => '搜尋它已經記住的東西';
-
-  @override
-  String get toolDescCompleteTodo => '把它寫下的承諾或待辦標記完成';
-
-  @override
-  String get toolDescLifeSchedule => '聲明它正在忙，於是那段時間話少';
-
-  @override
-  String get toolDescPinMessage => '在對話裡置頂或取消置頂一則訊息';
-
-  @override
-  String get toolDescEditMessage => '改寫它自己先前發過的一則訊息';
-
-  @override
-  String get toolDescQuoteMessage => '引用某則訊息來回覆';
-
-  @override
-  String get toolDescRating => '根據你的回應調整它的自我調校';
-
-  @override
-  String get toolDescSendSticker => '從表情庫發一張貼紙';
-
-  @override
-  String get toolDescSaveSticker => '把你發過的梗圖存進表情庫';
-
-  @override
-  String get toolDescRecall => '像人一樣撤回剛發出的訊息';
-
-  @override
-  String get toolDescTypo => '發一則故意打錯的字，然後修正';
-
-  @override
-  String get toolDescSendImage => '從連結傳送一張圖片';
-
-  @override
-  String get toolDescSendFile => '寫一個文字檔並傳給你';
-
-  @override
-  String get toolDescSendTransfer => '發一個假的紅包，點一下就收';
-
-  @override
   String get toolDescAsk => '向你提問並給出可點的選項，等你作答';
 
   @override
   String get toolNoUrl => '（未填寫位址）';
-
-  @override
-  String get toolBuiltinFooter => '開啟工具並為對話綁定工作區後，會出現四個現代工作區工具。';
 
   @override
   String get wsSubOn => '每個已綁定工作區的對話獲得命令、補丁和圖片工具';
@@ -8290,9 +7841,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get envUpdate => '有可用更新';
-
-  @override
-  String get envDownloading => '正在下載';
 
   @override
   String get envPreparing => '正在準備';
@@ -8461,15 +8009,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get provHeadersHint => '每行一個，格式：名稱: 值';
 
   @override
-  String get toolDescSendSvg => '畫一張向量圖並傳給你';
-
-  @override
-  String get toolDescSendHtml => '在聊天裡直接渲染一個網頁';
-
-  @override
-  String get toolDescSendLatex => '在聊天裡直接渲染 LaTeX 數學公式';
-
-  @override
   String get onboardSkip => '跳過';
 
   @override
@@ -8596,19 +8135,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get onboardWsConfirm => '寫入前確認';
 
   @override
-  String get onboardWsEnvTitle => 'Linux 環境';
-
-  @override
-  String get onboardWsEnvBody =>
-      '可選。下載一個小型 Alpine Linux rootfs，終端機和套件工具才能真正執行。';
-
-  @override
-  String get onboardWsEnvInstall => '下載並安裝';
-
-  @override
-  String get onboardWsEnvReady => '環境已就緒';
-
-  @override
   String get onboardHumanTitle => '沉浸聊天';
 
   @override
@@ -8617,36 +8143,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get onboardHumanEnabled => '沉浸式回覆';
-
-  @override
-  String get onboardHumanPresetClingy => '黏人';
-
-  @override
-  String get onboardHumanPresetClingySub => '會主動找你，打字很快，不放過任何話題';
-
-  @override
-  String get onboardHumanPresetCold => '高冷';
-
-  @override
-  String get onboardHumanPresetColdSub => '回得慢、話少，幾乎不主動';
-
-  @override
-  String get onboardHumanPresetChatty => '話多';
-
-  @override
-  String get onboardHumanPresetChattySub => '什麼都要拆成很多條小訊息';
-
-  @override
-  String get onboardHumanPresetQuiet => '安靜省電';
-
-  @override
-  String get onboardHumanPresetQuietSub => '從不主動，標點乾淨，沒有錯別字';
-
-  @override
-  String get onboardHumanPresetBalanced => '平衡';
-
-  @override
-  String get onboardHumanPresetBalancedSub => '預設的手感';
 
   @override
   String get onboardSelfTitle => '你自己';
@@ -9271,9 +8767,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get humanChatCardMoved => '世界書裡的角色卡';
 
   @override
-  String get toolDescWorldEntry => '讓它緩慢微調自己的人設';
-
-  @override
   String get worldBookTitle => '世界書';
 
   @override
@@ -9699,12 +9192,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsGroupCore => '核心與對話';
 
   @override
-  String get settingsGroupCompanion => '伴侶與知識';
-
-  @override
-  String get settingsGroupPlugins => '可插拔外掛';
-
-  @override
   String get settingsGroupGeneral => '通用與資料';
 
   @override
@@ -9860,9 +9347,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get personaProcessTitle => '顯示詳細流程';
-
-  @override
-  String get personaProcessSub => '跟隨全域總開關，或為這個角色單獨覆寫';
 
   @override
   String get personaProcessThinking => '思考過程';

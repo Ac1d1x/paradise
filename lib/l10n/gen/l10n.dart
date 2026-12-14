@@ -1113,78 +1113,6 @@ abstract class AppLocalizations {
   /// **'No retries'**
   String get aiRetriesNone;
 
-  /// Row and selector title for the delay before the first bubble
-  ///
-  /// In en, this message translates to:
-  /// **'Read time before replying'**
-  String get aiFirstBubbleDelay;
-
-  /// Row and selector title for the inter bubble pause multiplier
-  ///
-  /// In en, this message translates to:
-  /// **'Pause between messages, scale'**
-  String get aiBubbleGapScale;
-
-  /// Value shown when a pacing delay is zero
-  ///
-  /// In en, this message translates to:
-  /// **'Off'**
-  String get aiPacingOff;
-
-  /// Subtitle of the zero delay option
-  ///
-  /// In en, this message translates to:
-  /// **'The first bubble lands at once'**
-  String get aiPacingDelayHint;
-
-  /// Row and selector title for the pacing jitter
-  ///
-  /// In en, this message translates to:
-  /// **'Timing randomness'**
-  String get aiPacingJitter;
-
-  /// One of the timing randomness levels
-  ///
-  /// In en, this message translates to:
-  /// **'Subtle'**
-  String get aiPacingJitterLow;
-
-  /// One of the timing randomness levels
-  ///
-  /// In en, this message translates to:
-  /// **'Normal'**
-  String get aiPacingJitterNormal;
-
-  /// One of the timing randomness levels
-  ///
-  /// In en, this message translates to:
-  /// **'Wild'**
-  String get aiPacingJitterWild;
-
-  /// Subtitle of the off level
-  ///
-  /// In en, this message translates to:
-  /// **'Every pause is exactly as long as set'**
-  String get aiPacingJitterHintOff;
-
-  /// Subtitle of the subtle level
-  ///
-  /// In en, this message translates to:
-  /// **'Pauses drift a little around the set values'**
-  String get aiPacingJitterHintLow;
-
-  /// Subtitle of the normal level
-  ///
-  /// In en, this message translates to:
-  /// **'A human unevenness in every pause'**
-  String get aiPacingJitterHintNormal;
-
-  /// Subtitle of the wild level
-  ///
-  /// In en, this message translates to:
-  /// **'Unpredictable, sometimes instant sometimes slow'**
-  String get aiPacingJitterHintWild;
-
   /// Section header of the sampling settings
   ///
   /// In en, this message translates to:
@@ -3387,18 +3315,6 @@ abstract class AppLocalizations {
   /// **'AI replies'**
   String get aiReplyTitle;
 
-  /// Section header of the two reply switches
-  ///
-  /// In en, this message translates to:
-  /// **'What you get to see'**
-  String get aiReplyVisibleHeader;
-
-  /// Section footer of the two reply switches
-  ///
-  /// In en, this message translates to:
-  /// **'Show thinking writes the reasoning of a thinking model into the chat, above the answer, as a step you can open. Agent mode lets the model call tools and adds a row per call with its arguments and its result.'**
-  String get aiReplyVisibleFooter;
-
   /// Switch that renders Markdown in bubbles
   ///
   /// In en, this message translates to:
@@ -3410,42 +3326,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Render bold, code blocks and headings in bubbles; off strips them in character mode'**
   String get aiReplyMarkdownSub;
-
-  /// Switch that writes the reasoning into the chat
-  ///
-  /// In en, this message translates to:
-  /// **'Show thinking'**
-  String get aiReplyShowThinking;
-
-  /// Switch subtitle
-  ///
-  /// In en, this message translates to:
-  /// **'Write the reasoning into the chat instead of hiding it'**
-  String get aiReplyShowThinkingSub;
-
-  /// Switch that lets the model call tools
-  ///
-  /// In en, this message translates to:
-  /// **'Agent mode'**
-  String get aiReplyAgentMode;
-
-  /// Switch subtitle
-  ///
-  /// In en, this message translates to:
-  /// **'Tools and MCP calls, each step shown as it runs'**
-  String get aiReplyAgentModeSub;
-
-  /// Row that opens the tool pass limit picker
-  ///
-  /// In en, this message translates to:
-  /// **'Tool pass limit'**
-  String get aiReplyAgentPass;
-
-  /// Subtitle of the tool pass limit row
-  ///
-  /// In en, this message translates to:
-  /// **'How many tool rounds one reply may run before it is stopped'**
-  String get aiReplyAgentPassSub;
 
   /// Label of the no cap option
   ///
@@ -3465,30 +3345,6 @@ abstract class AppLocalizations {
   /// **'{count} rounds'**
   String aiReplyAgentPassRounds(int count);
 
-  /// Section header of the tools entry
-  ///
-  /// In en, this message translates to:
-  /// **'Tools'**
-  String get aiReplyToolsHeader;
-
-  /// Section footer of the tools entry
-  ///
-  /// In en, this message translates to:
-  /// **'Agent mode hands the model three built in tools (the time, fetch a page, list MCP servers) plus everything your MCP servers offer. Every tool can be set to ask, allow or deny on the tools page.'**
-  String get aiReplyToolsFooter;
-
-  /// Row that opens the tools page
-  ///
-  /// In en, this message translates to:
-  /// **'Tools, MCP servers and permissions'**
-  String get aiReplyToolsRow;
-
-  /// Subtitle of the tools row, how many MCP tools are live
-  ///
-  /// In en, this message translates to:
-  /// **'{count} MCP tools available'**
-  String aiReplyToolsCount(int count);
-
   /// Note explaining the per persona override
   ///
   /// In en, this message translates to:
@@ -3500,12 +3356,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'thinking'**
   String get aiReplySummaryThinking;
-
-  /// Chip in the settings row summary
-  ///
-  /// In en, this message translates to:
-  /// **'agent'**
-  String get aiReplySummaryAgent;
 
   /// Settings row summary when both switches are off
   ///
@@ -3849,12 +3699,6 @@ abstract class AppLocalizations {
   /// **'Tools'**
   String get humanToolsHeader;
 
-  /// Row that opens the tools page
-  ///
-  /// In en, this message translates to:
-  /// **'Tools, MCP servers and permissions'**
-  String get humanToolsRow;
-
   /// Section header
   ///
   /// In en, this message translates to:
@@ -3944,24 +3788,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Typing speed spread'**
   String get humanTypingSpread;
-
-  /// Slider row label
-  ///
-  /// In en, this message translates to:
-  /// **'Typo chance'**
-  String get humanTypoChance;
-
-  /// Slider row label
-  ///
-  /// In en, this message translates to:
-  /// **'Filler particle chance'**
-  String get humanParticleChance;
-
-  /// Slider row label
-  ///
-  /// In en, this message translates to:
-  /// **'Split into bubbles'**
-  String get humanSplitChance;
 
   /// Row that cycles the punctuation style
   ///
@@ -4395,66 +4221,6 @@ abstract class AppLocalizations {
   /// **'Your character sheet now lives in the world book: one book per role, fired by keywords, bound on the role\'s own card.'**
   String get humanChatCardFooter;
 
-  /// Section header of the daily schedule
-  ///
-  /// In en, this message translates to:
-  /// **'Daily schedule'**
-  String get humanChatSchedule;
-
-  /// Section footer of the daily schedule
-  ///
-  /// In en, this message translates to:
-  /// **'While an entry runs, the status changes, energy stops recovering and proactive messages pause. When it ends the assistant may say it is back.'**
-  String get humanChatScheduleFooter;
-
-  /// Marker of the schedule entry that is running
-  ///
-  /// In en, this message translates to:
-  /// **'now'**
-  String get humanChatScheduleNow;
-
-  /// Row that opens the add schedule prompt
-  ///
-  /// In en, this message translates to:
-  /// **'Add an entry (60 min)'**
-  String get humanChatScheduleAdd;
-
-  /// Prompt title for a new schedule entry
-  ///
-  /// In en, this message translates to:
-  /// **'What is going on?'**
-  String get humanChatScheduleWhat;
-
-  /// Placeholder of the new schedule prompt
-  ///
-  /// In en, this message translates to:
-  /// **'e.g. in a meeting'**
-  String get humanChatScheduleExample;
-
-  /// Section header of the feeling log
-  ///
-  /// In en, this message translates to:
-  /// **'Why the numbers moved'**
-  String get humanChatFeelings;
-
-  /// Slider label of the mood value
-  ///
-  /// In en, this message translates to:
-  /// **'mood'**
-  String get humanChatFeelingsMood;
-
-  /// Slider label of the affection value
-  ///
-  /// In en, this message translates to:
-  /// **'affection'**
-  String get humanChatFeelingsAffection;
-
-  /// Slider label of the energy value
-  ///
-  /// In en, this message translates to:
-  /// **'energy'**
-  String get humanChatFeelingsEnergy;
-
   /// Title of the memory page
   ///
   /// In en, this message translates to:
@@ -4598,12 +4364,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'MCP tools'**
   String get toolMcpHeader;
-
-  /// Section header of the built in tool list
-  ///
-  /// In en, this message translates to:
-  /// **'Built in tools'**
-  String get toolBuiltinHeader;
 
   /// Server row subtitle, how many tools it offers
   ///
@@ -5883,132 +5643,6 @@ abstract class AppLocalizations {
   /// **'Read the current date, time zone and when either of you last wrote'**
   String get toolDescGetTime;
 
-  /// No description provided for @toolDescSchedule.
-  ///
-  /// In en, this message translates to:
-  /// **'Let it write to you later by itself'**
-  String get toolDescSchedule;
-
-  /// No description provided for @toolDescCancelScheduled.
-  ///
-  /// In en, this message translates to:
-  /// **'Call off a message that has not arrived yet'**
-  String get toolDescCancelScheduled;
-
-  /// No description provided for @toolDescModifyScheduled.
-  ///
-  /// In en, this message translates to:
-  /// **'Change when, or what, it will say'**
-  String get toolDescModifyScheduled;
-
-  /// No description provided for @toolDescListScheduled.
-  ///
-  /// In en, this message translates to:
-  /// **'See everything it has queued up'**
-  String get toolDescListScheduled;
-
-  /// No description provided for @toolDescSetStatus.
-  ///
-  /// In en, this message translates to:
-  /// **'Set the presence shown on your chat list'**
-  String get toolDescSetStatus;
-
-  /// No description provided for @toolDescAdjustFeeling.
-  ///
-  /// In en, this message translates to:
-  /// **'Shift its mood or affection after a good or bad moment'**
-  String get toolDescAdjustFeeling;
-
-  /// No description provided for @toolDescWriteMemory.
-  ///
-  /// In en, this message translates to:
-  /// **'Store something worth remembering about you'**
-  String get toolDescWriteMemory;
-
-  /// No description provided for @toolDescReadMemory.
-  ///
-  /// In en, this message translates to:
-  /// **'Search what it already remembers'**
-  String get toolDescReadMemory;
-
-  /// No description provided for @toolDescCompleteTodo.
-  ///
-  /// In en, this message translates to:
-  /// **'Close a promise or a todo it wrote down'**
-  String get toolDescCompleteTodo;
-
-  /// No description provided for @toolDescLifeSchedule.
-  ///
-  /// In en, this message translates to:
-  /// **'Say it is busy, so it writes less while it is'**
-  String get toolDescLifeSchedule;
-
-  /// No description provided for @toolDescPinMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'Pin or unpin a message in the chat'**
-  String get toolDescPinMessage;
-
-  /// No description provided for @toolDescEditMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'Rewrite one of its own earlier messages'**
-  String get toolDescEditMessage;
-
-  /// No description provided for @toolDescQuoteMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'Reply while showing which message it replies to'**
-  String get toolDescQuoteMessage;
-
-  /// No description provided for @toolDescRating.
-  ///
-  /// In en, this message translates to:
-  /// **'Adjust how it tunes itself from how you replied'**
-  String get toolDescRating;
-
-  /// No description provided for @toolDescSendSticker.
-  ///
-  /// In en, this message translates to:
-  /// **'Send a sticker from the library'**
-  String get toolDescSendSticker;
-
-  /// No description provided for @toolDescSaveSticker.
-  ///
-  /// In en, this message translates to:
-  /// **'Keep a meme you sent into the library'**
-  String get toolDescSaveSticker;
-
-  /// No description provided for @toolDescRecall.
-  ///
-  /// In en, this message translates to:
-  /// **'Take back a message it just sent, like a person would'**
-  String get toolDescRecall;
-
-  /// No description provided for @toolDescTypo.
-  ///
-  /// In en, this message translates to:
-  /// **'Send a message with a deliberate typo, then fix it'**
-  String get toolDescTypo;
-
-  /// No description provided for @toolDescSendImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Send a picture from a link'**
-  String get toolDescSendImage;
-
-  /// No description provided for @toolDescSendFile.
-  ///
-  /// In en, this message translates to:
-  /// **'Write a text file and send it to you'**
-  String get toolDescSendFile;
-
-  /// No description provided for @toolDescSendTransfer.
-  ///
-  /// In en, this message translates to:
-  /// **'Send a pretend red packet, taps to accept'**
-  String get toolDescSendTransfer;
-
   /// No description provided for @toolDescAsk.
   ///
   /// In en, this message translates to:
@@ -6020,12 +5654,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'(no address)'**
   String get toolNoUrl;
-
-  /// No description provided for @toolBuiltinFooter.
-  ///
-  /// In en, this message translates to:
-  /// **'The four modern workspace tools appear once you turn tools on and bind a chat to a workspace.'**
-  String get toolBuiltinFooter;
 
   /// No description provided for @wsSubOn.
   ///
@@ -6194,12 +5822,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Update available'**
   String get envUpdate;
-
-  /// Linux environment settings
-  ///
-  /// In en, this message translates to:
-  /// **'Downloading'**
-  String get envDownloading;
 
   /// Linux environment settings
   ///
@@ -6525,24 +6147,6 @@ abstract class AppLocalizations {
   /// **'One per line, Name: Value'**
   String get provHeadersHint;
 
-  /// No description provided for @toolDescSendSvg.
-  ///
-  /// In en, this message translates to:
-  /// **'Draw a vector picture and send it as a card'**
-  String get toolDescSendSvg;
-
-  /// No description provided for @toolDescSendHtml.
-  ///
-  /// In en, this message translates to:
-  /// **'Render an html page straight into the chat'**
-  String get toolDescSendHtml;
-
-  /// No description provided for @toolDescSendLatex.
-  ///
-  /// In en, this message translates to:
-  /// **'Render LaTeX math straight into the chat'**
-  String get toolDescSendLatex;
-
   /// Onboarding top-right skip
   ///
   /// In en, this message translates to:
@@ -6789,30 +6393,6 @@ abstract class AppLocalizations {
   /// **'Confirm writes'**
   String get onboardWsConfirm;
 
-  /// Workspace environment card title
-  ///
-  /// In en, this message translates to:
-  /// **'Linux environment'**
-  String get onboardWsEnvTitle;
-
-  /// Workspace environment card body
-  ///
-  /// In en, this message translates to:
-  /// **'Optional. Downloads a small Alpine Linux rootfs so the terminal and package tools actually run.'**
-  String get onboardWsEnvBody;
-
-  /// Environment install button
-  ///
-  /// In en, this message translates to:
-  /// **'Download and install'**
-  String get onboardWsEnvInstall;
-
-  /// Environment installed state
-  ///
-  /// In en, this message translates to:
-  /// **'Environment ready'**
-  String get onboardWsEnvReady;
-
   /// Humanize step title
   ///
   /// In en, this message translates to:
@@ -6830,66 +6410,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Immersive replies'**
   String get onboardHumanEnabled;
-
-  /// No description provided for @onboardHumanPresetClingy.
-  ///
-  /// In en, this message translates to:
-  /// **'Clingy'**
-  String get onboardHumanPresetClingy;
-
-  /// Humanize preset subtitle
-  ///
-  /// In en, this message translates to:
-  /// **'Messages first, types fast, never lets a topic drop'**
-  String get onboardHumanPresetClingySub;
-
-  /// No description provided for @onboardHumanPresetCold.
-  ///
-  /// In en, this message translates to:
-  /// **'Aloof'**
-  String get onboardHumanPresetCold;
-
-  /// Humanize preset subtitle
-  ///
-  /// In en, this message translates to:
-  /// **'Replies late and short, almost never texts first'**
-  String get onboardHumanPresetColdSub;
-
-  /// No description provided for @onboardHumanPresetChatty.
-  ///
-  /// In en, this message translates to:
-  /// **'Chatty'**
-  String get onboardHumanPresetChatty;
-
-  /// Humanize preset subtitle
-  ///
-  /// In en, this message translates to:
-  /// **'Splits everything into many small messages'**
-  String get onboardHumanPresetChattySub;
-
-  /// No description provided for @onboardHumanPresetQuiet.
-  ///
-  /// In en, this message translates to:
-  /// **'Quiet'**
-  String get onboardHumanPresetQuiet;
-
-  /// Humanize preset subtitle
-  ///
-  /// In en, this message translates to:
-  /// **'Never texts first, clean punctuation, no typos'**
-  String get onboardHumanPresetQuietSub;
-
-  /// No description provided for @onboardHumanPresetBalanced.
-  ///
-  /// In en, this message translates to:
-  /// **'Balanced'**
-  String get onboardHumanPresetBalanced;
-
-  /// Humanize preset subtitle
-  ///
-  /// In en, this message translates to:
-  /// **'The default feel'**
-  String get onboardHumanPresetBalancedSub;
 
   /// Self persona step title
   ///
@@ -8085,12 +7605,6 @@ abstract class AppLocalizations {
   /// **'Character card in the world book'**
   String get humanChatCardMoved;
 
-  /// What the memory action update_world does
-  ///
-  /// In en, this message translates to:
-  /// **'Let it tune its own character sheet slowly'**
-  String get toolDescWorldEntry;
-
   /// World book UI
   ///
   /// In en, this message translates to:
@@ -8901,18 +8415,6 @@ abstract class AppLocalizations {
   /// **'Core and dialogue'**
   String get settingsGroupCore;
 
-  /// No description provided for @settingsGroupCompanion.
-  ///
-  /// In en, this message translates to:
-  /// **'Companion and knowledge'**
-  String get settingsGroupCompanion;
-
-  /// No description provided for @settingsGroupPlugins.
-  ///
-  /// In en, this message translates to:
-  /// **'Pluggable packs'**
-  String get settingsGroupPlugins;
-
   /// No description provided for @settingsGroupGeneral.
   ///
   /// In en, this message translates to:
@@ -9212,12 +8714,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show process details'**
   String get personaProcessTitle;
-
-  /// No description provided for @personaProcessSub.
-  ///
-  /// In en, this message translates to:
-  /// **'Follow the global process switch or override it for this role'**
-  String get personaProcessSub;
 
   /// No description provided for @personaProcessThinking.
   ///
