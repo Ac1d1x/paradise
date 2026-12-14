@@ -40,6 +40,37 @@ So 2 031 of the 2 691 default tokens are the tool surface alone, and three of
 those tools (`chat_action`, `memory`, `schedule`, 993 tokens) exist for
 companion feel rather than for answering.
 
+### 1.1 The workspace surface is not in that number
+
+The factory default above does **not** include the four workspace tools.
+`workspaceEnabled` reads `workspace.toolsEnabled`, which is off until a chat is
+bound to a workspace, so a fresh install never puts `exec_command`,
+`write_stdin`, `apply_patch` or `view_image` on the wire. Measured separately:
+
+| Tool | JSON chars | tokens |
+| --- | --- | --- |
+| `exec_command` | 773 | 215 |
+| `write_stdin` | 673 | 187 |
+| `apply_patch` | 367 | 102 |
+| `view_image` | 340 | 95 |
+| `<workspace>` prompt fragment | 417 | 116 |
+
+That is **599 tokens of tools plus 116 of prose**, and it only appears in a
+conversation the user explicitly bound to a workspace.
+
+This surface was 8 tools (1 104 tokens) before `81c5433` replaced
+`read_file` / `write_file` / `edit_file` / `list_dir` / `glob` / `grep` /
+`shell` / `view_image` with the four above. The replacement cut the schema cost
+by **505 tokens (46%)** while adding the things the old set could not do at all:
+interactive sessions (`write_stdin`), atomic multi-file patches with one
+combined review diff (`apply_patch`), and real vision input instead of a
+preview link. Fewer tools, more capability — the reduction was earned by
+deleting overlap, not by dropping features.
+
+The lesson for the rest of this document is the one the companion surface
+violates: the workspace pack stayed cheap because each tool is one verb with a
+small schema, and because it is only mounted where it is used.
+
 That block is cacheable: `prompt_cache_stability_test.dart` holds the tool bytes
 and the system prefix byte-identical between turns, and `tool_wire.dart` puts
 `cache_control` on the system block and the last tool. It is a one-time cost,
