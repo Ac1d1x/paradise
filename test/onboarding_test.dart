@@ -169,11 +169,11 @@ void main() {
     }
     final ada = store.chats.firstWhere((c) => c.persona.name == 'Ada');
     expect(ada.persona.thinking, true);
-    expect(ada.persona.agent, true);
+    expect(ada.persona.showToolCalls, true);
     expect(ada.persona.examples, isNotEmpty);
     final mimi = store.chats.firstWhere((c) => c.persona.name == 'Mimi');
     expect(mimi.persona.thinking, isNull);
-    expect(mimi.persona.agent, isNull);
+    expect(mimi.persona.showToolCalls, isNull);
   });
 
   testWidgets('the relay one-tap stores the public key and builds a chain', (t) async {

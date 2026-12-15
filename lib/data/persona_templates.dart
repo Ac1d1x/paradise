@@ -18,7 +18,7 @@ class PersonaTemplate {
     required this.prompt,
     required this.examples,
     this.thinking,
-    this.agent,
+    this.showToolCalls,
   });
 
   final String id;
@@ -43,7 +43,7 @@ class PersonaTemplate {
   /// setting, the same contract a hand edited persona uses. Only the engineer
   /// leaves the defaults behind.
   final bool? thinking;
-  final bool? agent;
+  final bool? showToolCalls;
 }
 
 const _boyfriendPrompt = '''
@@ -290,6 +290,6 @@ final personaTemplates = <PersonaTemplate>[
     // the only template that leaves the defaults: it reads diffs, runs the
     // shell and thinks before it answers
     thinking: true,
-    agent: true,
+    showToolCalls: true,
   ),
 ];

@@ -73,86 +73,33 @@ abstract class BackupSink {
 
 const autoBackupFileName = 'paradise_autobackup.zip';
 
-/// Backward compatible alias for the staged MediaStore/directory writer.
+/// Alias for the fixed-name automatic archive.
 const autoBackupName = autoBackupFileName;
+const autoBackupExt = 'zip';
 
-/// Dated remote copies (PR #15) have independent retention from the local
-/// fixed-name automatic backup.
+/// Dated remote copies have independent retention from the local fixed-name
+/// automatic backup.
 String remoteBackupFileName(DateTime at) {
   String p(int v) => v.toString().padLeft(2, '0');
   return 'paradise-${at.year}${p(at.month)}${p(at.day)}.$autoBackupExt';
 }
-
-/// The private fallback copy of the full snapshot. It lives under the
-/// documents directory, which is exactly why [FullBackup.isBackupArtifact]
-/// folds it back out of every zip it builds.
-const fullBackupName = 'paradise_full.zip';
-const autoBackupLegacyJson = 'paradise_autobackup.json';
-const autoBackupPrefix = 'paradise_autobackup-';
-const autoBackupExt = 'zip';
-
-/// Name produced by older builds; still accepted when reading old backups.
-String legacyAutoBackupFileName(DateTime at) {
-  String p(int v) => v.toString().padLeft(2, '0');
-  final s =
-      '${at.year}${p(at.month)}${p(at.day)}-${p(at.hour)}${p(at.minute)}${p(at.second)}';
-  return '$autoBackupPrefix$s.$autoBackupExt';
-}
-
-final _legacyZipName = RegExp(r'^paradise_autobackup-\d{8}-\d{6}\.zip$');
 
 class DirBackupSink implements BackupSink {
   DirBackupSink(this.dir);
 
   final Directory dir;
 
-  Future<List<File>> _oldArchives() async {
-    final files = <File>[];
-    try {
-      await for (final entry in dir.list(followLinks: false)) {
-        if (entry is File &&
-            _legacyZipName.hasMatch(entry.uri.pathSegments.last))
-          files.add(entry);
-      }
-    } on FileSystemException {
-      // The directory may not exist yet or may not be listable.
-    }
-    return files..sort((first, second) => second.path.compareTo(first.path));
-  }
-
-  Stream<File> _candidates() async* {
-    yield File('${dir.path}/$autoBackupName');
-    for (final old in await _oldArchives()) {
-      yield old;
-    }
-    yield File('${dir.path}/$autoBackupLegacyJson');
-  }
+  File get _file => File('${dir.path}/$autoBackupName');
 
   @override
-  Future<void> write(List<int> bytes) async {
-    await _writeAtomically(
-        dir, autoBackupName, (temp) => temp.writeAsBytes(bytes, flush: true));
-    for (final old in await _oldArchives()) {
-      await _deleteQuietly(old);
-    }
-  }
+  Future<void> write(List<int> bytes) => _writeAtomically(
+      dir, autoBackupName, (temp) => temp.writeAsBytes(bytes, flush: true));
 
   @override
-  Future<List<int>?> read() async {
-    await for (final file in _candidates()) {
-      final bytes = await _readFile(file);
-      if (bytes != null) return bytes;
-    }
-    return null;
-  }
+  Future<List<int>?> read() => _readFile(_file);
 
   @override
-  Future<bool> exists() async {
-    await for (final file in _candidates()) {
-      if (await file.exists()) return true;
-    }
-    return false;
-  }
+  Future<bool> exists() => _file.exists();
 }
 
 /// MediaStore-backed sink (Android). A backup that only lives in app-private
@@ -213,87 +160,6 @@ class MediaStoreBackupSink implements BackupSink {
     if (_broken) return (await _fb()).exists();
     try {
       if (await _channel.invokeMethod<bool>('exists') == true) return true;
-    } on MissingPluginException {
-      _broken = true;
-    } on PlatformException {
-      // Fall back to private directory backup.
-    }
-    return (await _fb()).exists();
-  }
-}
-
-/// Where the full zip backup lands. Same two shapes as [BackupSink]: the
-/// MediaStore one survives an uninstall, the directory one is the fallback
-/// and the test seam.
-///
-/// Writes take a file, never bytes: the snapshot is the whole data directory
-/// and can run to hundreds of megabytes. A `ByteArray` over a MethodChannel
-/// is capped by the Binder transaction size and marshalling it twice (into
-/// the channel, out again into the stream) is seconds of frozen UI on the
-/// way. Passing a path and streaming the file costs one small map.
-abstract class FullBackupSink {
-  Future<void> writeFile(File file);
-  Future<Uint8List?> read();
-  Future<bool> exists();
-}
-
-class DirFullBackupSink implements FullBackupSink {
-  DirFullBackupSink(this.dir);
-
-  final Directory dir;
-
-  File get _file => File('${dir.path}/$fullBackupName');
-
-  @override
-  Future<void> writeFile(File file) =>
-      _writeAtomically(dir, fullBackupName, (temp) => file.copy(temp.path));
-
-  @override
-  Future<Uint8List?> read() => _readFile(_file);
-
-  @override
-  Future<bool> exists() => _file.exists();
-}
-
-class MediaStoreFullBackupSink implements FullBackupSink {
-  FullBackupSink? _fallback;
-  bool _broken = false;
-
-  Future<FullBackupSink> _fb() async =>
-      _fallback ??= DirFullBackupSink(await _privateBackupDir());
-
-  @override
-  Future<void> writeFile(File file) async {
-    if (_broken) return (await _fb()).writeFile(file);
-    try {
-      await _channel.invokeMethod<void>('writeFull', {'path': file.path});
-    } on MissingPluginException {
-      _broken = true;
-      return (await _fb()).writeFile(file);
-    } on PlatformException {
-      return (await _fb()).writeFile(file);
-    }
-  }
-
-  @override
-  Future<Uint8List?> read() async {
-    if (_broken) return (await _fb()).read();
-    try {
-      final data = await _readMediaStoreFile('readFull');
-      if (data != null) return data;
-    } on MissingPluginException {
-      _broken = true;
-    } on PlatformException {
-      // Fall back to private directory backup.
-    }
-    return (await _fb()).read();
-  }
-
-  @override
-  Future<bool> exists() async {
-    if (_broken) return (await _fb()).exists();
-    try {
-      if (await _channel.invokeMethod<bool>('existsFull') == true) return true;
     } on MissingPluginException {
       _broken = true;
     } on PlatformException {

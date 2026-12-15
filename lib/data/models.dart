@@ -11,17 +11,11 @@ import 'workspace/workspace.dart';
 /// Explicit `remind` reminders still work even when this is [off].
 enum ProactiveFreq { off, occasional, frequent }
 
-ProactiveFreq proactiveFreqOf(Object? raw, {bool legacyClingy = false, int legacySilentMin = 90}) {
-  if (raw is String) {
-    return switch (raw) {
+ProactiveFreq proactiveFreqOf(Object? raw) => switch (raw) {
       'occasional' => ProactiveFreq.occasional,
       'frequent' => ProactiveFreq.frequent,
       _ => ProactiveFreq.off,
     };
-  }
-  if (!legacyClingy) return ProactiveFreq.off;
-  return legacySilentMin >= 240 ? ProactiveFreq.occasional : ProactiveFreq.frequent;
-}
 
 class Persona {
   Persona({
@@ -37,7 +31,6 @@ class Persona {
     this.modelId = '',
     this.modelFallback = true,
     this.thinking,
-    this.agent,
     this.processDetails,
     this.showToolCalls,
     this.proactiveFreq = ProactiveFreq.off,
@@ -94,17 +87,9 @@ class Persona {
   /// persona follows the chain, the overridden model id once one is picked.
   String get modelLabel => hasModelOverride ? modelId.trim() : 'Global';
 
-  /// Per persona answer to the two global reply switches. Null means this
-  /// persona follows the global setting, which is why these are nullable all
-  /// the way down to the json: a stored `false` is a decision, a missing key
-  /// is not.
+  /// Per-role overrides of the process-details visibility switches. Null
+  /// follows the global setting.
   bool? thinking;
-  bool? agent;
-
-  /// Per-role override of the unified process-details master switch and its
-  /// tool-call child. Null follows the global setting. The old [agent] field
-  /// is still read as the tool-call child when [showToolCalls] is absent, so
-  /// an imported pre-v1.0.9 role card keeps its exact visibility.
   bool? processDetails;
   bool? showToolCalls;
 
@@ -177,7 +162,6 @@ class Persona {
         'modelId': modelId,
         'modelFallback': modelFallback,
         if (thinking != null) 'thinking': thinking,
-        if (agent != null) 'agent': agent,
         if (processDetails != null) 'processDetails': processDetails,
         if (showToolCalls != null) 'showToolCalls': showToolCalls,
         if (proactiveFreq != ProactiveFreq.off) 'proactiveFreq': proactiveFreq.name,
@@ -210,14 +194,9 @@ class Persona {
         // those personas answering instead of failing on the first error
         modelFallback: j['modelFallback'] as bool? ?? true,
         thinking: j['thinking'] as bool?,
-        agent: j['agent'] as bool?,
         processDetails: j['processDetails'] as bool?,
         showToolCalls: j['showToolCalls'] as bool?,
-        proactiveFreq: proactiveFreqOf(
-          j['proactiveFreq'],
-          legacyClingy: j['clingy'] as bool? ?? false,
-          legacySilentMin: (j['clingySilentMin'] as num?)?.toInt() ?? 90,
-        ),
+        proactiveFreq: proactiveFreqOf(j['proactiveFreq']),
         skillIds: j['skillIds'] is List ? [for (final e in j['skillIds'] as List) '$e'] : null,
         worldBookIds: j['worldBookIds'] is List ? [for (final e in j['worldBookIds'] as List) '$e'] : null,
         // every one of these is optional: a persona saved before the

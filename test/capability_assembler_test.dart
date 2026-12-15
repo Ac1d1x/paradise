@@ -2,8 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/conversation/capability_assembler.dart';
 import 'package:paradise/data/conversation/reply_tool.dart';
 import 'package:paradise/data/human/human_models.dart';
-import 'package:paradise/data/settings/store_settings.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 HTool _tool(String name) => HTool(name, '', {}, (_) async => name);
 
@@ -115,26 +113,6 @@ void main() {
       ),
     );
     expect(skillsOnly.tools.map((tool) => tool.name), ['read_skill']);
-  });
-
-  test('old showThinking and agentMode keys migrate into process details',
-      () async {
-    SharedPreferences.setMockInitialValues({
-      'showThinking': true,
-      'agentMode': true,
-    });
-    final prefs = await SharedPreferences.getInstance();
-    final settings = StoreSettings(
-      prefs: prefs,
-      notify: ({bool dataChanged = true}) {},
-      backupDirty: () {},
-    )..load();
-    expect(settings.showProcessDetails, isTrue);
-    expect(settings.showThinking, isTrue);
-    expect(settings.showToolCalls, isTrue);
-    expect(settings.baseToolsEnabled, isTrue);
-    expect(settings.mcpEnabled, isTrue);
-    expect(settings.skillsEnabled, isTrue);
   });
 
   test('old human settings keep companion tools enabled by default', () {

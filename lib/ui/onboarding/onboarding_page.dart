@@ -39,9 +39,7 @@ import 'step_workspace.dart';
 // Lives on [store.onboarded]: the last step flips the flag, the MaterialApp
 // rebuilds and the dialog list is simply what home is now.
 class OnboardingPage extends StatefulWidget {
-  const OnboardingPage({super.key, required this.onRestored});
-
-  final Future<void> Function() onRestored;
+  const OnboardingPage({super.key});
 
   @override
   State<OnboardingPage> createState() => _OnboardingPageState();
@@ -82,22 +80,11 @@ class _OnboardingPageState extends State<OnboardingPage> implements OnboardingFl
   Future<void> _offerRestore() async {
     final store = context.store;
     if (store.chats.isNotEmpty || store.personas.isNotEmpty || !mounted) return;
-    // the full snapshot beats the curated document in every way: it carries
-    // files the JSON exporter does not know about yet, so offer it first
-    if (await store.hasFullBackupFile() && mounted) {
-      final zip = await store.readFullBackup();
-      if (zip != null && mounted) {
-        await _runFullRestore(zip);
-        return;
-      }
-    }
     final raw = await store.readAutoBackup();
     if (raw == null) {
       // A backup can exist yet be unreadable to a fresh install: Android keeps
       // the file the old install wrote in Download/Paradise but may refuse to
       // hand its bytes to a new signing identity without the user tapping it.
-      // Seeing the file but not its content still gets the offer, with a
-      // manual pick instead of a silent skip.
       if (!await store.hasAutoBackupFile() || !mounted) return;
       final pick = await showTgDialog<bool>(
         context,
@@ -109,7 +96,7 @@ class _OnboardingPageState extends State<OnboardingPage> implements OnboardingFl
         ],
       );
       if (pick != true || !mounted) return;
-      final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['zip', 'json']);
+      final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['zip']);
       final path = picked.firstOrNull?.path;
       if (path == null || !mounted) return;
       try {
@@ -122,36 +109,7 @@ class _OnboardingPageState extends State<OnboardingPage> implements OnboardingFl
     await _runRestore(raw);
   }
 
-  /// The full zip restore: put the files back, rebuild the store on top of
-  /// them and restart the app. The old instance is shut down first so nothing
-  /// of its timers or connections survives into the restored world.
-  Future<void> _runFullRestore(Uint8List zip) async {
-    if (!mounted) return;
-    final store = context.store;
-    final l = context.l;
-    final ok = await showTgDialog<bool>(
-      context,
-      title: l.fullBackupRestoreTitle,
-      message: l.fullBackupRestoreMessage,
-      actions: [
-        DialogAction(l.actionCancel, false),
-        DialogAction(l.fullBackupRestoreAction, true),
-      ],
-    );
-    if (ok != true || !mounted) return;
-    final onRestored = widget.onRestored;
-    try {
-      await store.shutdownForReplace();
-      await FullBackup.restore(zip);
-      await onRestored();
-    } catch (_) {
-      if (mounted) showBulletin(context, l.fullBackupRestoreFailed);
-    }
-  }
-
-  /// The shared tail of every restore path: parse for the timestamp, confirm,
-  /// import, land on the dialog list. Handles both the zip archive and the
-  /// legacy plain-json document.
+  /// Parses the v2 archive timestamp, confirms, imports, and lands on dialogs.
   Future<void> _runRestore(Uint8List bytes) async {
     if (!mounted) return;
     final store = context.store;

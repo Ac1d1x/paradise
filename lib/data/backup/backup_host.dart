@@ -6,7 +6,9 @@ import '../ai_config.dart';
 import '../human/hub.dart';
 import '../image_gen_config.dart';
 import '../models.dart';
+import '../skills/skill_store.dart';
 import '../speech_config.dart';
+import '../world_book/world_store.dart';
 
 /// The application state a backup may read or restore.
 ///
@@ -22,6 +24,8 @@ abstract class BackupHost {
   AiConfig? get ai;
   SpeechConfig? get speech;
   ImageGenConfig? get imageGen;
+  WorldStore? get worldBooks;
+  SkillStore? get skills;
   bool get loadReliable;
   bool get onboarded;
 

@@ -106,8 +106,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
   // per persona answer to the unified process model, null follows global
   late bool? _processDetails = widget.chat?.persona.processDetails;
   late bool? _thinking = widget.chat?.persona.thinking;
-  late bool? _showToolCalls =
-      widget.chat?.persona.showToolCalls ?? widget.chat?.persona.agent;
+  late bool? _showToolCalls = widget.chat?.persona.showToolCalls;
   // Per-character organic proactive check-in frequency (defaults to off).
   late ProactiveFreq _proactiveFreq =
       widget.chat?.persona.proactiveFreq ?? ProactiveFreq.off;
@@ -349,7 +348,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
         _modelFallback != c.modelFallback ||
         _processDetails != c.processDetails ||
         _thinking != c.thinking ||
-        _showToolCalls != (c.showToolCalls ?? c.agent) ||
+        _showToolCalls != c.showToolCalls ||
         _proactiveFreq != c.proactiveFreq ||
         !_sameSkills(_skillIds, c.skillIds) ||
         !_sameBooks(_worldBookIds, c.worldBookIds) ||

@@ -39,9 +39,7 @@ class StoreSettings {
   List<String> recentEmoji = [];
   List<String> recentSearch = [];
 
-  /// Unified process-details model. The old `showThinking` / `agentMode`
-  /// switches stay readable for old backups, but new UI never conflates
-  /// "the model may call tools" with "show the steps".
+  /// Unified process-details visibility model.
   bool showProcessDetails = false;
   bool showThinking = false;
   bool showToolCalls = false;
@@ -62,12 +60,9 @@ class StoreSettings {
   void load() {
     haptics = prefs.getBool('haptics') ?? true;
     countMuted = prefs.getBool('countMuted') ?? false;
-    final legacyThinking = prefs.getBool('showThinking') ?? false;
-    final legacyAgent = prefs.getBool('agentMode') ?? false;
-    showThinking = legacyThinking;
-    showToolCalls = prefs.getBool('showToolCalls') ?? legacyAgent;
-    showProcessDetails = prefs.getBool('showProcessDetails') ??
-        (legacyThinking || legacyAgent);
+    showThinking = prefs.getBool('showThinking') ?? false;
+    showToolCalls = prefs.getBool('showToolCalls') ?? false;
+    showProcessDetails = prefs.getBool('showProcessDetails') ?? false;
     baseToolsEnabled = prefs.getBool('baseToolsEnabled') ?? true;
     mcpEnabled = prefs.getBool('mcpEnabled') ?? true;
     skillsEnabled = prefs.getBool('skillsEnabled') ?? true;
@@ -112,7 +107,7 @@ class StoreSettings {
       c.persona.processDetails ?? showProcessDetails;
   bool effectiveThinkingFlag(Chat c) => c.persona.thinking ?? showThinking;
   bool effectiveToolCallsFlag(Chat c) =>
-      c.persona.showToolCalls ?? c.persona.agent ?? showToolCalls;
+      c.persona.showToolCalls ?? showToolCalls;
   bool showThinkingFor(Chat c) =>
       effectiveProcessDetails(c) && effectiveThinkingFlag(c);
   bool showToolCallsFor(Chat c) =>

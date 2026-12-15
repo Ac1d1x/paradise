@@ -70,24 +70,4 @@ void main() {
     expect(s.showThinkingFor(childOverride), isFalse);
     expect(s.showToolCallsFor(childOverride), isTrue);
   });
-
-  test('old persona.agent still drives the tool-call child', () async {
-    final s = await _settings();
-    s
-      ..showProcessDetails = true
-      ..showToolCalls = false;
-    final old = Chat(
-      id: 'old',
-      persona: Persona.fromJson({
-        'name': 'A',
-        'prompt': 'p',
-        'color': 1,
-        'agent': true,
-        'thinking': true,
-      }),
-    );
-    expect(old.persona.showToolCalls, isNull);
-    expect(s.showThinkingFor(old), isTrue);
-    expect(s.showToolCallsFor(old), isTrue);
-  });
 }

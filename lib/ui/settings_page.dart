@@ -35,7 +35,7 @@ import 'capability_pages.dart';
 import 'image_gen_page.dart';
 import 'speech_page.dart';
 import 'web_search_page.dart';
-import 'human_pages.dart' show HumanBackupPage, openHumanSettings;
+import 'human_pages.dart' show openHumanSettings;
 import 'tg_cells.dart';
 
 // IconBackgroundColors pairs top and bottom
@@ -316,10 +316,7 @@ class SettingsTab extends StatelessWidget {
       ]),
       TgGroup(header: l.dataBackup, children: [
         TgSettingsCell(icon: Ic.share, colors: _blue, title: l.humanExport, sub: l.dataBackupExportSub, onTap: () => _exportBackup(context)),
-        TgSettingsCell(icon: Ic.file, colors: _green, title: l.humanImportFile, sub: l.dataBackupImportSub, onTap: () => _importBackup(context)),
-        // Sticker and memory files have their own small documents; the page
-        // lives here now instead of being repeated inside Humanize.
-        TgSettingsCell(icon: Ic.sticker, colors: _teal, title: l.humanBackupRow, last: true, onTap: () => Navigator.of(context).push(TgRoute(builder: (_) => const HumanBackupPage()))),
+        TgSettingsCell(icon: Ic.file, colors: _green, title: l.humanImportFile, sub: l.dataBackupImportSub, last: true, onTap: () => _importBackup(context)),
       ]),
       TgGroup(header: l.autoBackupTitle, children: [
         TgSettingsCell(
@@ -430,9 +427,25 @@ class SettingsTab extends StatelessWidget {
   Future<void> _exportBackup(BuildContext context) async {
     final st = context.store;
     final l = context.l;
+    var includeSecrets = false;
+    if (st.aiOrNull?.hasAnyKey() == true) {
+      final choice = await showTgDialog<bool>(
+        context,
+        title: l.humanExport,
+        message: l.dataBackupExportKeysMessage,
+        actions: [
+          DialogAction(l.dataBackupExportWithoutKeys, false),
+          DialogAction(l.dataBackupExportWithKeys, true),
+          DialogAction(l.actionCancel, null),
+        ],
+      );
+      if (choice == null || !context.mounted) return;
+      includeSecrets = choice;
+    }
+
     Uint8List bytes;
     try {
-      bytes = await st.exportBackupArchive();
+      bytes = await st.exportBackupArchive(includeSecrets: includeSecrets);
     } catch (_) {
       if (context.mounted) showBulletin(context, l.dataBackupSaveFailed);
       return;
@@ -464,7 +477,7 @@ class SettingsTab extends StatelessWidget {
   Future<void> _importBackup(BuildContext context) async {
     final st = context.store;
     final l = context.l;
-    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['json', 'zip']);
+    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['zip']);
     final path = picked.firstOrNull?.path;
     if (path == null || !context.mounted) return;
 
@@ -485,10 +498,7 @@ class SettingsTab extends StatelessWidget {
     try {
       final report = await st.importBackupArchive(await File(path).readAsBytes(), overwrite: overwrite);
       if (!context.mounted) return;
-      // a file that parsed but held nothing this build can use is its own case,
-      // distinct from a failure and from a restore that did something
-      final touched = report.chats + report.messages + report.personas + report.stickers + report.memories + report.settings;
-      showBulletin(context, touched == 0 && !report.ai ? l.dataBackupNothing : l.dataBackupRestored(report.chats, report.messages));
+      showBulletin(context, !report.hasChanges ? l.dataBackupNothing : l.dataBackupRestored(report.chats, report.messages));
     } on FormatException catch (e) {
       // the message says which file or which version, which is the useful part
       if (context.mounted) showBulletin(context, e.message);

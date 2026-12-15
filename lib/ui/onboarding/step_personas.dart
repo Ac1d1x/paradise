@@ -116,7 +116,7 @@ List<Chat> createPickedChats(Store st, Set<String> ids, AppLocalizations l) {
       examples: t.examples,
       color: t.color,
       thinking: t.thinking,
-      agent: t.agent,
+      showToolCalls: t.showToolCalls,
     ));
   }
   return out;

@@ -10,10 +10,16 @@ void main() {
   final asset = BackupArchiveAsset(
       name: r'C:\docs\wall.png', bytes: Uint8List.fromList([1, 2, 3, 4]));
 
-  Uint8List sample() => buildJsonBackupArchive(
+  Uint8List sample({
+    Map<String, dynamic>? secretPool,
+    Map<String, dynamic>? worldBooks,
+    List<Map<String, dynamic>>? skills,
+    Map<String, Map<String, Uint8List>> skillFiles = const {},
+  }) =>
+      buildJsonBackupArchive(
         document: BackupDoc(
           version: backupArchiveVersion,
-          appVersion: '1.0.4',
+          appVersion: '1.10.0',
           exportedAt: exportedAt,
           chats: [
             {
@@ -27,23 +33,47 @@ void main() {
           ],
           settings: {'dark': true, 'textSize': 15.0},
           ai: null,
+          secretPool: secretPool,
+          worldBooks: worldBooks,
+          skills: skills,
           human: {
             'mcp': [
               {'token': 'not for the archive'}
             ]
           },
           tasks: null,
-          wallet: null,
           stickers: null,
           memory: null,
         ),
         assets: [asset],
+        skillFiles: skillFiles,
         missing: ['/gone/avatar.png'],
       );
 
-  test('v2 writes manifest, per-chat JSON documents and hashed attachments',
+  test('v2 writes manifest, per-chat JSON, world books, skills, secrets & assets',
       () {
-    final zip = sample();
+    final zip = sample(
+      secretPool: {
+        'openai': [
+          {'secret': 'sk-test-1', 'label': 'Primary', 'enabled': true}
+        ]
+      },
+      worldBooks: {
+        'budgetK': 6,
+        'items': [
+          {'id': 'wb_1', 'name': 'Lore', 'entries': []}
+        ]
+      },
+      skills: [
+        {'id': 'demo-skill', 'enabled': true, 'useCount': 2, 'source': 'paste'}
+      ],
+      skillFiles: {
+        'demo-skill': {
+          'SKILL.md': Uint8List.fromList(utf8.encode('---\nname: Demo\n---\nhi')),
+          'notes/extra.txt': Uint8List.fromList(utf8.encode('extra')),
+        }
+      },
+    );
     expect(looksLikeZip(zip), isTrue);
     expect(hasV2Manifest(zip), isTrue);
     final archive = ZipDecoder().decodeBytes(zip);
@@ -52,7 +82,7 @@ void main() {
     expect(manifest, {
       'kind': 'paradise.backup',
       'version': 2,
-      'app': '1.0.4',
+      'app': '1.10.0',
       'exportedAt': exportedAt.toIso8601String(),
       'files': [
         {'path': asset.path, 'size': 4, 'sha': asset.sha}
@@ -65,13 +95,20 @@ void main() {
 
     final parsed = parseJsonBackupArchive(zip);
     expect(parsed.document.version, backupArchiveVersion);
-    expect(parsed.document.appVersion, '1.0.4');
+    expect(parsed.document.appVersion, '1.10.0');
     expect(parsed.document.exportedAt, exportedAt);
     expect(parsed.document.chats.map((chat) => chat['id']), ['a/b', 'a_b']);
     expect(parsed.document.chats.first['persona'],
         {'name': 'Her {x}', 'prompt': 'hi\nbye'});
     expect(parsed.document.settings, {'dark': true, 'textSize': 15.0});
     expect(parsed.document.human!.containsKey('mcp'), isFalse);
+    expect(parsed.document.worldBooks!['budgetK'], 6);
+    expect(parsed.document.skills!.single['id'], 'demo-skill');
+    expect(
+      utf8.decode(parsed.skillFiles['demo-skill']!['notes/extra.txt']!),
+      'extra',
+    );
+    expect(parsed.document.secretPool!['openai'], hasLength(1));
     expect(parsed.assets[asset.path], [1, 2, 3, 4]);
     expect(parsed.missing, ['/gone/avatar.png']);
     expect(parsed.warnings, isEmpty);
@@ -113,17 +150,22 @@ void main() {
     expect(parsed.warnings.single, contains('could not be read'));
   });
 
-  test('v1 date preview reads only backup.json inside a legacy ZIP', () {
-    final backup = utf8
-        .encode(buildBackup(chats: [], personas: [], exportedAt: exportedAt));
-    final archive = Archive()
-      ..addFile(ArchiveFile.bytes('backup.json', backup))
-      ..addFile(ArchiveFile.bytes('assets.json', utf8.encode('broken json')));
-    final bytes = ZipEncoder().encodeBytes(archive);
-    expect(hasV2Manifest(bytes), isFalse);
-    expect(readBackupExportedAt(bytes)!.isAtSameMomentAs(exportedAt), isTrue);
-    expect(readBackupExportedAt(backup)!.isAtSameMomentAs(exportedAt), isTrue);
-    expect(() => parseJsonBackupArchive(bytes), throwsFormatException);
+  test('legacy plain JSON and backup.json ZIP are rejected', () {
+    final plainJson = utf8.encode(jsonEncode({
+      'kind': 'lib3.backup',
+      'version': 1,
+      'sections': {'chats': []},
+    }));
+    expect(hasV2Manifest(plainJson), isFalse);
+    expect(readBackupExportedAt(plainJson), isNull);
+    expect(() => parseJsonBackupArchive(plainJson), throwsFormatException);
+
+    final legacyZip = ZipEncoder().encodeBytes(
+      Archive()..addFile(ArchiveFile.bytes('backup.json', plainJson)),
+    );
+    expect(hasV2Manifest(legacyZip), isFalse);
+    expect(readBackupExportedAt(legacyZip), isNull);
+    expect(() => parseJsonBackupArchive(legacyZip), throwsFormatException);
   });
 
   test('rejects traversal entries before restoring any data', () {
@@ -131,6 +173,27 @@ void main() {
       ..addFile(ArchiveFile.bytes('files/../escaped.png', [7]));
     final bytes = ZipEncoder().encodeBytes(archive);
     expect(() => parseJsonBackupArchive(bytes), throwsFormatException);
+  });
+
+  test('rejects future manifest versions cleanly', () {
+    final zip = ZipDecoder().decodeBytes(sample());
+    final changed = Archive();
+    for (final entry in zip.files) {
+      if (entry.name == 'manifest.json') {
+        final m = jsonDecode(utf8.decode(entry.content)) as Map<String, dynamic>;
+        m['version'] = backupArchiveVersion + 1;
+        changed.addFile(
+            ArchiveFile.bytes('manifest.json', utf8.encode(jsonEncode(m))));
+      } else {
+        changed.addFile(entry);
+      }
+    }
+    final bytes = ZipEncoder().encodeBytes(changed);
+    expect(
+      () => parseJsonBackupArchive(bytes),
+      throwsA(isA<FormatException>()
+          .having((e) => e.message, 'message', contains('Update the app'))),
+    );
   });
 
   test('foreign files are not supported backups', () {

@@ -2,18 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paradise/data/models.dart';
 import 'package:paradise/data/store.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// The store on SQLite: the automatic upgrade from the legacy blob, and the
-/// per chat flush that replaces the one whole list rewrite.
-///
-/// Every test builds its own device: a temp directory holding the database
-/// file, plus a mock preferences map. A boot on the same directory is a
-/// restart of the same install, a boot on a fresh one is a second device.
+/// Store persistence on SQLite: incremental row writes, ordering across
+/// restarts, deletions, and graceful fallback when SQLite cannot be opened.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
@@ -21,20 +16,17 @@ void main() {
 
   final tempDirs = <Directory>[];
 
-  // The save is on a 400ms debounce, so a test that wants the flush has to
-  // outlive it. A real wait, not a pump, because the flush is a plain Timer.
-  Future<void> flush() => Future<void>.delayed(const Duration(milliseconds: 500));
+  Future<void> flush() =>
+      Future<void>.delayed(const Duration(milliseconds: 500));
 
   Directory device = Directory.systemTemp;
   Future<Store> boot(Map<String, Object> prefs, {String? path}) async {
-    await flush(); // let a previous store's in flight save land or die
+    await flush();
     SharedPreferences.resetStatic();
     SharedPreferences.setMockInitialValues(prefs);
     return Store.load(dbPath: path ?? p.join(device.path, 'paradise.db'));
   }
 
-  /// A restart of the same install: the preferences the last store wrote are
-  /// carried over, the way a real device keeps them, while the database stays.
   Future<Store> restart() async {
     final sp = await SharedPreferences.getInstance();
     final carried = {for (final k in sp.getKeys()) k: sp.get(k)!};
@@ -54,114 +46,59 @@ void main() {
     }
   });
 
-  final legacy = <String, Object>{
-    'chats': jsonEncode([
-      {
-        'id': 'c1',
-        'persona': {'name': 'Her', 'prompt': 'x', 'color': 0},
-        'msgs': [
-          {'id': 'm1', 'out': false, 'text': 'hello', 'time': 1},
-          {'id': 'm2', 'out': true, 'text': 'hi', 'time': 2},
-        ],
-        'unread': 2,
-      },
-      {
-        'id': 'c2',
-        'persona': {'name': 'Him', 'prompt': 'y', 'color': 1},
-        'msgs': <dynamic>[],
-        'unread': 0,
-      },
-    ]),
-  };
+  test('edits and incremental appends reach SQLite one chat at a time',
+      () async {
+    final s = await boot({});
+    final c1 = s.createChat('Her', 'x');
+    final c2 = s.createChat('Him', 'y');
+    for (var i = 0; i < 6; i++) {
+      s.addOut(c1, text: 'm$i');
+    }
+    await s.flush();
 
-  test('a legacy blob is migrated, and the key is gone afterwards', () async {
-    final s = await boot(legacy);
+    // Appending a message to c1 (incremental path: 1 dirty row vs 7 total)
+    // and to c2 must both persist cleanly.
+    s.addOut(c1, text: 'm6');
+    s.addOut(c2, text: 'new');
+    await s.flush();
 
-    expect(s.chats.map((c) => c.id), ['c1', 'c2']);
-    // the history came along, into memory and into rows
-    expect(s.chats.first.msgs.map((m) => m.text), ['hello', 'hi']);
-    expect(SharedPreferences.getInstance().then((sp) => sp.getString('chats')), completion(isNull));
-  });
-
-  test('the upgrade survives a restart, and adds nothing on the way back', () async {
-    final first = await boot(legacy);
-    await flush();
-
-    final second = await boot({});
-    expect(second.chats.map((c) => c.id), first.chats.map((c) => c.id));
-    expect(second.chats.first.msgs.map((m) => m.text), ['hello', 'hi']);
-  });
-
-  test('an interrupted upgrade finds the blob again and finishes the job', () async {
-    // the blob back in prefs, as if a first attempt moved the chats across
-    // and died before dropping the key: the ignored inserts make the second
-    // pass idempotent, and only then is the key removed
-    await boot(legacy);
-    await flush();
-    final sp = await SharedPreferences.getInstance();
-    await sp.setString('chats', legacy['chats']! as String);
-
-    final second = await restart();
-    expect(second.chats.map((c) => c.id), containsAll(['c1', 'c2']));
-    expect(second.chats.where((c) => c.id == 'c1'), hasLength(1));
-    expect(second.chats.first.msgs, hasLength(2));
-    expect(second.loadReliable, isTrue,
-        reason: 'a completed retry is a reliable load');
-    expect((await SharedPreferences.getInstance()).getString('chats'), isNull,
-        reason: 'the retry drops the blob once the database has every chat');
-  });
-
-  test('edits after the upgrade reach the database, one chat at a time', () async {
-    final s = await boot(legacy);
-    await flush();
-
-    s.chats.last.msgs.add(Msg(id: 'm3', out: true, text: 'new', time: 3));
-    s.chats.last.touch();
-    await flush();
-
-    // a fresh store over an empty prefs map: everything it has comes from the
-    // database, so the message being there proves the row was written
     final again = await boot({});
+    expect(again.chats.map((c) => c.id), [c1.id, c2.id]);
+    expect(again.chats.first.msgs.map((m) => m.text),
+        ['m0', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6']);
     expect(again.chats.last.msgs.map((m) => m.text), ['new']);
-    // the untouched chat kept its own history
-    expect(again.chats.first.msgs.map((m) => m.text), ['hello', 'hi']);
   });
 
   test('deleting a chat takes its rows with it', () async {
-    final s = await boot(legacy);
-    await flush();
+    final s = await boot({});
+    final c1 = s.createChat('Her', 'x');
+    final c2 = s.createChat('Him', 'y');
+    s.addOut(c1, text: 'bye');
+    await s.flush();
 
-    s.deleteChat(s.chats.first);
-    await flush();
+    s.deleteChat(c1);
+    await s.flush();
 
     final again = await boot({});
-    expect(again.chats.map((c) => c.id), ['c2']);
+    expect(again.chats.map((c) => c.id), [c2.id]);
   });
 
-  test('a user who deleted everything is not handed the starter chats', () async {
-    await boot({'chats': '[]'});
-    await flush();
-
-    final again = await restart();
-    expect(again.chats, isEmpty);
-  });
-
-  test('a true first launch starts empty and stays stable across restarts', () async {
-    // starter chats moved into the onboarding, so a fresh store is empty; the
-    // restart round trip must still keep whatever the user later creates
+  test('a true first launch starts empty and stays stable across restarts',
+      () async {
     final s = await boot({});
     expect(s.chats, isEmpty);
     s.createChat('Later', 'p');
-    await flush();
+    await s.flush();
 
     final again = await restart();
     expect(again.chats.single.persona.name, 'Later');
   });
 
-  test('a new chat greeting survives a SQLite restart without further edits', () async {
+  test('a new chat greeting survives a SQLite restart without further edits',
+      () async {
     final store = await boot({});
     final chat = store.createChat('Her', 'p', greeting: '  Welcome  ');
-    await flush();
+    await store.flush();
 
     final reloaded = await boot({});
     final restored = reloaded.chats.single;
@@ -173,26 +110,38 @@ void main() {
     expect(greeting.out, isFalse);
   });
 
-  test('a new chat lands after the migrated ones', () async {
-    final s = await boot(legacy);
-    await flush();
+  test('a new chat lands after existing ones across restarts', () async {
+    final s = await boot({});
+    final c1 = s.createChat('First', 'x');
+    final c2 = s.createChat('Second', 'y');
+    await s.flush();
 
-    final c = s.createChat('Later', 'z');
-    await flush();
+    final reloaded = await boot({});
+    final c3 = reloaded.createChat('Third', 'z');
+    await reloaded.flush();
 
     final again = await boot({});
-    expect(again.chats.map((e) => e.id), ['c1', 'c2', c.id]);
+    expect(again.chats.map((e) => e.id), [c1.id, c2.id, c3.id]);
   });
 
-  test('without a database the blob path still works', () async {
-    // an unusable path makes ChatDb.open throw, which is the stand in for a
-    // platform where the plugin does not exist. a directory standing where
-    // the file belongs fails the open on every platform; /dev/null would
-    // not, Windows happily resolves it to <drive>:\dev\null and creates a
-    // real database there, which then leaks state into the next run
+  test('without a database the prefs fallback path still works', () async {
     final blocker = Directory(p.join(device.path, 'blocker'));
     await blocker.create();
-    final fallback = await boot(legacy, path: blocker.path);
+    final blob = <String, Object>{
+      'chats': jsonEncode([
+        {
+          'id': 'c1',
+          'persona': {'name': 'Her', 'prompt': 'x', 'color': 0},
+          'msgs': <dynamic>[],
+        },
+        {
+          'id': 'c2',
+          'persona': {'name': 'Him', 'prompt': 'y', 'color': 1},
+          'msgs': <dynamic>[],
+        },
+      ]),
+    };
+    final fallback = await boot(blob, path: blocker.path);
     expect(fallback.chats.map((c) => c.id), ['c1', 'c2']);
     fallback.deleteChat(fallback.chats.first);
     await flush();

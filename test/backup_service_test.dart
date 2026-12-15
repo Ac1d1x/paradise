@@ -1,16 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/backup/backup_module.dart';
-import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-
-import 'fake_paths.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -35,7 +29,7 @@ void main() {
     onNotify = null;
   });
 
-  BackupService build({FullBackupSink? fullSink}) => BackupService(
+  BackupService build() => BackupService(
         prefs,
         onboarded: () => onboarded,
         loadReliable: () => loadReliable,
@@ -45,7 +39,6 @@ void main() {
         },
         notify: () => onNotify?.call(),
         sink: sink,
-        fullSink: fullSink,
       )..load();
 
   test('loads the policy and blocks writes when the data is incomplete',
@@ -55,7 +48,6 @@ void main() {
     await prefs.setString('autoBackup.mode', 'interval');
     await prefs.setInt('autoBackup.intervalMin', 30);
     await prefs.setInt('autoBackup.lastAt', previousAt);
-    await prefs.setInt('autoBackup.fullAt', previousAt);
     await prefs.setString('backup.remoteDate', '2026-06-30');
     await prefs.setString('backup.remote', '{broken');
     sink.bytes = [7, 7, 7];
@@ -82,7 +74,6 @@ void main() {
     expect(await service.readAutoBackup(), [7, 7, 7]);
     expect(service.autoBackup.lastAt, previousAt);
     expect(prefs.getInt('autoBackup.lastAt'), previousAt);
-    expect(prefs.getInt('autoBackup.fullAt'), previousAt);
     expect(prefs.getString('backup.remoteDate'), '2026-06-30');
     expect(remote.uploads, isEmpty);
   });
@@ -120,36 +111,7 @@ void main() {
     expect(exports, 2);
   });
 
-  test('full snapshot skips the daily gap only on an immediate write',
-      () async {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
-    final root = await useTempDocsDir('backup_service');
-    addTearDown(() async => root.delete(recursive: true));
-    await databaseFactory.setDatabasesPath(p.join(root.path, 'db'));
-    final source = await Directory(p.join(root.path, 'source')).create();
-    await File(p.join(source.path, 'note.txt')).writeAsString('snapshot');
-    final fullSink = DirFullBackupSink(Directory(p.join(root.path, 'out')));
-    final service = build(fullSink: fullSink)..debugBackupDocsDir = source;
-    final recent = DateTime.now()
-        .subtract(const Duration(minutes: 1))
-        .millisecondsSinceEpoch;
-    await prefs.setInt('autoBackup.fullAt', recent);
-
-    await service.tick(at: at);
-    expect(sink.writes, 1);
-    expect(await service.hasFullBackupFile(), isFalse);
-    expect(prefs.getInt('autoBackup.fullAt'), recent);
-
-    await service.backupNow();
-    expect(sink.writes, 2);
-    expect(await service.hasFullBackupFile(), isTrue);
-    expect(prefs.getInt('autoBackup.fullAt'), greaterThan(recent));
-    final files = ZipDecoder().decodeBytes((await service.readFullBackup())!);
-    expect(files.findFile('docs/note.txt'), isNotNull);
-  });
-
-  test('automatic remote upload reuses the written archive and is dated',
+  test('automatic remote upload reuses the written archive and lists .zip only',
       () async {
     final service = build();
     final remote = _RecordingRemote();
@@ -179,8 +141,7 @@ void main() {
 
     expect((await service.testRemoteBackup()).ok, isTrue);
     final entries = await service.listRemoteBackups();
-    expect(entries.map((entry) => entry.name),
-        ['paradise-20260701.zip', 'legacy.json']);
+    expect(entries.map((entry) => entry.name), ['paradise-20260701.zip']);
     expect(await service.downloadRemoteBackup(entries.first.name), [5, 6]);
     expect(remote.downloaded, entries.first.name);
   });

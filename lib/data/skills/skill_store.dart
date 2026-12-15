@@ -20,6 +20,16 @@ const skillImportMaxBytes = 200 * 1024 * 1024;
 /// Rejects an extraction whose contents exceed this in total.
 const skillImportMaxExtractedBytes = 500 * 1024 * 1024;
 
+/// A serialized skill (preference record + relative file bytes) for backups.
+class SkillBackupEntry {
+  const SkillBackupEntry({required this.meta, required this.files});
+
+  final Map<String, dynamic> meta;
+  final Map<String, Uint8List> files;
+
+  String get id => '${meta['id'] ?? ''}';
+}
+
 /// Owner of the installed skills: the files under the app skills directory
 /// plus one small record per skill in preferences.
 ///
@@ -388,6 +398,93 @@ class SkillStore extends ChangeNotifier {
       _saveRecords(records);
     }
     notifyListeners();
+  }
+
+  /// Exports installed skills (metadata + directory files) for v2 backups.
+  /// Avoids touching `path_provider` when no skills are loaded.
+  Future<List<SkillBackupEntry>> exportForBackup() async {
+    if (_skills.isEmpty) return const [];
+    final records = _readRecords();
+    final out = <SkillBackupEntry>[];
+    for (final skill in _skills) {
+      final dir = Directory(skill.dir);
+      if (!await dir.exists()) continue;
+      final files = <String, Uint8List>{};
+      try {
+        await for (final entity in dir.list(recursive: true, followLinks: false)) {
+          if (entity is! File) continue;
+          final rel = p.relative(entity.path, from: dir.path).replaceAll('\\', '/');
+          if (rel.isEmpty || rel.startsWith('/') || rel.split('/').contains('..')) continue;
+          try {
+            final bytes = await entity.readAsBytes();
+            files[rel] = bytes;
+          } catch (_) {}
+        }
+      } catch (_) {}
+      if (!files.containsKey('SKILL.md')) continue;
+      final rec = records[skill.id] ??
+          _Record(
+            id: skill.id,
+            enabled: skill.enabled,
+            useCount: skill.useCount,
+            source: skill.source,
+            installedAt: skill.installedAt,
+            updatedAt: skill.updatedAt,
+          );
+      out.add(SkillBackupEntry(meta: rec.toJson(), files: files));
+    }
+    return out;
+  }
+
+  /// Restores skills from a v2 backup. Returns the number of skills applied.
+  Future<int> importFromBackup(
+    List<SkillBackupEntry> entries, {
+    required bool overwrite,
+  }) async {
+    if (entries.isEmpty && !overwrite) return 0;
+    final root = await _ensureRoot();
+    final records = _readRecords();
+
+    if (overwrite) {
+      for (final id in records.keys.toList()) {
+        try {
+          final dir = Directory(p.join(root.path, id));
+          if (await dir.exists()) await dir.delete(recursive: true);
+        } catch (_) {}
+      }
+      records.clear();
+      _skills.clear();
+    }
+
+    var applied = 0;
+    for (final entry in entries) {
+      final rawId = '${entry.meta['id'] ?? ''}'.trim();
+      if (rawId.isEmpty ||
+          rawId.contains('/') ||
+          rawId.contains('\\') ||
+          rawId == '.' ||
+          rawId == '..') {
+        continue;
+      }
+      if (!overwrite && records.containsKey(rawId)) continue;
+      if (!entry.files.containsKey('SKILL.md')) continue;
+      try {
+        await _writeFiles(root, rawId, entry.files);
+        final rec = _Record.fromJson(entry.meta);
+        records[rawId] = rec;
+        _replace(await _fromDisk(root, rec));
+        applied++;
+      } catch (_) {
+        // Skip damaged or unsafe skill entry without aborting restore.
+      }
+    }
+
+    if (overwrite || applied > 0) {
+      _saveRecords(records);
+      _skills.sort((a, b) => a.id.compareTo(b.id));
+      notifyListeners();
+    }
+    return applied;
   }
 
   Future<void> updateBody(String id, String markdown) async {

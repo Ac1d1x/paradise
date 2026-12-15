@@ -1,7 +1,5 @@
-import 'dart:convert';
 import 'dart:io';
 
-import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/ai/schema.dart' show TtsEngine;
 import 'package:paradise/data/ai_config.dart';
@@ -10,17 +8,17 @@ import 'package:paradise/data/human/sticker_lib.dart';
 import 'package:paradise/data/mcp/mcp_client.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/store.dart';
+import 'package:paradise/data/world_book/world_book.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 import 'fake_paths.dart';
 
-/// End to end over the v2 archive: referenced asset files ride in the zip,
-/// paths are rewritten to relative entries on export and back to real files
-/// on import, and the previously unbacked state (wallet, tasks, stickers)
-/// survives the trip.
+/// End to end over the unified v2 archive: referenced asset files ride in the
+/// zip, paths are rewritten on export and restored on import, and world books,
+/// skills, tasks, stickers and optional API keys survive the trip.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
@@ -55,12 +53,11 @@ void main() {
     return f.path;
   }
 
-  test('export packs assets, import restores them onto a fresh device',
+  test('export packs assets, world books & skills; default excludes API keys',
       () async {
     final a = await boot('a', 'docsA');
     final docsA = a.debugBackupDocsDir!;
 
-    // every previously unbacked asset kind, each a real file on disk
     final avatarPath = await putFile(docsA, 'her.png', [10, 20, 30]);
     final wallPath = await putFile(docsA, 'wall.png', [40, 50]);
     final picPath = await putFile(docsA, 'pic.jpg', [60, 70, 80]);
@@ -93,10 +90,18 @@ void main() {
         value: stickerPath,
         name: 'meme',
         thumb: thumbPath);
-    await (await SharedPreferences.getInstance()).setString(
-        'h_wallet', jsonEncode({'balance': 88.5, 'txs': <Object>[]}));
     a.human!.scheduler
         .schedule(chatId: 'c1', delayMs: 60000, prompt: 'check in');
+    await a.worldBooks.setBudget(8);
+    await a.worldBooks.create(
+      name: 'Avalon',
+      entries: [
+        WorldEntry(id: 'we1', keys: ['castle'], content: 'Ancient keep'),
+      ],
+    );
+    await a.skills.importFromText(
+      '---\nname: Greeting Helper\ndescription: Helps greet\n---\nSay hello warmly.',
+    );
     a.tools.upsertServer(McpServerConfig(
         id: 's1', name: 'source MCP', url: 'https://mcp.example'));
     a.speechConfig
@@ -122,18 +127,29 @@ void main() {
         ((chatDoc['msgs'] as List).first as Map)['data'] as Map;
     expect(firstMsgData['path'], startsWith('files/'));
     expect(parsed.document.settings['wallpaperPath'], startsWith('files/'));
-    expect(parsed.document.wallet!['balance'], 88.5);
     expect(parsed.document.speech!['baseUrl'], 'https://voice.example.com/v1');
     expect(parsed.document.speech!.containsKey('apiKey'), isFalse);
-    expect(parsed.document.secrets, isNull);
+    expect(parsed.document.secretPool, isNull,
+        reason: 'default export excludes API keys');
     expect(parsed.document.human!.containsKey('mcp'), isFalse);
+    expect(parsed.document.worldBooks!['budgetK'], 8);
+    expect(parsed.document.skills, hasLength(1));
     expect(chat.msgs.first.data['path'], picPath,
         reason: 'export must not rewrite the live Store');
 
-    // a fresh device: new database, new docs dir, wiped prefs
+    // A fresh device: new database, new docs dir, wiped prefs.
+    final deviceB = await Directory.systemTemp.createTemp('backup_device_b');
+    addTearDown(() async {
+      try {
+        await deviceB.delete(recursive: true);
+      } catch (_) {}
+    });
+    PathProviderPlatform.instance = FakePathProvider(deviceB.path);
     SharedPreferences.resetStatic();
     SharedPreferences.setMockInitialValues({'chats': '[]'});
     final b = await boot('b', 'docsB');
+    final bAi = await AiConfig.load();
+    b.attachAi(bAi);
     b.tools.upsertServer(McpServerConfig(
         id: 'local', name: 'local MCP', url: 'https://local.mcp'));
     b.speechConfig.setApiKey('local speech key');
@@ -141,6 +157,9 @@ void main() {
     expect(report.warnings, isEmpty);
     expect(report.chats, 1);
     expect(report.files, 5);
+    expect(report.worldBooks, 1);
+    expect(report.skills, 1);
+    expect(report.secrets, 0);
 
     final rc = b.chats.singleWhere((c) => c.id == 'c1');
     expect(rc.msgs.where((m) => m.kind == MsgKind.gift), hasLength(1));
@@ -156,15 +175,18 @@ void main() {
     final restoredSticker =
         b.human!.stickers.items.firstWhere((s) => s.name == 'meme');
     expect(await File(restoredSticker.value).exists(), isTrue);
-    final restoredWallet = jsonDecode(
-        (await SharedPreferences.getInstance()).getString('h_wallet')!) as Map;
-    expect(restoredWallet['balance'], 88.5);
     expect(b.human!.scheduler.tasks, hasLength(1));
+    expect(b.worldBooks.books.single.name, 'Avalon');
+    expect(b.worldBooks.budgetK, 8);
+    expect(b.skills.skills.single.name, 'Greeting Helper');
+    expect(await b.skills.readSkill(b.skills.skills.single.id),
+        contains('Say hello warmly.'));
     expect(b.tools.mcpServers.single.name, 'local MCP');
     expect(b.speechConfig.engine, TtsEngine.api);
     expect(b.speechConfig.voice, 'coral');
     expect(b.speechConfig.speed, 1.4);
     expect(b.speechConfig.apiKey, 'local speech key');
+    expect(bAi.hasAnyKey(), isFalse);
   });
 
   test('missing files are warnings, not failures', () async {
@@ -186,50 +208,6 @@ void main() {
     final report = await b.importBackupArchive(bytes, overwrite: true);
     expect(report.chats, 1);
     expect(report.warnings.any((w) => w.contains('/gone/avatar.png')), isTrue);
-    // the dangling path stays as-is, exactly like the v1 behaviour
     expect(b.chats.single.persona.avatarPath, '/gone/avatar.png');
-  });
-
-  test('mainline backup.json ZIP and its assets still import', () async {
-    final a = await boot('legacy', 'docsLegacy');
-    const avatar = '/old-phone/picture.png';
-    a.chats.add(Chat(
-        id: 'c1',
-        persona:
-            Persona(name: 'Her', prompt: 'x', color: 0, avatarPath: avatar)));
-    const path = 'files/0000_picture.png';
-    final archive = Archive()
-      ..addFile(
-          ArchiveFile.bytes('backup.json', utf8.encode(a.exportBackupString())))
-      ..addFile(ArchiveFile.bytes(
-          'assets.json',
-          utf8.encode(jsonEncode([
-            {'orig': avatar, 'path': path}
-          ]))))
-      ..addFile(ArchiveFile.bytes(path, [5, 6, 7]));
-    final oldZip = ZipEncoder().encodeBytes(archive);
-    SharedPreferences.resetStatic();
-    SharedPreferences.setMockInitialValues({'chats': '[]'});
-    final b = await boot('fresh', 'docsFresh');
-    final report = await b.importBackupArchive(oldZip, overwrite: true);
-    expect(report.chats, 1);
-    expect(
-        await File(b.chats.single.persona.avatarPath).readAsBytes(), [5, 6, 7]);
-  });
-
-  test('v1 json bytes still import', () async {
-    final a = await boot('a', 'docsA');
-    a.chats.add(
-        Chat(id: 'c1', persona: Persona(name: 'Her', prompt: 'x', color: 0)));
-    final legacy = a.exportBackupString();
-    expect(looksLikeZip(utf8.encode(legacy)), isFalse);
-
-    SharedPreferences.resetStatic();
-    SharedPreferences.setMockInitialValues({'chats': '[]'});
-    final b = await boot('b', 'docsB');
-    final report =
-        await b.importBackupArchive(utf8.encode(legacy), overwrite: true);
-    expect(report.chats, 1);
-    expect(b.chats.where((c) => c.id == 'c1'), hasLength(1));
   });
 }

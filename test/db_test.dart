@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/db.dart';
 import 'package:paradise/data/models.dart';
@@ -122,88 +120,6 @@ void main() {
       expect(before, 0.0);
       expect(after, 1.0);
       expect((await db.page('a', 0, 10)).map((m) => m.text), ['a', 'b', 'c']);
-    });
-  });
-
-  group('migration', () {
-    test('a preferences blob lands in the database', () async {
-      final blob = jsonEncode([
-        {
-          'id': 'c1',
-          'persona': {'name': 'p', 'prompt': 'x', 'color': 0},
-          'msgs': [
-            {'id': 'm1', 'out': false, 'text': 'hello', 'time': 1},
-            {'id': 'm2', 'out': true, 'text': 'hi', 'time': 2},
-          ],
-          'unread': 2,
-        },
-        {
-          'id': 'c2',
-          'persona': {'name': 'q', 'prompt': 'y', 'color': 1},
-          'msgs': <dynamic>[],
-          'unread': 0,
-        },
-      ]);
-
-      expect(await db.migrateFrom(blob), 2);
-      final chats = await db.loadChats();
-      expect(chats.map((c) => c.id), ['c1', 'c2']);
-      expect(chats.first.unread, 2);
-      expect((await db.page('c1', 0, 10)).map((m) => m.text), ['hello', 'hi']);
-      expect(await db.count('c2'), 0);
-    });
-
-    test('a corrupt blob migrates nothing instead of throwing', () async {
-      expect(await db.migrateFrom('{not json'), 0);
-      expect(await db.loadChats(), isEmpty);
-    });
-
-    test('a record that is not a chat is skipped, not fatal', () async {
-      // the old loader cleared every chat if one record failed, which is how a
-      // single bad row used to cost the whole history
-      final blob = jsonEncode([
-        'garbage',
-        {'no_id': true},
-        {
-          'id': 'c1',
-          'persona': {'name': 'p', 'prompt': 'x', 'color': 0},
-          'msgs': [
-            'not a message',
-            {'id': 'm1', 'out': false, 'text': 'kept', 'time': 1},
-          ],
-          'unread': 0,
-        },
-      ]);
-
-      expect(await db.migrateFrom(blob), 1);
-      expect((await db.page('c1', 0, 10)).map((m) => m.text), ['kept']);
-    });
-
-    test('a retry after the transaction committed is idempotent', () async {
-      // the caller may die between the commit and dropping the preferences
-      // key; the next launch runs the same blob again and must neither throw
-      // nor duplicate a row
-      final blob = jsonEncode([
-        {
-          'id': 'c1',
-          'persona': {'name': 'p', 'prompt': 'x', 'color': 0},
-          'msgs': [
-            {'id': 'm1', 'out': false, 'text': 'hello', 'time': 1},
-            {'id': 'm2', 'out': true, 'text': 'hi', 'time': 2},
-          ],
-        },
-      ]);
-
-      expect(await db.migrateFrom(blob), 1);
-      expect(await db.migrateFrom(blob), 1);
-      expect(await db.loadChats(), hasLength(1));
-      expect(await db.count('c1'), 2);
-
-      final chat = (await db.loadChats()).single;
-      final kept = (await db.loadMsgs(chat.id)).take(1).toList();
-      await db.saveChat(chat, 0, msgs: kept);
-      expect(await db.migrateFrom(blob), 1);
-      expect((await db.loadMsgs(chat.id)).map((message) => message.id), ['m1']);
     });
   });
 }

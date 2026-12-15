@@ -37,13 +37,9 @@ class MainActivity : FlutterActivity() {
         backupExecutor = executor
         backupChannel = channel
         channel.setMethodCallHandler { call, result ->
-            val full = when (call.method) {
-                "write", "read", "exists" -> false
-                "writeFull", "readFull", "existsFull" -> true
-                else -> {
-                    result.notImplemented()
-                    return@setMethodCallHandler
-                }
+            if (call.method !in listOf("write", "read", "exists")) {
+                result.notImplemented()
+                return@setMethodCallHandler
             }
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
                 result.error("api", "MediaStore.Downloads needs api 29+", null)
@@ -53,14 +49,14 @@ class MainActivity : FlutterActivity() {
                 executor.execute {
                     try {
                         val response = when (call.method) {
-                            "write", "writeFull" -> {
+                            "write" -> {
                                 val path = call.argument<String>("path")
                                 require(!path.isNullOrEmpty()) { "a backup file path is required" }
-                                publish(File(path), full)
+                                publish(File(path))
                                 null
                             }
-                            "read", "readFull" -> readBackup(full)
-                            else -> candidates(full).isNotEmpty()
+                            "read" -> readBackup()
+                            else -> candidates().isNotEmpty()
                         }
                         main.post { result.success(response) }
                     } catch (error: IllegalArgumentException) {
@@ -76,12 +72,10 @@ class MainActivity : FlutterActivity() {
     }
 
     /** Publish a fully written pending row before cleaning up any older copy. */
-    private fun publish(source: File, full: Boolean) {
+    private fun publish(source: File) {
         if (!source.isFile) throw IOException("the backup file is gone")
-        val name = if (full) BACKUP_FULL else BACKUP_NAME
-        val previousPrefix = if (full) FULL_PREVIOUS_PREFIX else PREVIOUS_PREFIX
         val values = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, "$name-stage-${UUID.randomUUID()}.zip")
+            put(MediaStore.Downloads.DISPLAY_NAME, "$BACKUP_NAME-stage-${UUID.randomUUID()}.zip")
             put(MediaStore.Downloads.MIME_TYPE, "application/zip")
             put(MediaStore.Downloads.RELATIVE_PATH, BACKUP_PATH)
             put(MediaStore.Downloads.IS_PENDING, 1)
@@ -94,26 +88,26 @@ class MainActivity : FlutterActivity() {
                 source.inputStream().use { input -> input.copyTo(output) }
             } ?: throw IOException("no backup output stream")
 
-            previous = rows().firstOrNull { it.name == name && it.path == BACKUP_PATH }
-            previous?.let { rename(it.uri, "$previousPrefix${UUID.randomUUID()}.zip") }
+            previous = rows().firstOrNull { it.name == BACKUP_NAME && it.path == BACKUP_PATH }
+            previous?.let { rename(it.uri, "$PREVIOUS_PREFIX${UUID.randomUUID()}.zip") }
 
             val publish = ContentValues().apply {
-                put(MediaStore.Downloads.DISPLAY_NAME, name)
+                put(MediaStore.Downloads.DISPLAY_NAME, BACKUP_NAME)
                 put(MediaStore.Downloads.IS_PENDING, 0)
             }
-            if (contentResolver.update(staged, publish, null, null) != 1 || displayName(staged) != name) {
+            if (contentResolver.update(staged, publish, null, null) != 1 || displayName(staged) != BACKUP_NAME) {
                 throw IOException("could not publish the backup under its fixed name")
             }
         } catch (error: Exception) {
             runCatching { contentResolver.delete(staged, null, null) }
-            previous?.let { runCatching { rename(it.uri, name) } }
+            previous?.let { runCatching { rename(it.uri, BACKUP_NAME) } }
             throw error
         }
 
         runCatching {
             for (old in rows()) {
                 if (old.path != BACKUP_PATH || old.uri == staged) continue
-                if (old.name.startsWith(previousPrefix) || (!full && old.name.matches(LEGACY_ZIP))) {
+                if (old.name.startsWith(PREVIOUS_PREFIX)) {
                     runCatching { contentResolver.delete(old.uri, null, null) }
                 }
             }
@@ -146,31 +140,23 @@ class MainActivity : FlutterActivity() {
         contentResolver.query(collection, columns, selection, arrayOf(BACKUP_PATH, "Download/"), order)?.use { cursor ->
             while (cursor.moveToNext()) {
                 val name = cursor.getString(1) ?: continue
-                if (name != BACKUP_NAME && name != BACKUP_JSON && name != BACKUP_FULL &&
-                    !name.startsWith(PREVIOUS_PREFIX) && !name.startsWith(FULL_PREVIOUS_PREFIX) &&
-                    !name.matches(LEGACY_ZIP)) continue
+                if (name != BACKUP_NAME && !name.startsWith(PREVIOUS_PREFIX)) continue
                 rows.add(BackupRow(ContentUris.withAppendedId(collection, cursor.getLong(0)), name, cursor.getString(2) ?: ""))
             }
         }
         return rows
     }
 
-    private fun candidates(full: Boolean): List<BackupRow> {
+    private fun candidates(): List<BackupRow> {
         val rows = rows()
-        if (full) {
-            val local = rows.filter { it.path == BACKUP_PATH }
-            return local.filter { it.name == BACKUP_FULL } + local.filter { it.name.startsWith(FULL_PREVIOUS_PREFIX) }
-        }
         return rows.filter { it.name == BACKUP_NAME && it.path == BACKUP_PATH } +
             rows.filter { it.name == BACKUP_NAME && it.path != BACKUP_PATH } +
-            rows.filter { it.name.matches(LEGACY_ZIP) }.sortedByDescending { it.name } +
-            rows.filter { it.path == BACKUP_PATH && it.name.startsWith(PREVIOUS_PREFIX) } +
-            rows.filter { it.name == BACKUP_JSON }
+            rows.filter { it.path == BACKUP_PATH && it.name.startsWith(PREVIOUS_PREFIX) }
     }
 
     /** A unique cache path lets Dart consume a read without passing bytes through the channel. */
-    private fun readBackup(full: Boolean): String? {
-        for (row in candidates(full)) {
+    private fun readBackup(): String? {
+        for (row in candidates()) {
             var staged: File? = null
             try {
                 val input = contentResolver.openInputStream(row.uri) ?: continue
@@ -205,11 +191,7 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         const val BACKUP_NAME = "paradise_autobackup.zip"
-        const val BACKUP_JSON = "paradise_autobackup.json"
-        const val BACKUP_FULL = "paradise_full.zip"
         const val BACKUP_PATH = "Download/Paradise/"
         const val PREVIOUS_PREFIX = "paradise_autobackup-previous-"
-        const val FULL_PREVIOUS_PREFIX = "paradise_full-previous-"
-        val LEGACY_ZIP = Regex("paradise_autobackup-[0-9]{8}-[0-9]{6}\\.zip")
     }
 }

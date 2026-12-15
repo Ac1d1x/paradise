@@ -275,9 +275,6 @@ class HumanState {
   /// Target epoch ms for this chat's next organic check-in (0 = unscheduled).
   int nextCheckinAt = 0;
 
-  /// Read-once legacy card migration payload (dropped once migrated to WorldBook).
-  Map<String, dynamic>? legacyCard;
-
   void noteUser(int now) {
     if (firstAt == 0) firstAt = now;
     if (lastUserAt != 0 && now - lastUserAt < 10 * 60 * 1000) {
@@ -312,7 +309,6 @@ class HumanState {
         'lastReadAt': lastReadAt,
         'consecutiveProactive': consecutiveProactive,
         if (nextCheckinAt > 0) 'nextCheckinAt': nextCheckinAt,
-        if (legacyCard != null) 'card': legacyCard,
       };
 
   factory HumanState.fromJson(Map<String, dynamic> j) {
@@ -327,9 +323,6 @@ class HumanState {
     s.lastReadAt = _i(j['lastReadAt'], 0);
     s.consecutiveProactive = _i(j['consecutiveProactive'], 0);
     s.nextCheckinAt = _i(j['nextCheckinAt'], 0);
-    if (j['card'] is Map) {
-      s.legacyCard = Map<String, dynamic>.from(j['card'] as Map);
-    }
     return s;
   }
 }

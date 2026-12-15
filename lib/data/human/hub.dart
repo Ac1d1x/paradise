@@ -18,11 +18,16 @@ class HumanHub extends ChangeNotifier {
   HumanHub._(this._sp);
   final SharedPreferences _sp;
 
-  static const _settingsKey = 'human.settings.v2';
-  static const _tasksKey = 'human.tasks.v2';
+  static const settingsPrefKey = 'human.settings.v2';
+  static const tasksPrefKey = 'human.tasks.v2';
   // Keep user memory & sticker library keys intact across upgrades.
-  static const _memoryKey = 'h_memory';
-  static const _stickersKey = 'h_stickers';
+  static const memoryPrefKey = 'h_memory';
+  static const stickersPrefKey = 'h_stickers';
+
+  static const _settingsKey = settingsPrefKey;
+  static const _tasksKey = tasksPrefKey;
+  static const _memoryKey = memoryPrefKey;
+  static const _stickersKey = stickersPrefKey;
 
   HumanSettings settings = HumanSettings();
   final ExternalMemory memory = ExternalMemory();

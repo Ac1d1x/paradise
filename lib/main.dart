@@ -44,22 +44,6 @@ Future<void> main() async {
   }());
 }
 
-Future<void> _reloadRestoredApp() async {
-  final (store, ai) = await loadAppState();
-  if (appNav.currentState != null) {
-    // Unmount the old navigator so its GlobalKey cannot reparent the old routes.
-    final detached = Completer<void>();
-    runApp(Builder(builder: (context) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!detached.isCompleted) detached.complete();
-      });
-      return const SizedBox.shrink();
-    }));
-    await detached.future;
-  }
-  runApp(TgApp(key: ObjectKey(store), store: store, ai: ai));
-}
-
 // android reports zh_TW and zh_HK without a script tag often enough that the
 // default resolution hands traditional users the simplified table
 Locale? resolveLocale(Locale? device, Iterable<Locale> supported) {
@@ -151,7 +135,7 @@ class _TgAppState extends State<TgApp> with WidgetsBindingObserver {
                       child: child!,
                     ),
                   ),
-                  home: st.onboarded ? const DialogsPage() : const OnboardingPage(onRestored: _reloadRestoredApp),
+                  home: st.onboarded ? const DialogsPage() : const OnboardingPage(),
                 ),
               );
             }),

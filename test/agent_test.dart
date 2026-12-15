@@ -64,7 +64,7 @@ void main() {
       st.setShowProcessDetails(true);
       st.setShowThinking(true);
       st.setShowToolCalls(true);
-      st.editPersona(b, 'B', 'p', thinking: false, agent: false);
+      st.editPersona(b, 'B', 'p', thinking: false, showToolCalls: false);
       expect(st.showThinkingFor(a), true);
       expect(st.showThinkingFor(b), false);
       expect(st.showToolCallsFor(a), true);
@@ -72,7 +72,7 @@ void main() {
       // and the other direction: off globally, on for one persona
       st.setShowThinking(false);
       st.setShowToolCalls(false);
-      st.editPersona(b, 'B', 'p', thinking: true, agent: true);
+      st.editPersona(b, 'B', 'p', thinking: true, showToolCalls: true);
       expect(st.showThinkingFor(b), true);
       expect(st.showToolCallsFor(b), true);
       expect(st.showThinkingFor(a), false);
@@ -84,7 +84,7 @@ void main() {
       st.setShowThinking(true);
       st.setShowProcessDetails(true);
       st.createChat('A', 'p', thinking: false);
-      st.createChat('B', 'p', agent: true);
+      st.createChat('B', 'p', showToolCalls: true);
       // the chat blob is written on a debounce, let it land
       await t.pump(const Duration(milliseconds: 600));
       final again = await Store.load();
@@ -95,7 +95,7 @@ void main() {
       expect(again.showThinkingFor(a), false);
       expect(b.persona.thinking, isNull);
       expect(again.showThinkingFor(b), true);
-      expect(b.persona.agent, true);
+      expect(b.persona.showToolCalls, true);
       expect(again.showToolCallsFor(b), true);
     });
   });

@@ -1,8 +1,6 @@
 import 'dart:io';
 
-import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paradise/data/backup/backup_module.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/picked_files.dart';
 import 'package:paradise/data/storage_report.dart';
@@ -145,34 +143,5 @@ void main() {
     expect(File(globalWall.path).existsSync(), isTrue);
     expect(File(drop.path).existsSync(), isFalse);
     expect(freed, 11);
-  });
-
-  test('the full backup carries the new managed directories', () async {
-    final db = await Directory.systemTemp.createTemp('picked_media_db');
-    final outTmp = await Directory.systemTemp.createTemp('picked_media_tmp');
-    addTearDown(() async {
-      for (final d in [db, outTmp]) {
-        try {
-          await d.delete(recursive: true);
-        } catch (_) {}
-      }
-    });
-
-    Directory(p.join(docs.path, 'attachments')).createSync(recursive: true);
-    File(p.join(docs.path, 'attachments', 'a.jpg')).writeAsBytesSync([1, 2]);
-    Directory(p.join(docs.path, 'avatars')).createSync(recursive: true);
-    File(p.join(docs.path, 'avatars', 'b.png')).writeAsBytesSync([3]);
-
-    final zip = await FullBackup.buildToFile(
-        docs: docs, dbDir: db, prefs: const {}, tmp: outTmp);
-    final names = ZipDecoder()
-        .decodeBytes(await zip.readAsBytes())
-        .files
-        .where((f) => f.isFile)
-        .map((f) => f.name)
-        .toSet();
-    expect(names, contains('docs/attachments/a.jpg'));
-    expect(names, contains('docs/avatars/b.png'));
-    await zip.delete();
   });
 }

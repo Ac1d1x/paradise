@@ -1,18 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show compute;
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auto_backup.dart';
 import 'backup_remote.dart';
-import 'full_backup.dart';
 
-/// Schedules and transports backups. The caller supplies the curated archive
-/// so only the application decides what data can leave the device.
+/// Schedules and transports unified v2 backups (local MediaStore/directory
+/// automatic copy + optional WebDAV / S3 remote copies).
 class BackupService {
   BackupService(
     SharedPreferences prefs, {
@@ -21,14 +17,12 @@ class BackupService {
     required Future<Uint8List> Function() exportArchive,
     required void Function() notify,
     BackupSink? sink,
-    FullBackupSink? fullSink,
   })  : _prefs = prefs,
         _onboarded = onboarded,
         _loadReliable = loadReliable,
         _exportArchive = exportArchive,
         _notify = notify,
-        _backupSink = sink,
-        _fullSink = fullSink;
+        _backupSink = sink;
 
   final SharedPreferences _prefs;
   final bool Function() _onboarded;
@@ -39,17 +33,13 @@ class BackupService {
   AutoBackup autoBackup = AutoBackup();
 
   /// The configured target holds credentials and stays in preferences, not
-  /// in the curated backup document.
+  /// in the exported backup archive.
   RemoteConfig remoteBackup = RemoteConfig();
 
   BackupSink? _backupSink;
-  final FullBackupSink? _fullSink;
-  FullBackupSink? _debugFullSink;
   int _dataVersion = 0;
   bool _backupDirty = true;
   Future<void>? _backupJob;
-  bool _fullBackupRunning = false;
-  Directory? debugBackupDocsDir;
 
   /// Loads policy and target preferences without scheduling a write.
   void load() {
@@ -66,7 +56,7 @@ class BackupService {
       remoteBackup =
           RemoteConfig.fromJson(jsonDecode(raw) as Map<String, dynamic>);
     } catch (_) {
-      // a damaged blob reads as unset; never let it stop the app
+      // A damaged blob reads as unset; never let it stop the app.
     }
   }
 
@@ -102,9 +92,7 @@ class BackupService {
     if (sink == null) return;
     if (!_loadReliable()) {
       // A partial read is not a backup. Leave the previous fixed-name archive
-      // and the remote copy taken from it untouched, including when the user
-      // asks for an immediate write from this entry; an explicit export through
-      // the save dialog still writes whatever is readable.
+      // and the remote copy taken from it untouched.
       _backupDirty = true;
       return;
     }
@@ -112,7 +100,7 @@ class BackupService {
     final fingerprint = _dataVersion;
     final changed = _backupDirty || fingerprint != policy.lastHash;
     if (!force && !policy.shouldRun(now, dataChanged: changed)) return;
-    final job = _writeBackups(sink, now, fingerprint, fullSnapshot: force);
+    final job = _writeBackup(sink, now, fingerprint);
     _backupJob = job;
     try {
       await job;
@@ -121,18 +109,17 @@ class BackupService {
     }
   }
 
-  /// Waits for the current local archive and full snapshot, if any. The
-  /// automatic remote copy remains best effort and does not hold up that job.
+  /// Waits for the current local archive write, if any. The automatic remote
+  /// copy remains best effort and does not hold up that job.
   Future<void> waitForWrites() async {
     await _backupJob;
   }
 
-  Future<void> _writeBackups(
+  Future<void> _writeBackup(
     BackupSink sink,
     DateTime now,
-    int fingerprint, {
-    required bool fullSnapshot,
-  }) async {
+    int fingerprint,
+  ) async {
     final Uint8List bytes;
     try {
       bytes = await _exportArchive();
@@ -146,7 +133,6 @@ class BackupService {
     }
     _notify();
     unawaited(_uploadRemote(bytes));
-    await _writeFullBackup(force: fullSnapshot);
   }
 
   /// Forces a write immediately, whatever the schedule says.
@@ -178,80 +164,6 @@ class BackupService {
   }
 
   set debugBackupSink(BackupSink? sink) => _backupSink = sink;
-
-  set debugFullBackupSink(FullBackupSink? sink) => _debugFullSink = sink;
-
-  /// The full snapshot has a daily cadence regardless of the curated policy.
-  static const _fullBackupGapMs = 24 * 60 * 60 * 1000;
-
-  /// Builds the full snapshot off-isolate and hands the sink a file, not a
-  /// byte array that would exceed Binder's transaction limit. A forced backup
-  /// writes both artifacts immediately; a scheduled tick respects the daily gap.
-  Future<void> _writeFullBackup({bool force = false}) async {
-    final sink = _debugFullSink ?? _fullSink;
-    if (sink == null) return;
-    if (!_loadReliable()) return;
-    if (_fullBackupRunning) return;
-    final now = DateTime.now().millisecondsSinceEpoch;
-    if (!force &&
-        now - (_prefs.getInt('autoBackup.fullAt') ?? 0) < _fullBackupGapMs) {
-      return;
-    }
-    _fullBackupRunning = true;
-    File? zip;
-    try {
-      final prefs = <String, Object?>{
-        for (final key in _prefs.getKeys()) key: _prefs.get(key),
-      };
-      zip = await compute(
-        runFullBackupJob,
-        FullBackupJob(
-          docsPath:
-              (debugBackupDocsDir ?? await getApplicationDocumentsDirectory())
-                  .path,
-          dbDirPath: await FullBackup.dbDirPath(),
-          tmpPath: (await getTemporaryDirectory()).path,
-          prefs: prefs,
-        ),
-      );
-      if (zip == null) return;
-      await sink.writeFile(zip);
-      await _prefs.setInt('autoBackup.fullAt', now);
-    } catch (_) {
-      // A failed snapshot must never fail the curated archive's
-      // bookkeeping, and never marks the store dirty again either.
-    } finally {
-      _fullBackupRunning = false;
-      if (zip != null) {
-        try {
-          if (await zip.exists()) await zip.delete();
-        } catch (_) {}
-      }
-    }
-  }
-
-  /// The full zip backup a reinstall can offer. Null when none exists.
-  Future<Uint8List?> readFullBackup() async {
-    final sink = _fullSink;
-    if (sink == null) return null;
-    try {
-      final raw = await sink.read();
-      return raw == null || raw.isEmpty ? null : raw;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// Whether a full zip backup file exists at all, readable or not.
-  Future<bool> hasFullBackupFile() async {
-    final sink = _fullSink;
-    if (sink == null) return false;
-    try {
-      return await sink.exists();
-    } catch (_) {
-      return false;
-    }
-  }
 
   /// Persists a remote target without embedding its credentials in an export.
   Future<void> setRemoteBackup(RemoteConfig config) async {
@@ -285,16 +197,14 @@ class BackupService {
     await _prefs.setString('backup.remoteDate', _remoteDay(at));
   }
 
-  /// The archives already on the remote, newest first. Only names this app
-  /// understands are returned, so a folder shared with other files stays clean.
+  /// The archives already on the remote, newest first. Only `.zip` files this
+  /// app understands are returned, so a shared folder stays clean.
   Future<List<RemoteEntry>> listRemoteBackups() async {
     final cfg = remoteBackup;
     if (!cfg.isConfigured) return const [];
     final entries = await cfg.build().list();
     return entries
-        .where((entry) =>
-            entry.name.endsWith('.$autoBackupExt') ||
-            entry.name.endsWith('.json'))
+        .where((entry) => entry.name.endsWith('.$autoBackupExt'))
         .toList()
       ..sort((first, second) => second.name.compareTo(first.name));
   }
@@ -318,8 +228,8 @@ class BackupService {
       await _prefs.setString('backup.remoteDate', day);
       _notify();
     } catch (_) {
-      // remote is best effort; the local copy already succeeded, and a failure
-      // leaves the date unset so the next tick tries again the same day
+      // Remote is best effort; the local copy already succeeded, and a failure
+      // leaves the date unset so the next tick tries again the same day.
     }
   }
 

@@ -134,27 +134,9 @@ void main() {
     expect(s.lastAiAt, dayNoon + 2000);
   });
 
-  test('persona json defaults to off, migrates legacy clingy, and round trips', () {
-    final old = Persona.fromJson({'name': 'a', 'prompt': 'b', 'color': 1});
-    expect(old.proactiveFreq, ProactiveFreq.off);
-
-    final legacyFrequent = Persona.fromJson({
-      'name': 'a',
-      'prompt': 'b',
-      'color': 1,
-      'clingy': true,
-      'clingySilentMin': 60,
-    });
-    expect(legacyFrequent.proactiveFreq, ProactiveFreq.frequent);
-
-    final legacyOccasional = Persona.fromJson({
-      'name': 'a',
-      'prompt': 'b',
-      'color': 1,
-      'clingy': true,
-      'clingySilentMin': 480,
-    });
-    expect(legacyOccasional.proactiveFreq, ProactiveFreq.occasional);
+  test('persona json defaults to off and round trips proactiveFreq', () {
+    final fresh = Persona.fromJson({'name': 'a', 'prompt': 'b', 'color': 1});
+    expect(fresh.proactiveFreq, ProactiveFreq.off);
 
     final p = Persona(
       name: 'a',

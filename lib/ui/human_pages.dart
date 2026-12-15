@@ -1,13 +1,6 @@
-import 'dart:async' show unawaited;
-import 'dart:convert';
-import 'dart:io';
-
-import 'package:file_picker/file_picker.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../core/anim.dart';
-import '../core/overlays.dart';
 import '../core/ui_kit.dart';
 import '../data/conversation/reply_tool.dart' show ToolPerm;
 import '../data/human/human_models.dart';
@@ -421,100 +414,6 @@ class HumanProactivePage extends StatelessWidget {
                   ),
             ],
           ),
-        ];
-      },
-    );
-  }
-}
-
-class HumanBackupPage extends StatelessWidget {
-  const HumanBackupPage({super.key});
-
-  static String _stamp() {
-    String p(int v) => v.toString().padLeft(2, '0');
-    final n = DateTime.now();
-    return '${n.year}${p(n.month)}${p(n.day)}-${p(n.hour)}${p(n.minute)}';
-  }
-
-  Future<void> _export(BuildContext c, String name, String json) async {
-    final l = c.l;
-    unawaited(Clipboard.setData(ClipboardData(text: json)));
-    try {
-      final saved = await FilePicker.saveFile(
-        fileName: '$name-${_stamp()}.json',
-        bytes: utf8.encode(json),
-        mimeType: 'application/json',
-        allowedExtensions: const ['json'],
-        dialogTitle: l.humanExport,
-      );
-      if (saved == null) return;
-      if (c.mounted) showBulletin(c, l.humanSavedCopied);
-    } catch (_) {
-      if (c.mounted) showBulletin(c, l.humanCopiedClipboard);
-    }
-  }
-
-  Future<String?> _read(BuildContext c, bool fromFile) async {
-    if (!fromFile) return (await Clipboard.getData('text/plain'))?.text;
-    final files = await FilePicker.pickFiles(
-        type: FileType.custom, allowedExtensions: ['json']);
-    final f = files.firstOrNull;
-    if (f == null) return null;
-    final path = f.path;
-    if (path != null) return File(path).readAsString();
-    return null;
-  }
-
-  Future<void> _import(BuildContext c, bool fromFile,
-      int Function(String raw, bool overwrite) apply) async {
-    final l = c.l;
-    final raw = await _read(c, fromFile);
-    if (raw == null || raw.trim().isEmpty || !c.mounted) return;
-    final mode = await showTgDialog<String>(c,
-        title: l.humanImportTitle,
-        message: l.humanImportFooter,
-        actions: [
-          DialogAction(l.actionCancel, null),
-          DialogAction(l.humanOverwrite, 'o', danger: true),
-          DialogAction(l.humanMerge, 'm')
-        ]);
-    if (mode == null || !c.mounted) return;
-    try {
-      final n = apply(raw, mode == 'o');
-      if (c.mounted) showBulletin(c, l.humanImported(n));
-    } catch (_) {
-      if (c.mounted) showBulletin(c, l.humanInvalidFile);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l;
-    return HPage(
-      title: l.humanBackupTitle,
-      body: (c, h, p) {
-        Widget group(String header, String name, String Function() exp,
-                int Function(String, bool) imp) =>
-            TgSection(header: header, children: [
-              TgTextCell(
-                  title: l.humanExport,
-                  icon: Ic.share,
-                  onTap: () => _export(c, name, exp())),
-              TgTextCell(
-                  title: l.humanImportFile,
-                  icon: Ic.file,
-                  onTap: () => _import(c, true, imp)),
-              TgTextCell(
-                  title: l.humanImportClipboard,
-                  icon: Ic.copy,
-                  divider: false,
-                  onTap: () => _import(c, false, imp)),
-            ]);
-        return [
-          group(l.humanStickersGroup, 'stickers', h.exportStickers,
-              (r, o) => h.importStickers(r, overwrite: o)),
-          group(l.humanMemoryGroup, 'memory', h.exportMemory,
-              (r, o) => h.importMemory(r, overwrite: o)),
         ];
       },
     );

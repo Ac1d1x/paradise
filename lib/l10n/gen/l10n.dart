@@ -1590,7 +1590,7 @@ abstract class AppLocalizations {
   /// Subtitle of the export row
   ///
   /// In en, this message translates to:
-  /// **'Conversations, cards, stickers and settings'**
+  /// **'Chats, personas, world books, skills, stickers, memory and settings'**
   String get dataBackupExportSub;
 
   /// Subtitle of the import row
@@ -3057,12 +3057,6 @@ abstract class AppLocalizations {
   /// **'Data and advanced'**
   String get humanDataHeader;
 
-  /// Row that opens the backup page
-  ///
-  /// In en, this message translates to:
-  /// **'Stickers & memory JSON'**
-  String get humanBackupRow;
-
   /// Section header of the break tag settings
   ///
   /// In en, this message translates to:
@@ -3237,12 +3231,6 @@ abstract class AppLocalizations {
   /// **'{minutes} min {seconds}s'**
   String schedRemaining(int minutes, int seconds);
 
-  /// Title of the backup page
-  ///
-  /// In en, this message translates to:
-  /// **'Stickers & memory JSON'**
-  String get humanBackupTitle;
-
   /// Bulletin after a successful export
   ///
   /// In en, this message translates to:
@@ -3302,12 +3290,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Import from file'**
   String get humanImportFile;
-
-  /// Row that reads the import from the clipboard
-  ///
-  /// In en, this message translates to:
-  /// **'Import from clipboard'**
-  String get humanImportClipboard;
 
   /// Section header of the sticker export group
   ///
@@ -3570,7 +3552,7 @@ abstract class AppLocalizations {
   /// Body of the one-time whats-new dialog, one bullet per line
   ///
   /// In en, this message translates to:
-  /// **'v1.10.0 brings a ground-up refresh across the AI gateway, humanized companion engine, proactive messaging, and visual polish:\n\n• Modern AI Gateway & Sticky Model Pool: Weighted model pool with per-chat sticky routing, multi-key round-robin pool, HTTP error retry/backoff, and clean 3-protocol support (OpenAI Chat, OpenAI Responses, Anthropic Claude).\n• Human Engine v2: Replaced tool-based memory and affection meters with Codex-style external Markdown memory, visible & editable per-role inner monologue, structured Markdown bubble splitting, and zero-roundtrip inline stickers & quotes.\n• Proactive System v2: Replaced noisy global cron greetings with explicit remind reminders (with a live pending-reminders list) and per-role check-in cadence (Off / Occasional / Frequent), fixed background SQLite flush & foreground locking, and added notification deep-links straight to the chat.\n• Liquid Glass UI Refresh: Calibrated typography, concentric continuous-corner content cards, frosted floating bars, and redrawn optical vector icons while keeping the Telegram layout and wallpapers intact.\n\nFull release notes and builds are on GitHub Releases.'**
+  /// **'v1.11.0 brings a ground-up refresh across the AI gateway, humanized companion engine, keyless web search, unified backup, and core reliability:\n\n• Modern AI Gateway & Sticky Model Pool: Weighted model pool with per-chat sticky routing, multi-key round-robin pool, HTTP error retry/backoff, and clean 3-protocol support (OpenAI Chat, OpenAI Responses, Anthropic Claude).\n• Human Engine v2 & Proactive System v2: Codex-style external Markdown memory, visible & editable per-role inner monologue, structured Markdown bubble splitting, inline stickers & quotes, explicit remind reminders, and per-role check-in cadence.\n• Keyless Web Search & Fetch: Built-in Exa MCP & Bing web search plus clean HTML content fetching with zero API keys required.\n• Unified v2 ZIP Backup: Single archive format covering chats, attachments, World Books, Skills, and optional API key pools, with local auto-backup and WebDAV/S3 sync.\n• Liquid Glass UI & Core Reliability: Calibrated typography, concentric content cards, frosted floating bars, modular conversation engine with O(1) incremental persistence, and hardened workspace/MCP/world-book stability.\n\nFull release notes and builds are on GitHub Releases.'**
   String get whatsNewBody;
 
   /// Label of the camera tile at the top of the gallery grid
@@ -5534,30 +5516,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The backup could not be read'**
   String get autoBackupRestoreFailed;
-
-  /// No description provided for @fullBackupRestoreTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Full backup found'**
-  String get fullBackupRestoreTitle;
-
-  /// full zip backup restore offer on a fresh install
-  ///
-  /// In en, this message translates to:
-  /// **'A complete snapshot of all data was found (chats, personas, images, settings and API keys). Restore everything and restart? Declining leaves the backup on the device.'**
-  String get fullBackupRestoreMessage;
-
-  /// No description provided for @fullBackupRestoreAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Restore all'**
-  String get fullBackupRestoreAction;
-
-  /// No description provided for @fullBackupRestoreFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'The full backup could not be restored'**
-  String get fullBackupRestoreFailed;
 
   /// Settings row that reopens the current version highlights
   ///
@@ -8180,6 +8138,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Fetch and extract clean Markdown from a web page URL'**
   String get toolDescWebFetch;
+
+  /// Prompt asking whether a manual backup ZIP should carry API keys
+  ///
+  /// In en, this message translates to:
+  /// **'Include your AI API keys in this backup file? Keys are useful when moving to a new device, but should not be shared or uploaded to untrusted storage.'**
+  String get dataBackupExportKeysMessage;
+
+  /// Export backup ZIP without secrets
+  ///
+  /// In en, this message translates to:
+  /// **'Export without API keys'**
+  String get dataBackupExportWithoutKeys;
+
+  /// Export backup ZIP including secrets
+  ///
+  /// In en, this message translates to:
+  /// **'Export with API keys'**
+  String get dataBackupExportWithKeys;
 }
 
 class _AppLocalizationsDelegate

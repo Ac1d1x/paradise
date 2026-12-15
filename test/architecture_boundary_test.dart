@@ -157,7 +157,7 @@ void main() {
     }
   });
 
-  test('only ChatController calls runReplyPipeline and only reply_pipeline calls runToolLoop', () {
+  test('only ReplyRunner calls runReplyPipeline and only reply_pipeline calls runToolLoop', () {
     final loopCallers = <String>[];
     final loopCall = RegExp(r'\brunToolLoop\s*\(');
     final pipeCallers = <String>[];
@@ -174,8 +174,8 @@ void main() {
       'lib/data/conversation/tool_loop.dart',
     ]);
     expect(pipeCallers, const [
-      'lib/data/conversation/chat_controller.dart',
       'lib/data/conversation/reply_pipeline.dart',
+      'lib/data/conversation/reply_runner.dart',
     ]);
     final humanDir = Directory(p.join(root.path, 'lib/data/human'));
     for (final file in dartFiles(humanDir)) {
@@ -236,6 +236,7 @@ void main() {
       'lib/data/conversation/clock_tool.dart',
       'lib/data/conversation/fetch_tool.dart',
       'lib/data/conversation/world_tool.dart',
+      'lib/data/world_book/migrate.dart',
       'lib/data/human/tools/companion_memory_tools.dart',
       'lib/data/human/tools/companion_chat_tools.dart',
       'lib/data/human/tools/companion_tool_context.dart',

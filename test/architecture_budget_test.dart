@@ -32,10 +32,16 @@ void main() {
       'loop_events.dart',
       'loop_compaction.dart',
       'tool_concurrency.dart',
+      'chat_persistence.dart',
+      'conversation_context.dart',
+      'reply_runner.dart',
     ]) {
       expect(linesOf('lib/data/conversation/$name'), lessThanOrEqualTo(350),
-          reason: '$name must stay a focused loop module');
+          reason: '$name must stay a focused conversation module');
     }
+    expect(linesOf('lib/data/conversation/chat_controller.dart'),
+        lessThanOrEqualTo(420),
+        reason: 'chat_controller.dart must stay a slim facade');
     final engineDir = Directory(p.join(root.path, 'lib/data/human/engine'));
     expect(engineDir.existsSync(), isTrue);
     for (final file in engineDir.listSync().whereType<File>()) {
@@ -71,6 +77,11 @@ void main() {
         File(p.join(root.path, 'lib/data/infrastructure/backup_service.dart'))
             .existsSync(),
         isFalse);
+    expect(
+        File(p.join(root.path, 'lib/data/backup/full_backup.dart'))
+            .existsSync(),
+        isFalse,
+        reason: 'retired duplicate full-directory backup snapshot must stay deleted');
   });
 
   test('the seven retired conversational tools never return to the human table',

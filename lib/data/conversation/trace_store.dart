@@ -142,4 +142,68 @@ class TraceStore {
     }
     c.touch();
   }
+
+  /// Applies a poll/ask vote to [m]. Returns true when [m.data] mutated.
+  bool votePoll(Msg m, int idx) {
+    final d = m.data;
+    if (d['closed'] == true) return false;
+    final votes = List<int>.from((d['votes'] as List?) ?? const []);
+    var mine = List<int>.from((d['mine'] as List?) ?? const []);
+    if (idx < 0 || idx >= votes.length) return false;
+    if (d['quiz'] == true && mine.isNotEmpty) return false;
+    if (d['multi'] == true) {
+      if (mine.contains(idx)) {
+        mine.remove(idx);
+        votes[idx]--;
+      } else {
+        mine.add(idx);
+        votes[idx]++;
+      }
+    } else {
+      for (final i in mine) {
+        votes[i]--;
+      }
+      if (mine.contains(idx)) {
+        mine = [];
+      } else {
+        mine = [idx];
+        votes[idx]++;
+      }
+    }
+    d['votes'] = votes;
+    d['mine'] = mine;
+    if (d['ask'] == true && d['multi'] != true && mine.isNotEmpty) {
+      d['closed'] = true;
+      completeAsk(m);
+    }
+    return true;
+  }
+
+  bool setAskCustom(Msg m, String text) {
+    final d = m.data;
+    if (d['ask'] != true || d['closed'] == true) return false;
+    final t = text.trim();
+    d['custom'] = t.length > 500 ? t.substring(0, 500) : t;
+    return true;
+  }
+
+  bool submitAskPoll(Msg m) {
+    final d = m.data;
+    if (d['ask'] != true || d['closed'] == true) return false;
+    final mine = List<int>.from((d['mine'] as List?) ?? const []);
+    final custom = '${d['custom'] ?? ''}'.trim();
+    if (mine.isEmpty && custom.isEmpty) return false;
+    d['closed'] = true;
+    completeAsk(m);
+    return true;
+  }
+
+  bool skipAskPoll(Msg m) {
+    final d = m.data;
+    if (d['ask'] != true || d['closed'] == true) return false;
+    d['skipped'] = true;
+    d['closed'] = true;
+    completeAsk(m);
+    return true;
+  }
 }

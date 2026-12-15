@@ -25,9 +25,11 @@ import 'human/hub.dart';
 import 'human/human_models.dart';
 import 'image_gen_config.dart';
 import 'models.dart';
+import 'skills/skill_store.dart';
 import 'speech_config.dart';
 import 'store.dart';
 import 'web/web_tools.dart';
+import 'world_book/world_store.dart';
 
 /// Composition-side adapters implementing narrow domain ports.
 class StoreBackupHost implements BackupHost {
@@ -48,6 +50,10 @@ class StoreBackupHost implements BackupHost {
   SpeechConfig? get speech => _s.speechOrNull;
   @override
   ImageGenConfig? get imageGen => _s.imageGenOrNull;
+  @override
+  WorldStore? get worldBooks => _s.worldBooks;
+  @override
+  SkillStore? get skills => _s.skills;
   @override
   bool get loadReliable => _s.loadReliable;
   @override
@@ -139,23 +145,6 @@ class StoreBackupHost implements BackupHost {
         overwrite: !merge,
       );
       if (changed) n++;
-    }
-
-    if (!settings.containsKey('showProcessDetails') &&
-        !keep('showProcessDetails')) {
-      final legacy =
-          settings['showThinking'] == true || settings['agentMode'] == true;
-      if (legacy != _s.showProcessDetails) {
-        _s.setShowProcessDetails(legacy);
-        n++;
-      }
-    }
-    if (!settings.containsKey('showToolCalls') && !keep('showToolCalls')) {
-      final legacy = settings['agentMode'] == true;
-      if (legacy != _s.showToolCalls) {
-        _s.setShowToolCalls(legacy);
-        n++;
-      }
     }
     put('userBio', _s.userBio, (v) => _s.setProfile(bio: v), 'userBio');
     final locale = settings['locale'];

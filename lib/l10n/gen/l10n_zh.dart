@@ -780,7 +780,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dataBackup => '备份';
 
   @override
-  String get dataBackupExportSub => '会话、人格卡、表情与设置';
+  String get dataBackupExportSub => '对话、人设、世界书、技能、表情包、记忆与设置';
 
   @override
   String get dataBackupImportSub => '从之前导出的文件恢复';
@@ -1611,9 +1611,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get humanDataHeader => '数据与进阶';
 
   @override
-  String get humanBackupRow => '表情包与记忆单独导入导出';
-
-  @override
   String get humanBrHeader => '多气泡拆分';
 
   @override
@@ -1703,9 +1700,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get humanBackupTitle => '表情包与记忆单独导入导出';
-
-  @override
   String get humanSavedCopied => '已保存并复制';
 
   @override
@@ -1736,9 +1730,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get humanImportFile => '从文件导入';
-
-  @override
-  String get humanImportClipboard => '从剪贴板导入';
 
   @override
   String get humanStickersGroup => '表情与标签';
@@ -1876,7 +1867,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get whatsNewBody =>
-      '1.10.0 对 AI 网关、拟人引擎、主动消息系统与界面质感进行了全面重构：\n\n• 现代 AI 网关与粘性权重模型池：用带权重的粘性模型池替代旧兜底链，支持多 Key 轮询池、HTTP 自动重试与退避，聚焦 OpenAI Chat / OpenAI Responses / Anthropic Claude 三协议。\n• 拟人引擎 v2：用外部 Markdown 记忆与可见可编辑的「内心独白」替代旧工具记忆和好感度数值；升级结构化 Markdown 保护拆气泡，表情与引用改为零往返内联指令。\n• 主动消息系统 v2：砍掉机械早安/晚安/破冰群发，收口为「显式 remind 提醒（附待触发提醒列表）+ 按角色主动频率（关闭/偶尔/粘人）」；修复多气泡误扣额度、后台落盘与前后台并发踩踏，支持点击通知直达对应聊天。\n• 液态玻璃质感打磨：在保留 Telegram 布局与全部壁纸的前提下，全面校准色板、同心圆角内容卡片、悬浮毛玻璃导航/输入栏、等宽数字排版并重绘内部光学图标。\n\n完整更新说明和安装包见 GitHub Releases。';
+      '1.11.0 对 AI 网关、拟人引擎、联网搜索、备份系统与核心可靠性进行了全面重构：\n\n• 现代 AI 网关与粘性权重模型池：用带权重的粘性模型池替代旧兜底链，支持多 Key 轮询池、HTTP 自动重试与退避，聚焦 OpenAI Chat / OpenAI Responses / Anthropic Claude 三协议。\n• 拟人引擎 v2 与主动消息 v2：外部 Markdown 记忆与可见可编辑的「内心独白」，结构化 Markdown 拆气泡与零往返内联贴图/引用；收口为显式 remind 提醒与按角色主动频率，支持点击通知直达聊天。\n• 免 Key 联网搜索与网页抓取：内置 Exa MCP 与 Bing 双引擎搜索及正文抽取，开箱即用无需额外配置密钥。\n• 统一 v2 ZIP 备份系统：单一归档格式完整覆盖会话、附件、世界书、Skills 与可选 API Key 池，支持本地自动备份与 WebDAV/S3 云同步。\n• 液态玻璃质感与底层稳定性：在保留 Telegram 布局与全部壁纸的前提下打磨视觉与光学图标；拆分对话引擎实现 O(1) 增量落盘，并加固 Workspace、MCP 与世界书持久化稳定性。\n\n完整更新说明和安装包见 GitHub Releases。';
 
   @override
   String get attachCamera => '相机';
@@ -2903,19 +2894,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get autoBackupRestoreFailed => '备份读取失败';
-
-  @override
-  String get fullBackupRestoreTitle => '发现完整备份';
-
-  @override
-  String get fullBackupRestoreMessage =>
-      '发现一份全部数据的完整快照（聊天记录、人设、图片、设置和 API KEY）。恢复全部内容并重启吗？取消则保留备份文件。';
-
-  @override
-  String get fullBackupRestoreAction => '全部恢复';
-
-  @override
-  String get fullBackupRestoreFailed => '完整备份恢复失败';
 
   @override
   String get whatsNewEntry => '更新说明';
@@ -4279,6 +4257,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get toolDescWebFetch => '抓取网页并抽取干净的 Markdown 正文';
+
+  @override
+  String get dataBackupExportKeysMessage =>
+      '是否在本次备份文件中包含 AI 接口密钥？换机迁移时建议包含，但请勿分享给他人或上传到不受信任的网盘。';
+
+  @override
+  String get dataBackupExportWithoutKeys => '仅导出数据（不含密钥）';
+
+  @override
+  String get dataBackupExportWithKeys => '完整导出（含 API 密钥）';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -5057,7 +5045,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get dataBackup => '備份';
 
   @override
-  String get dataBackupExportSub => '對話、人格卡、表情與設定';
+  String get dataBackupExportSub => '對話、人設、世界書、技能、貼圖、記憶與設定';
 
   @override
   String get dataBackupImportSub => '從之前匯出的檔案還原';
@@ -5888,9 +5876,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get humanDataHeader => '資料與進階';
 
   @override
-  String get humanBackupRow => '貼圖與記憶單獨匯入匯出';
-
-  @override
   String get humanBrHeader => '多氣泡拆分';
 
   @override
@@ -5980,9 +5965,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get humanBackupTitle => '貼圖與記憶單獨匯入匯出';
-
-  @override
   String get humanSavedCopied => '已儲存並複製';
 
   @override
@@ -6013,9 +5995,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get humanImportFile => '從檔案匯入';
-
-  @override
-  String get humanImportClipboard => '從剪貼簿匯入';
 
   @override
   String get humanStickersGroup => '表情與標籤';
@@ -6153,7 +6132,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get whatsNewBody =>
-      '1.10.0 對 AI 閘道、擬人引擎、主動訊息系統與介面質感進行了全面重構：\n\n• 現代 AI 閘道與黏性權重模型池：以帶權重的黏性模型池取代舊備援鏈，支援多 Key 輪詢池、HTTP 自動重試與退避，聚焦 OpenAI Chat / OpenAI Responses / Anthropic Claude 三協議。\n• 擬人引擎 v2：以外部 Markdown 記憶與可見可編輯的「內心獨白」取代舊工具記憶與好感度數值；升級結構化 Markdown 保護拆氣泡，貼圖與引用改為零往返內聯指令。\n• 主動訊息系統 v2：移除機械早安/晚安/破冰群發，收斂為「顯式 remind 提醒（附待觸發提醒清單）+ 按角色主動頻率（關閉/偶爾/黏人）」；修復多氣泡誤扣額度、背景落盤與前後台併發衝突，支援點擊通知直達對應聊天。\n• 液態玻璃質感打磨：在保留 Telegram 版面與全部桌布的前提下，全面校準色板、同心圓角內容卡片、懸浮毛玻璃導覽/輸入列、等寬數字排版並重繪內部光學圖示。\n\n完整更新說明與安裝包見 GitHub Releases。';
+      '1.11.0 對 AI 閘道、擬人引擎、聯網搜尋、備份系統與核心可靠性進行了全面重構：\n\n• 現代 AI 閘道與黏性權重模型池：以帶權重的黏性模型池取代舊備援鏈，支援多 Key 輪詢池、HTTP 自動重試與退避，聚焦 OpenAI Chat / OpenAI Responses / Anthropic Claude 三協議。\n• 擬人引擎 v2 與主動訊息 v2：外部 Markdown 記憶與可見可編輯的「內心獨白」，結構化 Markdown 拆氣泡與零往返內聯貼圖/引用；收斂為顯式 remind 提醒與按角色主動頻率，支援點擊通知直達聊天。\n• 免 Key 聯網搜尋與網頁抓取：內建 Exa MCP 與 Bing 雙引擎搜尋及正文抽取，開箱即用無需額外設定金鑰。\n• 統一 v2 ZIP 備份系統：單一封存格式完整涵蓋對話、附件、世界書、Skills 與可選 API Key 池，支援本機自動備份與 WebDAV/S3 雲端同步。\n• 液態玻璃質感與底層穩定性：在保留 Telegram 版面與全部桌布的前提下打磨視覺與光學圖示；拆分對話引擎實現 O(1) 增量落盤，並加固 Workspace、MCP 與世界書持久化穩定性。\n\n完整更新說明與安裝包見 GitHub Releases。';
 
   @override
   String get attachCamera => '相機';
@@ -7180,19 +7159,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get autoBackupRestoreFailed => '備份讀取失敗';
-
-  @override
-  String get fullBackupRestoreTitle => '發現完整備份';
-
-  @override
-  String get fullBackupRestoreMessage =>
-      '發現一份全部資料的完整快照（聊天記錄、人設、圖片、設定和 API KEY）。恢復全部內容並重啟嗎？取消則保留備份檔案。';
-
-  @override
-  String get fullBackupRestoreAction => '全部恢復';
-
-  @override
-  String get fullBackupRestoreFailed => '完整備份恢復失敗';
 
   @override
   String get whatsNewEntry => '更新說明';
@@ -8557,4 +8523,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get toolDescWebFetch => '抓取網頁並擷取乾淨的 Markdown 正文';
+
+  @override
+  String get dataBackupExportKeysMessage =>
+      '是否在本次備份檔案中包含 AI 金鑰？換機遷移時建議包含，但請勿分享給他人或上傳至不受信任的雲端。';
+
+  @override
+  String get dataBackupExportWithoutKeys => '僅匯出資料（不含金鑰）';
+
+  @override
+  String get dataBackupExportWithKeys => '完整匯出（含 API 金鑰）';
 }

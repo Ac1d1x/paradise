@@ -98,9 +98,12 @@ void main() {
     expect(find.text('Backup'), findsOneWidget, reason: 'the section header');
     expect(find.text('Export'), findsOneWidget);
     expect(find.text('Import from file'), findsOneWidget);
-    expect(find.text('Conversations, cards, stickers and settings'),
+    expect(
+        find.text(
+            'Chats, personas, world books, skills, stickers, memory and settings'),
         findsOneWidget);
     expect(find.text('From a file you exported before'), findsOneWidget);
+    expect(find.text('Stickers & memory JSON'), findsNothing);
   });
 
   testWidgets('export asks the system where to save and writes a real backup',
@@ -146,6 +149,30 @@ void main() {
     // nothing claimed failure, and nothing said it was saved either
     expect(find.text('Backup saved'), findsNothing);
     expect(find.text('Could not save the file'), findsNothing);
+  });
+
+  testWidgets('export asks about API keys when provider keys exist', (t) async {
+    final (_, ai) = await boot(t);
+    ai.saveApiKey(ai.settings.providers.first.id, 'sk-ui-test-key');
+
+    await openStorage(t);
+    await scrollToBackupRows(t);
+    await t.tap(find.text('Export'));
+    await settle(t);
+
+    expect(find.text('Export with API keys'), findsOneWidget);
+    expect(find.text('Export without API keys'), findsOneWidget);
+
+    await t.tap(find.text('Export with API keys'));
+    for (var i = 0; i < 40 && !picker.saved.isCompleted; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+      await t.pump();
+    }
+    expect(picker.saved.isCompleted, isTrue);
+    await settleBulletin(t);
+
+    final parsed = parseJsonBackupArchive(picker.bytes!);
+    expect(parsed.document.secretPool, isNotNull);
   });
 }
 
