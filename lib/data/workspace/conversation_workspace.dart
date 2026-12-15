@@ -274,14 +274,12 @@ class ConversationWorkspace {
       }
     }
 
-    final tty = _boolArg(args['tty']);
     final yieldMs = integerArg(args, 'yield_time_ms', 10000, 250, 30000);
     final maxTokens =
         clampMaxOutputTokens(_optionalInt(args['max_output_tokens']));
     final manager = _sessionsFor(ctx);
     return manager.execCommand(
       command: command,
-      tty: tty,
       yieldMs: yieldMs,
       maxOutputTokens: maxTokens,
       launch: (runId) => CommandRequest(
@@ -300,7 +298,6 @@ class ConversationWorkspace {
           skillsHost: ctx.paths.skillsHostRoot,
           tmpHost: ctx.paths.tmpHostRoot,
         ),
-        keepStdinOpen: tty,
       ),
     );
   }
@@ -329,9 +326,6 @@ class ConversationWorkspace {
 
   static int? _optionalInt(Object? value) =>
       value is num ? value.toInt() : int.tryParse('${value ?? ''}');
-
-  static bool _boolArg(Object? value) =>
-      value == true || value == 1 || value == 'true' || value == '1';
 
   Future<void> closeExecSessions(String chatId) async {
     final sessions = _execSessions.remove(chatId);

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -138,10 +139,37 @@ void main() {
 
   test('a PTY can close before its output is listened to', () async {
     final channel = _PtyCloseChannel();
-    final session = ChannelPtySession(channel: channel, sessionId: 'test-pty');
+    final session = ChannelPtySession(
+      channel: channel,
+      sessionId: 'test-pty',
+      start: () async {},
+    );
     await session.close().timeout(const Duration(seconds: 2));
     expect(await session.exitCode, -1);
-    expect(channel.closes, 1);
+    expect(channel.closes, 0,
+        reason: 'an unstarted session has no native process to close');
+  });
+
+  test('PTY output subscription is attached before process startup', () async {
+    final channel = _PtyCloseChannel();
+    final session = ChannelPtySession(
+      channel: channel,
+      sessionId: 'test-pty',
+      start: () async {
+        channel.emit({
+          'type': 'pty',
+          'data': [1, 2, 3]
+        });
+        channel.emit({'type': 'ptyExit', 'exitCode': 0});
+      },
+    );
+    final output = <int>[];
+    final received = session.output.listen(output.addAll);
+    await session.start();
+    await session.exitCode;
+    await received.asFuture<void>();
+
+    expect(output, [1, 2, 3]);
   });
 
   for (final fails in [false, true]) {
@@ -269,18 +297,19 @@ void main() {
     expect(await installer.hasLegacy(), isFalse);
     expect(await Directory(canonical.legacyRootfs).exists(), isFalse);
     expect(await Directory(canonical.legacyDownloads).exists(), isFalse);
-    expect(
-        await File(EnvironmentDirs.versionMarker(canonical.rootfs)).exists(),
+    expect(await File(EnvironmentDirs.versionMarker(canonical.rootfs)).exists(),
         isTrue);
   });
 }
 
 class _PtyCloseChannel extends WorkspaceChannel {
   int closes = 0;
+  final _events = StreamController<Map<dynamic, dynamic>>.broadcast();
 
   @override
-  Stream<Map<dynamic, dynamic>> ptyEvents(String sessionId) =>
-      const Stream.empty();
+  Stream<Map<dynamic, dynamic>> ptyEvents(String sessionId) => _events.stream;
+
+  void emit(Map<dynamic, dynamic> event) => _events.add(event);
 
   @override
   Future<void> ptyClose(String sessionId) async {
@@ -374,7 +403,8 @@ class _BundledChannel extends WorkspaceChannel {
   }
 
   @override
-  Future<Map<String, dynamic>> inspectRootfs(String rootfsDir, String arch) async =>
+  Future<Map<String, dynamic>> inspectRootfs(
+          String rootfsDir, String arch) async =>
       {'distro': 'alpine', 'version': '3.23.8'};
 
   @override

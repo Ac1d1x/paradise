@@ -7,7 +7,8 @@ import 'package:flutter/foundation.dart';
 /// path layer maps onto. Carried together because a command that binds one
 /// without the other produces a guest that silently sees an empty directory.
 class Mount {
-  const Mount({this.host, required this.guest, this.readOnly = false, this.externalId});
+  const Mount(
+      {this.host, required this.guest, this.readOnly = false, this.externalId});
   final String? host;
   final String guest;
   final bool readOnly;
@@ -26,12 +27,17 @@ class Mount {
   static Mount? fromWire(Map<dynamic, dynamic> m) {
     final host = m['host'] as String?;
     final guest = m['guest'] as String?;
-    if (host == null || guest == null || host.isEmpty || guest.isEmpty) return null;
+    if (host == null || guest == null || host.isEmpty || guest.isEmpty)
+      return null;
     return Mount(host: host, guest: guest, readOnly: m['readOnly'] == true);
   }
 
   @override
-  bool operator ==(Object other) => other is Mount && other.host == host && other.guest == guest && other.readOnly == readOnly;
+  bool operator ==(Object other) =>
+      other is Mount &&
+      other.host == host &&
+      other.guest == guest &&
+      other.readOnly == readOnly;
 
   @override
   int get hashCode => Object.hash(host, guest, readOnly);
@@ -103,7 +109,11 @@ class CommandStarted extends CommandEvent {
 }
 
 class CommandExited extends CommandEvent {
-  const CommandExited({required this.exitCode, required this.timedOut, required this.cancelled, required this.duration});
+  const CommandExited(
+      {required this.exitCode,
+      required this.timedOut,
+      required this.cancelled,
+      required this.duration});
   final int exitCode;
   final bool timedOut;
   final bool cancelled;
@@ -113,7 +123,15 @@ class CommandExited extends CommandEvent {
 /// How the environment is doing. [ready] false with a [reason] is what the
 /// workspace page shows and what every tool checks before touching anything.
 class RuntimeStatus {
-  const RuntimeStatus({required this.ready, this.engine = 'none', this.reason = '', this.abi = '', this.rootfsDir = '', this.distro = '', this.version = '', this.bundledRootfs = ''});
+  const RuntimeStatus(
+      {required this.ready,
+      this.engine = 'none',
+      this.reason = '',
+      this.abi = '',
+      this.rootfsDir = '',
+      this.distro = '',
+      this.version = '',
+      this.bundledRootfs = ''});
   final bool ready;
   final String engine;
   final String reason;
@@ -128,7 +146,8 @@ class RuntimeStatus {
   final String bundledRootfs;
 
   factory RuntimeStatus.fromWire(Map<dynamic, dynamic>? m) => m == null
-      ? const RuntimeStatus(ready: false, reason: 'the workspace runtime did not answer')
+      ? const RuntimeStatus(
+          ready: false, reason: 'the workspace runtime did not answer')
       : RuntimeStatus(
           ready: m['supported'] == true,
           engine: '${m['engine'] ?? 'proot'}',
@@ -145,6 +164,9 @@ class RuntimeStatus {
 /// window size and no exit until someone closes it.
 abstract class PtySession {
   Stream<Uint8List> get output;
+
+  /// Starts the process after its output consumer is attached.
+  Future<void> start() async {}
   Future<void> write(Uint8List data);
   Future<void> resize(int cols, int rows);
 
@@ -188,7 +210,8 @@ abstract class WorkspaceRuntime {
 
   /// Opens the host's own file manager at [hostPath]. Unsupported by default so
   /// a caller does not have to check the platform.
-  Future<void> revealInFileManager(String hostPath) async => throw UnsupportedError('no file manager on this platform');
+  Future<void> revealInFileManager(String hostPath) async =>
+      throw UnsupportedError('no file manager on this platform');
 
   Future<void> dispose() async {}
 }
@@ -240,7 +263,8 @@ class WorkspaceRuntimeProvider extends ChangeNotifier {
   Future<void> refresh() async {
     final r = _runtime;
     if (r == null) {
-      _lastStatus = const RuntimeStatus(ready: false, reason: 'no workspace runtime is registered');
+      _lastStatus = const RuntimeStatus(
+          ready: false, reason: 'no workspace runtime is registered');
     } else {
       try {
         _lastStatus = await r.status();

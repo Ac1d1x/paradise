@@ -1,0 +1,279 @@
+import 'dart:math' show Random;
+
+import '../ai/compaction.dart';
+import '../ai/content.dart';
+import '../ai/conversation_compaction.dart';
+import '../ai/conversation_model.dart';
+import '../ai/prompt.dart';
+import '../ai/schema.dart';
+import '../models.dart';
+import '../persona/persona_store.dart';
+import '../settings/store_settings.dart';
+import '../skills/skill.dart';
+import '../skills/skill_prompt.dart';
+import '../skills/skill_store.dart';
+import '../world_book/injector.dart';
+import '../world_book/world_book.dart';
+import '../world_book/world_store.dart';
+import 'chat_host.dart';
+import 'conversation_history.dart';
+import 'reply_tool.dart';
+import 'skill_tool.dart';
+
+/// Pure read-only context assembly for a chat: model routing, system prompt,
+/// world-book evaluation & single-turn cache, skills, history turns, and
+/// compaction bridging.
+class ConversationContext {
+  ConversationContext({
+    required this.personas,
+    required this.settings,
+    required this.skills,
+    required this.worldBooks,
+    required this.host,
+  });
+
+  final PersonaStore personas;
+  final StoreSettings settings;
+  final SkillStore skills;
+  final WorldStore worldBooks;
+  final ChatRuntimeHost host;
+
+  // ------------------------------------------------------------------ models
+
+  ModelRef? leadModelFor(Chat chat) {
+    final config = host.ai;
+    if (config == null) return null;
+    final target = config.gateway.leadTarget(
+      sessionId: chat.id,
+      overrideProviderId: chat.persona.modelProvider,
+      overrideModelId: chat.persona.modelId,
+      allowFallback: chat.persona.modelFallback,
+    );
+    if (target == null) return null;
+    return ModelRef(providerId: target.provider.id, modelId: target.modelId);
+  }
+
+  int? contextWindowFor(Chat chat) {
+    final config = host.ai;
+    final lead = leadModelFor(chat);
+    if (config == null || lead == null) return null;
+    final window =
+        config.gateway.contextWindowFor(lead.providerId, lead.modelId);
+    return window > 0 ? window : null;
+  }
+
+  ModelCaps capsFor(Chat chat) {
+    final config = host.ai;
+    if (config == null) return const ModelCaps();
+    final p = chat.persona;
+    var caps = const ModelCaps();
+    if (p.hasModelOverride) {
+      caps = caps | capsOf(config.settings, p.modelProvider, p.modelId);
+      if (!p.modelFallback) return caps;
+    }
+    return caps | poolCaps(config.settings, config.settings.pool);
+  }
+
+  ConversationModel? modelFor(Chat chat, {bool trackServing = true}) {
+    final config = host.ai;
+    return config == null
+        ? null
+        : GatewayConversationModel(
+            gateway: config.gateway,
+            sessionId: chat.id,
+            overrideProviderId: chat.persona.modelProvider,
+            overrideModelId: chat.persona.modelId,
+            allowFallback: chat.persona.modelFallback,
+            onServing: trackServing ? host.noteServing : null,
+          );
+  }
+
+  // ----------------------------------------------------------- system & world
+
+  String systemPrompt(Chat c) {
+    final card = personas.personaFor(c);
+    final base = buildSystemPrompt(
+      PromptInput(
+        personaName: c.persona.name,
+        personaPrompt: c.persona.prompt,
+        personaBio: c.persona.bio,
+        personaExamples: c.persona.examples,
+        userName: card.name,
+        userBio: personas.userBio,
+        userDescription:
+            expandMacros(card.description, c.persona.name, card.name),
+        userPosition: card.position,
+      ),
+    );
+    final world = _worldForReply(c);
+    final head = world.staticTextFor(EntryPosition.beforeChar);
+    final mid = world.staticTextFor(EntryPosition.afterChar);
+    final tail = world.staticTextFor(EntryPosition.bottomNote);
+    return [
+      if (head.isNotEmpty) head,
+      base,
+      if (mid.isNotEmpty) mid,
+      if (tail.isNotEmpty) tail,
+    ].join('\n\n');
+  }
+
+  WorldContext worldContextFor(Chat c, {List<String>? recentMessages}) {
+    try {
+      final books = worldBooks.resolve(c.persona.worldBookIds);
+      if (books.isEmpty) return WorldContext();
+      final messages = recentMessages ?? worldHistoryText(c);
+      if (messages.isEmpty &&
+          books.every((b) => b.entries.every((e) => !e.constant))) {
+        return WorldContext();
+      }
+      return WorldInjector.evaluate(
+        books,
+        recentMessages: messages,
+        rng: Random(WorldInjector.seedFor(
+          c.id,
+          c.msgs.where((message) => !message.service).length,
+        )),
+        budgetChars: worldBooks.budgetChars,
+      ).context;
+    } catch (_) {
+      return WorldContext();
+    }
+  }
+
+  /// One world evaluation per request so the system prefix, depth turns and
+  /// dynamic user-tail share one consistent roll.
+  WorldContext _worldForReply(Chat c) {
+    return worldContextFor(c);
+  }
+
+  List<String> worldHistoryText(Chat c, {int max = 40}) {
+    final real =
+        c.msgs.where((m) => !m.service && m.text.trim().isNotEmpty).toList();
+    final start = real.length > max ? real.length - max : 0;
+    return [for (var i = start; i < real.length; i++) real[i].text];
+  }
+
+  /// Adds keyword-triggered lore to the newest user turn so dynamic hits never
+  /// bust the static system prompt cache prefix.
+  List<ChatTurn> _attachWorldTail(Chat chat, List<ChatTurn> turns) {
+    final lore = _worldForReply(chat).dynamicTriggerText().trim();
+    if (lore.isEmpty) return turns;
+    final block = TextPart('\n\n[WORLD LORE — triggered this turn]\n$lore',
+        ephemeral: true);
+    for (var i = turns.length - 1; i >= 0; i--) {
+      if (turns[i].role != 'user') continue;
+      final out = List<ChatTurn>.of(turns);
+      final last = out[i];
+      out[i] = ChatTurn(last.role, [...last.content, block],
+          sourceId: last.sourceId);
+      return out;
+    }
+    return [
+      ...turns,
+      ChatTurn('user', [block])
+    ];
+  }
+
+  void _injectDepth(Chat c, List<ChatTurn> turns) {
+    final card = personas.personaFor(c);
+    if (card.position == PersonaPosition.atDepth) {
+      injectPersonaDepth(
+        turns,
+        expandMacros(card.description, c.persona.name, card.name),
+        depth: card.depth,
+        role: card.role,
+      );
+    }
+    try {
+      for (final spec in _worldForReply(c).turns()) {
+        injectPersonaDepth(
+          turns,
+          spec.text,
+          depth: spec.depth,
+          role: switch (spec.roleName) {
+            'user' => PersonaRole.user,
+            'assistant' => PersonaRole.assistant,
+            _ => PersonaRole.system,
+          },
+        );
+      }
+    } catch (_) {}
+  }
+
+  // ------------------------------------------------------------------ skills
+
+  List<Skill> skillsFor(Chat c) {
+    try {
+      return skills.resolveFor(c.persona.skillIds);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  String skillFragmentFor(Chat c) {
+    if (!settings.skillsEnabled) return '';
+    final list = skillsFor(c);
+    if (list.isEmpty) return '';
+    try {
+      return buildAvailableSkillsFragment(list);
+    } catch (_) {
+      return '';
+    }
+  }
+
+  HTool? skillToolFor(Chat c) {
+    if (!settings.skillsEnabled) return null;
+    return readSkillTool(
+      skills: skillsFor(c),
+      readSkill: skills.readSkill,
+    );
+  }
+
+  // ----------------------------------------------------- history & compaction
+
+  List<HistoryItem> _historyItems(Chat chat) => conversationHistoryItems(
+        chat.msgs,
+        stickerMeaning: host.stickerMeaning,
+        describeCompanion: host.humanOn
+            ? (message) => host.humanDescribeFor(chat, message)
+            : null,
+      );
+
+  Future<List<ChatTurn>> historyFor(Chat chat) {
+    final config = host.ai;
+    return buildConversationTurns(
+      items: _historyItems(chat),
+      messages: chat.msgs,
+      checkpoint: config?.compactionOf(chat.id),
+      capabilities: capsFor(chat),
+      historyImages: settings.historyImages,
+      injectDepth: (turns) => _injectDepth(chat, turns),
+      contextWindow: () => contextWindowFor(chat),
+    );
+  }
+
+  ConversationCompaction _compactionFor(Chat chat) => ConversationCompaction(
+        chatId: chat.id,
+        config: () => host.ai,
+        settings: () => settings.compaction,
+        leadModel: () => leadModelFor(chat),
+        systemPrompt: () => systemPrompt(chat),
+        historyItems: () => _historyItems(chat),
+        history: () => historyFor(chat),
+      );
+
+  Future<List<ChatTurn>> preparedHistory(Chat chat, String system,
+      {AiCancel? cancel}) async {
+    final turns = await _compactionFor(chat).prepare(system, cancel: cancel);
+    return _attachWorldTail(chat, turns);
+  }
+
+  Future<List<ChatTurn>?> compact(Chat chat, ModelRef? fallback,
+      {AiCancel? cancel}) async {
+    final turns = await _compactionFor(chat).compact(fallback, cancel: cancel);
+    return turns == null ? null : _attachWorldTail(chat, turns);
+  }
+
+  Future<CompactionReport> compactForTest(Chat chat) =>
+      _compactionFor(chat).inspect();
+}

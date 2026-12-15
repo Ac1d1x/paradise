@@ -22,12 +22,11 @@ We have essentially finished the main requirements of this project and it has be
 
 - SillyTavern-like persona cards, for both the AI and yourself.
 - Immersive conversation. You talk to the AI the way you would talk to a person.
-- An affection system. You have to build up to a new character over time.
 - Persistent memory. The built-in memory system lets the AI create and edit long-term memories.
 - Workspace. Give the AI a directory of its own with a bundled Alpine Linux terminal for commands, file search and image inspection, plus multi-file patches; you see the full change before it lands.
-- A fallback chain that can try a backup model if a request fails before a reply starts.
+- A fallback chain that can try a backup model if a request fails before any visible output starts.
 - Agent mode, which shows the AI's tool calls and its reasoning.
-- Export persona cards and memories. Session export and similar are planned.
+- Unified backup and restore for persona cards, chats, world books, memories and other app data.
 - Supports OpenAI Chat Completions (including compatible services), OpenAI Responses and Anthropic Messages. Multimodal input is supported; output is not, and will not be.
 - Model metadata is fetched from models.dev.
 
@@ -37,22 +36,19 @@ There is more. Leave yourself something to find.
 
 For a better sense of immersion, this project offers:
 
-- A typo system. The AI will now and then misspell something on purpose, then recall the message to correct itself.
 - A sticker system. The AI sends the right sticker at the right moment, and it also collects the ones you send into its library. You can of course manage it by hand too.
 - Proactive messages. The AI calls the proactive message tool and sets a time for its next message, so it can check on you and break the ice on its own.
 - Message splitting. The AI sends several messages in a row, like a person, to imitate the pauses in typing.
 - Read time and pacing. The AI reads your message for a moment before answering and pauses between its bubbles, and the overall pace is yours to set.
-- A follow-up dice. After a reply the AI may decide on its own to pick the thread back up, minutes to a couple of hours later.
 - Quick adjustment. You can adjust the AI's output style quickly. Short, standard or casual.
 - Presence status. The AI can change its own presence, to show read-but-not-replied, away, or do not disturb.
-- Ratings. During a conversation the AI picks up your attitude towards the current turn and adjusts its style and its sending frequency on its own.
 
 ## AI Setup
 
 1. Open **Settings → AI → Providers → Add Provider**. Choose a preset or enter a custom address, then enter your API key. The wizard checks reachability, fetches the model list and tries a test reply. You can save even if a check fails.
 2. In **Chain → Add Model**, put your primary model first, followed by backups. If the list is unavailable, you can enter the model ID by hand on the provider details page.
 
-- **Fallback chain:** Skips missing or disabled providers and those without a usable key. Once output starts, a failure leaves the partial reply in place rather than switching models mid-reply.
+- **Fallback chain:** Skips missing or disabled providers and those without a usable key. It only switches models before any visible output starts. Once output starts, a failure leaves the partial reply in place.
 - **Timeouts and cooldown:** The **Advanced** defaults are 20 s to response headers, 45 s to the first stream event and 60 s idle between events, with no total limit. Reasoning events count as activity. Cooldown temporarily moves repeatedly failing nodes to the end; it can be cleared or turned off.
 - **Multiple keys:** Keep multiple labelled keys per provider. Chat can try another enabled key on authentication, quota or rate-limit errors before moving to the next node.
 - **Request logs:** In **Advanced**, you can toggle logging, copy or clear up to 100 recent redacted entries kept in memory. Review copied logs before sharing.

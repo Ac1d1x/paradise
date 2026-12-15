@@ -276,6 +276,15 @@ class TerminalSessionManager extends ChangeNotifier {
     _sessions[id] = session;
     notifyListeners();
 
+    try {
+      await pty.start();
+    } catch (_) {
+      _sessions.remove(id);
+      await session.dispose();
+      notifyListeners();
+      rethrow;
+    }
+
     // typed onto the shell input line rather than exec'd, so the user sees it
     // and can edit it before the newline
     if (initialCommand.isNotEmpty) {

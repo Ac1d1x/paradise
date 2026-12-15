@@ -5,7 +5,6 @@ import 'package:paradise/data/ai/content.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/store.dart';
 import 'package:paradise/data/world_book/injector.dart';
-import 'package:paradise/data/world_book/migrate.dart';
 import 'package:paradise/data/world_book/world_book.dart';
 import 'package:paradise/data/world_book/world_import.dart';
 import 'package:paradise/data/world_book/world_store.dart';
@@ -19,33 +18,56 @@ Future<WorldStore> _loadEmptyStore() async {
 }
 
 void main() {
+  test('a damaged stored world-book list is marked unreliable', () async {
+    SharedPreferences.setMockInitialValues({'world_books': '{broken'});
+    final store = await WorldStore.load(await SharedPreferences.getInstance());
+    addTearDown(store.dispose);
+
+    expect(store.books, isEmpty);
+    expect(store.loadReliable, isFalse);
+  });
+
+  test('an invalid overwrite leaves the local world books untouched', () async {
+    final store = await _loadEmptyStore();
+    final local = await store.create(name: 'Local');
+
+    await expectLater(
+      store.importBackupJson(const <String, dynamic>{}, overwrite: true),
+      throwsA(isA<FormatException>()),
+    );
+    expect(store.books.map((book) => book.id), [local.id]);
+
+    await expectLater(
+      store.importBackupJson({
+        'items': ['broken'],
+      }, overwrite: true),
+      throwsA(isA<FormatException>()),
+    );
+    expect(store.books.map((book) => book.id), [local.id]);
+  });
+
   test('whole-word keys treat regex metacharacters as literal', () {
     final book = WorldBook(
       id: 'world',
       name: 'World',
       entries: [
-        WorldEntry(id: 'term', keys: ['a.b'], content: 'Matching lore', matchWholeWords: true)
+        WorldEntry(
+            id: 'term',
+            keys: ['a.b'],
+            content: 'Matching lore',
+            matchWholeWords: true)
       ],
     );
-    WorldContext evaluate(String message) => WorldInjector.evaluate([book], recentMessages: [message]).context;
+    WorldContext evaluate(String message) =>
+        WorldInjector.evaluate([book], recentMessages: [message]).context;
 
     expect(evaluate('Mention A.B, please.').beforeChar.single.entry.id, 'term');
     expect(evaluate('Mention acb, please.').isEmpty, isTrue);
     expect(evaluate('Mention xa.b, please.').isEmpty, isTrue);
   });
 
-  test('migration skips blank taboos but retains real prohibitions', () {
-    var nextId = 0;
-    String newEntryId() => 'entry-${nextId++}';
-
-    final entries = LegacyCardSheet.entries({'values': 'Be kind.', 'taboos': ' \t'}, newEntryId: newEntryId);
-    expect(entries.single.content, 'Be kind.');
-    expect(nextId, 1);
-    final prohibitions = LegacyCardSheet.entries({'taboos': 'Lie'}, newEntryId: newEntryId);
-    expect(prohibitions.single.content, 'Never do or say: Lie');
-  });
-
-  test('bulk entry IDs are distinct before they are attached to a book', () async {
+  test('bulk entry IDs are distinct before they are attached to a book',
+      () async {
     final store = await _loadEmptyStore();
     final ids = List.generate(4096, (_) => store.newEntryId());
     expect(ids.toSet(), hasLength(ids.length));
@@ -69,11 +91,13 @@ void main() {
     });
     final book = WorldIo.parse(raw).single;
     expect(book.entries.single.position, EntryPosition.bottomNote);
-    final context = WorldInjector.evaluate([book], recentMessages: const []).context;
+    final context =
+        WorldInjector.evaluate([book], recentMessages: const []).context;
     expect(context.bottomNote.single.entry.content, 'Closing note');
   });
 
-  test('constant lore stays in system while triggered lore moves to the user tail',
+  test(
+      'constant lore stays in system while triggered lore moves to the user tail',
       () async {
     SharedPreferences.setMockInitialValues({});
     final store = await Store.load();

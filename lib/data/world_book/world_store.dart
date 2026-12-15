@@ -27,9 +27,14 @@ class WorldStore extends ChangeNotifier {
 
   final List<WorldBook> _books = [];
   var _lastIdMicros = 0;
+  bool _loadReliable = true;
 
   /// The in-memory view, ordered by name.
   List<WorldBook> get books => List.unmodifiable(_books);
+
+  /// False means the stored world-book section could not be read completely.
+  /// Automatic backups must not treat the in-memory fallback as authoritative.
+  bool get loadReliable => _loadReliable;
 
   /// Budget in kilo characters. [unlimited] disables the cap, any other value
   /// is 1..maxBudgetK. Unlimited is a user choice with a warning attached:
@@ -50,7 +55,8 @@ class WorldStore extends ChangeNotifier {
   /// the cap it always had.
   static const int _unlimitedBudgetChars = 1 << 62;
 
-  int get budgetChars => budgetUnlimited ? _unlimitedBudgetChars : budgetK * 1000;
+  int get budgetChars =>
+      budgetUnlimited ? _unlimitedBudgetChars : budgetK * 1000;
   int get maxBudgetK => 64;
 
   static Future<WorldStore> load(SharedPreferences sp) async {
@@ -58,17 +64,30 @@ class WorldStore extends ChangeNotifier {
     final raw = sp.getString(_booksKey);
     if (raw != null) {
       try {
-        for (final e in (jsonDecode(raw) as List)) {
-          final b = WorldBook.fromJson(Map<String, dynamic>.from(e as Map));
-          if (b.id.isNotEmpty && b.name.isNotEmpty) store._books.add(b);
+        final decoded = jsonDecode(raw);
+        if (decoded is! List)
+          throw const FormatException('world books are not a list');
+        final loaded = <WorldBook>[];
+        for (final e in decoded) {
+          if (e is! Map) {
+            throw const FormatException('a world book is not an object');
+          }
+          final b = WorldBook.fromJson(Map<String, dynamic>.from(e));
+          if (b.id.isEmpty || b.name.isEmpty) {
+            throw const FormatException('a world book has no id or name');
+          }
+          loaded.add(b);
         }
+        store._books.addAll(loaded);
       } catch (_) {
-        // a corrupted list drops to empty rather than blocking startup; the
-        // user can re-import from a backup
+        // Keep the in-memory view empty and mark it unreliable. Backups use
+        // this bit to preserve the last known-good archive.
+        store._loadReliable = false;
       }
     }
     store._books.sort((a, b) => a.name.compareTo(b.name));
-    store.budgetK = (sp.getInt(_budgetKey) ?? 4).clamp(WorldStore.unlimited, store.maxBudgetK);
+    store.budgetK = (sp.getInt(_budgetKey) ?? 4)
+        .clamp(WorldStore.unlimited, store.maxBudgetK);
     return store;
   }
 
@@ -190,7 +209,8 @@ class WorldStore extends ChangeNotifier {
     var micros = now > _lastIdMicros ? now : _lastIdMicros + 1;
     while (true) {
       final id = '${prefix}_${micros.toRadixString(36)}';
-      final taken = _books.any((book) => book.id == id || book.entries.any((entry) => entry.id == id));
+      final taken = _books.any((book) =>
+          book.id == id || book.entries.any((entry) => entry.id == id));
       if (!taken) {
         _lastIdMicros = micros;
         return id;
@@ -199,12 +219,87 @@ class WorldStore extends ChangeNotifier {
     }
   }
 
+  /// Exports all books and the prompt budget for v2 backups.
+  Map<String, dynamic> exportBackupJson() => {
+        'budgetK': budgetK,
+        'items': [for (final b in _books) b.toJson()],
+      };
+
+  /// Restores books and optional prompt budget from a v2 backup section.
+  /// Returns the number of books applied (added or replaced).
+  Future<int> importBackupJson(
+    Map<String, dynamic> raw, {
+    required bool overwrite,
+  }) async {
+    final incoming = <WorldBook>[];
+    final items = raw['items'];
+    if (items is! List) {
+      throw const FormatException('world books items are missing or invalid');
+    }
+    final incomingIds = <String>{};
+    for (final row in items) {
+      if (row is! Map) {
+        throw const FormatException('a world book item is not an object');
+      }
+      try {
+        final b = WorldBook.fromJson(Map<String, dynamic>.from(row));
+        if (b.id.isEmpty || b.name.isEmpty || !incomingIds.add(b.id)) {
+          throw const FormatException('a world book item is invalid');
+        }
+        incoming.add(b);
+      } catch (_) {
+        throw const FormatException('a world book item could not be read');
+      }
+    }
+
+    var changed = false;
+    var applied = 0;
+    if (overwrite) {
+      if (_books.isNotEmpty || incoming.isNotEmpty) {
+        _books
+          ..clear()
+          ..addAll(incoming)
+          ..sort((a, b) => a.name.compareTo(b.name));
+        applied = incoming.length;
+        changed = true;
+      }
+    } else {
+      final seen = {for (final b in _books) b.id};
+      for (final b in incoming) {
+        if (seen.add(b.id)) {
+          _books.add(b);
+          applied++;
+          changed = true;
+        }
+      }
+      if (applied > 0) _books.sort((a, b) => a.name.compareTo(b.name));
+    }
+
+    final rawBudget = raw['budgetK'];
+    if (rawBudget is num && (overwrite || !_sp.containsKey(_budgetKey))) {
+      final next = rawBudget.toInt().clamp(WorldStore.unlimited, maxBudgetK);
+      if (next != budgetK) {
+        budgetK = next;
+        await _sp.setInt(_budgetKey, next);
+        changed = true;
+      }
+    }
+
+    if (changed) await _save();
+    return applied;
+  }
+
   Future<void> _save() async {
     try {
-      await _sp.setString(_booksKey, jsonEncode([for (final b in _books) b.toJson()]));
+      await _sp.setString(
+          _booksKey, jsonEncode([for (final b in _books) b.toJson()]));
+      _loadReliable = true;
     } catch (_) {
-      // the in-memory list stays authoritative; the next successful write
-      // carries everything, exactly as the skill store does
+      // The in-memory list is usable for this process, but it is not safe to
+      // export as a durable snapshot until a preference write succeeds.
+      _loadReliable = false;
+      notifyListeners();
+      rethrow;
     }
     notifyListeners();
   }

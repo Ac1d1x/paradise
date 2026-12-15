@@ -436,10 +436,6 @@ class WorkspaceTools {
                 'type': 'string',
                 'description': 'Working directory, default /workspace.'
               },
-              'tty': {
-                'type': 'boolean',
-                'description': 'Keep stdin open for write_stdin. Default false.'
-              },
               'yield_time_ms': {
                 'type': 'integer',
                 'description':
@@ -463,7 +459,7 @@ class WorkspaceTools {
               'chars': {
                 'type': 'string',
                 'description':
-                    'Text to write to stdin. Include \\u0003 to cancel. Omit to poll output.'
+                    'Send \\u0003 to stop the process. Other input is unavailable. Omit to poll output.'
               },
               'yield_time_ms': {
                 'type': 'integer',
@@ -507,7 +503,7 @@ class WorkspaceTools {
         'exec_command' =>
           'Run a command in the bundled Alpine Linux environment. Long-running commands return a session_id for write_stdin. The working directory must stay inside the workspace zones.',
         'write_stdin' =>
-          'Write to a command started with tty:true, or poll new output and the exit status of any exec_command session. Send \\u0003 to stop the process.',
+          'Poll new output and the exit status of an exec_command session. Model commands do not provide a pseudo-terminal.',
         'apply_patch' =>
           'Apply one or more file additions, updates, moves and deletes atomically. All changes are checked together and the user reviews one combined diff.',
         'view_image' =>

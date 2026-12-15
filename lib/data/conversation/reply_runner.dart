@@ -1,0 +1,291 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+
+import '../../l10n/x.dart';
+import '../ai/content.dart';
+import '../models.dart';
+import '../settings/store_settings.dart';
+import 'chat_host.dart';
+import 'chat_persistence.dart';
+import 'conversation_context.dart';
+import 'reply_pipeline.dart';
+import 'reply_run.dart';
+import 'reply_tool.dart';
+import 'trace_store.dart';
+
+/// Owns the single unified reply pipeline lifecycle (streaming, humanized
+/// bubbles, proactive wakes, steering, inbound debounce, and tool tracing).
+class ReplyRunner {
+  ReplyRunner({
+    required this.settings,
+    required this.traces,
+    required this.host,
+    required this.context,
+    required this.persistence,
+    required List<Chat> Function() chats,
+    required this.nextId,
+  }) : _chats = chats;
+
+  final StoreSettings settings;
+  final TraceStore traces;
+  final ChatRuntimeHost host;
+  final ConversationContext context;
+  final ChatPersistence persistence;
+  final List<Chat> Function() _chats;
+  final String Function() nextId;
+
+  final Map<String, ConversationRun> runs = {};
+  final Map<String, Timer> _replyTimers = {};
+
+  int get _nowMs => DateTime.now().millisecondsSinceEpoch;
+
+  bool busy(Chat c) => runs.containsKey(c.id);
+
+  /// Cancels any active generation on [c], recording interrupted draft text if
+  /// the active sink installed an interrupt hook.
+  void interruptRun(Chat c) {
+    traces.cancelForChat(_chats(), c.id);
+    final run = runs[c.id];
+    if (run == null) return;
+    run.onInterrupt?.call();
+    run.onInterrupt = null;
+    host.closeWorkspaceSessions(c.id);
+    run.token.cancel();
+    if (!identical(runs[c.id], run)) return;
+    traces.endThinking(c);
+    runs.remove(c.id);
+    c.typing = false;
+    c.touch();
+  }
+
+  void stop(Chat c) {
+    _replyTimers.remove(c.id)?.cancel();
+    interruptRun(c);
+  }
+
+  void cancelTimers() {
+    for (final timer in _replyTimers.values) {
+      timer.cancel();
+    }
+    _replyTimers.clear();
+  }
+
+  void service(Chat c, String text) {
+    persistence.appendMsg(
+      c,
+      Msg(
+        id: nextId(),
+        out: false,
+        text: text,
+        time: _nowMs,
+        service: true,
+      ),
+    );
+    c.touch();
+  }
+
+  void advance(Chat c, int from, int to) {
+    var any = false;
+    for (var i = 0; i < c.msgs.length; i++) {
+      final m = c.msgs[i];
+      if (m.out && m.state == from) {
+        m.state = to;
+        persistence.markMsgDirty(c, i);
+        any = true;
+      }
+    }
+    if (any) c.touch();
+  }
+
+  /// Humanized chats collect rapid-fire user messages before asking the model once.
+  void replyAfterInbound(Chat chat) {
+    _replyTimers.remove(chat.id)?.cancel();
+    final wait = host.humanOn ? host.humanInboundDebounceMs : 0;
+    if (wait <= 0) {
+      unawaited(replyTo(chat));
+      return;
+    }
+    _replyTimers[chat.id] = Timer(Duration(milliseconds: wait), () {
+      _replyTimers.remove(chat.id);
+      unawaited(replyTo(chat));
+    });
+  }
+
+  /// The single unified reply pipeline for the entire app (plain streaming,
+  /// humanized paced bubbles, and proactive wakes).
+  Future<bool> replyTo(Chat chat, {Object? trigger}) async {
+    if (busy(chat)) return false;
+    final model = context.modelFor(chat);
+    final unavailable = model == null
+        ? L10n.current.aiSummaryNoNodes
+        : model.unavailableReason();
+    if (unavailable != null || model == null) {
+      advance(chat, St.sending, St.failed);
+      final reason = unavailable ?? L10n.current.aiSummaryNoNodes;
+      if (trigger == null) service(chat, reason);
+      host.noteTriggerFailure(trigger, reason);
+      return false;
+    }
+
+    final run = ConversationRun();
+    runs[chat.id] = run;
+    chat.touch();
+
+    final session = host.beginReplySession(
+      chat,
+      run,
+      trigger: trigger,
+      appendPlain: (text, {required streaming, kind = MsgKind.text, data}) =>
+          _appendReply(chat, text,
+              streaming: streaming, kind: kind, data: data),
+      advance: (from, to) => advance(chat, from, to),
+      service: (text) => service(chat, text),
+    );
+    advance(chat, St.sending, St.sent);
+
+    var toolRuns = 0;
+    String? failure;
+    try {
+      final caps = await session.assembleCapabilities();
+      if (run.cancelled) {
+        await session.sink.abort();
+        return false;
+      }
+      final base = context.systemPrompt(chat);
+      final system =
+          caps.staticPrompt.isEmpty ? base : '$base\n\n${caps.staticPrompt}';
+      final rawTurns =
+          await context.preparedHistory(chat, system, cancel: run.token);
+      if (run.cancelled) {
+        await session.sink.abort();
+        return false;
+      }
+      final turns = session.decorateTurns(
+        rawTurns,
+        hasAnyTools: caps.tools.isNotEmpty,
+      );
+      final loop = await runReplyPipeline(
+        run: run,
+        model: model,
+        maxPass: caps.tools.isEmpty ? 1 : settings.agentMaxPass,
+        system: system,
+        turns: turns,
+        tools: caps.tools,
+        sink: session.sink,
+        compact: (node) async {
+          if (run.cancelled) return null;
+          final rebuilt =
+              await context.compact(chat, node, cancel: run.token);
+          if (rebuilt == null || run.cancelled) return null;
+          return session.decorateTurns(
+            rebuilt,
+            hasAnyTools: caps.tools.isNotEmpty,
+          );
+        },
+        executeTool: (call, tool) => executeTool(chat, run, call, tool),
+        endReasoning: () async => traces.endThinking(chat),
+        onReasoning: settings.showThinkingFor(chat)
+            ? (delta) {
+                if (!run.cancelled) traces.traceThinking(chat, delta);
+              }
+            : null,
+        contextWindowTokens: context.contextWindowFor(chat),
+        pollSteering: () async {
+          if (run.steeringQueue.isEmpty) return null;
+          return run.steeringQueue.removeAt(0);
+        },
+      );
+      toolRuns = loop?.toolRuns ?? 0;
+      failure = loop?.failure ?? (loop == null ? 'reply failed' : null);
+    } catch (error) {
+      if (!run.cancelled) {
+        failure = '$error';
+        await session.sink.onFatalFailure(failure);
+      }
+    } finally {
+      run.onInterrupt = null;
+      final delivered = session.sink.deliveredOutputCount;
+      final owned = identical(runs[chat.id], run);
+      if (owned) {
+        traces.endThinking(chat);
+        for (var i = 0; i < chat.msgs.length; i++) {
+          final message = chat.msgs[i];
+          if (message.streaming) {
+            message.streaming = false;
+            persistence.streams.drop(message.id);
+            persistence.markMsgDirty(chat, i);
+          }
+        }
+        chat.typing = false;
+        runs.remove(chat.id);
+        host.closeWorkspaceSessions(chat.id);
+      }
+      session.finish(
+        cancelled: run.cancelled,
+        failure: failure,
+        delivered: delivered,
+        toolRuns: toolRuns,
+      );
+      if (owned) {
+        advance(chat, St.sending, St.sent);
+        chat.touch();
+      }
+      persistence.saveNow();
+    }
+    return failure == null && !run.cancelled;
+  }
+
+  Future<ToolResultPart> executeTool(
+    Chat chat,
+    ConversationRun run,
+    ToolCallPart call,
+    Map<String, HTool> tools,
+  ) async {
+    final show = settings.showToolCallsFor(chat);
+    final server = show ? host.mcpServerFor(chat, call) : '';
+    final row = show ? traces.traceTool(chat, call, mcp: server) : null;
+    run.toolRow = row;
+    try {
+      final result = await host.invokeTool(call, tools);
+      final text = result.result;
+      host.logTool(
+        '${chat.persona.name}: ${call.name}(${jsonEncode(call.args)}) -> '
+        '${text.length > 160 ? '${text.substring(0, 160)}…' : text}',
+      );
+      if (row != null) {
+        traces.endTool(chat, row, result: text, isError: result.isError);
+      }
+      return result;
+    } finally {
+      run.toolRow = null;
+    }
+  }
+
+  Msg _appendReply(
+    Chat chat,
+    String text, {
+    required bool streaming,
+    MsgKind kind = MsgKind.text,
+    Map<String, dynamic>? data,
+  }) {
+    final message = Msg(
+      id: nextId(),
+      out: false,
+      text: text,
+      time: _nowMs,
+      kind: kind,
+      data: data,
+      streaming: streaming,
+    );
+    if (settings.haptics) {
+      try {
+        HapticFeedback.lightImpact();
+      } catch (_) {}
+    }
+    persistence.appendMsg(chat, message);
+    if (settings.openId != chat.id) chat.unread++;
+    return message;
+  }
+}

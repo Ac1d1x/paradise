@@ -232,9 +232,10 @@ class AndroidProotRuntime implements WorkspaceStdioRuntime {
       ...userMounts
     ];
     await _ensureZoneDirs(binds);
-    final session = ChannelPtySession(channel: channel, sessionId: id);
-    try {
-      await channel.ptyOpen(
+    return ChannelPtySession(
+      channel: channel,
+      sessionId: id,
+      start: () => channel.ptyOpen(
         sessionId: id,
         rootfsDir: rootfsDir,
         tmpDir: tmpDir,
@@ -246,12 +247,8 @@ class AndroidProotRuntime implements WorkspaceStdioRuntime {
         prootArguments:
             prootArguments.isEmpty ? this.prootArguments : prootArguments,
         shell: shell ?? this.shell,
-      );
-    } catch (_) {
-      await session.close().onError((_, __) {});
-      rethrow;
-    }
-    return session;
+      ),
+    );
   }
 
   @override
@@ -317,12 +314,15 @@ class AndroidProotRuntime implements WorkspaceStdioRuntime {
 
 /// A PTY over the channel.
 ///
-/// Output is buffered until the first listener arrives and nothing is lost while
-/// it waits. That window is not theoretical: the shell prints its prompt within
-/// milliseconds of the fork, which happens inside the open call, and the caller
-/// only gets to subscribe after that call returns.
+/// Output is buffered until the first listener arrives. The native PTY can emit
+/// before the Dart caller attaches its terminal stream, so the pending bytes
+/// remain intact until the consumer is ready.
 class ChannelPtySession implements PtySession {
-  ChannelPtySession({required this.channel, required this.sessionId}) {
+  ChannelPtySession({
+    required this.channel,
+    required this.sessionId,
+    required Future<void> Function() start,
+  }) : _start = start {
     _sub = channel.ptyEvents(sessionId).listen((event) {
       switch ('${event['type']}') {
         case 'pty':
@@ -346,45 +346,30 @@ class ChannelPtySession implements PtySession {
 
   final WorkspaceChannel channel;
   final String sessionId;
+  final Future<void> Function() _start;
 
-  /// Single subscription on purpose: it gives [onListen] a place to flush the
-  /// bytes that arrived before the terminal was ready for them.
-  late final StreamController<Uint8List> _output = StreamController<Uint8List>(
-    onListen: _flushPending,
-  );
+  /// A single-subscription controller queues events until the terminal attaches
+  /// and drains them before delivering the close event.
+  late final StreamController<Uint8List> _output =
+      StreamController<Uint8List>();
 
-  /// Held only while nothing is listening, and only until the first one arrives.
-  final List<Uint8List> _pending = [];
   late final StreamSubscription<dynamic> _sub;
   final _exit = Completer<int>();
   bool _detached = false;
+  bool _started = false;
+  bool _startAttempted = false;
+
+  @override
+  Future<void> start() async {
+    if (_started) return;
+    _startAttempted = true;
+    await _start();
+    _started = true;
+  }
 
   void _add(Uint8List bytes) {
     if (_output.isClosed) return;
-    if (_output.hasListener) {
-      _output.add(bytes);
-      return;
-    }
-    // a session that is never listened to must not grow without bound
-    if (_pending.length < 64) {
-      _pending.add(bytes);
-    } else {
-      _pending[_pending.length - 1] = bytes;
-    }
-  }
-
-  void _flushPending() {
-    if (_pending.isEmpty || _output.isClosed) return;
-    final buffered = List<Uint8List>.of(_pending);
-    _pending.clear();
-    // deferred: onListen runs while the controller is still attaching, and
-    // adding to it there would throw "Cannot fire new event" downstream
-    scheduleMicrotask(() {
-      if (_output.isClosed) return;
-      for (final b in buffered) {
-        _output.add(b);
-      }
-    });
+    _output.add(bytes);
   }
 
   @override
@@ -407,7 +392,9 @@ class ChannelPtySession implements PtySession {
   @override
   Future<void> close() async {
     try {
-      if (!_exit.isCompleted) await channel.ptyClose(sessionId);
+      if (_startAttempted && !_exit.isCompleted) {
+        await channel.ptyClose(sessionId);
+      }
     } finally {
       if (!_exit.isCompleted) _exit.complete(-1);
       await _detach();

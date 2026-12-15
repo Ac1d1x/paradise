@@ -113,7 +113,8 @@ class _ReasoningSlot {
   String? itemId;
   String? redacted;
 
-  ReasoningPart? build(ApiProtocol protocol, String providerId, String modelId) {
+  ReasoningPart? build(
+      ApiProtocol protocol, String providerId, String modelId) {
     final content = text.toString();
     if (content.trim().isEmpty &&
         signature == null &&
@@ -154,8 +155,9 @@ Future<ExecutionResult> executeTarget({
   String kind = 'chat',
   Iterable<String> extraSecrets = const [],
 }) async {
-  final keys =
-      target.keys.where((k) => k.enabled && k.secret.trim().isNotEmpty).toList();
+  final keys = target.keys
+      .where((k) => k.enabled && k.secret.trim().isNotEmpty)
+      .toList();
   final secrets = [
     ...extraSecrets,
     for (final k in keys) k.secret,
@@ -448,9 +450,7 @@ Future<({ExecutionResult result, AttemptLog attempt})> _tryOnce({
         model: target.modelId,
         keyLabel: key.label,
         protocol: protocolWire(protocol),
-        outcome: error == null
-            ? 'ok'
-            : (error.isAborted ? 'stopped' : 'error'),
+        outcome: error == null ? 'ok' : (error.isAborted ? 'stopped' : 'error'),
         status: error?.status ?? 0,
         errorKind: error?.kind,
         message: error?.message ?? '',
@@ -476,7 +476,9 @@ Future<({ExecutionResult result, AttemptLog attempt})> _tryOnce({
       finishReason: finishReason,
       servedTarget: ttftMs != null ? target : null,
       error: error,
-      emittedOutput: ttftMs != null,
+      // Reasoning is already visible to the user. A fallback after it would
+      // join two model attempts into one reply and leave an orphaned trace.
+      emittedOutput: ttftMs != null || reasoningMap.isNotEmpty,
     ),
   );
 }

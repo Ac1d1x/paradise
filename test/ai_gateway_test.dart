@@ -119,8 +119,8 @@ void main() {
     });
 
     test('the retry interval is honoured between rounds', () async {
-      final fake = _Scripted((key, n) =>
-          n == 1 ? _fail(AiErrorKind.network) : _ok('late'));
+      final fake = _Scripted(
+          (key, n) => n == 1 ? _fail(AiErrorKind.network) : _ok('late'));
       final clock = Stopwatch()..start();
       final res = await run(
         fake,
@@ -171,12 +171,27 @@ void main() {
 
       final fake = _Scripted((key, _) => dropping());
       final seen = <String>[];
-      final res = await run(fake,
-          retry: fast, onChunk: (c) => seen.add(c.delta));
+      final res =
+          await run(fake, retry: fast, onChunk: (c) => seen.add(c.delta));
       expect(res.ok, isFalse);
       expect(res.emittedOutput, isTrue);
       expect(res.text, 'half');
       expect(seen, ['half']);
+      expect(fake.order, ['m:k1']);
+    });
+
+    test('reasoning output also prevents another attempt from taking over',
+        () async {
+      Stream<StreamChunk> thinkingThenFail() async* {
+        yield const StreamChunk.reasoning('planning');
+        throw const AiError(AiErrorKind.network, 'dropped');
+      }
+
+      final fake = _Scripted((_, __) => thinkingThenFail());
+      final res = await run(fake, retry: fast);
+
+      expect(res.ok, isFalse);
+      expect(res.emittedOutput, isTrue);
       expect(fake.order, ['m:k1']);
     });
 
@@ -266,7 +281,8 @@ void main() {
         if (order(router).first == 'qm') heavy++;
       }
       expect(heavy, greaterThan(340));
-      expect(heavy, lessThan(400), reason: 'the light entry is still reachable');
+      expect(heavy, lessThan(400),
+          reason: 'the light entry is still reachable');
     });
 
     test('a session sticks to its bound entry ahead of the weights', () {
@@ -329,7 +345,8 @@ void main() {
 
   group('gateway settings', () {
     test('settings survive a json round trip', () {
-      config.addPoolEntry('p', 'm', weight: 42, params: const ModelParams(temperature: 0.4));
+      config.addPoolEntry('p', 'm',
+          weight: 42, params: const ModelParams(temperature: 0.4));
       config.update((s) => s.copyWith(
             retry: const RetryPolicy(maxRetries: 4, retryIntervalMs: 2500),
             stickyRouting: false,
@@ -342,7 +359,8 @@ void main() {
       expect(back.retry.retryIntervalMs, 2500);
       expect(back.stickyRouting, isFalse);
       expect(back.globalHeaders, {'X-Team': 'a'});
-      expect(back.providers.map((p) => p.id), config.settings.providers.map((p) => p.id));
+      expect(back.providers.map((p) => p.id),
+          config.settings.providers.map((p) => p.id));
     });
 
     test('pool entries pointing at unknown providers are dropped on load', () {
@@ -364,7 +382,8 @@ void main() {
     test('bulk key import skips blanks and duplicates', () {
       final added = config.importKeys('p', 'k1\n\nnew-a, new-b\nnew-a');
       expect(added, 2);
-      expect(config.keysOf('p').map((k) => k.secret), ['k1', 'k2', 'k3', 'new-a', 'new-b']);
+      expect(config.keysOf('p').map((k) => k.secret),
+          ['k1', 'k2', 'k3', 'new-a', 'new-b']);
     });
 
     test('keys keep their order and can be reordered', () {

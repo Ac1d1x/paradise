@@ -17,7 +17,8 @@ void main() {
   final tempDirs = <Directory>[];
   Directory device = Directory.systemTemp;
 
-  Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 500));
+  Future<void> settle() =>
+      Future<void>.delayed(const Duration(milliseconds: 500));
 
   setUp(() async {
     device = await Directory.systemTemp.createTemp('store_flush_test');
@@ -55,7 +56,8 @@ void main() {
         reason: 'the writer must flush during the stream, not only at idle');
   });
 
-  test('a head-only change keeps the message rows and persists the draft', () async {
+  test('a head-only change keeps the message rows and persists the draft',
+      () async {
     final store = await Store.load(dbPath: device.path + '\\paradise.db');
     final c = store.createChat('a', 'x');
     for (var i = 0; i < 20; i++) {
@@ -70,6 +72,35 @@ void main() {
     final boot = await Store.load(dbPath: device.path + '\\paradise.db');
     final reloaded = boot.chats.firstWhere((x) => x.id == c.id);
     expect(reloaded.draft, 'typed draft');
-    expect(reloaded.msgs.length, 20, reason: 'a head write must not drop message rows');
+    expect(reloaded.msgs.length, 20,
+        reason: 'a head write must not drop message rows');
+  });
+
+  test('a failed SQLite flush keeps its dirty batch for a later retry',
+      () async {
+    final path = device.path + '\\paradise.db';
+    final store = await Store.load(dbPath: path);
+    final sabotage = await databaseFactory.openDatabase(
+      path,
+      options: OpenDatabaseOptions(singleInstance: false),
+    );
+    await sabotage.execute('''
+      CREATE TRIGGER fail_message_writes BEFORE INSERT ON messages
+      BEGIN SELECT RAISE(ABORT, 'temporary write failure'); END
+    ''');
+    final chat = store.createChat('a', 'x');
+    store.addOut(chat, text: 'durable');
+
+    await expectLater(store.flush(), throwsA(anything));
+    expect(chat.msgs.single.text, 'durable');
+
+    await sabotage.execute('DROP TRIGGER fail_message_writes');
+    await sabotage.close();
+    await store.flush();
+    await store.shutdownForReplace();
+
+    final reloaded = await Store.load(dbPath: path);
+    expect(reloaded.chats.single.msgs.single.text, 'durable');
+    await reloaded.shutdownForReplace();
   });
 }

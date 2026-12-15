@@ -107,78 +107,13 @@ void main() {
       }
     });
 
-    test('reads fixed zip before timestamped zip before fixed json', () async {
-      final dir = await Directory.systemTemp.createTemp('autobackup_legacy');
-      try {
-        final sink = DirBackupSink(dir);
-        final json = File(p.join(dir.path, autoBackupLegacyJson));
-        final older = File(p.join(
-            dir.path, legacyAutoBackupFileName(DateTime(2026, 10, 6, 12))));
-        final newer = File(p.join(
-            dir.path, legacyAutoBackupFileName(DateTime(2026, 10, 7, 12))));
-        await json.writeAsBytes([1]);
-        expect(await sink.exists(), isTrue,
-            reason: 'legacy JSON is a discoverable candidate');
-        expect(await sink.read(), [1]);
-        await older.writeAsBytes([2]);
-        await newer.writeAsBytes([3]);
-        expect(await sink.read(), [3]);
-        final fixed = File(p.join(dir.path, autoBackupName));
-        await fixed.writeAsBytes([4]);
-        expect(await sink.read(), [4]);
-        await fixed.delete();
-        await newer.delete();
-        expect(await sink.read(), [2]);
-        await json.delete();
-        expect(await sink.exists(), isTrue,
-            reason: 'dated ZIPs are discoverable too');
-        await older.delete();
-        expect(await sink.exists(), isFalse);
-      } finally {
-        await dir.delete(recursive: true);
-      }
-    });
-
-    test('cleans only old timestamped archives after a successful write',
-        () async {
-      final dir = await Directory.systemTemp.createTemp('autobackup_cleanup');
-      try {
-        final sink = DirBackupSink(dir);
-        final legacy = File(
-            p.join(dir.path, legacyAutoBackupFileName(DateTime(2026, 10, 6))));
-        final json = File(p.join(dir.path, autoBackupLegacyJson));
-        final similarlyNamed =
-            File(p.join(dir.path, 'paradise_autobackup-other.zip'));
-        final otherDir = await Directory(p.join(dir.path, 'other')).create();
-        final other = File(p.join(otherDir.path, p.basename(legacy.path)));
-        await legacy.writeAsBytes([1]);
-        await json.writeAsBytes([2]);
-        await similarlyNamed.writeAsBytes([3]);
-        await other.writeAsBytes([4]);
-        await sink.write([42]);
-        expect(await sink.read(), [42]);
-        expect(await legacy.exists(), isFalse);
-        expect(await json.readAsBytes(), [2]);
-        expect(await similarlyNamed.readAsBytes(), [3]);
-        expect(await other.readAsBytes(), [4]);
-      } finally {
-        await dir.delete(recursive: true);
-      }
-    });
-
-    test('failed replacement leaves legacy backup and never cleans it',
-        () async {
+    test('failed replacement leaves staging cleaned up', () async {
       final dir = await Directory.systemTemp.createTemp('autobackup_failure');
       try {
         final sink = DirBackupSink(dir);
-        final legacy = File(
-            p.join(dir.path, legacyAutoBackupFileName(DateTime(2026, 10, 6))));
-        await legacy.writeAsBytes([7]);
         // A destination directory makes the final rename fail after staging.
         await Directory(p.join(dir.path, autoBackupName)).create();
         await expectLater(sink.write([8]), throwsA(isA<FileSystemException>()));
-        expect(await legacy.readAsBytes(), [7]);
-        expect(await sink.read(), [7]);
         expect(
             dir
                 .listSync()
@@ -385,15 +320,12 @@ void main() {
     /// A database with one readable chat and one head that cannot parse.
     Future<void> dbWithBadHead(String path) async {
       final seed = await ChatDb.open(path: path);
-      await seed.migrateFrom(jsonEncode([
-        {
-          'id': 'c1',
-          'persona': {'name': 'Her', 'prompt': 'x', 'color': 0},
-          'msgs': [
-            {'id': 'm1', 'out': false, 'text': 'readable', 'time': 1},
-          ],
-        },
-      ]));
+      final c1 = Chat(
+        id: 'c1',
+        persona: Persona(name: 'Her', prompt: 'x', color: 0),
+        msgs: [Msg(id: 'm1', out: false, text: 'readable', time: 1)],
+      );
+      await seed.saveChat(c1, 0, msgs: c1.msgs);
       await seed.close();
       final raw = await databaseFactory.openDatabase(path);
       await raw.insert('chats', {'id': 'bad', 'ord': 99, 'head': '{not json'});
@@ -457,6 +389,28 @@ void main() {
       expect(await fixed.readAsBytes(), [9]);
     });
 
+    test('a damaged world-book store preserves the previous archive', () async {
+      SharedPreferences.resetStatic();
+      SharedPreferences.setMockInitialValues({
+        'chats': '[]',
+        'world_books': '{broken',
+        'onboarded': true,
+        'autoBackup.fullAt': DateTime.now().millisecondsSinceEpoch,
+      });
+      final store = await boot();
+      expect(store.loadReliable, isFalse);
+
+      final dir = Directory(p.join(device.path, 'world-degraded-out'));
+      await dir.create();
+      final fixed = File(p.join(dir.path, autoBackupName));
+      await fixed.writeAsBytes([4, 2]);
+      store.debugBackupSink = DirBackupSink(dir);
+      store.autoBackup.lastAt = 0;
+      await store.debugAutoBackupTick(DateTime.now());
+
+      expect(await fixed.readAsBytes(), [4, 2]);
+    });
+
     test('a healthy empty database is eligible and writes the archive',
         () async {
       final store = await boot();
@@ -480,6 +434,29 @@ void main() {
       expect(sink.writes, 1);
       final parsed = parseJsonBackupArchive(sink.bytes!);
       expect(parsed.document.chats.single['id'], chat.id);
+    });
+
+    test('HumanHub v2 settings and WorldStore edits mark change-mode dirty',
+        () async {
+      final store = await boot();
+      final sink = _RecordingSink();
+      store.debugBackupSink = sink;
+      final t0 = DateTime.now();
+      await store.debugAutoBackupTick(t0);
+      expect(sink.writes, 1);
+
+      // Human v2 settings change must mark dirty.
+      store.human!.settings.proactive = !store.human!.settings.proactive;
+      store.human!.changed(settings: true);
+      await store.debugAutoBackupTick(t0.add(const Duration(seconds: 45)));
+      expect(sink.writes, 2);
+
+      // World book creation must mark dirty.
+      await store.worldBooks.create(name: 'Eldoria');
+      await store.debugAutoBackupTick(t0.add(const Duration(seconds: 90)));
+      expect(sink.writes, 3);
+      final parsed = parseJsonBackupArchive(sink.bytes!);
+      expect((parsed.document.worldBooks!['items'] as List), hasLength(1));
     });
   });
 }

@@ -58,7 +58,7 @@ void main() {
       expect(
           s['properties'].keys,
           containsAll(
-              ['cmd', 'workdir', 'tty', 'yield_time_ms', 'max_output_tokens']));
+              ['cmd', 'workdir', 'yield_time_ms', 'max_output_tokens']));
     });
 
     test('only the command pair needs an installed environment', () {
@@ -89,7 +89,6 @@ void main() {
         () async {
       final first = jsonOf((await manager.execCommand(
         command: 'echo hello',
-        tty: false,
         yieldMs: 250,
         launch: (runId) => runtime.request(runId, command: 'echo hello'),
       ))
@@ -121,55 +120,44 @@ void main() {
       expect(manager.hasSessions, isFalse);
     });
 
-    test('tty commands accept stdin and record exactly what was sent',
-        () async {
+    test('UTF-8 output remains intact across polling boundaries', () async {
       final first = jsonOf((await manager.execCommand(
-        command: 'cat',
-        tty: true,
+        command: 'echo',
         yieldMs: 250,
-        launch: (runId) => runtime.request(runId, command: 'cat', tty: true),
+        launch: (runId) => runtime.request(runId, command: 'echo'),
       ))
           .text);
       final sessionId = first['session_id'] as String;
+      final bytes = utf8.encode('中');
+      runtime.output.add(CommandOutput(Uint8List.fromList(bytes.sublist(0, 2)),
+          isStderr: false));
+      final firstPoll = jsonOf((await manager.writeStdin(
+        sessionId: sessionId,
+        yieldMs: 250,
+      ))
+          .text);
+      expect(firstPoll['output'], isEmpty);
 
+      runtime.output.add(
+          CommandOutput(Uint8List.fromList(bytes.sublist(2)), isStderr: false));
       runtime.events.add(const CommandExited(
         exitCode: 0,
         timedOut: false,
         cancelled: false,
-        duration: Duration(milliseconds: 5),
+        duration: Duration(milliseconds: 1),
       ));
-      final result = jsonOf((await manager.writeStdin(
+      final done = jsonOf((await manager.writeStdin(
         sessionId: sessionId,
-        chars: 'hello\n',
         yieldMs: 250,
       ))
           .text);
-      expect(runtime.writes.single, 'hello\n');
-      expect(result['exit_code'], 0);
-    });
-
-    test('stdin on a tty:false command is refused', () async {
-      final first = jsonOf((await manager.execCommand(
-        command: 'true',
-        tty: false,
-        yieldMs: 250,
-        launch: (runId) => runtime.request(runId, command: 'true'),
-      ))
-          .text);
-      final result = jsonOf((await manager.writeStdin(
-        sessionId: first['session_id'] as String,
-        chars: 'nope',
-      ))
-          .text);
-      expect(result['error'], 'stdin_closed');
-      expect(runtime.writes, isEmpty);
+      expect(done['output'], '中');
     });
 
     test('control-c cancels the native run instead of writing a byte',
         () async {
       final first = jsonOf((await manager.execCommand(
         command: 'sleep 99',
-        tty: true,
         yieldMs: 250,
         launch: (runId) => runtime.request(runId, command: 'sleep 99'),
       ))
@@ -188,7 +176,6 @@ void main() {
         () async {
       final first = jsonOf((await manager.execCommand(
         command: 'yes',
-        tty: false,
         yieldMs: 250,
         maxOutputTokens: 200,
         launch: (runId) => runtime.request(runId, command: 'yes'),
@@ -222,7 +209,6 @@ void main() {
     test('closing the conversation reaps a live process', () async {
       final first = jsonOf((await manager.execCommand(
         command: 'sleep 99',
-        tty: true,
         yieldMs: 250,
         launch: (runId) => runtime.request(runId, command: 'sleep 99'),
       ))
@@ -405,14 +391,12 @@ class _FakeStdio extends WorkspaceStdioRuntime {
   var events = StreamController<CommandEvent>();
   var output = StreamController<CommandOutput>();
 
-  CommandRequest request(String runId,
-          {required String command, bool tty = false}) =>
+  CommandRequest request(String runId, {required String command}) =>
       CommandRequest(
         runId: runId,
         command: command,
         rootfsDir: '/rootfs',
         tmpDir: '/tmp',
-        keepStdinOpen: tty,
         timeout: Duration.zero,
       );
 

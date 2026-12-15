@@ -20,6 +20,8 @@ class ToolCenter extends ChangeNotifier {
 
   final Map<String, String> _perms = {};
   final List<McpServerConfig> _servers = [];
+  int _mcpConfigVersion = 0;
+  Future<void>? _mcpRefreshJob;
   final McpHub mcp = McpHub();
   final List<String> toolLog = [];
 
@@ -75,12 +77,14 @@ class ToolCenter extends ChangeNotifier {
   void upsertServer(McpServerConfig config) {
     _servers.removeWhere((s) => s.id == config.id);
     _servers.add(config);
+    _mcpConfigVersion++;
     _saveMcp();
     notifyListeners();
   }
 
   void removeServer(String id) {
     _servers.removeWhere((s) => s.id == id);
+    _mcpConfigVersion++;
     _saveMcp();
     notifyListeners();
   }
@@ -89,12 +93,27 @@ class ToolCenter extends ChangeNotifier {
     final hit = _servers.where((s) => s.id == id).firstOrNull;
     if (hit == null) return;
     hit.enabled = enabled;
+    _mcpConfigVersion++;
     _saveMcp();
     notifyListeners();
   }
 
-  Future<void> refreshMcp() async {
-    await mcp.refresh(_servers);
+  Future<void> refreshMcp() {
+    final running = _mcpRefreshJob;
+    if (running != null) return running;
+    final job = _refreshMcpUntilStable();
+    _mcpRefreshJob = job;
+    return job.whenComplete(() {
+      if (identical(_mcpRefreshJob, job)) _mcpRefreshJob = null;
+    });
+  }
+
+  Future<void> _refreshMcpUntilStable() async {
+    while (true) {
+      final version = _mcpConfigVersion;
+      await mcp.refresh(_servers);
+      if (version == _mcpConfigVersion) break;
+    }
     notifyListeners();
   }
 

@@ -190,21 +190,53 @@ class McpHub {
   final Map<String, McpClient> _clients = {};
   final List<McpTool> tools = [];
   final Map<String, String> errors = {};
+  Future<void>? _refreshJob;
 
   Future<void> refresh(List<McpServerConfig> servers) async {
-    tools.clear();
-    errors.clear();
-    _clients.removeWhere((id, _) => !servers.any((s) => s.id == id));
+    final running = _refreshJob;
+    if (running != null) return running;
+    final snapshot = [
+      for (final s in servers)
+        McpServerConfig(
+          id: s.id,
+          name: s.name,
+          url: s.url,
+          headers: Map<String, String>.of(s.headers),
+          enabled: s.enabled,
+        ),
+    ];
+    final job = _refreshSnapshot(snapshot);
+    _refreshJob = job;
+    try {
+      await job;
+    } finally {
+      if (identical(_refreshJob, job)) _refreshJob = null;
+    }
+  }
+
+  Future<void> _refreshSnapshot(List<McpServerConfig> servers) async {
+    final nextClients = <String, McpClient>{};
+    final nextTools = <McpTool>[];
+    final nextErrors = <String, String>{};
     for (final s
         in servers.where((s) => s.enabled && s.url.trim().isNotEmpty)) {
-      final client = _clients[s.id] = McpClient(s);
+      final client = McpClient(s);
       try {
-        tools.addAll(await client.listTools());
+        nextTools.addAll(await client.listTools());
+        nextClients[s.id] = client;
       } catch (e) {
-        errors[s.id] = '$e';
-        _clients.remove(s.id);
+        nextErrors[s.id] = '$e';
       }
     }
+    _clients
+      ..clear()
+      ..addAll(nextClients);
+    tools
+      ..clear()
+      ..addAll(nextTools);
+    errors
+      ..clear()
+      ..addAll(nextErrors);
   }
 
   Future<String> call(McpTool t, Map<String, dynamic> args) {

@@ -38,7 +38,6 @@ class WorkspaceExecSessions {
 
   Future<WsResult> execCommand({
     required String command,
-    required bool tty,
     required CommandRequest Function(String runId) launch,
     int yieldMs = 10000,
     int? maxOutputTokens,
@@ -54,7 +53,6 @@ class WorkspaceExecSessions {
     final request = launch(runId);
     final session = _ExecSession(
       runId: runId,
-      tty: tty,
       hostOutput: hostOutput,
       modelOutput: modelOutput,
       sink: sink,
@@ -117,28 +115,8 @@ class WorkspaceExecSessions {
       );
     }
     if (input.isNotEmpty) {
-      if (!session.tty) {
-        return _error(
-          'write_stdin',
-          'stdin_closed',
-          'this command was started with tty:false; start an interactive command with tty:true to write stdin',
-        );
-      }
-      try {
-        await _runtime.writeStdin(
-            sessionId, Uint8List.fromList(utf8.encode(input)));
-      } catch (error) {
-        return _error(
-            'write_stdin', 'stdin_failed', 'could not write stdin: $error');
-      }
-      final wait = Duration(
-        milliseconds:
-            (yieldMs ?? 250).clamp(250, input.isEmpty ? 60000 : 30000).toInt(),
-      );
-      await Future.any([
-        session.exit.future,
-        Future<void>.delayed(wait),
-      ]);
+      return _error('write_stdin', 'stdin_closed',
+          'model commands do not accept stdin; use the app terminal for interactive input');
     } else {
       final wait =
           Duration(milliseconds: (yieldMs ?? 5000).clamp(250, 60000).toInt());
@@ -163,8 +141,8 @@ class WorkspaceExecSessions {
     required int maxOutputTokens,
     required bool keepSession,
   }) async {
-    final bytes = session.takeUnread();
-    var text = utf8.decode(bytes, allowMalformed: true);
+    var text = session.takeUnreadText();
+    if (session.exited != null) text += session.finishText();
     final excess =
         estimateTokens(text) > maxOutputTokens || session.droppedOutput;
     String? fullPath;
@@ -209,7 +187,7 @@ class WorkspaceExecSessions {
       WorkspaceToolMeta(
         tool: tool,
         path: fullPath ?? '',
-        bytes: bytes.length,
+        bytes: utf8.encode(text).length,
         count: 1,
         truncated: excess,
         lines: text.isEmpty ? 0 : '\n'.allMatches(text).length + 1,
@@ -318,7 +296,6 @@ int _safeBoundary(String text, int index) {
 class _ExecSession {
   _ExecSession({
     required this.runId,
-    required this.tty,
     required this.hostOutput,
     required this.modelOutput,
     required this.sink,
@@ -326,11 +303,14 @@ class _ExecSession {
   });
 
   final String runId;
-  final bool tty;
   final String hostOutput;
   final String modelOutput;
   final IOSink sink;
   final int maxBufferBytes;
+  final StringBuffer _decoded = StringBuffer();
+  late final ByteConversionSink _decoder = utf8.decoder
+      .startChunkedConversion(StringConversionSink.fromStringSink(_decoded));
+  bool _decoderClosed = false;
   final Completer<void> exit = Completer<void>();
   final List<_Chunk> _chunks = [];
   late StreamSubscription<CommandOutput> outputSub;
@@ -354,6 +334,24 @@ class _ExecSession {
     _chunks.add(_Chunk(_end, bytes));
     _end += bytes.length;
     _trim();
+  }
+
+  String takeUnreadText() {
+    final bytes = takeUnread();
+    if (bytes.isNotEmpty && !_decoderClosed) _decoder.add(bytes);
+    final text = _decoded.toString();
+    _decoded.clear();
+    return text;
+  }
+
+  String finishText() {
+    if (!_decoderClosed) {
+      _decoder.close();
+      _decoderClosed = true;
+    }
+    final text = _decoded.toString();
+    _decoded.clear();
+    return text;
   }
 
   void _trim() {

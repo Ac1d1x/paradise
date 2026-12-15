@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/perf.dart';
-import '../core/theme.dart';
+import '../core/theme.dart' show avatarColorCount, themeCtl;
 import 'ai/compaction.dart';
 import 'ai/conversation_model.dart';
 import 'ai/schema.dart';
@@ -97,8 +97,7 @@ class Store extends ChangeNotifier {
     workspace: workspace,
     getStack: () => workspaceStack,
     isCancelled: (chat) => _chat.runs[chat.id]?.cancelled ?? false,
-    confirmWrite: (chat, write) async =>
-        wsReviewHandler == null ? true : wsReviewHandler!(write, chat),
+    confirmWrite: (chat, write) async => wsReviewHandler == null ? true : wsReviewHandler!(write, chat),
     scheduleSave: _chat.scheduleSave,
   );
 
@@ -131,20 +130,18 @@ class Store extends ChangeNotifier {
     nextId: _id,
     openChatId: () => openId,
     hapticsEnabled: () => haptics,
-    advance: _chat.publicAdvance,
-    service: _chat.service,
-    describe: (Msg m) =>
-        describeConversationMessage(m, stickerMeaning: stickerMeaning),
+    advance: _chat.runner.advance,
+    service: _chat.runner.service,
+    describe: (Msg m) => describeConversationMessage(m, stickerMeaning: stickerMeaning),
   );
-  late final MemoryDistiller memoryDistiller =
-      MemoryDistiller(nowMs: () => _nowMs);
+  late final MemoryDistiller memoryDistiller = MemoryDistiller(nowMs: () => _nowMs);
 
   late final ProactiveEngine _proactive = ProactiveEngine(
     hub: () => human,
     chats: () => chats,
     activeRuns: _chat.runs,
     nowMs: () => _nowMs,
-    reply: (chat, task) => _chat.replyTo(chat, trigger: task),
+    reply: (chat, task) => _chat.runner.replyTo(chat, trigger: task),
   );
 
   // ------------------------------------------------------------- list access
@@ -157,10 +154,8 @@ class Store extends ChangeNotifier {
   int get totalUnread => _chat.totalUnread;
   int get attachBytes => _chat.attachBytes;
   void clearMedia() => _chat.clearMedia();
-  List<(Chat, Msg)> searchAll(String q,
-          {Chat? only, bool Function(Msg)? where}) =>
-      _chat.searchAll(q, only: only, where: where);
-  bool get loadReliable => _chat.loadReliable;
+  List<(Chat, Msg)> searchAll(String q, {Chat? only, bool Function(Msg)? where}) => _chat.searchAll(q, only: only, where: where);
+  bool get loadReliable => _chat.loadReliable && worldBooks.loadReliable;
 
   // ------------------------------------------------------------ settings API
 
@@ -202,8 +197,7 @@ class Store extends ChangeNotifier {
   set skillsEnabled(bool v) => _settings.skillsEnabled = v;
   int get agentMaxPass => _settings.agentMaxPass;
   set agentMaxPass(int v) => _settings.agentMaxPass = v;
-  bool get stripMarkdownInCharacterMode =>
-      _settings.stripMarkdownInCharacterMode;
+  bool get stripMarkdownInCharacterMode => _settings.stripMarkdownInCharacterMode;
   int get historyImages => _settings.historyImages;
   CompactionSettings get compaction => _settings.compaction;
   bool get onboarded => _settings.onboarded;
@@ -216,8 +210,7 @@ class Store extends ChangeNotifier {
 
   bool showThinkingFor(Chat c) => _settings.showThinkingFor(c);
   bool showToolCallsFor(Chat c) => _settings.showToolCallsFor(c);
-  bool humanToolsOn(Chat c) =>
-      human != null && human!.settings.enabled && human!.settings.toolsEnabled;
+  bool humanToolsOn(Chat c) => human != null && human!.settings.enabled && human!.settings.toolsEnabled;
   CapabilitySwitches capabilitySwitches(Chat chat) => CapabilitySwitches(
         baseToolsEnabled: _settings.baseToolsEnabled,
         humanEngineEnabled: humanOn,
@@ -234,7 +227,7 @@ class Store extends ChangeNotifier {
     if (switches.humanEngineEnabled && switches.humanToolsEnabled && (human?.settings.proactive ?? false)) return true;
     if (switches.workspaceEnabled && _conversationWorkspace.forChat(chat) != null) return true;
     if (switches.mcpEnabled && tools.mcpServers.any((s) => s.enabled)) return true;
-    if (switches.skillsEnabled && _chat.skillToolFor(chat) != null) return true;
+    if (switches.skillsEnabled && _chat.context.skillToolFor(chat) != null) return true;
     final cfg = _ai;
     final voice = _speech;
     if (cfg != null && voice != null) {
@@ -253,8 +246,7 @@ class Store extends ChangeNotifier {
   void setMcpEnabled(bool v) => _settings.setMcpEnabled(v);
   void setSkillsEnabled(bool v) => _settings.setSkillsEnabled(v);
   void setAgentMaxPass(int v) => _settings.setAgentMaxPass(v);
-  void setStripMarkdownInCharacterMode(bool v) =>
-      _settings.setStripMarkdownInCharacterMode(v);
+  void setStripMarkdownInCharacterMode(bool v) => _settings.setStripMarkdownInCharacterMode(v);
   void setHistoryImages(int v) => _settings.setHistoryImages(v);
   void setCompaction(CompactionSettings v) => _settings.setCompaction(v);
   void setOnboarded(bool v) => _settings.setOnboarded(v);
@@ -263,8 +255,7 @@ class Store extends ChangeNotifier {
   void setRadius(double v) => _settings.setRadius(v);
   void setWallpaper(String path) => _settings.setWallpaper(path);
   void setWallpaperBlur(bool v) => _settings.setWallpaperBlur(v);
-  void setWallpaperBubbleGrad(int index) =>
-      _settings.setWallpaperBubbleGrad(index);
+  void setWallpaperBubbleGrad(int index) => _settings.setWallpaperBubbleGrad(index);
   void setWallpaperColor(int? argb) => _settings.setWallpaperColor(argb);
   void setLocale(String? tag) => _settings.setLocale(tag);
   bool isUpdateSkipped(String tag) => _settings.isUpdateSkipped(tag);
@@ -284,25 +275,18 @@ class Store extends ChangeNotifier {
   UserPersona? get defaultPersona => _personaStore.defaultPersona;
   bool isDefault(String id) => _personaStore.isDefault(id);
   UserPersona personaFor(Chat c) => _personaStore.personaFor(c);
-  UserPersona createPersonaCard({String name = '', String description = ''}) =>
-      _personaStore.createPersonaCard(name: name, description: description);
-  void updatePersonaCard(String id, void Function(UserPersona p) patch) =>
-      _personaStore.updatePersonaCard(id, patch);
-  UserPersona duplicatePersonaCard(String id) =>
-      _personaStore.duplicatePersonaCard(id);
+  UserPersona createPersonaCard({String name = '', String description = ''}) => _personaStore.createPersonaCard(name: name, description: description);
+  void updatePersonaCard(String id, void Function(UserPersona p) patch) => _personaStore.updatePersonaCard(id, patch);
+  UserPersona duplicatePersonaCard(String id) => _personaStore.duplicatePersonaCard(id);
   void deletePersonaCard(String id) => _personaStore.deletePersonaCard(id);
   void selectPersona(String id) => _personaStore.selectPersona(id);
-  void toggleDefaultPersona(String id) =>
-      _personaStore.toggleDefaultPersona(id);
+  void toggleDefaultPersona(String id) => _personaStore.toggleDefaultPersona(id);
   void toggleChatLock(Chat c, String id) => _personaStore.toggleChatLock(c, id);
-  void toggleCharLock(String charName, String id) =>
-      _personaStore.toggleCharLock(charName, id);
-  List<UserPersona> lockedTo(String charName) =>
-      _personaStore.lockedTo(charName);
+  void toggleCharLock(String charName, String id) => _personaStore.toggleCharLock(charName, id);
+  List<UserPersona> lockedTo(String charName) => _personaStore.lockedTo(charName);
   String get userName => _personaStore.userName;
   String get userAvatar => _personaStore.userAvatar;
-  void setProfile({String? name, String? bio}) =>
-      _personaStore.setProfile(name: name, bio: bio);
+  void setProfile({String? name, String? bio}) => _personaStore.setProfile(name: name, bio: bio);
   void setAvatar(String path) => _personaStore.setAvatar(path);
 
   // --------------------------------------------------------------- lifecycle
@@ -319,18 +303,16 @@ class Store extends ChangeNotifier {
     await s._chat.loadChats(dbPath: dbPath);
     s._backup.load();
     s._backup.watchHumanForBackup();
+    s.worldBooks.addListener(s.markBackupDirty);
+    s.skills.addListener(s.markBackupDirty);
     s.attachSpeech(SpeechConfig.fromPrefs(s._sp));
     s.attachImageGen(ImageGenConfig.fromPrefs(s._sp));
     themeCtl.setDark(s.dark, animate: false);
     return s;
   }
 
-  static Store of(BuildContext c) =>
-      c.dependOnInheritedWidgetOfExactType<StoreScope>()!.notifier!;
-  static Store read(BuildContext c) =>
-      (c.getElementForInheritedWidgetOfExactType<StoreScope>()!.widget
-              as StoreScope)
-          .notifier!;
+  static Store of(BuildContext c) => c.dependOnInheritedWidgetOfExactType<StoreScope>()!.notifier!;
+  static Store read(BuildContext c) => (c.getElementForInheritedWidgetOfExactType<StoreScope>()!.widget as StoreScope).notifier!;
 
   void attachSpeech(SpeechConfig config) {
     _speech?.removeListener(_onSpeechChanged);
@@ -357,8 +339,7 @@ class Store extends ChangeNotifier {
   void startHuman() {
     final hh = human;
     if (hh == null || _humanTimer != null) return;
-    hh.onNotify = (chatId, msgId, title, body) =>
-        unawaited(Notifier.instance.show(msgId, title, body, payload: chatId));
+    hh.onNotify = (chatId, msgId, title, body) => unawaited(Notifier.instance.show(msgId, title, body, payload: chatId));
     hh.onCancelNotify = (msgId) => unawaited(Notifier.instance.cancel(msgId));
     unawaited(tools.refreshMcp());
     unawaited(ForegroundLease.touch(nowMs: _nowMs));
@@ -382,6 +363,7 @@ class Store extends ChangeNotifier {
       unawaited(flush());
     }
   }
+
   Future<void> flush() => _chat.flush();
   Future<void> shutdownForReplace() async {
     _humanTimer?.cancel();
@@ -397,16 +379,99 @@ class Store extends ChangeNotifier {
   int get _nowMs => DateTime.now().millisecondsSinceEpoch;
   int get nowMs => _nowMs;
 
-  Chat createChat(String name, String prompt, {String bio = '', String greeting = '', String emoji = '', String examples = '', String avatarPath = '', int? color, String modelProvider = '', String modelId = '', bool modelFallback = true, bool? thinking, bool? agent, bool? processDetails, bool? showToolCalls, ProactiveFreq proactiveFreq = ProactiveFreq.off, List<String>? skillIds, List<String>? worldBookIds, bool imageEnabled = false, String imageProvider = '', String imageModel = '', String imageSize = '', bool ttsEnabled = false, TtsEngine? ttsEngine, String ttsBaseUrl = '', String ttsModel = '', String ttsVoice = '', bool ttsAutoSpeak = false}) =>
-      _chat.createChat(name, prompt, bio: bio, greeting: greeting, emoji: emoji, examples: examples, avatarPath: avatarPath, color: color, modelProvider: modelProvider, modelId: modelId, modelFallback: modelFallback, thinking: thinking, agent: agent, processDetails: processDetails, showToolCalls: showToolCalls, proactiveFreq: proactiveFreq, skillIds: skillIds, worldBookIds: worldBookIds, imageEnabled: imageEnabled, imageProvider: imageProvider, imageModel: imageModel, imageSize: imageSize, ttsEnabled: ttsEnabled, ttsEngine: ttsEngine, ttsBaseUrl: ttsBaseUrl, ttsModel: ttsModel, ttsVoice: ttsVoice, ttsAutoSpeak: ttsAutoSpeak);
+  Chat createChat(String name, String prompt,
+          {String bio = '',
+          String greeting = '',
+          String emoji = '',
+          String examples = '',
+          String avatarPath = '',
+          int? color,
+          String modelProvider = '',
+          String modelId = '',
+          bool modelFallback = true,
+          bool? thinking,
+          bool? processDetails,
+          bool? showToolCalls,
+          ProactiveFreq proactiveFreq = ProactiveFreq.off,
+          List<String>? skillIds,
+          List<String>? worldBookIds,
+          bool imageEnabled = false,
+          String imageProvider = '',
+          String imageModel = '',
+          String imageSize = '',
+          bool ttsEnabled = false,
+          TtsEngine? ttsEngine,
+          String ttsBaseUrl = '',
+          String ttsModel = '',
+          String ttsVoice = '',
+          bool ttsAutoSpeak = false}) =>
+      _chat.addChat(Persona(
+          name: name,
+          prompt: prompt,
+          color: color ?? name.hashCode.abs() % avatarColorCount,
+          bio: bio,
+          greeting: greeting,
+          emoji: emoji,
+          examples: examples,
+          avatarPath: avatarPath,
+          modelProvider: modelProvider,
+          modelId: modelId,
+          modelFallback: modelFallback,
+          thinking: thinking,
+          processDetails: processDetails,
+          showToolCalls: showToolCalls,
+          proactiveFreq: proactiveFreq,
+          skillIds: skillIds,
+          worldBookIds: worldBookIds,
+          imageEnabled: imageEnabled,
+          imageProvider: imageProvider,
+          imageModel: imageModel,
+          imageSize: imageSize,
+          ttsEnabled: ttsEnabled,
+          ttsEngine: ttsEngine,
+          ttsBaseUrl: ttsBaseUrl,
+          ttsModel: ttsModel,
+          ttsVoice: ttsVoice,
+          ttsAutoSpeak: ttsAutoSpeak));
 
-  void editPersona(Chat c, String name, String prompt, {String? bio, String? greeting, String? emoji, String? examples, String? avatarPath, int? color, String? modelProvider, String? modelId, bool? modelFallback, bool? thinking, bool? agent, bool? processDetails, bool? showToolCalls, ProactiveFreq? proactiveFreq, List<String>? skillIds, List<String>? worldBookIds, bool clearSkillIds = false}) =>
-      _chat.editPersona(c, name, prompt, bio: bio, greeting: greeting, emoji: emoji, examples: examples, avatarPath: avatarPath, color: color, modelProvider: modelProvider, modelId: modelId, modelFallback: modelFallback, thinking: thinking, agent: agent, processDetails: processDetails, showToolCalls: showToolCalls, proactiveFreq: proactiveFreq, skillIds: skillIds, worldBookIds: worldBookIds, clearSkillIds: clearSkillIds);
+  void editPersona(Chat c, String name, String prompt, {String? bio, String? greeting, String? emoji, String? examples, String? avatarPath, int? color, String? modelProvider, String? modelId, bool? modelFallback, bool? thinking, bool? processDetails, bool? showToolCalls, ProactiveFreq? proactiveFreq, List<String>? skillIds, List<String>? worldBookIds, bool clearSkillIds = false}) => _chat.updatePersona(c, (p) {
+        p
+          ..name = name
+          ..prompt = prompt
+          ..bio = bio ?? p.bio
+          ..greeting = greeting ?? p.greeting
+          ..examples = examples ?? p.examples
+          ..emoji = emoji ?? p.emoji
+          ..avatarPath = avatarPath ?? p.avatarPath
+          ..color = color ?? p.color
+          ..modelProvider = modelProvider ?? p.modelProvider
+          ..modelId = modelId ?? p.modelId
+          ..modelFallback = modelFallback ?? p.modelFallback
+          ..thinking = thinking ?? p.thinking
+          ..processDetails = processDetails ?? p.processDetails
+          ..showToolCalls = showToolCalls ?? p.showToolCalls
+          ..proactiveFreq = proactiveFreq ?? p.proactiveFreq
+          ..worldBookIds = worldBookIds ?? p.worldBookIds;
+        if (clearSkillIds)
+          p.skillIds = null;
+        else if (skillIds != null) p.skillIds = skillIds;
+      });
 
-  void setPersonaSkills(Chat c, List<String>? ids) => _chat.setPersonaSkills(c, ids);
+  void setPersonaSkills(Chat c, List<String>? ids) => _chat.updatePersona(c, (p) => p.skillIds = ids == null ? null : List<String>.from(ids));
 
-  void setPersonaGen(Chat c, {required bool imageEnabled, required String imageProvider, required String imageModel, required String imageSize, required bool ttsEnabled, required TtsEngine? ttsEngine, required String ttsBaseUrl, required String ttsModel, required String ttsVoice, required bool ttsAutoSpeak}) =>
-      _chat.setPersonaGen(c, imageEnabled: imageEnabled, imageProvider: imageProvider, imageModel: imageModel, imageSize: imageSize, ttsEnabled: ttsEnabled, ttsEngine: ttsEngine, ttsBaseUrl: ttsBaseUrl, ttsModel: ttsModel, ttsVoice: ttsVoice, ttsAutoSpeak: ttsAutoSpeak);
+  void setPersonaGen(Chat c, {required bool imageEnabled, required String imageProvider, required String imageModel, required String imageSize, required bool ttsEnabled, required TtsEngine? ttsEngine, required String ttsBaseUrl, required String ttsModel, required String ttsVoice, required bool ttsAutoSpeak}) => _chat.updatePersona(
+      c,
+      (p) => p
+        ..imageEnabled = imageEnabled
+        ..imageProvider = imageProvider
+        ..imageModel = imageModel
+        ..imageSize = imageSize
+        ..ttsEnabled = ttsEnabled
+        ..ttsEngine = ttsEngine
+        ..ttsBaseUrl = ttsBaseUrl
+        ..ttsModel = ttsModel
+        ..ttsVoice = ttsVoice
+        ..ttsAutoSpeak = ttsAutoSpeak);
 
   void deleteChat(Chat c) => _chat.deleteChat(c);
   void clearHistory(Chat c) => _chat.clearHistory(c);
@@ -418,30 +483,17 @@ class Store extends ChangeNotifier {
   void togglePin(Chat c) => _chat.togglePin(c);
   void toggleMute(Chat c) => _chat.toggleMute(c);
   void clearAll() => _chat.clearAll();
-  Msg addOut(Chat c,
-          {String text = '',
-          MsgKind kind = MsgKind.text,
-          Map<String, dynamic>? data,
-          String? reply}) =>
-      _chat.addOut(c, text: text, kind: kind, data: data, reply: reply);
-  void send(Chat c, String text,
-          {String? reply,
-          MsgKind kind = MsgKind.text,
-          Map<String, dynamic>? data}) =>
-      _chat.send(c, text, reply: reply, kind: kind, data: data);
-  void sendBatch(Chat c,
-          List<({MsgKind kind, Map<String, dynamic> data, String text})> items,
-          {String? reply}) =>
-      _chat.sendBatch(c, items, reply: reply);
+  Msg addOut(Chat c, {String text = '', MsgKind kind = MsgKind.text, Map<String, dynamic>? data, String? reply}) => _chat.addOut(c, text: text, kind: kind, data: data, reply: reply);
+  void send(Chat c, String text, {String? reply, MsgKind kind = MsgKind.text, Map<String, dynamic>? data}) => _chat.send(c, text, reply: reply, kind: kind, data: data);
+  void sendBatch(Chat c, List<({MsgKind kind, Map<String, dynamic> data, String text})> items, {String? reply}) => _chat.sendBatch(c, items, reply: reply);
   void retry(Chat c, Msg m) => _chat.retry(c, m);
   void votePoll(Chat c, Msg m, int idx) => _chat.votePoll(c, m, idx);
-  void setAskCustom(Chat c, Msg m, String text) =>
-      _chat.setAskCustom(c, m, text);
+  void setAskCustom(Chat c, Msg m, String text) => _chat.setAskCustom(c, m, text);
   bool submitAskPoll(Chat c, Msg m) => _chat.submitAskPoll(c, m);
   void skipAskPoll(Chat c, Msg m) => _chat.skipAskPoll(c, m);
   void regenerate(Chat c) => _chat.regenerate(c);
-  bool busy(Chat c) => _chat.busy(c);
-  void stop(Chat c) => _chat.stop(c);
+  bool busy(Chat c) => _chat.runner.busy(c);
+  void stop(Chat c) => _chat.runner.stop(c);
 
   @visibleForTesting
   ConversationRun? debugActiveRun(Chat c) => _chat.runs[c.id];
@@ -456,8 +508,7 @@ class Store extends ChangeNotifier {
   }
 
   void saveChat(Chat c) => _chat.saveChat(c);
-  void setChatWallpaper(Chat c, String? path) =>
-      _chat.setChatWallpaper(c, path);
+  void setChatWallpaper(Chat c, String? path) => _chat.setChatWallpaper(c, path);
   void chatsChanged() => _chat.chatsChanged();
   void savePersonas() => _personaStore.savePersonas();
   void listenChat(Chat c) => _chat.listenChat(c);
@@ -467,11 +518,8 @@ class Store extends ChangeNotifier {
 
   void traceThinking(Chat c, String delta) => _traces.traceThinking(c, delta);
   void endThinking(Chat c) => _traces.endThinking(c);
-  Msg traceTool(Chat c, ToolCallPart call, {String mcp = ''}) =>
-      _traces.traceTool(c, call, mcp: mcp);
-  void endTool(Chat c, Msg row,
-          {required String result, required bool isError}) =>
-      _traces.endTool(c, row, result: result, isError: isError);
+  Msg traceTool(Chat c, ToolCallPart call, {String mcp = ''}) => _traces.traceTool(c, call, mcp: mcp);
+  void endTool(Chat c, Msg row, {required String result, required bool isError}) => _traces.endTool(c, row, result: result, isError: isError);
   void cancelAskForChat(String chatId) => _chat.cancelAskForChat(chatId);
 
   Future<String> askQuestionPoll(
@@ -515,26 +563,15 @@ class Store extends ChangeNotifier {
   // -------------------------------------------------------------- human hooks
 
   bool get humanOn => humanMode.enabled;
-  void humanInterrupt(Chat chat) => _chat.interruptRun(chat);
+  void humanInterrupt(Chat chat) => _chat.runner.interruptRun(chat);
   void humanOnUser(Chat chat) => humanMode.onUser(chat);
   String humanDescribe(Msg message) => humanMode.describeMessage(message);
-  String humanDescribeFor(Chat chat, Msg message) =>
-      humanMode.describeMessage(message, hasAnyTools: humanHasAnyTool(chat));
-  Msg humanSay(Chat chat, String text,
-          {MsgKind kind = MsgKind.text,
-          Map<String, dynamic>? data,
-          String? reply,
-          bool proactive = false}) =>
-      humanMode.say(chat, text,
-          kind: kind, data: data, reply: reply, proactive: proactive);
-  void humanEdit(Chat chat, Msg message, String text) =>
-      _chat.editMsg(chat, message, text);
-  void humanPin(Chat chat, Msg message, [bool? on]) =>
-      _chat.pinMsg(chat, message, on);
-  void humanAcceptTransfer(Chat chat, Msg message, {bool accept = true}) =>
-      _chat.acceptTransfer(chat, message, accept: accept);
-  Future<bool> humanReply(Chat chat, {ScheduledTask? task}) =>
-      _chat.replyTo(chat, trigger: task);
+  String humanDescribeFor(Chat chat, Msg message) => humanMode.describeMessage(message, hasAnyTools: humanHasAnyTool(chat));
+  Msg humanSay(Chat chat, String text, {MsgKind kind = MsgKind.text, Map<String, dynamic>? data, String? reply, bool proactive = false}) => humanMode.say(chat, text, kind: kind, data: data, reply: reply, proactive: proactive);
+  void humanEdit(Chat chat, Msg message, String text) => _chat.editMsg(chat, message, text);
+  void humanPin(Chat chat, Msg message, [bool? on]) => _chat.pinMsg(chat, message, on);
+  void humanAcceptTransfer(Chat chat, Msg message, {bool accept = true}) => _chat.acceptTransfer(chat, message, accept: accept);
+  Future<bool> humanReply(Chat chat, {ScheduledTask? task}) => _chat.runner.replyTo(chat, trigger: task);
   Future<void> humanTick() => _proactive.tick();
   Future<void> triggerTaskNow(String id) => _proactive.triggerTaskNow(id);
   Future<void> runDueHeadless() => _proactive.runDueHeadless();
@@ -550,19 +587,15 @@ class Store extends ChangeNotifier {
 
   Workspace? wsFor(Chat chat) => _conversationWorkspace.forChat(chat);
   bool wsActive(Chat chat) => _conversationWorkspace.active(chat);
-  Future<WsContext?> wsContext(Chat chat, {Workspace? w}) =>
-      _conversationWorkspace.context(chat, w: w);
+  Future<WsContext?> wsContext(Chat chat, {Workspace? w}) => _conversationWorkspace.context(chat, w: w);
   Future<String?> wsPrompt(Chat chat) => _conversationWorkspace.prompt(chat);
   String wsSummary(Chat chat) => _conversationWorkspace.summary(chat);
-  int wsLocalToolCount(Chat chat) =>
-      _conversationWorkspace.localToolCount(chat);
+  int wsLocalToolCount(Chat chat) => _conversationWorkspace.localToolCount(chat);
   bool wsAvailable(String name) => _conversationWorkspace.available(name);
 
-  void closeWorkspaceSessions(String chatId) =>
-      unawaited(_conversationWorkspace.closeExecSessions(chatId));
+  void closeWorkspaceSessions(String chatId) => unawaited(_conversationWorkspace.closeExecSessions(chatId));
 
-  Future<List<HTool>> wsTools(Chat chat, [ConversationRun? run]) =>
-      _conversationWorkspace.tools(
+  Future<List<HTool>> wsTools(Chat chat, [ConversationRun? run]) => _conversationWorkspace.tools(
         chat,
         onMeta: run == null
             ? null
@@ -574,8 +607,7 @@ class Store extends ChangeNotifier {
                 _chat.scheduleSave();
               },
       );
-  Future<Uint8List> wsReadBytes(Chat chat, String path) =>
-      _conversationWorkspace.readBytes(chat, path);
+  Future<Uint8List> wsReadBytes(Chat chat, String path) => _conversationWorkspace.readBytes(chat, path);
 
   void setSetting({String? base, String? key, String? mdl}) {
     final cfg = _ai;
@@ -583,15 +615,13 @@ class Store extends ChangeNotifier {
     final provider = cfg.settings.providers.firstOrNull;
     if (provider == null) return;
     if (base != null) {
-      final url =
-          base.trim().isEmpty ? 'https://api.openai.com/v1' : base.trim();
+      final url = base.trim().isEmpty ? 'https://api.openai.com/v1' : base.trim();
       cfg.patchProvider(provider.id, (p) => p.copyWith(baseUrl: url));
     }
     if (key != null) cfg.saveApiKey(provider.id, key);
     if (mdl != null) {
       final id = mdl.trim().isEmpty ? 'gpt-4o-mini' : mdl.trim();
-      for (final e
-          in cfg.settings.pool.where((e) => e.providerId == provider.id).toList()) {
+      for (final e in cfg.settings.pool.where((e) => e.providerId == provider.id).toList()) {
         cfg.removePoolEntry(e.id);
       }
       cfg.addPoolEntry(provider.id, id);
@@ -599,86 +629,61 @@ class Store extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<HTool> generationToolsFor(Chat chat,
-          {required Future<Msg?> Function(String text,
-                  {MsgKind kind, Map<String, dynamic>? data})
-              send,
-          AiCancel? cancel}) =>
-      generationTools(chat,
-          cfg: _ai,
-          voice: _speech,
-          imageGen: _imageGen,
-          send: send,
-          cancel: cancel);
+  List<HTool> generationToolsFor(Chat chat, {required Future<Msg?> Function(String text, {MsgKind kind, Map<String, dynamic>? data}) send, AiCancel? cancel}) => generationTools(chat, cfg: _ai, voice: _speech, imageGen: _imageGen, send: send, cancel: cancel);
 
-  bool canSeeImages(Chat chat) => _chat.capsFor(chat).vision;
+  bool canSeeImages(Chat chat) => _chat.context.capsFor(chat).vision;
 
-  WorldContext worldContextFor(Chat c, {List<String>? recentMessages}) =>
-      _chat.worldContextFor(c, recentMessages: recentMessages);
+  WorldContext worldContextFor(Chat c, {List<String>? recentMessages}) => _chat.context.worldContextFor(c, recentMessages: recentMessages);
   String genPromptFor(Chat c) {
     final cfg = _ai;
     final voice = _speech;
     if (cfg == null || voice == null) return '';
-    return genCapabilityBlock(
-        genPrefsFor(c, cfg.settings, voice, imageGen: _imageGen));
+    return genCapabilityBlock(genPrefsFor(c, cfg.settings, voice, imageGen: _imageGen));
   }
 
   @visibleForTesting
-  String worldSystemPromptFor(Chat c) => _chat.systemPrompt(c);
+  String worldSystemPromptFor(Chat c) => _chat.context.systemPrompt(c);
   @visibleForTesting
-  Future<List<ChatTurn>> worldPreparedHistoryFor(Chat c) =>
-      _chat.preparedHistory(c, _chat.systemPrompt(c));
-  List<String> worldHistoryText(Chat c, {int max = 40}) =>
-      _chat.worldHistoryText(c, max: max);
-  List<Skill> skillsFor(Chat c) => _chat.skillsFor(c);
-  String skillFragmentFor(Chat c) => _chat.skillFragmentFor(c);
-  HTool? skillToolFor(Chat c) => _chat.skillToolFor(c);
+  Future<List<ChatTurn>> worldPreparedHistoryFor(Chat c) => _chat.context.preparedHistory(c, _chat.context.systemPrompt(c));
+  List<Skill> skillsFor(Chat c) => _chat.context.skillsFor(c);
+  String skillFragmentFor(Chat c) => _chat.context.skillFragmentFor(c);
+  HTool? skillToolFor(Chat c) => _chat.context.skillToolFor(c);
   Future<DistillResult> distillMemory(Chat c, {int minNewMessages = 4, bool force = false}) async {
     final hh = human, cfg = _ai;
     if (hh == null || cfg == null) return const DistillResult(ok: false);
-    final res = await memoryDistiller.distill(chat: c, memory: hh.memory, aiConfig: cfg, compaction: compaction, fallbackModel: _chat.leadModelFor(c), minNewMessages: minNewMessages, force: force);
+    final res = await memoryDistiller.distill(chat: c, memory: hh.memory, aiConfig: cfg, compaction: compaction, fallbackModel: _chat.context.leadModelFor(c), minNewMessages: minNewMessages, force: force);
     if (res.updated) hh.changed(memory: true);
     return res;
   }
 
-  Future<CompactionReport> compactForTest(Chat chat) => _chat.compactForTest(chat);
+  Future<CompactionReport> compactForTest(Chat chat) => _chat.context.compactForTest(chat);
 
   // ---------------------------------------------------------------- backups
 
   void markBackupDirty() => _backup.markDirty();
   AutoBackup get autoBackup => _backup.autoBackup;
   set autoBackup(AutoBackup policy) => _backup.autoBackup = policy;
-  Future<void> setAutoBackup({String? mode, int? intervalMin, int? windowStart, int? windowEnd}) =>
-      _backup.setAutoBackup(mode: mode, intervalMin: intervalMin, windowStart: windowStart, windowEnd: windowEnd);
+  Future<void> setAutoBackup({String? mode, int? intervalMin, int? windowStart, int? windowEnd}) => _backup.setAutoBackup(mode: mode, intervalMin: intervalMin, windowStart: windowStart, windowEnd: windowEnd);
   Future<void> backupNow() => _backup.backupNow();
   @visibleForTesting
   Future<void> debugAutoBackupTick(DateTime now) => _backup.debugAutoBackupTick(now);
   Future<Uint8List?> readAutoBackup() => _backup.readAutoBackup();
-  Future<Uint8List?> readFullBackup() => _backup.readFullBackup();
-  Future<bool> hasFullBackupFile() => _backup.hasFullBackupFile();
   Future<bool> hasAutoBackupFile() => _backup.hasAutoBackupFile();
   @visibleForTesting
   set debugBackupSink(BackupSink? sink) => _backup.debugBackupSink = sink;
   @visibleForTesting
-  set debugFullBackupSink(FullBackupSink? sink) => _backup.debugFullBackupSink = sink;
-  @visibleForTesting
   set debugBackupDocsDir(Directory? dir) => _backup.debugBackupDocsDir = dir;
   @visibleForTesting
   Directory? get debugBackupDocsDir => _backup.debugBackupDocsDir;
-  Future<Uint8List> exportBackupArchive() => _backup.exportBackupArchive();
-  Future<BackupReport> importBackupArchive(List<int> bytes, {required bool overwrite}) =>
-      _backup.importBackupArchive(bytes, overwrite: overwrite);
+  Future<Uint8List> exportBackupArchive({bool includeSecrets = false}) => _backup.exportBackupArchive(includeSecrets: includeSecrets);
+  Future<BackupReport> importBackupArchive(List<int> bytes, {required bool overwrite}) => _backup.importBackupArchive(bytes, overwrite: overwrite);
   RemoteConfig get remoteBackup => _backup.remoteBackup;
   set remoteBackup(RemoteConfig config) => _backup.remoteBackup = config;
   Future<void> setRemoteBackup(RemoteConfig config) => _backup.setRemoteBackup(config);
   Future<RemoteResult> testRemoteBackup() => _backup.testRemoteBackup();
   Future<void> backupToRemoteNow() => _backup.backupToRemoteNow();
   Future<List<RemoteEntry>> listRemoteBackups() => _backup.listRemoteBackups();
-  Future<BackupReport> restoreFromRemote(String name, {required bool overwrite}) =>
-      _backup.restoreFromRemote(name, overwrite: overwrite);
-  String exportBackupString() => _backup.exportBackupString();
-  BackupReport importBackupString(String raw, {required bool overwrite}) =>
-      _backup.importBackupString(raw, overwrite: overwrite);
+  Future<BackupReport> restoreFromRemote(String name, {required bool overwrite}) => _backup.restoreFromRemote(name, overwrite: overwrite);
 
   void bump({bool dataChanged = true}) {
     if (dataChanged) markBackupDirty();
@@ -687,8 +692,7 @@ class Store extends ChangeNotifier {
 }
 
 class StoreScope extends InheritedNotifier<Store> {
-  const StoreScope({super.key, required Store store, required super.child})
-      : super(notifier: store);
+  const StoreScope({super.key, required Store store, required super.child}) : super(notifier: store);
 }
 
 extension StoreX on BuildContext {
