@@ -41,26 +41,26 @@ Rect pillInTrack(WidgetTester t) {
     final p = pillInTrack(t);
     // the container is 34 tall with 2 of padding, and the pill must not shrink
     // to the height of the labels inside it
-    expect(track.height, 34);
-    expect(p.height, closeTo(30, 0.01));
-    expect(p.top, closeTo(2, 0.01));
+    expect(track.height, 38);
+    expect(p.height, closeTo(32, 0.01));
+    expect(p.top, closeTo(3, 0.01));
   });
 
   testWidgets('the pill sits over the selected label', (t) async {
     await pump(t, 0);
     await t.pump(const Duration(milliseconds: 300));
-    // the track is 300 wide with 2 of padding either side, so a third is
-    // 296 / 3 and the first one starts at 2
+    // the track is 300 wide with 3 of padding either side, so a third is
+    // 294 / 3 = 98 and the first one starts at 3
     final first = pillInTrack(t);
-    expect(first.left, closeTo(2, 0.01));
-    expect(first.width, closeTo(98.67, 0.01));
+    expect(first.left, closeTo(3, 0.01));
+    expect(first.width, closeTo(98, 0.01));
 
     await pump(t, 2);
     await t.pump(const Duration(milliseconds: 300));
     final last = pillInTrack(t);
-    expect(last.left, closeTo(199.33, 0.01));
-    expect(last.width, closeTo(98.67, 0.01));
+    expect(last.left, closeTo(199, 0.01));
+    expect(last.width, closeTo(98, 0.01));
     // and it lands inside the track rather than off the end
-    expect(last.right, lessThanOrEqualTo(298.01));
+    expect(last.right, lessThanOrEqualTo(297.01));
   });
 }

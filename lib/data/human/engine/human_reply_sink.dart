@@ -317,8 +317,8 @@ class HumanReplySink implements ReplySink {
         result.toolRuns == 0 &&
         result.failure == null &&
         !_reported) {
-      if (state.status == StatusKind.readNoReply || proactive) {
-        // Deliberate silence needs no error notice.
+      if (proactive) {
+        // Silent proactive runs need no error notice.
       } else {
         advance(St.sent, St.read);
         service(L10n.current.errorEmpty);

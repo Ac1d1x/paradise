@@ -52,7 +52,7 @@ void main() {
     await settle(t, 300);
     await t.tap(data);
     await settle(t, 800);
-    final backup = find.text('Backup and import');
+    final backup = find.text('Stickers & memory JSON');
     await t.ensureVisible(backup);
     await settle(t, 300);
     await t.tap(backup);

@@ -16,11 +16,18 @@ void backgroundDispatcher() {
     try {
       WidgetsFlutterBinding.ensureInitialized();
       DartPluginRegistrant.ensureInitialized();
+      // Skip immediately while the foreground UI isolate is alive to prevent
+      // SQLite/SharedPreferences races and duplicate proactive messages.
+      if (await ForegroundLease.isActive()) return true;
       await Notifier.instance.init();
       final store = await Store.load();
+      if (!store.humanOn || !(store.human?.settings.proactive ?? false)) {
+        return true;
+      }
       final ai = await AiConfig.load();
       store.attachAi(ai);
       await store.runDueHeadless();
+      await store.flush();
     } catch (_) {
       return false;
     }

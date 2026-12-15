@@ -108,12 +108,9 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
   late bool? _thinking = widget.chat?.persona.thinking;
   late bool? _showToolCalls =
       widget.chat?.persona.showToolCalls ?? widget.chat?.persona.agent;
-  // clingy: proactive check-ins after the user stays quiet, plus an optional
-  // cap on how many proactive messages in a row the persona may send
-  late bool _clingy = widget.chat?.persona.clingy ?? false;
-  late int _clingySilentMin = widget.chat?.persona.clingySilentMin ?? 90;
-  late bool _clingyCap = widget.chat?.persona.clingyCap ?? false;
-  late int _clingyMax = widget.chat?.persona.clingyMax ?? 3;
+  // Per-character organic proactive check-in frequency (defaults to off).
+  late ProactiveFreq _proactiveFreq =
+      widget.chat?.persona.proactiveFreq ?? ProactiveFreq.off;
   // skills this role may use, null follows the global set
   late List<String>? _skillIds = widget.chat?.persona.skillIds == null ? null : [...widget.chat!.persona.skillIds!];
   // world books this role plays with, an explicit list (empty means no world)
@@ -257,10 +254,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
           processDetails: _processDetails,
           thinking: _thinking,
           showToolCalls: _showToolCalls,
-          clingy: _clingy,
-          clingySilentMin: _clingySilentMin,
-          clingyCap: _clingyCap,
-          clingyMax: _clingyMax,
+          proactiveFreq: _proactiveFreq,
           skillIds: _skillIds == null ? null : [..._skillIds!],
           worldBookIds: [..._worldBookIds],
           clearSkillIds: _skillIds == null);
@@ -289,10 +283,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
           processDetails: _processDetails,
           thinking: _thinking,
           showToolCalls: _showToolCalls,
-          clingy: _clingy,
-          clingySilentMin: _clingySilentMin,
-          clingyCap: _clingyCap,
-          clingyMax: _clingyMax,
+          proactiveFreq: _proactiveFreq,
           skillIds: _skillIds == null ? null : [..._skillIds!],
           worldBookIds: [..._worldBookIds],
           imageEnabled: _imageOn,
@@ -359,10 +350,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
         _processDetails != c.processDetails ||
         _thinking != c.thinking ||
         _showToolCalls != (c.showToolCalls ?? c.agent) ||
-        _clingy != c.clingy ||
-        _clingySilentMin != c.clingySilentMin ||
-        _clingyCap != c.clingyCap ||
-        _clingyMax != c.clingyMax ||
+        _proactiveFreq != c.proactiveFreq ||
         !_sameSkills(_skillIds, c.skillIds) ||
         !_sameBooks(_worldBookIds, c.worldBookIds) ||
         _imageOn != c.imageEnabled ||
@@ -493,7 +481,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
                   ),
                   _modelSection(p),
                   _replySection(),
-                  _clingySection(),
+                  _proactiveSection(),
                   _voiceImageSection(p),
                   _skillsSection(),
                   _worldBookSection(),
@@ -839,82 +827,51 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
     );
   }
 
-  // Clinginess: how soon this persona speaks up on its own after the user
-  // goes quiet, and an optional cap on consecutive proactive messages. The
-  // scheduler measures silence from the newest message on either side, so a
-  // check-in never chains straight into the next one.
-  Widget _clingySection() {
+  // Per-role organic check-in frequency: off (default), occasional, or frequent.
+  Widget _proactiveSection() {
     final l = context.l;
+    String labelOf(ProactiveFreq f) => switch (f) {
+          ProactiveFreq.off => l.personaProactiveOff,
+          ProactiveFreq.occasional => l.personaProactiveOccasional,
+          ProactiveFreq.frequent => l.personaProactiveFrequent,
+        };
     return TgSection(
       header: l.personaClingyHeader,
       footer: l.personaClingyFooter,
       children: [
-        TgCheckCell(
+        TgTextCell(
           icon: Ic.bell,
-          title: l.personaClingyTitle,
-          subtitle: l.personaClingySub,
-          value: _clingy,
-          divider: _clingy,
-          onChanged: (v) => setState(() => _clingy = v),
+          title: l.personaProactiveFreqTitle,
+          value: labelOf(_proactiveFreq),
+          divider: false,
+          onTap: () async {
+            final v = await showAiSelect<ProactiveFreq>(
+              context,
+              title: l.personaProactiveFreqTitle,
+              value: _proactiveFreq,
+              options: [
+                (
+                  value: ProactiveFreq.off,
+                  label: l.personaProactiveOff,
+                  sub: l.personaProactiveOffSub,
+                ),
+                (
+                  value: ProactiveFreq.occasional,
+                  label: l.personaProactiveOccasional,
+                  sub: l.personaProactiveOccasionalSub,
+                ),
+                (
+                  value: ProactiveFreq.frequent,
+                  label: l.personaProactiveFrequent,
+                  sub: l.personaProactiveFrequentSub,
+                ),
+              ],
+            );
+            if (v != null) setState(() => _proactiveFreq = v);
+          },
         ),
-        if (_clingy) ...[
-          TgTextCell(
-            icon: Ic.calendar,
-            title: l.personaClingyInterval,
-            value: _fmtMin(_clingySilentMin),
-            onTap: _pickInterval,
-          ),
-          TgCheckCell(
-            icon: Ic.minus,
-            title: l.personaClingyCap,
-            subtitle: l.personaClingyCapSub,
-            value: _clingyCap,
-            divider: _clingyCap,
-            onChanged: (v) => setState(() => _clingyCap = v),
-          ),
-          if (_clingyCap)
-            TgTextCell(
-              icon: Ic.list,
-              title: l.personaClingyMax,
-              value: '$_clingyMax',
-              divider: false,
-              onTap: _pickMax,
-            ),
-        ],
       ],
     );
-  }
-
-  String _fmtMin(int m) {
-    final l = context.l;
-    return m % 60 == 0 ? l.personaClingyHours(m ~/ 60) : l.personaClingyMinutes(m);
-  }
-
-  Future<void> _pickInterval() async {
-    final l = context.l;
-    const opts = [15, 30, 60, 120, 240, 480];
-    final v = await showAiSelect<int>(
-      context,
-      title: l.personaClingyInterval,
-      value: _clingySilentMin,
-      options: [
-        for (final m in opts) (value: m, label: _fmtMin(m), sub: null),
-      ],
-    );
-    if (v != null) setState(() => _clingySilentMin = v);
-  }
-
-  Future<void> _pickMax() async {
-    final l = context.l;
-    final v = await showAiSelect<int>(
-      context,
-      title: l.personaClingyMax,
-      value: _clingyMax,
-      options: [
-        for (var n = 1; n <= 8; n++) (value: n, label: '$n', sub: null),
-      ],
-    );
-    if (v != null) setState(() => _clingyMax = v);
   }
 
   // Skills this role may use. Null follows the global set (every enabled

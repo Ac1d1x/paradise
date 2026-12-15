@@ -2655,24 +2655,6 @@ abstract class AppLocalizations {
   /// **'online'**
   String get statusOnline;
 
-  /// Presence label when the character stepped away
-  ///
-  /// In en, this message translates to:
-  /// **'away'**
-  String get statusAway;
-
-  /// Presence label of the do not disturb state
-  ///
-  /// In en, this message translates to:
-  /// **'do not disturb'**
-  String get statusDnd;
-
-  /// Presence label of the read but no answer state
-  ///
-  /// In en, this message translates to:
-  /// **'read'**
-  String get statusRead;
-
   /// Placeholder of a bare search field
   ///
   /// In en, this message translates to:
@@ -3078,14 +3060,8 @@ abstract class AppLocalizations {
   /// Row that opens the backup page
   ///
   /// In en, this message translates to:
-  /// **'Backup and import'**
+  /// **'Stickers & memory JSON'**
   String get humanBackupRow;
-
-  /// Row that opens the scheduler debug page
-  ///
-  /// In en, this message translates to:
-  /// **'Scheduler debug panel'**
-  String get humanSchedDebugRow;
 
   /// Section header of the break tag settings
   ///
@@ -3204,7 +3180,7 @@ abstract class AppLocalizations {
   /// Note at the top of the proactive page
   ///
   /// In en, this message translates to:
-  /// **'Controls reminders set via remind, morning/evening greetings and icebreakers. Per-persona clingy check-ins and explicit reminders still run unless Do Not Disturb is on.'**
+  /// **'Controls AI reminders and per-role check-ins. Turn off to stay completely quiet.'**
   String get proactiveFooter;
 
   /// Master switch of proactive messages
@@ -3225,12 +3201,6 @@ abstract class AppLocalizations {
   /// **'Max in a row without a reply'**
   String get proactiveMaxConsecutive;
 
-  /// Checkbox row that blocks everything
-  ///
-  /// In en, this message translates to:
-  /// **'Do not disturb'**
-  String get proactiveDnd;
-
   /// Checkbox row
   ///
   /// In en, this message translates to:
@@ -3249,137 +3219,11 @@ abstract class AppLocalizations {
   /// **'Quiet until'**
   String get proactiveQuietUntil;
 
-  /// Checkbox row
-  ///
-  /// In en, this message translates to:
-  /// **'Urgent items may pass quiet hours'**
-  String get proactiveUrgent;
-
-  /// Section header
-  ///
-  /// In en, this message translates to:
-  /// **'Automatic triggers'**
-  String get proactiveTriggers;
-
-  /// Section footer
-  ///
-  /// In en, this message translates to:
-  /// **'These only wake the assistant; it decides what to say based on your persona and recent context.'**
-  String get proactiveTriggersFooter;
-
-  /// Checkbox row
-  ///
-  /// In en, this message translates to:
-  /// **'Morning greeting'**
-  String get proactiveGreetMorning;
-
-  /// Time row
-  ///
-  /// In en, this message translates to:
-  /// **'Morning at'**
-  String get proactiveMorningAt;
-
-  /// Checkbox row
-  ///
-  /// In en, this message translates to:
-  /// **'Evening greeting'**
-  String get proactiveGreetEvening;
-
-  /// Time row
-  ///
-  /// In en, this message translates to:
-  /// **'Evening at'**
-  String get proactiveEveningAt;
-
-  /// Slider row label
-  ///
-  /// In en, this message translates to:
-  /// **'Break the ice after'**
-  String get proactiveIcebreak;
-
-  /// Value of the icebreaker slider
-  ///
-  /// In en, this message translates to:
-  /// **'{days} days'**
-  String proactiveIcebreakUnit(int days);
-
-  /// Row that opens the scheduler debug page
-  ///
-  /// In en, this message translates to:
-  /// **'Debug panel'**
-  String get proactiveDebugPanel;
-
-  /// Title of the scheduler debug page
-  ///
-  /// In en, this message translates to:
-  /// **'Scheduler debug'**
-  String get schedTitle;
-
-  /// Section header of the open task list
-  ///
-  /// In en, this message translates to:
-  /// **'Pending ({count})'**
-  String schedPending(int count);
-
-  /// Section footer of the open task list
-  ///
-  /// In en, this message translates to:
-  /// **'Send icon fires the task now and ignores the clock and the gate. Bin cancels it.'**
-  String get schedPendingFooter;
-
-  /// Empty open task list
-  ///
-  /// In en, this message translates to:
-  /// **'Nothing is queued'**
-  String get schedEmpty;
-
-  /// Section header of the finished task list
-  ///
-  /// In en, this message translates to:
-  /// **'Recently finished'**
-  String get schedFinished;
-
-  /// Row that queues a test task
-  ///
-  /// In en, this message translates to:
-  /// **'Queue a test task in 1 minute'**
-  String get schedTestTask;
-
-  /// Section header of the gate log
-  ///
-  /// In en, this message translates to:
-  /// **'Gate decisions'**
-  String get schedGate;
-
-  /// Section header of the tool log
-  ///
-  /// In en, this message translates to:
-  /// **'Tool calls'**
-  String get schedToolCalls;
-
-  /// Shown when a log has nothing in it
-  ///
-  /// In en, this message translates to:
-  /// **'(empty)'**
-  String get schedEmptyLog;
-
   /// State of a task whose time has come
   ///
   /// In en, this message translates to:
   /// **'due'**
   String get schedDue;
-
-  /// Label of the gate condition of a task
-  ///
-  /// In en, this message translates to:
-  /// **'condition'**
-  String get schedCondition;
-
-  /// Label of the failure count of a task
-  ///
-  /// In en, this message translates to:
-  /// **'failures'**
-  String get schedFailures;
 
   /// Marker of a task that may pass the quiet hours
   ///
@@ -3396,7 +3240,7 @@ abstract class AppLocalizations {
   /// Title of the backup page
   ///
   /// In en, this message translates to:
-  /// **'Backup and import'**
+  /// **'Stickers & memory JSON'**
   String get humanBackupTitle;
 
   /// Bulletin after a successful export
@@ -3708,62 +3552,14 @@ abstract class AppLocalizations {
   /// Section header of the clinginess settings on the persona editor
   ///
   /// In en, this message translates to:
-  /// **'Clinginess'**
+  /// **'Proactive'**
   String get personaClingyHeader;
 
   /// Note under the clinginess section
   ///
   /// In en, this message translates to:
-  /// **'When on, this persona messages you on its own after you stay quiet for the chosen time.'**
+  /// **'Only enabled roles reach out on their own, using recent chat, memory and inner monologue. Explicit reminders always work.'**
   String get personaClingyFooter;
-
-  /// Switch that lets the persona speak up on its own
-  ///
-  /// In en, this message translates to:
-  /// **'Proactive messages'**
-  String get personaClingyTitle;
-
-  /// Subtitle of the proactive messages switch
-  ///
-  /// In en, this message translates to:
-  /// **'Speaks up on its own when you have been quiet'**
-  String get personaClingySub;
-
-  /// Row that picks how long the user has to stay quiet before the persona writes first
-  ///
-  /// In en, this message translates to:
-  /// **'Message after quiet for'**
-  String get personaClingyInterval;
-
-  /// Switch that caps consecutive proactive messages
-  ///
-  /// In en, this message translates to:
-  /// **'Limit proactive count'**
-  String get personaClingyCap;
-
-  /// Subtitle of the proactive count limit switch
-  ///
-  /// In en, this message translates to:
-  /// **'Pauses after this many proactive messages in a row; your reply resets the count'**
-  String get personaClingyCapSub;
-
-  /// Row that picks the cap on consecutive proactive messages
-  ///
-  /// In en, this message translates to:
-  /// **'Max proactive in a row'**
-  String get personaClingyMax;
-
-  /// Minutes label for the clinginess interval picker
-  ///
-  /// In en, this message translates to:
-  /// **'{min} min'**
-  String personaClingyMinutes(int min);
-
-  /// Hours label for the clinginess interval picker
-  ///
-  /// In en, this message translates to:
-  /// **'{h} h'**
-  String personaClingyHours(int h);
 
   /// Title of the one-time whats-new dialog
   ///
@@ -3774,7 +3570,7 @@ abstract class AppLocalizations {
   /// Body of the one-time whats-new dialog, one bullet per line
   ///
   /// In en, this message translates to:
-  /// **'This update rebuilds the AI gateway, human engine, and non-workspace tooling from first principles:\n\n• Modern AI Gateway & Sticky Model Pool: Replaced the legacy fallback chain with a weighted model pool and per-chat sticky routing (preserving prompt cache until failure), multi-key pools with automatic round-robin retry & Retry-After support, and clean 3-protocol support (OpenAI Chat, OpenAI Responses, Anthropic Claude).\n• Single Reply Pipeline & Pure-Newline Human Engine: Unified plain streaming and humanized replies into one pipeline; removed <i-br> tags, mood/stage meters and fake wallet balances; splits bubbles by plain newlines while protecting code blocks and Markdown tables.\n• Decoupled Tool Center & Scoped Memory: Separated global tool permissions and MCP servers from the human module into ToolCenter; added independent read_skill and update_world tools; kept persona-scoped memory and unified proactive scheduling.\n\nFull release notes and builds are on GitHub Releases.'**
+  /// **'v1.10.0 brings a ground-up refresh across the AI gateway, humanized companion engine, proactive messaging, and visual polish:\n\n• Modern AI Gateway & Sticky Model Pool: Weighted model pool with per-chat sticky routing, multi-key round-robin pool, HTTP error retry/backoff, and clean 3-protocol support (OpenAI Chat, OpenAI Responses, Anthropic Claude).\n• Human Engine v2: Replaced tool-based memory and affection meters with Codex-style external Markdown memory, visible & editable per-role inner monologue, structured Markdown bubble splitting, and zero-roundtrip inline stickers & quotes.\n• Proactive System v2: Replaced noisy global cron greetings with explicit remind reminders (with a live pending-reminders list) and per-role check-in cadence (Off / Occasional / Frequent), fixed background SQLite flush & foreground locking, and added notification deep-links straight to the chat.\n• Liquid Glass UI Refresh: Calibrated typography, concentric continuous-corner content cards, frosted floating bars, and redrawn optical vector icons while keeping the Telegram layout and wallpapers intact.\n\nFull release notes and builds are on GitHub Releases.'**
   String get whatsNewBody;
 
   /// Label of the camera tile at the top of the gallery grid
@@ -7380,7 +7176,7 @@ abstract class AppLocalizations {
   /// No description provided for @humanAdvancedSub.
   ///
   /// In en, this message translates to:
-  /// **'Pacing, recall, stickers and tool permissions'**
+  /// **'Pacing, stickers, transfers and tool permissions'**
   String get humanAdvancedSub;
 
   /// No description provided for @humanAdvancedTitle.
@@ -7418,12 +7214,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Global profile'**
   String get memoryGlobalProfile;
-
-  /// No description provided for @humanChatStatusReset.
-  ///
-  /// In en, this message translates to:
-  /// **'Reset status to online'**
-  String get humanChatStatusReset;
 
   /// No description provided for @imageGenTitle.
   ///
@@ -8222,6 +8012,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clear this role\'s memory & monologue'**
   String get memoryClearChat;
+
+  /// No description provided for @proactiveNotifTap.
+  ///
+  /// In en, this message translates to:
+  /// **'You have a reminder'**
+  String get proactiveNotifTap;
+
+  /// No description provided for @proactiveLimitsFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Urgent reminders still pass through quiet hours. Consecutive cap resets as soon as you reply.'**
+  String get proactiveLimitsFooter;
+
+  /// No description provided for @proactiveRemindersHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending reminders ({count})'**
+  String proactiveRemindersHeader(int count);
+
+  /// No description provided for @proactiveRemindersFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders scheduled by your assistants via remind. Tap send to trigger now or trash to cancel.'**
+  String get proactiveRemindersFooter;
+
+  /// No description provided for @proactiveRemindersEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No pending reminders'**
+  String get proactiveRemindersEmpty;
+
+  /// No description provided for @personaProactiveFreqTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in frequency'**
+  String get personaProactiveFreqTitle;
+
+  /// No description provided for @personaProactiveOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get personaProactiveOff;
+
+  /// No description provided for @personaProactiveOffSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Never initiates unprompted (reminders still work)'**
+  String get personaProactiveOffSub;
+
+  /// No description provided for @personaProactiveOccasional.
+  ///
+  /// In en, this message translates to:
+  /// **'Occasional'**
+  String get personaProactiveOccasional;
+
+  /// No description provided for @personaProactiveOccasionalSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Naturally reaches out after 8–20 hours of silence'**
+  String get personaProactiveOccasionalSub;
+
+  /// No description provided for @personaProactiveFrequent.
+  ///
+  /// In en, this message translates to:
+  /// **'Frequent'**
+  String get personaProactiveFrequent;
+
+  /// No description provided for @personaProactiveFrequentSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Checks in gently after 40–90 minutes of silence'**
+  String get personaProactiveFrequentSub;
 }
 
 class _AppLocalizationsDelegate

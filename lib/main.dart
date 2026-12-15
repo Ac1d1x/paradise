@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'app_bootstrap.dart';
 import 'core/theme.dart';
 import 'data/ai_config.dart';
+import 'data/human/notifications.dart';
 import 'data/image_gen_config.dart';
 import 'data/speech_config.dart';
 import 'data/store.dart';
@@ -33,6 +34,14 @@ Future<void> main() async {
     unawaited(checkAndShowUpdate(ctx));
     maybeShowWhatsNew(ctx);
   });
+  unawaited(() async {
+    final launchChatId = await Notifier.instance.launchPayload();
+    if (launchChatId != null && launchChatId.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        openChatById(store, launchChatId);
+      });
+    }
+  }());
 }
 
 Future<void> _reloadRestoredApp() async {
@@ -61,13 +70,42 @@ Locale? resolveLocale(Locale? device, Iterable<Locale> supported) {
   return basicLocaleListResolution(<Locale>[if (device != null) device], supported);
 }
 
-class TgApp extends StatelessWidget {
+class TgApp extends StatefulWidget {
   const TgApp({super.key, required this.store, required this.ai});
   final Store store;
   final AiConfig ai;
 
   @override
+  State<TgApp> createState() => _TgAppState();
+}
+
+class _TgAppState extends State<TgApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      widget.store.setForeground(true);
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      widget.store.setForeground(false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final store = widget.store;
+    final ai = widget.ai;
     return StoreScope(
       store: store,
       child: AiScope(

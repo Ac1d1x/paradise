@@ -216,7 +216,11 @@ class _TgSheetState extends State<TgSheet> {
       curve: TgCurves.easeOutQuint,
       transform: Matrix4.translationValues(0, _dy, 0),
       padding: EdgeInsets.only(bottom: math.max(mq.viewInsets.bottom, mq.padding.bottom)),
-      decoration: BoxDecoration(color: widget.color ?? p.sheet, borderRadius: const BorderRadius.vertical(top: Radius.circular(16))),
+      decoration: BoxDecoration(
+        color: widget.color ?? p.sheet,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        border: Border(top: BorderSide(color: p.cardRim, width: 0.7)),
+      ),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -231,8 +235,8 @@ class _TgSheetState extends State<TgSheet> {
             if (close) Navigator.of(context).pop();
           },
           child: SizedBox(
-            height: 22,
-            child: Center(child: Container(width: 32, height: 4, decoration: BoxDecoration(color: p.divider, borderRadius: BorderRadius.circular(2)))),
+            height: 24,
+            child: Center(child: Container(width: 36, height: 4.5, decoration: BoxDecoration(color: p.hint.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(3)))),
           ),
         ),
         Flexible(child: widget.child),
@@ -321,24 +325,31 @@ class _MenuPage extends StatelessWidget {
               top: top,
               width: mw,
               child: DecoratedBox(
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), boxShadow: [BoxShadow(color: Color.fromRGBO(0, 0, 0, .2 * t), blurRadius: 22, offset: const Offset(0, 6))]),
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), boxShadow: [BoxShadow(color: Color.fromRGBO(0, 0, 0, .18 * t), blurRadius: 24, offset: const Offset(0, 8))]),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: Align(
-                    alignment: Alignment(rightSide ? 1 : -1, below ? -1 : 1),
-                    widthFactor: math.max(grow, .001),
-                    heightFactor: math.max(grow, .001),
-                    child: Container(
-                      width: mw,
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      color: p.sheet,
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        for (final it in items)
-                          if (it.gap)
-                            Container(height: 8, color: p.title.withAlpha(15))
-                          else
-                            _row(context, p, it, ((t * enterMs - 16 * idx++) / 150).clamp(0.0, 1.0)),
-                      ]),
+                  borderRadius: BorderRadius.circular(22),
+                  child: BackdropFilter(
+                    filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                    child: Align(
+                      alignment: Alignment(rightSide ? 1 : -1, below ? -1 : 1),
+                      widthFactor: math.max(grow, .001),
+                      heightFactor: math.max(grow, .001),
+                      child: Container(
+                        width: mw,
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        decoration: BoxDecoration(
+                          color: p.sheet.withValues(alpha: p.dark ? 0.88 : 0.92),
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: p.glassStroke, width: 0.7),
+                        ),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          for (final it in items)
+                            if (it.gap)
+                              Container(height: 0.5, margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4), color: p.divider)
+                            else
+                              _row(context, p, it, ((t * enterMs - 16 * idx++) / 150).clamp(0.0, 1.0)),
+                        ]),
+                      ),
                     ),
                   ),
                 ),
@@ -468,12 +479,19 @@ class _DialogBody extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
         child: Container(
-          width: math.min(mq.size.width - 56, 320),
-          padding: const EdgeInsets.fromLTRB(24, 22, 24, 10),
-          decoration: BoxDecoration(color: p.sheet, borderRadius: BorderRadius.circular(18)),
+          width: math.min(mq.size.width - 56, 324),
+          padding: const EdgeInsets.fromLTRB(24, 22, 24, 12),
+          decoration: BoxDecoration(
+            color: p.sheet,
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: p.cardRim, width: 0.7),
+            boxShadow: [
+              BoxShadow(color: p.dark ? const Color(0x55000000) : const Color(0x1E111114), blurRadius: 28, offset: const Offset(0, 10)),
+            ],
+          ),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: TextStyle(color: p.title, fontSize: 20, fontWeight: FontWeight.w500, decoration: TextDecoration.none)),
-            if (message != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(message!, style: TextStyle(color: p.title, fontSize: 16, height: 1.25, decoration: TextDecoration.none, fontWeight: FontWeight.w400))),
+            Text(title, style: TextStyle(color: p.title, fontSize: 18.5, fontWeight: FontWeight.w600, decoration: TextDecoration.none)),
+            if (message != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(message!, style: TextStyle(color: p.subtitle, fontSize: 15, height: 1.38, decoration: TextDecoration.none, fontWeight: FontWeight.w400))),
             if (content != null) Padding(padding: const EdgeInsets.only(top: 8), child: content),
             const SizedBox(height: 14),
             // The SizedBox is load bearing: the Column above is
@@ -569,9 +587,14 @@ class _BulletinState extends State<_Bulletin> with SingleTickerProviderStateMixi
                 offset: Offset(0, 24 * (1 - v)),
                 child: Center(
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
-                    child: Text(widget.text, style: const TextStyle(color: Color(0xFFFFFFFF), fontSize: 15, decoration: TextDecoration.none, fontWeight: FontWeight.w400)),
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: bg,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: const Color(0x26FFFFFF), width: 0.6),
+                      boxShadow: const [BoxShadow(color: Color(0x29000000), blurRadius: 16, offset: Offset(0, 6))],
+                    ),
+                    child: Text(widget.text, style: const TextStyle(color: Color(0xFFFFFFFF), fontSize: 14.5, fontWeight: FontWeight.w500, decoration: TextDecoration.none)),
                   ),
                 ),
               ),

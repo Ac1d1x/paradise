@@ -1733,18 +1733,6 @@
   "@statusOnline": {
     "description": "Presence label when the character is reachable"
   },
-  "statusAway": "離開",
-  "@statusAway": {
-    "description": "Presence label when the character stepped away"
-  },
-  "statusDnd": "勿擾",
-  "@statusDnd": {
-    "description": "Presence label of the do not disturb state"
-  },
-  "statusRead": "已讀",
-  "@statusRead": {
-    "description": "Presence label of the read but no answer state"
-  },
   "searchGeneric": "搜尋",
   "@searchGeneric": {
     "description": "Placeholder of a bare search field"
@@ -2018,13 +2006,9 @@
   "@humanDataHeader": {
     "description": "Section header"
   },
-  "humanBackupRow": "備份與匯入",
+  "humanBackupRow": "貼圖與記憶單獨匯入匯出",
   "@humanBackupRow": {
     "description": "Row that opens the backup page"
-  },
-  "humanSchedDebugRow": "排程器除錯面板",
-  "@humanSchedDebugRow": {
-    "description": "Row that opens the scheduler debug page"
   },
   "humanBrHeader": "多氣泡拆分",
   "@humanBrHeader": {
@@ -2102,7 +2086,7 @@
   "@humanStickerHeader": {
     "description": "Section header of the sticker behaviour settings"
   },
-  "proactiveFooter": "控制 AI 透過 remind 設定的定時提醒、早晚安問候與破冰。關閉後，角色卡片單獨開啟的「黏人」與顯式提醒仍會生效（開啟全域勿擾可統一靜音）。",
+  "proactiveFooter": "控制 AI 定時提醒與各角色的主動關心。關閉後將徹底靜默。",
   "@proactiveFooter": {
     "description": "Note at the top of the proactive page"
   },
@@ -2118,10 +2102,6 @@
   "@proactiveMaxConsecutive": {
     "description": "Slider row label"
   },
-  "proactiveDnd": "勿擾",
-  "@proactiveDnd": {
-    "description": "Checkbox row that blocks everything"
-  },
   "proactiveQuiet": "勿擾時段",
   "@proactiveQuiet": {
     "description": "Checkbox row"
@@ -2134,93 +2114,9 @@
   "@proactiveQuietUntil": {
     "description": "Time row"
   },
-  "proactiveUrgent": "緊急內容可略過勿擾時段",
-  "@proactiveUrgent": {
-    "description": "Checkbox row"
-  },
-  "proactiveTriggers": "自動觸發",
-  "@proactiveTriggers": {
-    "description": "Section header"
-  },
-  "proactiveTriggersFooter": "這些觸發器只會喚醒助手，具體用字由它結合人設與近期上下文自行決定。",
-  "@proactiveTriggersFooter": {
-    "description": "Section footer"
-  },
-  "proactiveGreetMorning": "早安問候",
-  "@proactiveGreetMorning": {
-    "description": "Checkbox row"
-  },
-  "proactiveMorningAt": "早安時間",
-  "@proactiveMorningAt": {
-    "description": "Time row"
-  },
-  "proactiveGreetEvening": "晚安問候",
-  "@proactiveGreetEvening": {
-    "description": "Checkbox row"
-  },
-  "proactiveEveningAt": "晚安時間",
-  "@proactiveEveningAt": {
-    "description": "Time row"
-  },
-  "proactiveIcebreak": "冷場多久後破冰",
-  "@proactiveIcebreak": {
-    "description": "Slider row label"
-  },
-  "proactiveIcebreakUnit": "{days} 天",
-  "@proactiveIcebreakUnit": {
-    "description": "Value of the icebreaker slider"
-  },
-  "proactiveDebugPanel": "偵錯面板",
-  "@proactiveDebugPanel": {
-    "description": "Row that opens the scheduler debug page"
-  },
-  "schedTitle": "排程器偵錯",
-  "@schedTitle": {
-    "description": "Title of the scheduler debug page"
-  },
-  "schedPending": "待執行（{count}）",
-  "@schedPending": {
-    "description": "Section header of the open task list"
-  },
-  "schedPendingFooter": "點傳送圖示會立刻執行工作，忽略時間與觸發條件；點垃圾桶圖示則取消工作。",
-  "@schedPendingFooter": {
-    "description": "Section footer of the open task list"
-  },
-  "schedEmpty": "佇列中沒有工作",
-  "@schedEmpty": {
-    "description": "Empty open task list"
-  },
-  "schedFinished": "最近已完成",
-  "@schedFinished": {
-    "description": "Section header of the finished task list"
-  },
-  "schedTestTask": "1 分鐘後排入一個測試工作",
-  "@schedTestTask": {
-    "description": "Row that queues a test task"
-  },
-  "schedGate": "觸發判定",
-  "@schedGate": {
-    "description": "Section header of the gate log"
-  },
-  "schedToolCalls": "工具呼叫",
-  "@schedToolCalls": {
-    "description": "Section header of the tool log"
-  },
-  "schedEmptyLog": "（空）",
-  "@schedEmptyLog": {
-    "description": "Shown when a log has nothing in it"
-  },
   "schedDue": "到期",
   "@schedDue": {
     "description": "State of a task whose time has come"
-  },
-  "schedCondition": "條件",
-  "@schedCondition": {
-    "description": "Label of the gate condition of a task"
-  },
-  "schedFailures": "失敗",
-  "@schedFailures": {
-    "description": "Label of the failure count of a task"
   },
   "schedUrgent": "緊急",
   "@schedUrgent": {
@@ -2230,7 +2126,7 @@
   "@schedRemaining": {
     "description": "Time left until a task fires"
   },
-  "humanBackupTitle": "備份與匯入",
+  "humanBackupTitle": "貼圖與記憶單獨匯入匯出",
   "@humanBackupTitle": {
     "description": "Title of the backup page"
   },
@@ -2485,55 +2381,13 @@
   "@attachVideoFailed": {
     "description": "全螢幕影片播放器解碼失敗時的文案"
   },
-  "personaClingyHeader": "黏人度",
+  "personaClingyHeader": "主動找你",
   "@personaClingyHeader": {
     "description": "Section header of the clinginess settings on the persona editor"
   },
-  "personaClingyFooter": "開啟後，你長時間沒回覆時，這個人設會主動傳訊息給你。",
+  "personaClingyFooter": "只有開啟的角色才會在沉默後自然來找你，並結合記憶、內心獨白和當前時段開口。顯式提醒不受此限制。",
   "@personaClingyFooter": {
     "description": "Note under the clinginess section"
-  },
-  "personaClingyTitle": "主動傳訊息",
-  "@personaClingyTitle": {
-    "description": "Switch that lets the persona speak up on its own"
-  },
-  "personaClingySub": "你長時間沒回覆時主動找話",
-  "@personaClingySub": {
-    "description": "Subtitle of the proactive messages switch"
-  },
-  "personaClingyInterval": "多久沒回覆後發",
-  "@personaClingyInterval": {
-    "description": "Row that picks how long the user has to stay quiet before the persona writes first"
-  },
-  "personaClingyCap": "限制主動次數",
-  "@personaClingyCap": {
-    "description": "Switch that caps consecutive proactive messages"
-  },
-  "personaClingyCapSub": "連續主動發言達到這個數後暫停，你回覆後計數重置",
-  "@personaClingyCapSub": {
-    "description": "Subtitle of the proactive count limit switch"
-  },
-  "personaClingyMax": "最多連續主動",
-  "@personaClingyMax": {
-    "description": "Row that picks the cap on consecutive proactive messages"
-  },
-  "personaClingyMinutes": "{min} 分鐘",
-  "@personaClingyMinutes": {
-    "description": "Minutes label for the clinginess interval picker",
-    "placeholders": {
-      "min": {
-        "type": "int"
-      }
-    }
-  },
-  "personaClingyHours": "{h} 小時",
-  "@personaClingyHours": {
-    "description": "Hours label for the clinginess interval picker",
-    "placeholders": {
-      "h": {
-        "type": "int"
-      }
-    }
   },
   "whatsNewTitle": "更新內容（v{version}）",
   "@whatsNewTitle": {
@@ -2544,7 +2398,7 @@
       }
     }
   },
-  "whatsNewBody": "本次更新從第一性原則重構了 AI 閘道、擬人引擎與非工作區工具體系：\n\n• 現代 AI 閘道與黏性權重模型池：以帶權重的黏性模型池取代舊兜底鏈（單一對話固定模型保 Prompt Cache，失敗依權重自動切換）；新增多 Key 輪詢池與 HTTP 自動重試（支援輪次、間隔與 Retry-After），精簡聚焦 OpenAI Chat / OpenAI Responses / Anthropic Claude 三協定。\n• 單一回覆管線與純換行擬人引擎：標準串流與擬人表達徹底合流至唯一管線；移除 <i-br> 截斷標籤、無極心情/關係階段與假餘額帳本，改用純換行拆氣泡並保護程式碼區塊與 Markdown 表格。\n• 獨立工具中心與角色隔離記憶：將全域工具權限與 MCP 服務從擬人模組解耦至 ToolCenter；拆分獨立的 read_skill 與 update_world 工具；保留依角色隔離的長期記憶與統一主動喚醒排程。\n\n完整更新說明與安裝包見 GitHub Releases。",
+  "whatsNewBody": "1.10.0 對 AI 閘道、擬人引擎、主動訊息系統與介面質感進行了全面重構：\n\n• 現代 AI 閘道與黏性權重模型池：以帶權重的黏性模型池取代舊備援鏈，支援多 Key 輪詢池、HTTP 自動重試與退避，聚焦 OpenAI Chat / OpenAI Responses / Anthropic Claude 三協議。\n• 擬人引擎 v2：以外部 Markdown 記憶與可見可編輯的「內心獨白」取代舊工具記憶與好感度數值；升級結構化 Markdown 保護拆氣泡，貼圖與引用改為零往返內聯指令。\n• 主動訊息系統 v2：移除機械早安/晚安/破冰群發，收斂為「顯式 remind 提醒（附待觸發提醒清單）+ 按角色主動頻率（關閉/偶爾/黏人）」；修復多氣泡誤扣額度、背景落盤與前後台併發衝突，支援點擊通知直達對應聊天。\n• 液態玻璃質感打磨：在保留 Telegram 版面與全部桌布的前提下，全面校準色板、同心圓角內容卡片、懸浮毛玻璃導覽/輸入列、等寬數字排版並重繪內部光學圖示。\n\n完整更新說明與安裝包見 GitHub Releases。",
   "@whatsNewBody": {
     "description": "Body of the one-time whats-new dialog, one bullet per line"
   },
@@ -3794,14 +3648,13 @@
   "humanInboundWaitSub": "短時間連續發送的訊息會在等待後合併成一次請求。",
   "humanInboundOff": "關閉",
   "humanAdvancedRow": "進階微調",
-  "humanAdvancedSub": "節奏、撤回、表情與工具權限",
+  "humanAdvancedSub": "節奏、貼圖、轉帳與工具權限",
   "humanAdvancedTitle": "進階微調",
   "humanInteractionHeader": "互動與表達",
   "humanTransferCards": "紅包 / 轉帳卡片",
   "humanTransferCardsSub": "只發漂亮的卡片，不再維護假餘額。",
   "memoryFilter": "篩選範圍",
   "memoryGlobalProfile": "全域畫像",
-  "humanChatStatusReset": "重設為線上狀態",
   "imageGenTitle": "圖片產生",
   "imageGenDefaultHeader": "預設生圖管道",
   "imageGenClear": "清除預設生圖設定",
@@ -4007,5 +3860,17 @@
   "memoryDistillDone": "已更新外部記憶與內心獨白",
   "memoryDistillNothing": "暫無需要整理的新對話",
   "memoryDistillFailed": "整理記憶失敗",
-  "memoryClearChat": "清除該角色的記憶與獨白"
+  "memoryClearChat": "清除該角色的記憶與獨白",
+  "proactiveNotifTap": "你有一則提醒",
+  "proactiveLimitsFooter": "緊急提醒可穿透勿擾時段；連續主動次數在你回覆後自動歸零。",
+  "proactiveRemindersHeader": "待觸發提醒（{count}）",
+  "proactiveRemindersFooter": "由助手透過 remind 定下的提醒。點傳送可立即觸發，點垃圾桶可取消。",
+  "proactiveRemindersEmpty": "暫無待觸發提醒",
+  "personaProactiveFreqTitle": "主動頻率",
+  "personaProactiveOff": "關閉",
+  "personaProactiveOffSub": "不會主動發訊息（僅回應顯式提醒）",
+  "personaProactiveOccasional": "偶爾",
+  "personaProactiveOccasionalSub": "沉默 8–20 小時後自然想起你一次",
+  "personaProactiveFrequent": "黏人",
+  "personaProactiveFrequentSub": "沉默 40–90 分鐘沒回就輕輕來戳你"
 }

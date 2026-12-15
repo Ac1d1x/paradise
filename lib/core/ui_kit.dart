@@ -13,36 +13,73 @@ import 'theme.dart';
 
 export 'icons.dart';
 
-// frosted pill used by the glass ui in chat and main tabs
+// Liquid Glass pill/circle used for floating chrome (tab bar, composer, action circles).
 class Glass extends StatelessWidget {
-  const Glass(
-      {super.key,
-      required this.child,
-      this.radius = 22,
-      this.width,
-      this.height});
+  const Glass({
+    super.key,
+    required this.child,
+    this.radius = 22,
+    this.width,
+    this.height,
+    this.tint,
+    this.shadow = true,
+  });
   final Widget child;
   final double radius;
   final double? width;
   final double? height;
+  final Color? tint;
+  final bool shadow;
 
   @override
   Widget build(BuildContext context) {
     final p = context.p;
     final r = BorderRadius.circular(radius);
-    return SizedBox(
-      width: width,
-      height: height,
-      child: ClipRRect(
+    final fill = tint ?? p.glassFill;
+    final topGlint = p.dark
+        ? const Color(0x1CFFFFFF)
+        : (tint != null ? const Color(0x22FFFFFF) : const Color(0x52FFFFFF));
+    final rim = tint != null
+        ? (p.dark ? const Color(0x26FFFFFF) : const Color(0x2EFFFFFF))
+        : p.glassStroke;
+    return DecoratedBox(
+      decoration: BoxDecoration(
         borderRadius: r,
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-                color: p.glassFill,
+        boxShadow: shadow
+            ? [
+                BoxShadow(
+                  color: p.dark
+                      ? const Color(0x38000000)
+                      : const Color(0x12111114),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+              ]
+            : null,
+      ),
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: ClipRRect(
+          borderRadius: r,
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
                 borderRadius: r,
-                border: Border.all(color: p.glassStroke, width: 0.6)),
-            child: child,
+                color: fill,
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color.alphaBlend(topGlint, fill),
+                    fill,
+                  ],
+                ),
+                border: Border.all(color: rim, width: 0.7),
+              ),
+              child: child,
+            ),
           ),
         ),
       ),
@@ -50,10 +87,44 @@ class Glass extends StatelessWidget {
   }
 }
 
-// every glyph is stroked on a 24 grid
+/// 40pt floating glass circle button for header & toolbar icon actions.
+class GlassCircle extends StatelessWidget {
+  const GlassCircle({
+    super.key,
+    required this.icon,
+    required this.onTap,
+    this.size = 40,
+    this.iconSize = 20,
+    this.color,
+  });
+  final Ic icon;
+  final VoidCallback onTap;
+  final double size;
+  final double iconSize;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.p;
+    return Tap(
+      scale: .88,
+      onTap: onTap,
+      child: Glass(
+        radius: size / 2,
+        width: size,
+        height: size,
+        child: Center(
+          child: TgIcon(icon, color: color ?? p.glassIcon, size: iconSize),
+        ),
+      ),
+    );
+  }
+}
+
+// Optical vector icons stroked on a 24x24 grid (SF-Symbol-inspired proportions).
 class TgIcon extends StatelessWidget {
   const TgIcon(this.ic,
-      {super.key, required this.color, this.size = 24, this.stroke = 2});
+      {super.key, required this.color, this.size = 24, this.stroke = 1.75});
   final Ic ic;
   final Color color;
   final double size;
@@ -84,61 +155,60 @@ class _IconPainter extends CustomPainter {
     switch (ic) {
       case Ic.back:
         p
-          ..moveTo(20, 12)
-          ..lineTo(5, 12)
-          ..moveTo(11, 6)
-          ..lineTo(5, 12)
-          ..lineTo(11, 18);
-        canvas.drawPath(p, sp);
+          ..moveTo(15.2, 5.2)
+          ..lineTo(8.4, 12)
+          ..lineTo(15.2, 18.8);
+        canvas.drawPath(p, sp..strokeWidth = stroke + .15);
       case Ic.more:
-        for (final y in [5.0, 12.0, 19.0]) {
-          canvas.drawCircle(Offset(12, y), 1.9, fp);
+        for (final x in [5.6, 12.0, 18.4]) {
+          canvas.drawCircle(Offset(x, 12), 1.6, fp);
         }
       case Ic.search:
-        canvas.drawCircle(const Offset(10.5, 10.5), 6.5, sp);
-        canvas.drawLine(const Offset(15.4, 15.4), const Offset(20, 20), sp);
+        canvas.drawCircle(const Offset(10.6, 10.6), 6.4, sp);
+        canvas.drawLine(const Offset(15.5, 15.5), const Offset(20.2, 20.2), sp);
       case Ic.close:
-        canvas.drawLine(const Offset(6, 6), const Offset(18, 18), sp);
-        canvas.drawLine(const Offset(18, 6), const Offset(6, 18), sp);
+        canvas.drawLine(const Offset(6.5, 6.5), const Offset(17.5, 17.5), sp);
+        canvas.drawLine(const Offset(17.5, 6.5), const Offset(6.5, 17.5), sp);
       case Ic.pencil:
         p
-          ..moveTo(4.5, 19.5)
-          ..lineTo(5.6, 15)
-          ..lineTo(16.2, 4.4)
-          ..lineTo(19.6, 7.8)
-          ..lineTo(9, 18.4)
+          ..moveTo(4.6, 19.4)
+          ..lineTo(6.1, 14.7)
+          ..lineTo(15.8, 5.0)
+          ..arcToPoint(const Offset(19.0, 8.2),
+              radius: const Radius.circular(2.3), clockwise: true)
+          ..lineTo(9.3, 17.9)
           ..close()
-          ..moveTo(14, 6.6)
-          ..lineTo(17.4, 10);
+          ..moveTo(13.6, 7.2)
+          ..lineTo(16.8, 10.4);
         canvas.drawPath(p, sp);
       case Ic.send:
         p
-          ..moveTo(12, 19)
-          ..lineTo(12, 5)
-          ..moveTo(5.5, 11.5)
-          ..lineTo(12, 5)
-          ..lineTo(18.5, 11.5);
-        canvas.drawPath(p, sp..strokeWidth = stroke + .4);
+          ..moveTo(12, 18.8)
+          ..lineTo(12, 5.4)
+          ..moveTo(6.6, 10.8)
+          ..lineTo(12, 5.4)
+          ..lineTo(17.4, 10.8);
+        canvas.drawPath(p, sp..strokeWidth = stroke + .25);
       case Ic.stop:
         canvas.drawRRect(
             RRect.fromRectAndRadius(
-                const Rect.fromLTWH(7, 7, 10, 10), const Radius.circular(2.4)),
+                const Rect.fromLTWH(7.2, 7.2, 9.6, 9.6), const Radius.circular(2.8)),
             fp);
       case Ic.ai:
         final star = Path()
-          ..moveTo(11, 3)
-          ..cubicTo(11.7, 8, 14, 10.3, 19, 11)
-          ..cubicTo(14, 11.7, 11.7, 14, 11, 19)
-          ..cubicTo(10.3, 14, 8, 11.7, 3, 11)
-          ..cubicTo(8, 10.3, 10.3, 8, 11, 3)
+          ..moveTo(10.8, 3.2)
+          ..cubicTo(11.4, 8.1, 13.7, 10.4, 18.6, 11.0)
+          ..cubicTo(13.7, 11.6, 11.4, 13.9, 10.8, 18.8)
+          ..cubicTo(10.2, 13.9, 7.9, 11.6, 3.0, 11.0)
+          ..cubicTo(7.9, 10.4, 10.2, 8.1, 10.8, 3.2)
           ..close();
-        canvas.drawPath(star, sp..strokeWidth = stroke * .8);
+        canvas.drawPath(star, sp..strokeWidth = stroke * .88);
         final small = Path()
-          ..moveTo(18.2, 15)
-          ..cubicTo(18.4, 16.6, 19, 17.2, 20.6, 17.4)
-          ..cubicTo(19, 17.6, 18.4, 18.2, 18.2, 19.8)
-          ..cubicTo(18, 18.2, 17.4, 17.6, 15.8, 17.4)
-          ..cubicTo(17.4, 17.2, 18, 16.6, 18.2, 15)
+          ..moveTo(18.4, 14.8)
+          ..cubicTo(18.6, 16.5, 19.2, 17.1, 20.9, 17.3)
+          ..cubicTo(19.2, 17.5, 18.6, 18.1, 18.4, 19.8)
+          ..cubicTo(18.2, 18.1, 17.6, 17.5, 15.9, 17.3)
+          ..cubicTo(17.6, 17.1, 18.2, 16.5, 18.4, 14.8)
           ..close();
         canvas.drawPath(small, fp);
       case Ic.pin:
@@ -250,33 +320,26 @@ class _IconPainter extends CustomPainter {
         canvas.drawPath(p, sp..strokeWidth = stroke * .85);
       case Ic.chats:
         p
-          ..moveTo(12, 3.8)
-          ..cubicTo(7, 3.8, 3, 7.2, 3, 11.4)
-          ..cubicTo(3, 13.8, 4.3, 15.9, 6.3, 17.3)
-          ..lineTo(5.4, 20.6)
-          ..lineTo(9.3, 18.6)
-          ..cubicTo(10.1, 18.8, 11, 19, 12, 19)
-          ..cubicTo(17, 19, 21, 15.6, 21, 11.4)
-          ..cubicTo(21, 7.2, 17, 3.8, 12, 3.8)
+          ..moveTo(12, 4.2)
+          ..cubicTo(7.1, 4.2, 3.4, 7.5, 3.4, 11.5)
+          ..cubicTo(3.4, 13.7, 4.5, 15.7, 6.4, 17.0)
+          ..cubicTo(6.2, 18.3, 5.5, 19.6, 4.8, 20.4)
+          ..cubicTo(6.6, 20.2, 8.4, 19.5, 9.6, 18.5)
+          ..cubicTo(10.4, 18.7, 11.2, 18.8, 12, 18.8)
+          ..cubicTo(16.9, 18.8, 20.6, 15.5, 20.6, 11.5)
+          ..cubicTo(20.6, 7.5, 16.9, 4.2, 12, 4.2)
           ..close();
         canvas.drawPath(p, sp);
       case Ic.gear:
-        const n = 8;
+        const n = 6;
+        canvas.drawCircle(const Offset(12, 12), 6.2, sp);
+        canvas.drawCircle(const Offset(12, 12), 2.5, sp);
         for (var i = 0; i < n; i++) {
-          final b = i * 2 * math.pi / n;
-          for (final e in [(7.2, -.3), (9.6, -.17), (9.6, .17), (7.2, .3)]) {
-            final a = b + e.$2;
-            final pt = Offset(12 + e.$1 * math.cos(a), 12 + e.$1 * math.sin(a));
-            if (i == 0 && e.$2 == -.3) {
-              p.moveTo(pt.dx, pt.dy);
-            } else {
-              p.lineTo(pt.dx, pt.dy);
-            }
-          }
+          final a = i * math.pi / 3;
+          final p0 = Offset(12 + 6.4 * math.cos(a), 12 + 6.4 * math.sin(a));
+          final p1 = Offset(12 + 9.1 * math.cos(a), 12 + 9.1 * math.sin(a));
+          canvas.drawLine(p0, p1, sp..strokeWidth = stroke + .65);
         }
-        p.close();
-        canvas.drawPath(p, sp..strokeWidth = stroke * .85);
-        canvas.drawCircle(const Offset(12, 12), 3, sp);
       case Ic.moon:
         p
           ..moveTo(20, 14.6)
@@ -456,29 +519,38 @@ class TgSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.p;
+    final activeTrack = p.seed != null ? p.accent : p.jade;
+    final offTrack = p.dark ? const Color(0x33FFFFFF) : const Color(0x24111114);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => onChanged(!value),
       child: TweenAnimationBuilder<double>(
         tween: Tween(end: value ? 1.0 : 0.0),
-        duration: const Duration(milliseconds: 200),
-        curve: TgCurves.easeOut,
+        duration: const Duration(milliseconds: 220),
+        curve: TgCurves.easeOutQuint,
         builder: (_, t, __) => SizedBox(
-          width: 44,
-          height: 26,
+          width: 48,
+          height: 28,
           child: Stack(children: [
             Container(
                 decoration: BoxDecoration(
-                    color: Color.lerp(p.unreadMuted, p.accent, t),
-                    borderRadius: BorderRadius.circular(13))),
+                    color: Color.lerp(offTrack, activeTrack, t),
+                    borderRadius: BorderRadius.circular(14))),
             Positioned(
-                left: 3 + 18 * t,
+                left: 3 + 20 * t,
                 top: 3,
                 child: Container(
-                    width: 20,
-                    height: 20,
+                    width: 22,
+                    height: 22,
                     decoration: const BoxDecoration(
-                        color: Color(0xFFFFFFFF), shape: BoxShape.circle))),
+                        color: Color(0xFFFFFFFF),
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                              color: Color(0x26000000),
+                              blurRadius: 4,
+                              offset: Offset(0, 1.5)),
+                        ]))),
           ]),
         ),
       ),
@@ -486,7 +558,7 @@ class TgSwitch extends StatelessWidget {
   }
 }
 
-// a row of mutually exclusive choices, the pill sliding between them
+// iOS 26 capsule segmented track with smoked ink selection pill.
 class TgSegmented extends StatelessWidget {
   const TgSegmented(
       {super.key,
@@ -504,43 +576,56 @@ class TgSegmented extends StatelessWidget {
     final n = labels.length;
     assert(n > 1, 'a segmented control needs something to choose between');
     return Container(
-      height: 34,
-      padding: const EdgeInsets.all(2),
-      decoration:
-          BoxDecoration(color: p.gray, borderRadius: BorderRadius.circular(9)),
+      height: 38,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: p.tile,
+        borderRadius: BorderRadius.circular(19),
+      ),
       child: Stack(fit: StackFit.expand, children: [
-        // AnimatedAlign slides the pill and FractionallySizedBox keeps it a
-        // third wide whatever the labels measure. Positioned will not do this:
-        // its left and width are logical pixels, not fractions of the parent, so
-        // the same arithmetic there hands back a pill a third of a pixel wide.
         Positioned.fill(
           child: AnimatedAlign(
             alignment: Alignment(-1 + 2 * index / (n - 1), 0),
-            duration: const Duration(milliseconds: 180),
-            curve: TgCurves.easeOut,
+            duration: const Duration(milliseconds: 220),
+            curve: TgCurves.easeOutQuint,
             child: FractionallySizedBox(
-                widthFactor: 1 / n,
-                heightFactor: 1,
-                child: DecoratedBox(
-                    decoration: BoxDecoration(
-                        color: p.bar, borderRadius: BorderRadius.circular(7)))),
+              widthFactor: 1 / n,
+              heightFactor: 1,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: p.primaryInkBg,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: p.cardShadow,
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
         Row(children: [
           for (var i = 0; i < n; i++)
             Expanded(
-                child: Tap(
-                    scale: .94,
-                    onTap: () => onChanged(i),
-                    child: Center(
-                        child: Text(labels[i],
-                            style: TextStyle(
-                                color: i == index ? p.accent : p.subtitle,
-                                fontSize: 13,
-                                fontWeight: i == index
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
-                                decoration: TextDecoration.none))))),
+              child: Tap(
+                scale: .95,
+                onTap: () => onChanged(i),
+                child: Center(
+                  child: Text(
+                    labels[i],
+                    style: TextStyle(
+                      color: i == index ? p.primaryInkFg : p.subtitle,
+                      fontSize: 13.5,
+                      fontWeight: i == index ? FontWeight.w600 : FontWeight.w500,
+                      decoration: TextDecoration.none,
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ]),
       ]),
     );
@@ -599,14 +684,14 @@ class _TgSliderState extends State<TgSlider> {
         onHorizontalDragUpdate: (d) => _at(d.localPosition.dx, w),
         onHorizontalDragEnd: (_) => setState(() => _drag = false),
         child: TweenAnimationBuilder<double>(
-          tween: Tween(end: _drag ? 9.0 : 6.0),
+          tween: Tween(end: _drag ? 11.0 : 9.0),
           duration: const Duration(milliseconds: 150),
           builder: (_, r, __) => CustomPaint(
             size: Size(w, 40),
             painter: _SliderPainter(
                 (widget.value - widget.min) / (widget.max - widget.min),
                 r,
-                p.accent,
+                p.primaryInkBg,
                 p.divider),
           ),
         ),
@@ -629,11 +714,24 @@ class _SliderPainter extends CustomPainter {
     final x1 = size.width - 14;
     final x = x0 + (x1 - x0) * t;
     final line = Paint()
-      ..strokeWidth = 2
+      ..strokeWidth = 4
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(Offset(x0, y), Offset(x1, y), line..color = inactive);
     canvas.drawLine(Offset(x0, y), Offset(x, y), line..color = active);
-    canvas.drawCircle(Offset(x, y), r, Paint()..color = active);
+    canvas.drawCircle(
+        Offset(x, y + 1.5),
+        r + 0.5,
+        Paint()
+          ..color = const Color(0x22000000)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    canvas.drawCircle(Offset(x, y), r, Paint()..color = const Color(0xFFFFFFFF));
+    canvas.drawCircle(
+        Offset(x, y),
+        r,
+        Paint()
+          ..color = const Color(0x18000000)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.6);
   }
 
   @override
@@ -804,7 +902,7 @@ class _TgFieldState extends State<TgField> {
   }
 }
 
-// text button used at the bottom of sheets
+// Smoked obsidian ink-glass primary capsule button.
 class TgButton extends StatelessWidget {
   const TgButton(
       {super.key,
@@ -820,22 +918,34 @@ class TgButton extends StatelessWidget {
     final p = context.p;
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 150),
-      opacity: enabled ? 1 : .5,
+      opacity: enabled ? 1 : .45,
       child: Tap(
-        scale: .98,
+        scale: .975,
         onTap: enabled ? onTap : null,
         child: Container(
-          height: 48,
+          height: 50,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-              color: p.accent, borderRadius: BorderRadius.circular(10)),
+            color: p.primaryInkBg,
+            borderRadius: BorderRadius.circular(25),
+            border: Border.all(
+              color: p.dark ? const Color(0x24FFFFFF) : const Color(0x1EFFFFFF),
+              width: 0.7,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: p.cardShadow,
+                blurRadius: 14,
+                offset: const Offset(0, 5),
+              ),
+            ],
+          ),
           child: Text(label,
               style: TextStyle(
-                  color: p.dark
-                      ? const Color(0xFF0F1A24)
-                      : const Color(0xFFFFFFFF),
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500)),
+                  color: p.primaryInkFg,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  decoration: TextDecoration.none)),
         ),
       ),
     );

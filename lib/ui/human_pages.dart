@@ -10,7 +10,6 @@ import '../core/anim.dart';
 import '../core/overlays.dart';
 import '../core/ui_kit.dart';
 import '../data/conversation/reply_tool.dart' show ToolPerm;
-import '../data/human/engine/proactive_queue.dart';
 import '../data/human/human_models.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
@@ -131,13 +130,8 @@ class HumanSettingsPage extends StatelessWidget {
               title: l.humanAdvancedRow,
               subtitle: l.humanAdvancedSub,
               icon: Ic.gear,
-              onTap: () => hOpen(c, const HumanAdvancedPage()),
-            ),
-            TgTextCell(
-              title: l.humanSchedDebugRow,
-              icon: Ic.list,
               divider: false,
-              onTap: () => hOpen(c, const SchedulerDebugPage()),
+              onTap: () => hOpen(c, const HumanAdvancedPage()),
             ),
           ]),
         ];
@@ -146,7 +140,7 @@ class HumanSettingsPage extends StatelessWidget {
   }
 }
 
-/// Second screen: fine-grained pacing, recall, stickers, transfer cards, and
+/// Second screen: fine-grained pacing, stickers, transfer cards, and
 /// companion tool permissions.
 class HumanAdvancedPage extends StatelessWidget {
   const HumanAdvancedPage({super.key});
@@ -305,14 +299,6 @@ class HumanAdvancedPage extends StatelessWidget {
                         last: i == kCompanionTools.length - 1),
                 ],
               ),
-            TgSection(children: [
-              TgTextCell(
-                title: l.humanSchedDebugRow,
-                icon: Ic.list,
-                divider: false,
-                onTap: () => hOpen(c, const SchedulerDebugPage()),
-              ),
-            ]),
           ];
         },
       ),
@@ -325,26 +311,44 @@ class HumanAdvancedPage extends StatelessWidget {
 class HumanProactivePage extends StatelessWidget {
   const HumanProactivePage({super.key});
 
+  String _formatFireAt(int fireAt, int now, AppLocalizations l) {
+    final left = fireAt - now;
+    if (left <= 0) return l.schedDue;
+    final dt = DateTime.fromMillisecondsSinceEpoch(fireAt);
+    final clock =
+        '${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')} '
+        '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+    return '$clock · ${l.schedRemaining(left ~/ 60000, (left ~/ 1000) % 60)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.l;
+    final st = Store.of(context);
     return HPage(
       title: l.humanProactive,
       body: (c, h, p) {
         final s = h.settings;
+        final now = DateTime.now().millisecondsSinceEpoch;
+        final open = h.scheduler.open();
         void set(void Function() f) {
           f();
           h.changed(settings: true);
         }
 
         Widget time(String title, int value, ValueChanged<int> on) => hSlider(
-            p,
-            title,
-            value.toDouble(),
-            0,
-            1410,
-            (v) => on((v / 30).round() * 30),
-            fmt: (v) => hClock(v.round()));
+              p,
+              title,
+              value.toDouble(),
+              0,
+              1410,
+              (v) => on((v / 30).round() * 30),
+              fmt: (v) => hClock(v.round()),
+            );
+
+        String chatName(String id) =>
+            st.chats.where((e) => e.id == id).firstOrNull?.persona.name ?? '?';
+
         return [
           TgSection(footer: l.proactiveFooter, children: [
             TgCheckCell(
@@ -354,193 +358,71 @@ class HumanProactivePage extends StatelessWidget {
               onChanged: (v) => set(() => s.proactive = v),
             ),
           ]),
-          TgSection(header: l.proactiveLimits, children: [
-            hSlider(
-              p,
-              l.proactiveMaxConsecutive,
-              s.maxConsecutive.toDouble(),
-              1,
-              10,
-              (v) => set(() => s.maxConsecutive = v.round()),
-              fmt: (v) => '${v.round()}',
-            ),
-            TgCheckCell(
-              title: l.proactiveDnd,
-              value: s.dnd,
-              onChanged: (v) => set(() => s.dnd = v),
-            ),
-            TgCheckCell(
-              title: l.proactiveQuiet,
-              value: s.quiet,
-              onChanged: (v) => set(() => s.quiet = v),
-            ),
-            if (s.quiet)
-              time(l.proactiveQuietFrom, s.quietStart,
-                  (v) => set(() => s.quietStart = v)),
-            if (s.quiet)
-              time(l.proactiveQuietUntil, s.quietEnd,
-                  (v) => set(() => s.quietEnd = v)),
-            TgCheckCell(
-              title: l.proactiveUrgent,
-              value: s.allowUrgent,
-              divider: false,
-              onChanged: (v) => set(() => s.allowUrgent = v),
-            ),
-          ]),
           TgSection(
-              header: l.proactiveTriggers,
-              footer: l.proactiveTriggersFooter,
+              header: l.proactiveLimits,
+              footer: l.proactiveLimitsFooter,
               children: [
-                TgCheckCell(
-                  title: l.proactiveGreetMorning,
-                  value: s.greetMorning,
-                  onChanged: (v) => set(() => s.greetMorning = v),
-                ),
-                if (s.greetMorning)
-                  time(l.proactiveMorningAt, s.morningAt,
-                      (v) => set(() => s.morningAt = v)),
-                TgCheckCell(
-                  title: l.proactiveGreetEvening,
-                  value: s.greetEvening,
-                  onChanged: (v) => set(() => s.greetEvening = v),
-                ),
-                if (s.greetEvening)
-                  time(l.proactiveEveningAt, s.eveningAt,
-                      (v) => set(() => s.eveningAt = v)),
                 hSlider(
                   p,
-                  l.proactiveIcebreak,
-                  s.icebreakDays.toDouble(),
+                  l.proactiveMaxConsecutive,
+                  s.maxConsecutive.clamp(1, 5).toDouble(),
                   1,
-                  30,
-                  (v) => set(() => s.icebreakDays = v.round()),
-                  fmt: (v) => l.proactiveIcebreakUnit(v.round()),
+                  5,
+                  (v) => set(() => s.maxConsecutive = v.round()),
+                  fmt: (v) => '${v.round()}',
                 ),
+                TgCheckCell(
+                  title: l.proactiveQuiet,
+                  value: s.quiet,
+                  divider: s.quiet,
+                  onChanged: (v) => set(() => s.quiet = v),
+                ),
+                if (s.quiet)
+                  time(l.proactiveQuietFrom, s.quietStart,
+                      (v) => set(() => s.quietStart = v)),
+                if (s.quiet)
+                  time(l.proactiveQuietUntil, s.quietEnd,
+                      (v) => set(() => s.quietEnd = v)),
               ]),
-          TgSection(children: [
-            TgTextCell(
-              title: l.proactiveDebugPanel,
-              icon: Ic.list,
-              divider: false,
-              onTap: () => hOpen(c, const SchedulerDebugPage()),
-            ),
-          ]),
+          TgSection(
+            header: l.proactiveRemindersHeader(open.length),
+            footer: l.proactiveRemindersFooter,
+            children: [
+              if (open.isEmpty)
+                TgTextCell(title: l.proactiveRemindersEmpty, divider: false)
+              else
+                for (var i = 0; i < open.length; i++)
+                  TgTextCell(
+                    title: chatName(open[i].chatId),
+                    subtitle:
+                        '${_formatFireAt(open[i].fireAt, now, l)}${open[i].urgent ? ' · ${l.schedUrgent}' : ''}\n${open[i].prompt}',
+                    divider: i < open.length - 1,
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Tap(
+                        scale: .85,
+                        onTap: () => st.triggerTaskNow(open[i].id),
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: TgIcon(Ic.send, color: p.accent, size: 22),
+                        ),
+                      ),
+                      Tap(
+                        scale: .85,
+                        onTap: () {
+                          h.scheduler.cancel(open[i].id);
+                          h.changed(tasks: true);
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: TgIcon(Ic.trash, color: p.danger, size: 22),
+                        ),
+                      ),
+                    ]),
+                  ),
+            ],
+          ),
         ];
       },
-    );
-  }
-}
-
-// ------------------------------------------------------------------- debug
-
-class SchedulerDebugPage extends StatelessWidget {
-  const SchedulerDebugPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l;
-    final st = Store.of(context);
-    return ListenableBuilder(
-      listenable: st.tools,
-      builder: (context, _) => HPage(
-        title: l.schedTitle,
-        body: (c, h, p) {
-          final now = DateTime.now().millisecondsSinceEpoch;
-          final open = h.scheduler.open();
-          final recent = h.scheduler.tasks
-              .where((t) => !t.open)
-              .toList()
-              .reversed
-              .take(12)
-              .toList();
-          String chatName(String id) =>
-              st.chats.where((e) => e.id == id).firstOrNull?.persona.name ??
-              '?';
-          Widget task(ScheduledTask t, {bool live = true}) {
-            final left = t.fireAt - now;
-            final when = left <= 0
-                ? l.schedDue
-                : l.schedRemaining(left ~/ 60000, (left ~/ 1000) % 60);
-            return TgTextCell(
-              title: '${chatName(t.chatId)} · ${proactiveWire(t.type)}',
-              subtitle:
-                  '${t.id} · ${t.status.name}${live ? ' · $when' : ''}\n${l.schedCondition}: ${t.condition} · ${l.schedFailures}: ${t.failures}${t.urgent ? ' · ${l.schedUrgent}' : ''}\n${t.prompt}${t.note.isEmpty ? '' : '\n→ ${t.note}'}',
-              trailing: live
-                  ? Row(mainAxisSize: MainAxisSize.min, children: [
-                      Tap(
-                          scale: .85,
-                          onTap: () => st.triggerTaskNow(t.id),
-                          child: Padding(
-                              padding: const EdgeInsets.all(8),
-                              child: TgIcon(Ic.send,
-                                  color: p.accent, size: 22))),
-                      Tap(
-                          scale: .85,
-                          onTap: () {
-                            h.scheduler.cancel(t.id,
-                                reason: 'cancelled from the debug panel');
-                            h.changed(tasks: true);
-                          },
-                          child: Padding(
-                              padding: const EdgeInsets.all(8),
-                              child: TgIcon(Ic.trash,
-                                  color: p.danger, size: 22))),
-                    ])
-                  : null,
-            );
-          }
-
-          String joined(List<String> lines) => lines.isEmpty
-              ? L10n.current.schedEmptyLog
-              : lines.reversed.take(30).join('\n');
-          return [
-            TgSection(
-                header: l.schedPending(open.length),
-                footer: l.schedPendingFooter,
-                children: [
-                  if (open.isEmpty)
-                    TgTextCell(title: l.schedEmpty, divider: false)
-                  else
-                    ...open.map(task),
-                ]),
-            TgSection(header: l.schedFinished, children: [
-              if (recent.isEmpty)
-                const TgTextCell(title: '—', divider: false)
-              else
-                ...recent.map((t) => task(t, live: false)),
-            ]),
-            TgSection(children: [
-              TgTextCell(
-                title: l.schedTestTask,
-                icon: Ic.plus,
-                divider: false,
-                onTap: () {
-                  if (st.chats.isEmpty) return;
-                  final ch = st.sorted.first;
-                  h.scheduler.schedule(
-                      chatId: ch.id,
-                      delayMs: 60000,
-                      prompt: 'Debug: say hi and mention the time.',
-                      type: ProactiveType.checkin);
-                  h.changed(tasks: true);
-                },
-              ),
-            ]),
-            TgSection(header: l.schedGate, children: [
-              Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(joined(h.gateLog),
-                      style: hStyle(p, size: 12.5, color: p.subtitle)))
-            ]),
-            TgSection(header: l.schedToolCalls, children: [
-              Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(joined(st.tools.toolLog),
-                      style: hStyle(p, size: 12.5, color: p.subtitle)))
-            ]),
-          ];
-        },
-      ),
     );
   }
 }

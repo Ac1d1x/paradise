@@ -1,55 +1,48 @@
 import 'dart:async';
-import 'dart:math' show max;
+import 'dart:math' show Random, max;
 
+import '../../../l10n/x.dart';
 import '../../conversation/reply_run.dart';
 import '../../models.dart';
 import '../hub.dart';
 import '../notifications.dart';
+import 'human_pacing.dart' show humanAgo;
 import 'proactive_queue.dart';
 
-/// The single proactive heartbeat for the whole app.
-///
-/// Handles reminders, greetings, icebreakers, and persona clingy check-ins
-/// through one queue, one gate (DND / quiet hours / consecutive cap), and the
-/// single reply pipeline.
+/// Single proactive heartbeat for explicit `remind` reminders and organic
+/// per-persona check-ins.
 class ProactiveEngine {
   ProactiveEngine({
     required this.hub,
     required this.chats,
-    required this.latestChat,
     required this.activeRuns,
     required this.nowMs,
     required this.reply,
-  });
+    Random? rng,
+  }) : _rng = rng;
 
   final HumanHub? Function() hub;
   final Iterable<Chat> Function() chats;
-  final Chat? Function() latestChat;
   final Map<String, ConversationRun> activeRuns;
   final int Function() nowMs;
   final Future<bool> Function(Chat chat, ScheduledTask task) reply;
+  final Random? _rng;
+
+  String _lastNudgeSig = '';
 
   Future<void> tick() async {
     final hh = hub();
     if (hh == null || hh.ticking) return;
+    if (!hh.settings.enabled || !hh.settings.proactive) {
+      await _cancelAllNudges(hh);
+      return;
+    }
     hh.ticking = true;
     try {
       var now = nowMs();
       var tasksChanged = false;
 
-      for (final c in chats()) {
-        if (c.muted) continue;
-        _syncFromMsgs(c);
-        final added = hh.scheduler.autoTasks(
-          chatId: c.id,
-          s: c.human,
-          cfg: hh.settings,
-          now: now,
-          persona: c.persona,
-        );
-        if (added.isNotEmpty) tasksChanged = true;
-      }
-
+      // 1. Explicit due reminders first.
       for (final task in hh.scheduler.due(now)) {
         if (activeRuns.containsKey(task.chatId)) continue;
         final c = chats().where((e) => e.id == task.chatId).firstOrNull;
@@ -60,23 +53,15 @@ class ProactiveEngine {
           continue;
         }
         if (c.muted) {
-          task.status = TaskStatus.skipped;
+          task.status = TaskStatus.cancelled;
           task.note = 'chat is muted';
           tasksChanged = true;
           continue;
         }
         now = nowMs();
-        final gate = hh.scheduler.gate(
-          task,
-          c.human,
-          hh.settings,
-          now,
-          maxConsecutive: c.persona.clingyCap ? c.persona.clingyMax : null,
-        );
-        hh.logGate(
-            '${c.persona.name} ${task.id} [${proactiveWire(task.type)}] -> ${gate.verdict.name}: ${gate.reason}');
+        final gate = hh.scheduler.gate(task, c.human, hh.settings, now);
         if (gate.verdict == Verdict.skip) {
-          task.status = TaskStatus.skipped;
+          task.status = TaskStatus.cancelled;
           task.note = gate.reason;
           tasksChanged = true;
         } else if (gate.verdict == Verdict.defer) {
@@ -84,8 +69,67 @@ class ProactiveEngine {
           task.note = 'deferred: ${gate.reason}';
           tasksChanged = true;
         } else {
-          await _fire(task, c);
+          await _fireReminder(task, c);
           tasksChanged = true;
+        }
+      }
+
+      // 2. Organic per-persona check-ins (only for opted-in, non-empty, unmuted chats).
+      now = nowMs();
+      for (final c in chats()) {
+        if (c.muted || activeRuns.containsKey(c.id)) continue;
+        _syncTimestamps(c);
+        final freq = c.persona.proactiveFreq;
+        if (freq == ProactiveFreq.off) {
+          if (c.human.nextCheckinAt != 0) {
+            c.human.nextCheckinAt = 0;
+            c.touch();
+          }
+          continue;
+        }
+        if (c.human.lastUserAt <= 0) continue;
+        if (c.human.consecutiveProactive >= hh.settings.maxConsecutive) {
+          continue;
+        }
+
+        final base = max(c.human.lastUserAt, c.human.lastAiAt);
+        if (c.human.nextCheckinAt <= base) {
+          c.human.nextCheckinAt = nextCheckinTargetMs(
+            freq: freq,
+            baseMs: base,
+            cfg: hh.settings,
+            rng: _rng,
+          );
+          c.touch();
+        }
+        if (c.human.nextCheckinAt <= 0 || now < c.human.nextCheckinAt) continue;
+
+        final transient = ScheduledTask(
+          id: 'chk_${c.id}_$now',
+          chatId: c.id,
+          fireAt: now,
+          prompt:
+              'You last talked ${humanAgo(now - base)} ago. Reach out naturally in your own tone.',
+          createdAt: now,
+          type: ProactiveType.checkin,
+        );
+        final gate = hh.scheduler.gate(transient, c.human, hh.settings, now);
+        if (gate.verdict == Verdict.defer) {
+          c.human.nextCheckinAt = max(gate.until, now + 60000);
+          c.touch();
+          continue;
+        }
+        if (gate.verdict != Verdict.fire) continue;
+
+        final ok = await reply(c, transient);
+        if (ok) {
+          c.human.consecutiveProactive++;
+          c.human.nextCheckinAt = 0;
+          c.touch();
+        } else {
+          // Back off 15 minutes before retrying a failed organic check-in.
+          c.human.nextCheckinAt = nowMs() + 15 * 60000;
+          c.touch();
         }
       }
 
@@ -93,40 +137,32 @@ class ProactiveEngine {
       if (tasksChanged) {
         hh.changed(tasks: true);
       }
-      unawaited(syncNudges());
+      await syncNudges();
     } finally {
       hh.ticking = false;
     }
   }
 
-  /// Keeps silence & consecutive-proactive markers grounded in the real
-  /// transcript so a chat whose messages were added in plain mode or reloaded
-  /// without counters still obeys clingy intervals and caps.
-  void _syncFromMsgs(Chat c) {
+  /// Syncs only [lastUserAt] and [lastAiAt] from real messages.
+  /// Never derives [consecutiveProactive] from split bubbles.
+  void _syncTimestamps(Chat c) {
     if (c.msgs.isEmpty) return;
     final st = c.human;
     var lastUser = st.lastUserAt;
     var lastAi = st.lastAiAt;
-    var trailingAi = 0;
-    var countingTrailing = true;
     for (final m in c.msgs.reversed) {
       if (m.service) continue;
       if (m.out) {
         if (m.time > lastUser) lastUser = m.time;
-        countingTrailing = false;
         break;
       }
       if (m.time > lastAi) lastAi = m.time;
-      if (countingTrailing) trailingAi++;
     }
     st.lastUserAt = lastUser;
     st.lastAiAt = lastAi;
-    if (trailingAi > st.consecutiveProactive) {
-      st.consecutiveProactive = trailingAi;
-    }
   }
 
-  Future<void> _fire(ScheduledTask task, Chat c) async {
+  Future<void> _fireReminder(ScheduledTask task, Chat c) async {
     final hh = hub()!;
     task.status = TaskStatus.firing;
     unawaited(Notifier.instance.cancel('task_${task.id}'));
@@ -134,6 +170,8 @@ class ProactiveEngine {
     task.firedAt = nowMs();
     if (ok) {
       task.status = TaskStatus.done;
+      c.human.consecutiveProactive++;
+      c.touch();
     } else {
       task.failures++;
       if (task.failures >= 3) {
@@ -152,33 +190,51 @@ class ProactiveEngine {
     if (hh == null || task == null || !task.open) return;
     final c = chats().where((e) => e.id == task.chatId).firstOrNull;
     if (c == null || activeRuns.containsKey(c.id)) return;
-    hh.logGate('manual trigger of ${task.id}');
-    await _fire(task, c);
+    await _fireReminder(task, c);
+    await syncNudges(force: true);
   }
 
   Future<void> runDueHeadless() async {
-    await Notifier.instance.init();
     final hh = hub();
-    if (hh == null) return;
+    if (hh == null || !hh.settings.enabled || !hh.settings.proactive) return;
     hh.onNotify = (chatId, msgId, title, body) =>
-        unawaited(Notifier.instance.show(msgId, title, body));
+        unawaited(Notifier.instance.show(msgId, title, body, payload: chatId));
     hh.onCancelNotify = (msgId) => unawaited(Notifier.instance.cancel(msgId));
     await tick();
-    await syncNudges();
+    await syncNudges(force: true);
   }
 
-  Future<void> syncNudges() async {
+  Future<void> _cancelAllNudges(HumanHub hh) async {
+    if (_lastNudgeSig == 'off') return;
+    for (final t in hh.scheduler.tasks) {
+      await Notifier.instance.cancel('task_${t.id}');
+    }
+    _lastNudgeSig = 'off';
+  }
+
+  /// Syncs OS scheduled notifications ONLY when the open reminder set changes.
+  Future<void> syncNudges({bool force = false}) async {
     final hh = hub();
     if (hh == null) return;
+    final open = hh.scheduler.open();
+    final sig = open.map((t) => '${t.id}:${t.fireAt}').join('|');
+    if (!force && sig == _lastNudgeSig) return;
+    _lastNudgeSig = sig;
+
+    final now = nowMs();
     for (final t in hh.scheduler.tasks) {
       final key = 'task_${t.id}';
-      if (t.open) {
+      if (t.open && t.fireAt > now - 60000) {
         final c = chats().where((e) => e.id == t.chatId).firstOrNull;
+        final preview = t.prompt.trim().isNotEmpty
+            ? t.prompt.trim()
+            : L10n.current.proactiveNotifTap;
         await Notifier.instance.schedule(
           key,
-          t.fireAt + 20000,
-          c?.persona.name ?? 'Message',
-          'tap to open the chat',
+          max(t.fireAt + 15000, now + 5000),
+          c?.persona.name ?? L10n.current.appTitle,
+          preview,
+          payload: t.chatId,
         );
       } else if (t.status != TaskStatus.firing) {
         await Notifier.instance.cancel(key);

@@ -32,9 +32,6 @@ class HumanHub extends ChangeNotifier {
   /// Guards the proactive heartbeat against overlapping ticks.
   bool ticking = false;
 
-  /// Rolling proactive gate log for diagnostics.
-  final List<String> gateLog = [];
-
   /// Cut-off draft text per chat when the user interrupts a streaming turn.
   final Map<String, String> interruptNotes = {};
 
@@ -105,11 +102,6 @@ class HumanHub extends ChangeNotifier {
       if (tasks) saveTasks();
     }
     notifyListeners();
-  }
-
-  void logGate(String line) {
-    gateLog.add('${DateTime.now().toIso8601String().substring(11, 19)} $line');
-    if (gateLog.length > 120) gateLog.removeAt(0);
   }
 
   // ----------------------------------------------------------------- backup

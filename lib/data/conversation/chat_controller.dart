@@ -381,6 +381,14 @@ class ChatController {
     scheduleSave();
   }
 
+  /// Immediately commits any debounced chat/message writes to SQLite.
+  Future<void> flush() async {
+    _saveTimer?.cancel();
+    _saveTimer = null;
+    save();
+    await _writes;
+  }
+
   void save() {
     _lastSaveAt = DateTime.now();
     final db = _db;
@@ -457,10 +465,7 @@ class ChatController {
     bool? agent,
     bool? processDetails,
     bool? showToolCalls,
-    bool clingy = false,
-    int clingySilentMin = 90,
-    bool clingyCap = false,
-    int clingyMax = 3,
+    ProactiveFreq proactiveFreq = ProactiveFreq.off,
     List<String>? skillIds,
     List<String>? worldBookIds,
     bool imageEnabled = false,
@@ -492,10 +497,7 @@ class ChatController {
         agent: agent,
         processDetails: processDetails,
         showToolCalls: showToolCalls,
-        clingy: clingy,
-        clingySilentMin: clingySilentMin,
-        clingyCap: clingyCap,
-        clingyMax: clingyMax,
+        proactiveFreq: proactiveFreq,
         skillIds: skillIds,
         worldBookIds: worldBookIds,
         imageEnabled: imageEnabled,
@@ -544,10 +546,7 @@ class ChatController {
     bool? agent,
     bool? processDetails,
     bool? showToolCalls,
-    bool? clingy,
-    int? clingySilentMin,
-    bool? clingyCap,
-    int? clingyMax,
+    ProactiveFreq? proactiveFreq,
     List<String>? skillIds,
     List<String>? worldBookIds,
     bool clearSkillIds = false,
@@ -568,10 +567,10 @@ class ChatController {
     if (agent != null) c.persona.agent = agent;
     if (processDetails != null) c.persona.processDetails = processDetails;
     if (showToolCalls != null) c.persona.showToolCalls = showToolCalls;
-    if (clingy != null) c.persona.clingy = clingy;
-    if (clingySilentMin != null) c.persona.clingySilentMin = clingySilentMin;
-    if (clingyCap != null) c.persona.clingyCap = clingyCap;
-    if (clingyMax != null) c.persona.clingyMax = clingyMax;
+    if (proactiveFreq != null && c.persona.proactiveFreq != proactiveFreq) {
+      c.persona.proactiveFreq = proactiveFreq;
+      c.human.nextCheckinAt = 0;
+    }
     if (clearSkillIds) {
       c.persona.skillIds = null;
     } else if (skillIds != null) {

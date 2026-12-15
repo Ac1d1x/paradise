@@ -77,6 +77,27 @@ class Pal {
   Color get sheet => c[48];
   Color get dateBold => c[49];
 
+  /// iOS 26 Liquid Glass optical surface tokens calibrated to stay harmonious
+  /// with both stock Telegram palettes and custom wallpaper-derived accents.
+  Color get primaryInk => dark ? const Color(0xFFF4F5F8) : const Color(0xFF111114);
+  Color get primaryInkBg => seed != null
+      ? accent
+      : (dark ? const Color(0xEBEDF0F5) : const Color(0xEB111114));
+  Color get primaryInkFg => seed != null
+      ? (dark ? const Color(0xFF0F1A24) : const Color(0xFFFFFFFF))
+      : (dark ? const Color(0xFF111114) : const Color(0xFFFFFFFF));
+  Color get tabInk => seed != null ? tabSel : primaryInk;
+  Color get cardBg => dark
+      ? bg.withValues(alpha: 0.94)
+      : bg.withValues(alpha: 0.92);
+  Color get cardRim =>
+      dark ? const Color(0x1EFFFFFF) : const Color(0xE6FFFFFF);
+  Color get cardShadow =>
+      dark ? const Color(0x30000000) : const Color(0x0D111114);
+  Color get tile =>
+      dark ? const Color(0x14FFFFFF) : const Color(0xFFF4F4F6);
+  Color get jade => const Color(0xFF1A9E6F);
+
   /// The persona cover gradient for tone [index], on this palette's accent.
   List<Color> avatar(int index) => avatarGradient(accent, index);
 
@@ -306,108 +327,108 @@ class Pal {
 
   static const day = Pal([
     Color(0xFFFFFFFF), // bg
-    Color(0xFFF1F1F3), // gray
-    Color(0xFFFFFFFF), // bar
-    Color(0xFF1A1D21), // title
-    Color(0xFF79817E), // subtitle
-    Color(0xFF1A1D21), // icon
-    Color(0xFFD9D9D9), // divider
-    Color(0x0F000000), // selector
+    Color(0xFFF3F4F6), // gray (cool luminous air)
+    Color(0xFFF3F4F6), // bar
+    Color(0xFF111114), // title (machined ink)
+    Color(0xFF63636A), // subtitle (titanium)
+    Color(0xFF111114), // icon (ink)
+    Color(0x14111114), // divider (0.5pt hairline)
+    Color(0x0D111114), // selector
     Color(0xFF229AF0), // accent
     Color(0xFF229AF0), // send
     Color(0xFF229AF0), // unread
-    Color(0xFFBEC3C7), // unread muted
-    Color(0xFF1A1D21), // name
-    Color(0xFF75787A), // msg
-    Color(0xFF848688), // date
-    Color(0x08000000), // pinned bg
-    Color(0xFF919294), // pin icon
-    Color(0xFFBDC1C4), // mute icon
-    Color(0xFF46AA36), // sent check
-    Color(0xFFDD4B39), // draft
-    Color(0xFFDB4A48), // danger
+    Color(0xFFB5B8BE), // unread muted
+    Color(0xFF111114), // name
+    Color(0xFF63636A), // msg (titanium)
+    Color(0xFF82828A), // date (titanium-2, >=3.4:1 on air)
+    Color(0x08111114), // pinned bg
+    Color(0xFF8E8E95), // pin icon
+    Color(0xFFB5B8BE), // mute icon
+    Color(0xFF1A9E6F), // sent check (jade)
+    Color(0xFFD9480F), // draft (ember)
+    Color(0xFFD9480F), // danger (ember)
     Color(0xFFFFFFFF), // in bubble
     Color(0xFFEFFFDE), // out 0
     Color(0xFFEFFFDE), // out 1
     Color(0xFFEFFFDE), // out 2
     Color(0xFFEFFFDE), // out 3
-    Color(0xFF000000), // text in
-    Color(0xFF000000), // text out
-    Color(0xFFA1AAB3), // time in
-    Color(0xFF70B15C), // time out
-    Color(0xFF5DB050), // check out
+    Color(0xFF111114), // text in (ink)
+    Color(0xFF111114), // text out (ink)
+    Color(0xFF9C9CA3), // time in (titanium-2)
+    Color(0xFF538F57), // time out
+    Color(0xFF1A9E6F), // check out (jade)
     Color(0xFF599FD8), // line in
-    Color(0xFF6EB969), // line out
+    Color(0xFF539A5A), // line out
     Color(0xFF298ACF), // name in
-    Color(0xFF55AB4F), // name out
+    Color(0xFF478E4D), // name out
     Color(0x804A6E45), // service
-    Color(0xFF858A84), // hint
-    Color(0xB8FFFFFF), // glass fill
-    Color(0x1A000000), // glass stroke
-    Color(0x991B2227), // glass icon
+    Color(0xFF9C9CA3), // hint (titanium-2)
+    Color(0xC8FFFFFF), // glass fill (liquid glass)
+    Color(0x99FFFFFF), // glass stroke (specular rim)
+    Color(0xCC111114), // glass icon (ink)
     Color(0xFF1A91E6), // tab selected
-    Color(0xFF1A1D21), // tab unselected
+    Color(0xFF63636A), // tab unselected (titanium)
     Color(0xFFDBDDBB), // wall 0
     Color(0xFF6BA587), // wall 1
     Color(0xFFD5D88D), // wall 2
     Color(0xFF88B884), // wall 3
-    Color(0x0D000000), // code in
-    Color(0x0D000000), // code out
-    Color(0xFFFFFFFF), // sheet
-    Color(0xFF919395), // date bold
+    Color(0x0D111114), // code in
+    Color(0x0D111114), // code out
+    Color(0xFCFFFFFF), // sheet
+    Color(0xFF82828A), // date bold
   ], false);
 
   static const night = Pal([
-    Color(0xFF1D2733), // bg
-    Color(0xFF151E27), // gray
-    Color(0xFF242D39), // bar
-    Color(0xFFFFFFFF), // title
-    Color(0x7DDBF2FF), // subtitle
-    Color(0xFFFFFFFF), // icon
-    Color(0xFF111820), // divider
-    Color(0x1AFFFFFF), // selector
+    Color(0xFF1A222D), // bg
+    Color(0xFF121821), // gray (deep obsidian air)
+    Color(0xFF18202B), // bar
+    Color(0xFFF4F5F8), // title
+    Color(0x8CDCEAF8), // subtitle
+    Color(0xFFF4F5F8), // icon
+    Color(0x18FFFFFF), // divider (hairline)
+    Color(0x16FFFFFF), // selector
     Color(0xFF64B5EF), // accent
     Color(0xFF229AF0), // send
     Color(0xFF64B5EF), // unread
-    Color(0xFF3E5263), // unread muted
-    Color(0xFFE9EEF4), // name
-    Color(0xFF7D8B99), // msg
-    Color(0xFF737F8B), // date
-    Color(0x08FFFFFF), // pinned bg
-    Color(0xFF586D80), // pin icon
-    Color(0xFF4E5F6A), // mute icon
+    Color(0xFF3B4B5C), // unread muted
+    Color(0xFFF0F3F7), // name
+    Color(0xFF8A97A6), // msg
+    Color(0xFF7B8794), // date
+    Color(0x0AFFFFFF), // pinned bg
+    Color(0xFF647587), // pin icon
+    Color(0xFF556575), // mute icon
     Color(0xFF64B5EF), // sent check
-    Color(0xFFE0524F), // draft
-    Color(0xFFED5D54), // danger
-    Color(0xFF232E3B), // in bubble
+    Color(0xFFE85D3F), // draft
+    Color(0xFFEC5E42), // danger
+    Color(0xFF202A36), // in bubble
     Color(0xFF258DE5), // out 0
     Color(0xFF4272DF), // out 1
     Color(0xFF8146D7), // out 2
     Color(0xFF9F3EAA), // out 3
-    Color(0xFFFAFAFA), // text in
+    Color(0xFFF5F6F8), // text in
     Color(0xFFFFFFFF), // text out
-    Color(0xD98091A0), // time in
-    Color(0xB3FFFFFF), // time out
+    Color(0xD98696A6), // time in
+    Color(0xB8FFFFFF), // time out
     Color(0xFFFFFFFF), // check out
     Color(0xFF79C4FC), // line in
     Color(0xFFFFFFFF), // line out
     Color(0xFF79C4FC), // name in
     Color(0xFFFFFFFF), // name out
     Color(0x82354251), // service
-    Color(0x6EDBEFFF), // hint
-    Color(0xB3212D3B), // glass fill
-    Color(0x22FFFFFF), // glass stroke
-    Color(0xB0DBEFFF), // glass icon
+    Color(0x73D8EBFF), // hint
+    Color(0xBD1B2430), // glass fill (liquid dark glass)
+    Color(0x2EFFFFFF), // glass stroke (specular rim)
+    Color(0xCCF0F4F9), // glass icon
     Color(0xFF64B5EF), // tab selected
-    Color(0xFFE9EEF4), // tab unselected
+    Color(0xFFDCE2EA), // tab unselected
     Color(0xFF1B2A3D), // wall 0
     Color(0xFF0D1620), // wall 1
     Color(0xFF24354B), // wall 2
     Color(0xFF121C29), // wall 3
     Color(0x26000000), // code in
     Color(0x33000000), // code out
-    Color(0xFF212D3B), // sheet
-    Color(0xFF787878), // date bold
+    Color(0xF51D2632), // sheet
+    Color(0xFF828E9B), // date bold
   ], true);
 }
 

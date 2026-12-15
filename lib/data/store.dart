@@ -140,7 +140,6 @@ class Store extends ChangeNotifier {
   late final ProactiveEngine _proactive = ProactiveEngine(
     hub: () => human,
     chats: () => chats,
-    latestChat: () => sorted.firstOrNull,
     activeRuns: _chat.runs,
     nowMs: () => _nowMs,
     reply: (chat, task) => _chat.replyTo(chat, trigger: task),
@@ -356,19 +355,35 @@ class Store extends ChangeNotifier {
     final hh = human;
     if (hh == null || _humanTimer != null) return;
     hh.onNotify = (chatId, msgId, title, body) =>
-        unawaited(Notifier.instance.show(msgId, title, body));
+        unawaited(Notifier.instance.show(msgId, title, body, payload: chatId));
     hh.onCancelNotify = (msgId) => unawaited(Notifier.instance.cancel(msgId));
     unawaited(tools.refreshMcp());
+    unawaited(ForegroundLease.touch(nowMs: _nowMs));
     _humanTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (_foreground) unawaited(ForegroundLease.touch(nowMs: _nowMs));
       humanTick();
       unawaited(_backup.tick());
     });
     unawaited(humanTick());
   }
 
+  bool _foreground = true;
+  void setForeground(bool value) {
+    _foreground = value;
+    humanMode.setForeground(value);
+    if (value) {
+      unawaited(ForegroundLease.touch(nowMs: _nowMs));
+      unawaited(humanTick());
+    } else {
+      unawaited(ForegroundLease.clear());
+      unawaited(flush());
+    }
+  }
+  Future<void> flush() => _chat.flush();
   Future<void> shutdownForReplace() async {
     _humanTimer?.cancel();
     _humanTimer = null;
+    await ForegroundLease.clear();
     await _backup.waitForWrites();
     await _chat.shutdownForReplace();
   }
@@ -379,11 +394,11 @@ class Store extends ChangeNotifier {
   int get _nowMs => DateTime.now().millisecondsSinceEpoch;
   int get nowMs => _nowMs;
 
-  Chat createChat(String name, String prompt, {String bio = '', String greeting = '', String emoji = '', String examples = '', String avatarPath = '', int? color, String modelProvider = '', String modelId = '', bool modelFallback = true, bool? thinking, bool? agent, bool? processDetails, bool? showToolCalls, bool clingy = false, int clingySilentMin = 90, bool clingyCap = false, int clingyMax = 3, List<String>? skillIds, List<String>? worldBookIds, bool imageEnabled = false, String imageProvider = '', String imageModel = '', String imageSize = '', bool ttsEnabled = false, TtsEngine? ttsEngine, String ttsBaseUrl = '', String ttsModel = '', String ttsVoice = '', bool ttsAutoSpeak = false}) =>
-      _chat.createChat(name, prompt, bio: bio, greeting: greeting, emoji: emoji, examples: examples, avatarPath: avatarPath, color: color, modelProvider: modelProvider, modelId: modelId, modelFallback: modelFallback, thinking: thinking, agent: agent, processDetails: processDetails, showToolCalls: showToolCalls, clingy: clingy, clingySilentMin: clingySilentMin, clingyCap: clingyCap, clingyMax: clingyMax, skillIds: skillIds, worldBookIds: worldBookIds, imageEnabled: imageEnabled, imageProvider: imageProvider, imageModel: imageModel, imageSize: imageSize, ttsEnabled: ttsEnabled, ttsEngine: ttsEngine, ttsBaseUrl: ttsBaseUrl, ttsModel: ttsModel, ttsVoice: ttsVoice, ttsAutoSpeak: ttsAutoSpeak);
+  Chat createChat(String name, String prompt, {String bio = '', String greeting = '', String emoji = '', String examples = '', String avatarPath = '', int? color, String modelProvider = '', String modelId = '', bool modelFallback = true, bool? thinking, bool? agent, bool? processDetails, bool? showToolCalls, ProactiveFreq proactiveFreq = ProactiveFreq.off, List<String>? skillIds, List<String>? worldBookIds, bool imageEnabled = false, String imageProvider = '', String imageModel = '', String imageSize = '', bool ttsEnabled = false, TtsEngine? ttsEngine, String ttsBaseUrl = '', String ttsModel = '', String ttsVoice = '', bool ttsAutoSpeak = false}) =>
+      _chat.createChat(name, prompt, bio: bio, greeting: greeting, emoji: emoji, examples: examples, avatarPath: avatarPath, color: color, modelProvider: modelProvider, modelId: modelId, modelFallback: modelFallback, thinking: thinking, agent: agent, processDetails: processDetails, showToolCalls: showToolCalls, proactiveFreq: proactiveFreq, skillIds: skillIds, worldBookIds: worldBookIds, imageEnabled: imageEnabled, imageProvider: imageProvider, imageModel: imageModel, imageSize: imageSize, ttsEnabled: ttsEnabled, ttsEngine: ttsEngine, ttsBaseUrl: ttsBaseUrl, ttsModel: ttsModel, ttsVoice: ttsVoice, ttsAutoSpeak: ttsAutoSpeak);
 
-  void editPersona(Chat c, String name, String prompt, {String? bio, String? greeting, String? emoji, String? examples, String? avatarPath, int? color, String? modelProvider, String? modelId, bool? modelFallback, bool? thinking, bool? agent, bool? processDetails, bool? showToolCalls, bool? clingy, int? clingySilentMin, bool? clingyCap, int? clingyMax, List<String>? skillIds, List<String>? worldBookIds, bool clearSkillIds = false}) =>
-      _chat.editPersona(c, name, prompt, bio: bio, greeting: greeting, emoji: emoji, examples: examples, avatarPath: avatarPath, color: color, modelProvider: modelProvider, modelId: modelId, modelFallback: modelFallback, thinking: thinking, agent: agent, processDetails: processDetails, showToolCalls: showToolCalls, clingy: clingy, clingySilentMin: clingySilentMin, clingyCap: clingyCap, clingyMax: clingyMax, skillIds: skillIds, worldBookIds: worldBookIds, clearSkillIds: clearSkillIds);
+  void editPersona(Chat c, String name, String prompt, {String? bio, String? greeting, String? emoji, String? examples, String? avatarPath, int? color, String? modelProvider, String? modelId, bool? modelFallback, bool? thinking, bool? agent, bool? processDetails, bool? showToolCalls, ProactiveFreq? proactiveFreq, List<String>? skillIds, List<String>? worldBookIds, bool clearSkillIds = false}) =>
+      _chat.editPersona(c, name, prompt, bio: bio, greeting: greeting, emoji: emoji, examples: examples, avatarPath: avatarPath, color: color, modelProvider: modelProvider, modelId: modelId, modelFallback: modelFallback, thinking: thinking, agent: agent, processDetails: processDetails, showToolCalls: showToolCalls, proactiveFreq: proactiveFreq, skillIds: skillIds, worldBookIds: worldBookIds, clearSkillIds: clearSkillIds);
 
   void setPersonaSkills(Chat c, List<String>? ids) => _chat.setPersonaSkills(c, ids);
 
@@ -395,10 +410,8 @@ class Store extends ChangeNotifier {
   void deleteMsg(Chat c, Msg m) => _chat.deleteMsg(c, m);
   void editMsg(Chat c, Msg m, String text) => _chat.editMsg(c, m, text);
   void pinMsg(Chat c, Msg m, [bool? on]) => _chat.pinMsg(c, m, on);
-  void acceptTransfer(Chat c, Msg m, {bool accept = true}) =>
-      _chat.acceptTransfer(c, m, accept: accept);
-  void canvasRenderFailed(Chat c, Msg m, String error) =>
-      _chat.canvasRenderFailed(c, m, error);
+  void acceptTransfer(Chat c, Msg m, {bool accept = true}) => _chat.acceptTransfer(c, m, accept: accept);
+  void canvasRenderFailed(Chat c, Msg m, String error) => _chat.canvasRenderFailed(c, m, error);
   void togglePin(Chat c) => _chat.togglePin(c);
   void toggleMute(Chat c) => _chat.toggleMute(c);
   void clearAll() => _chat.clearAll();
@@ -625,25 +638,18 @@ class Store extends ChangeNotifier {
     return res;
   }
 
-  Future<CompactionReport> compactForTest(Chat chat) =>
-      _chat.compactForTest(chat);
+  Future<CompactionReport> compactForTest(Chat chat) => _chat.compactForTest(chat);
 
   // ---------------------------------------------------------------- backups
 
   void markBackupDirty() => _backup.markDirty();
   AutoBackup get autoBackup => _backup.autoBackup;
   set autoBackup(AutoBackup policy) => _backup.autoBackup = policy;
-  Future<void> setAutoBackup(
-          {String? mode, int? intervalMin, int? windowStart, int? windowEnd}) =>
-      _backup.setAutoBackup(
-          mode: mode,
-          intervalMin: intervalMin,
-          windowStart: windowStart,
-          windowEnd: windowEnd);
+  Future<void> setAutoBackup({String? mode, int? intervalMin, int? windowStart, int? windowEnd}) =>
+      _backup.setAutoBackup(mode: mode, intervalMin: intervalMin, windowStart: windowStart, windowEnd: windowEnd);
   Future<void> backupNow() => _backup.backupNow();
   @visibleForTesting
-  Future<void> debugAutoBackupTick(DateTime now) =>
-      _backup.debugAutoBackupTick(now);
+  Future<void> debugAutoBackupTick(DateTime now) => _backup.debugAutoBackupTick(now);
   Future<Uint8List?> readAutoBackup() => _backup.readAutoBackup();
   Future<Uint8List?> readFullBackup() => _backup.readFullBackup();
   Future<bool> hasFullBackupFile() => _backup.hasFullBackupFile();
@@ -651,25 +657,21 @@ class Store extends ChangeNotifier {
   @visibleForTesting
   set debugBackupSink(BackupSink? sink) => _backup.debugBackupSink = sink;
   @visibleForTesting
-  set debugFullBackupSink(FullBackupSink? sink) =>
-      _backup.debugFullBackupSink = sink;
+  set debugFullBackupSink(FullBackupSink? sink) => _backup.debugFullBackupSink = sink;
   @visibleForTesting
   set debugBackupDocsDir(Directory? dir) => _backup.debugBackupDocsDir = dir;
   @visibleForTesting
   Directory? get debugBackupDocsDir => _backup.debugBackupDocsDir;
   Future<Uint8List> exportBackupArchive() => _backup.exportBackupArchive();
-  Future<BackupReport> importBackupArchive(List<int> bytes,
-          {required bool overwrite}) =>
+  Future<BackupReport> importBackupArchive(List<int> bytes, {required bool overwrite}) =>
       _backup.importBackupArchive(bytes, overwrite: overwrite);
   RemoteConfig get remoteBackup => _backup.remoteBackup;
   set remoteBackup(RemoteConfig config) => _backup.remoteBackup = config;
-  Future<void> setRemoteBackup(RemoteConfig config) =>
-      _backup.setRemoteBackup(config);
+  Future<void> setRemoteBackup(RemoteConfig config) => _backup.setRemoteBackup(config);
   Future<RemoteResult> testRemoteBackup() => _backup.testRemoteBackup();
   Future<void> backupToRemoteNow() => _backup.backupToRemoteNow();
   Future<List<RemoteEntry>> listRemoteBackups() => _backup.listRemoteBackups();
-  Future<BackupReport> restoreFromRemote(String name,
-          {required bool overwrite}) =>
+  Future<BackupReport> restoreFromRemote(String name, {required bool overwrite}) =>
       _backup.restoreFromRemote(name, overwrite: overwrite);
   String exportBackupString() => _backup.exportBackupString();
   BackupReport importBackupString(String raw, {required bool overwrite}) =>

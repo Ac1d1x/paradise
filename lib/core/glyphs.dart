@@ -142,9 +142,9 @@ void paintGlyph(Canvas canvas, Ic ic, Paint sp, Paint fp) {
       canvas.drawPath(p, sp);
     case Ic.chevron:
       p
-        ..moveTo(9.5, 6)
-        ..lineTo(15.5, 12)
-        ..lineTo(9.5, 18);
+        ..moveTo(9.4, 6.6)
+        ..lineTo(14.8, 12)
+        ..lineTo(9.4, 17.4);
       canvas.drawPath(p, sp);
     case Ic.info:
       canvas.drawCircle(const Offset(12, 12), 9, sp);
@@ -238,17 +238,18 @@ void paintGlyph(Canvas canvas, Ic ic, Paint sp, Paint fp) {
       }
     case Ic.bell:
       p
-        ..moveTo(6, 16.5)
-        ..lineTo(6, 11)
-        ..arcToPoint(const Offset(18, 11),
-            radius: const Radius.circular(6), clockwise: true)
-        ..lineTo(18, 16.5)
-        ..lineTo(19.6, 18.4)
-        ..lineTo(4.4, 18.4)
+        ..moveTo(6.4, 15.8)
+        ..lineTo(6.4, 10.6)
+        ..arcToPoint(const Offset(17.6, 10.6),
+            radius: const Radius.circular(5.6), clockwise: true)
+        ..lineTo(17.6, 15.8)
+        ..quadraticBezierTo(18.0, 17.5, 19.6, 18.2)
+        ..lineTo(4.4, 18.2)
+        ..quadraticBezierTo(6.0, 17.5, 6.4, 15.8)
         ..close()
-        ..moveTo(10, 21)
-        ..arcToPoint(const Offset(14, 21),
-            radius: const Radius.circular(2), clockwise: false);
+        ..moveTo(10.0, 20.6)
+        ..arcToPoint(const Offset(14.0, 20.6),
+            radius: const Radius.circular(2.1), clockwise: false);
       canvas.drawPath(p, sp);
     case Ic.plus:
       p
@@ -293,18 +294,16 @@ void paintGlyph(Canvas canvas, Ic ic, Paint sp, Paint fp) {
     case Ic.video:
       canvas.drawRRect(
           RRect.fromRectAndRadius(
-              const Rect.fromLTWH(3.5, 6.5, 12, 11), const Radius.circular(3)),
+              const Rect.fromLTWH(3.4, 6.4, 12.2, 11.2),
+              const Radius.circular(3.2)),
           sp);
       p
-        ..moveTo(15.5, 11)
-        ..lineTo(20.5, 7.8)
-        ..lineTo(20.5, 16.2)
-        ..lineTo(15.5, 13)
+        ..moveTo(15.6, 10.8)
+        ..lineTo(20.6, 7.8)
+        ..lineTo(20.6, 16.2)
+        ..lineTo(15.6, 13.2)
         ..close();
       canvas.drawPath(p, sp);
-      canvas.drawCircle(const Offset(8.2, 10.6), 1.2, fp);
-      canvas.drawCircle(const Offset(12, 7.6), 1.2, fp);
-      canvas.drawCircle(const Offset(16, 9.6), 1.2, fp);
     case Ic.at:
       canvas.drawCircle(const Offset(12, 12), 4.2, sp);
       p

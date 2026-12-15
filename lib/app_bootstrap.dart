@@ -6,7 +6,7 @@ import 'data/ai_config.dart';
 import 'data/human/notifications.dart';
 import 'data/store.dart';
 import 'data/workspace/workspace_bootstrap.dart';
-import 'ui/nav.dart' show appNav, askToolPermission;
+import 'ui/nav.dart' show ChatRouteArgs, appNav, askToolPermission, chatRouteName;
 import 'ui/workspace/write_review.dart';
 
 Future<(Store, AiConfig)> loadAppState() async {
@@ -24,9 +24,18 @@ Future<(Store, AiConfig)> loadAppState() async {
   return (store, ai);
 }
 
+void openChatById(Store store, String chatId) {
+  final chat = store.chats.where((c) => c.id == chatId).firstOrNull;
+  if (chat == null) return;
+  final nav = appNav.currentState;
+  if (nav == null) return;
+  if (store.openId == chat.id) return;
+  nav.pushNamed<void>(chatRouteName, arguments: ChatRouteArgs(chat));
+}
+
 /// Wires the runtime services onto a freshly loaded store.
 Future<void> bootStore(Store store) async {
-  await Notifier.instance.init();
+  await Notifier.instance.init(onTap: (chatId) => openChatById(store, chatId));
   store.tools.askHandler = askToolPermission;
   final workspaceStack = await bootstrapWorkspace();
   store.workspaceStack = workspaceStack;

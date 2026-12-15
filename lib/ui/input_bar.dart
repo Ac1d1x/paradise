@@ -100,12 +100,12 @@ class InputBar extends StatelessWidget {
   Widget _pill(BuildContext context, Pal p, String text) {
     final style = TextStyle(color: p.title, fontSize: 17, height: 1.25, decoration: TextDecoration.none, fontWeight: FontWeight.w400);
     return Glass(
-      radius: 22,
+      radius: 24,
       child: LayoutBuilder(builder: (context, box) {
         final tp = TextPainter(text: TextSpan(text: text.isEmpty ? ' ' : text, style: style), textDirection: TextDirection.ltr)..layout(maxWidth: (box.maxWidth - 88).clamp(10, 4000));
         final showAi = tp.computeLineMetrics().length > 2 && text.trim().isNotEmpty;
         return ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
+          constraints: const BoxConstraints(minHeight: 46),
           child: Stack(children: [
             AnimatedPadding(
               duration: const Duration(milliseconds: 220),
@@ -172,15 +172,15 @@ class InputBar extends StatelessWidget {
       duration: const Duration(milliseconds: 220),
       curve: TgCurves.easeOutQuint,
       builder: (_, t, __) {
-        final w = 52 * t;
-        if (t < .005) return const SizedBox(width: 0, height: 44);
+        final w = 54 * t;
+        if (t < .005) return const SizedBox(width: 0, height: 46);
         return SizedBox(
           width: w,
-          height: 44,
+          height: 46,
           child: OverflowBox(
             alignment: Alignment.centerRight,
             minWidth: 0,
-            maxWidth: 52,
+            maxWidth: 54,
             child: Opacity(
               opacity: t.clamp(0.0, 1.0),
               child: Transform.scale(
@@ -190,14 +190,15 @@ class InputBar extends StatelessWidget {
                   child: Tap(
                     scale: .9,
                     onTap: showStop ? onStop : onSend,
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(color: p.send, shape: BoxShape.circle),
+                    child: Glass(
+                      radius: 23,
+                      width: 46,
+                      height: 46,
+                      tint: p.primaryInkBg,
                       child: AnimatedSwitcher(
                         duration: const Duration(milliseconds: 150),
                         transitionBuilder: (c, a) => ScaleTransition(scale: a, child: FadeTransition(opacity: a, child: c)),
-                        child: TgIcon(showStop ? Ic.stop : Ic.send, key: ValueKey(showStop), color: const Color(0xFFFFFFFF), size: 26),
+                        child: TgIcon(showStop ? Ic.stop : Ic.send, key: ValueKey(showStop), color: p.primaryInkFg, size: 22, stroke: 1.9),
                       ),
                     ),
                   ),

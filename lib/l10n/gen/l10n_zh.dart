@@ -1394,15 +1394,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get statusOnline => '在线';
 
   @override
-  String get statusAway => '离开';
-
-  @override
-  String get statusDnd => '勿扰';
-
-  @override
-  String get statusRead => '已读';
-
-  @override
   String get searchGeneric => '搜索';
 
   @override
@@ -1620,10 +1611,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get humanDataHeader => '数据与进阶';
 
   @override
-  String get humanBackupRow => '备份与导入';
-
-  @override
-  String get humanSchedDebugRow => '调度器调试面板';
+  String get humanBackupRow => '表情包与记忆单独导入导出';
 
   @override
   String get humanBrHeader => '多气泡拆分';
@@ -1683,8 +1671,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get humanStickerHeader => '表情';
 
   @override
-  String get proactiveFooter =>
-      '控制 AI 通过 remind 设定的定时提醒、早晚安问候与破冰。关闭后，角色卡片单独开启的「粘人」与显式提醒仍会生效（开启全局勿扰可统一静音）。';
+  String get proactiveFooter => '控制 AI 定时提醒与各角色的主动关心。关闭后将彻底静默。';
 
   @override
   String get proactiveToggle => '允许主动发信';
@@ -1696,9 +1683,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get proactiveMaxConsecutive => '最多连续几条未回复';
 
   @override
-  String get proactiveDnd => '勿扰';
-
-  @override
   String get proactiveQuiet => '免打扰时段';
 
   @override
@@ -1708,74 +1692,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get proactiveQuietUntil => '免打扰结束';
 
   @override
-  String get proactiveUrgent => '紧急内容可越过免打扰时段';
-
-  @override
-  String get proactiveTriggers => '自动触发';
-
-  @override
-  String get proactiveTriggersFooter => '这些触发器只会叫醒助手，具体措辞由它结合人设与近期上下文自行决定。';
-
-  @override
-  String get proactiveGreetMorning => '早安问候';
-
-  @override
-  String get proactiveMorningAt => '早安时间';
-
-  @override
-  String get proactiveGreetEvening => '晚安问候';
-
-  @override
-  String get proactiveEveningAt => '晚安时间';
-
-  @override
-  String get proactiveIcebreak => '冷场多久后破冰';
-
-  @override
-  String proactiveIcebreakUnit(int days) {
-    return '$days 天';
-  }
-
-  @override
-  String get proactiveDebugPanel => '调试面板';
-
-  @override
-  String get schedTitle => '调度器调试';
-
-  @override
-  String schedPending(int count) {
-    return '待执行（$count）';
-  }
-
-  @override
-  String get schedPendingFooter => '点发送图标会立刻执行任务，忽略时间和触发条件；点垃圾桶图标则取消任务。';
-
-  @override
-  String get schedEmpty => '队列里没有任务';
-
-  @override
-  String get schedFinished => '最近已完成';
-
-  @override
-  String get schedTestTask => '1 分钟后加入一个测试任务';
-
-  @override
-  String get schedGate => '触发判定';
-
-  @override
-  String get schedToolCalls => '工具调用';
-
-  @override
-  String get schedEmptyLog => '（空）';
-
-  @override
   String get schedDue => '到期';
-
-  @override
-  String get schedCondition => '条件';
-
-  @override
-  String get schedFailures => '失败';
 
   @override
   String get schedUrgent => '紧急';
@@ -1786,7 +1703,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get humanBackupTitle => '备份与导入';
+  String get humanBackupTitle => '表情包与记忆单独导入导出';
 
   @override
   String get humanSavedCopied => '已保存并复制';
@@ -1946,38 +1863,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get attachVideoFailed => '无法播放此视频';
 
   @override
-  String get personaClingyHeader => '粘人度';
+  String get personaClingyHeader => '主动找你';
 
   @override
-  String get personaClingyFooter => '开启后，你长时间没回复时，这个人设会主动给你发消息。';
-
-  @override
-  String get personaClingyTitle => '主动发消息';
-
-  @override
-  String get personaClingySub => '你长时间没回复时主动找话';
-
-  @override
-  String get personaClingyInterval => '多久没回复后发';
-
-  @override
-  String get personaClingyCap => '限制主动次数';
-
-  @override
-  String get personaClingyCapSub => '连续主动发言达到这个数后暂停，你回复后计数重置';
-
-  @override
-  String get personaClingyMax => '最多连续主动';
-
-  @override
-  String personaClingyMinutes(int min) {
-    return '$min 分钟';
-  }
-
-  @override
-  String personaClingyHours(int h) {
-    return '$h 小时';
-  }
+  String get personaClingyFooter =>
+      '只有开启的角色才会在沉默后自然来找你，并结合记忆、内心独白和当前时段开口。显式提醒不受此限制。';
 
   @override
   String whatsNewTitle(String version) {
@@ -1986,7 +1876,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get whatsNewBody =>
-      '本次更新从第一性原则重构了 AI 网关、拟人引擎与非工作区工具体系：\n\n• 现代 AI 网关与粘性权重模型池：用带权重的粘性模型池替代旧兜底链（单会话固定模型保 Prompt Cache，失败按权重自动切换）；新增多 Key 轮询池与 HTTP 自动重试（支持轮次、间隔与 Retry-After），精简聚焦 OpenAI Chat / OpenAI Responses / Anthropic Claude 三协议。\n• 单一回复管线与纯换行拟人引擎：标准流式与拟人表达彻底合流至唯一管线；移除 <i-br> 截断标签、无极心情/关系阶段与假余额账本，改用纯换行拆气泡并保护代码块与 Markdown 表格。\n• 独立工具中心与角色隔离记忆：将全局工具权限与 MCP 服务从拟人模块解耦至 ToolCenter；拆分独立的 read_skill 与 update_world 工具；保留按角色隔离的长期记忆与统一主动唤醒调度。\n\n完整更新说明和安装包见 GitHub Releases。';
+      '1.10.0 对 AI 网关、拟人引擎、主动消息系统与界面质感进行了全面重构：\n\n• 现代 AI 网关与粘性权重模型池：用带权重的粘性模型池替代旧兜底链，支持多 Key 轮询池、HTTP 自动重试与退避，聚焦 OpenAI Chat / OpenAI Responses / Anthropic Claude 三协议。\n• 拟人引擎 v2：用外部 Markdown 记忆与可见可编辑的「内心独白」替代旧工具记忆和好感度数值；升级结构化 Markdown 保护拆气泡，表情与引用改为零往返内联指令。\n• 主动消息系统 v2：砍掉机械早安/晚安/破冰群发，收口为「显式 remind 提醒（附待触发提醒列表）+ 按角色主动频率（关闭/偶尔/粘人）」；修复多气泡误扣额度、后台落盘与前后台并发踩踏，支持点击通知直达对应聊天。\n• 液态玻璃质感打磨：在保留 Telegram 布局与全部壁纸的前提下，全面校准色板、同心圆角内容卡片、悬浮毛玻璃导航/输入栏、等宽数字排版并重绘内部光学图标。\n\n完整更新说明和安装包见 GitHub Releases。';
 
   @override
   String get attachCamera => '相机';
@@ -3860,7 +3750,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get humanAdvancedRow => '高级微调';
 
   @override
-  String get humanAdvancedSub => '节奏、撤回、表情与工具权限';
+  String get humanAdvancedSub => '节奏、表情、转账与工具权限';
 
   @override
   String get humanAdvancedTitle => '高级微调';
@@ -3879,9 +3769,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get memoryGlobalProfile => '全局画像';
-
-  @override
-  String get humanChatStatusReset => '重置为在线状态';
 
   @override
   String get imageGenTitle => '图片生成';
@@ -4306,6 +4193,44 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get memoryClearChat => '清空该角色的记忆与独白';
+
+  @override
+  String get proactiveNotifTap => '你有一条提醒';
+
+  @override
+  String get proactiveLimitsFooter => '紧急提醒可穿透勿扰时段；连续主动次数在你回复后自动清零。';
+
+  @override
+  String proactiveRemindersHeader(int count) {
+    return '待触发提醒（$count）';
+  }
+
+  @override
+  String get proactiveRemindersFooter => '由助手通过 remind 定下的提醒。点发送可立即触发，点垃圾桶可取消。';
+
+  @override
+  String get proactiveRemindersEmpty => '暂无待触发提醒';
+
+  @override
+  String get personaProactiveFreqTitle => '主动频率';
+
+  @override
+  String get personaProactiveOff => '关闭';
+
+  @override
+  String get personaProactiveOffSub => '不会主动发消息（仅响应显式提醒）';
+
+  @override
+  String get personaProactiveOccasional => '偶尔';
+
+  @override
+  String get personaProactiveOccasionalSub => '沉默 8–20 小时后自然想起你一次';
+
+  @override
+  String get personaProactiveFrequent => '粘人';
+
+  @override
+  String get personaProactiveFrequentSub => '沉默 40–90 分钟没回就轻轻来戳你';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -5698,15 +5623,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get statusOnline => '線上';
 
   @override
-  String get statusAway => '離開';
-
-  @override
-  String get statusDnd => '勿擾';
-
-  @override
-  String get statusRead => '已讀';
-
-  @override
   String get searchGeneric => '搜尋';
 
   @override
@@ -5924,10 +5840,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get humanDataHeader => '資料與進階';
 
   @override
-  String get humanBackupRow => '備份與匯入';
-
-  @override
-  String get humanSchedDebugRow => '排程器除錯面板';
+  String get humanBackupRow => '貼圖與記憶單獨匯入匯出';
 
   @override
   String get humanBrHeader => '多氣泡拆分';
@@ -5987,8 +5900,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get humanStickerHeader => '表情';
 
   @override
-  String get proactiveFooter =>
-      '控制 AI 透過 remind 設定的定時提醒、早晚安問候與破冰。關閉後，角色卡片單獨開啟的「黏人」與顯式提醒仍會生效（開啟全域勿擾可統一靜音）。';
+  String get proactiveFooter => '控制 AI 定時提醒與各角色的主動關心。關閉後將徹底靜默。';
 
   @override
   String get proactiveToggle => '允許主動發信';
@@ -6000,9 +5912,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get proactiveMaxConsecutive => '最多連續幾則未回覆';
 
   @override
-  String get proactiveDnd => '勿擾';
-
-  @override
   String get proactiveQuiet => '勿擾時段';
 
   @override
@@ -6012,74 +5921,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get proactiveQuietUntil => '勿擾結束';
 
   @override
-  String get proactiveUrgent => '緊急內容可略過勿擾時段';
-
-  @override
-  String get proactiveTriggers => '自動觸發';
-
-  @override
-  String get proactiveTriggersFooter => '這些觸發器只會喚醒助手，具體用字由它結合人設與近期上下文自行決定。';
-
-  @override
-  String get proactiveGreetMorning => '早安問候';
-
-  @override
-  String get proactiveMorningAt => '早安時間';
-
-  @override
-  String get proactiveGreetEvening => '晚安問候';
-
-  @override
-  String get proactiveEveningAt => '晚安時間';
-
-  @override
-  String get proactiveIcebreak => '冷場多久後破冰';
-
-  @override
-  String proactiveIcebreakUnit(int days) {
-    return '$days 天';
-  }
-
-  @override
-  String get proactiveDebugPanel => '偵錯面板';
-
-  @override
-  String get schedTitle => '排程器偵錯';
-
-  @override
-  String schedPending(int count) {
-    return '待執行（$count）';
-  }
-
-  @override
-  String get schedPendingFooter => '點傳送圖示會立刻執行工作，忽略時間與觸發條件；點垃圾桶圖示則取消工作。';
-
-  @override
-  String get schedEmpty => '佇列中沒有工作';
-
-  @override
-  String get schedFinished => '最近已完成';
-
-  @override
-  String get schedTestTask => '1 分鐘後排入一個測試工作';
-
-  @override
-  String get schedGate => '觸發判定';
-
-  @override
-  String get schedToolCalls => '工具呼叫';
-
-  @override
-  String get schedEmptyLog => '（空）';
-
-  @override
   String get schedDue => '到期';
-
-  @override
-  String get schedCondition => '條件';
-
-  @override
-  String get schedFailures => '失敗';
 
   @override
   String get schedUrgent => '緊急';
@@ -6090,7 +5932,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get humanBackupTitle => '備份與匯入';
+  String get humanBackupTitle => '貼圖與記憶單獨匯入匯出';
 
   @override
   String get humanSavedCopied => '已儲存並複製';
@@ -6250,38 +6092,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get attachVideoFailed => '無法播放此影片';
 
   @override
-  String get personaClingyHeader => '黏人度';
+  String get personaClingyHeader => '主動找你';
 
   @override
-  String get personaClingyFooter => '開啟後，你長時間沒回覆時，這個人設會主動傳訊息給你。';
-
-  @override
-  String get personaClingyTitle => '主動傳訊息';
-
-  @override
-  String get personaClingySub => '你長時間沒回覆時主動找話';
-
-  @override
-  String get personaClingyInterval => '多久沒回覆後發';
-
-  @override
-  String get personaClingyCap => '限制主動次數';
-
-  @override
-  String get personaClingyCapSub => '連續主動發言達到這個數後暫停，你回覆後計數重置';
-
-  @override
-  String get personaClingyMax => '最多連續主動';
-
-  @override
-  String personaClingyMinutes(int min) {
-    return '$min 分鐘';
-  }
-
-  @override
-  String personaClingyHours(int h) {
-    return '$h 小時';
-  }
+  String get personaClingyFooter =>
+      '只有開啟的角色才會在沉默後自然來找你，並結合記憶、內心獨白和當前時段開口。顯式提醒不受此限制。';
 
   @override
   String whatsNewTitle(String version) {
@@ -6290,7 +6105,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get whatsNewBody =>
-      '本次更新從第一性原則重構了 AI 閘道、擬人引擎與非工作區工具體系：\n\n• 現代 AI 閘道與黏性權重模型池：以帶權重的黏性模型池取代舊兜底鏈（單一對話固定模型保 Prompt Cache，失敗依權重自動切換）；新增多 Key 輪詢池與 HTTP 自動重試（支援輪次、間隔與 Retry-After），精簡聚焦 OpenAI Chat / OpenAI Responses / Anthropic Claude 三協定。\n• 單一回覆管線與純換行擬人引擎：標準串流與擬人表達徹底合流至唯一管線；移除 <i-br> 截斷標籤、無極心情/關係階段與假餘額帳本，改用純換行拆氣泡並保護程式碼區塊與 Markdown 表格。\n• 獨立工具中心與角色隔離記憶：將全域工具權限與 MCP 服務從擬人模組解耦至 ToolCenter；拆分獨立的 read_skill 與 update_world 工具；保留依角色隔離的長期記憶與統一主動喚醒排程。\n\n完整更新說明與安裝包見 GitHub Releases。';
+      '1.10.0 對 AI 閘道、擬人引擎、主動訊息系統與介面質感進行了全面重構：\n\n• 現代 AI 閘道與黏性權重模型池：以帶權重的黏性模型池取代舊備援鏈，支援多 Key 輪詢池、HTTP 自動重試與退避，聚焦 OpenAI Chat / OpenAI Responses / Anthropic Claude 三協議。\n• 擬人引擎 v2：以外部 Markdown 記憶與可見可編輯的「內心獨白」取代舊工具記憶與好感度數值；升級結構化 Markdown 保護拆氣泡，貼圖與引用改為零往返內聯指令。\n• 主動訊息系統 v2：移除機械早安/晚安/破冰群發，收斂為「顯式 remind 提醒（附待觸發提醒清單）+ 按角色主動頻率（關閉/偶爾/黏人）」；修復多氣泡誤扣額度、背景落盤與前後台併發衝突，支援點擊通知直達對應聊天。\n• 液態玻璃質感打磨：在保留 Telegram 版面與全部桌布的前提下，全面校準色板、同心圓角內容卡片、懸浮毛玻璃導覽/輸入列、等寬數字排版並重繪內部光學圖示。\n\n完整更新說明與安裝包見 GitHub Releases。';
 
   @override
   String get attachCamera => '相機';
@@ -8164,7 +7979,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get humanAdvancedRow => '進階微調';
 
   @override
-  String get humanAdvancedSub => '節奏、撤回、表情與工具權限';
+  String get humanAdvancedSub => '節奏、貼圖、轉帳與工具權限';
 
   @override
   String get humanAdvancedTitle => '進階微調';
@@ -8183,9 +7998,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get memoryGlobalProfile => '全域畫像';
-
-  @override
-  String get humanChatStatusReset => '重設為線上狀態';
 
   @override
   String get imageGenTitle => '圖片產生';
@@ -8611,4 +8423,42 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get memoryClearChat => '清除該角色的記憶與獨白';
+
+  @override
+  String get proactiveNotifTap => '你有一則提醒';
+
+  @override
+  String get proactiveLimitsFooter => '緊急提醒可穿透勿擾時段；連續主動次數在你回覆後自動歸零。';
+
+  @override
+  String proactiveRemindersHeader(int count) {
+    return '待觸發提醒（$count）';
+  }
+
+  @override
+  String get proactiveRemindersFooter => '由助手透過 remind 定下的提醒。點傳送可立即觸發，點垃圾桶可取消。';
+
+  @override
+  String get proactiveRemindersEmpty => '暫無待觸發提醒';
+
+  @override
+  String get personaProactiveFreqTitle => '主動頻率';
+
+  @override
+  String get personaProactiveOff => '關閉';
+
+  @override
+  String get personaProactiveOffSub => '不會主動發訊息（僅回應顯式提醒）';
+
+  @override
+  String get personaProactiveOccasional => '偶爾';
+
+  @override
+  String get personaProactiveOccasionalSub => '沉默 8–20 小時後自然想起你一次';
+
+  @override
+  String get personaProactiveFrequent => '黏人';
+
+  @override
+  String get personaProactiveFrequentSub => '沉默 40–90 分鐘沒回就輕輕來戳你';
 }

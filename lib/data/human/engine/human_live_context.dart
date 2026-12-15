@@ -57,7 +57,7 @@ class HumanLiveContext {
     return [
       'Current time: ${formatCurrentClock(now)}.',
       'Last message from user: ${st.lastUserAt == 0 ? 'none' : hm(st.lastUserAt)} ($userGap). Last from you: ${st.lastAiAt == 0 ? 'none' : hm(st.lastAiAt)} ($aiGap).',
-      'Quiet hours: ${hs.quiet ? '${_clock(hs.quietStart)}-${_clock(hs.quietEnd)}' : 'off'}${hs.inQuietHours(now) ? ' (quiet hours NOW)' : ''}. Do-not-disturb: ${hs.dnd ? 'ON' : 'off'}.',
+      'Quiet hours: ${hs.quiet ? '${_clock(hs.quietStart)}-${_clock(hs.quietEnd)}' : 'off'}${hs.inQuietHours(now) ? ' (quiet hours NOW)' : ''}.',
     ].join('\n');
   }
 
@@ -94,9 +94,9 @@ class HumanLiveContext {
       b.add([
         '# Proactive wake',
         'Nobody just wrote to you. ${templateFor(task.type)}',
-        'Note left earlier: "${task.prompt}".',
-        'If it makes no sense to disturb the user right now, reply with an empty message.${hasAnyTools ? ' You may use tools.' : ''}',
-        if (remindEnabled)
+        if (task.prompt.isNotEmpty) 'Context: "${task.prompt}".',
+        if (hasAnyTools) 'You may use tools if genuinely needed.',
+        if (task.type == ProactiveType.checkin)
           'Proactive limit: ${c.human.consecutiveProactive}/${hs.maxConsecutive} in a row.',
       ].join('\n'));
     }

@@ -1725,18 +1725,6 @@
   "@statusOnline": {
     "description": "Presence label when the character is reachable"
   },
-  "statusAway": "away",
-  "@statusAway": {
-    "description": "Presence label when the character stepped away"
-  },
-  "statusDnd": "do not disturb",
-  "@statusDnd": {
-    "description": "Presence label of the do not disturb state"
-  },
-  "statusRead": "read",
-  "@statusRead": {
-    "description": "Presence label of the read but no answer state"
-  },
   "searchGeneric": "Search",
   "@searchGeneric": {
     "description": "Placeholder of a bare search field"
@@ -2035,13 +2023,9 @@
   "@humanDataHeader": {
     "description": "Section header"
   },
-  "humanBackupRow": "Backup and import",
+  "humanBackupRow": "Stickers & memory JSON",
   "@humanBackupRow": {
     "description": "Row that opens the backup page"
-  },
-  "humanSchedDebugRow": "Scheduler debug panel",
-  "@humanSchedDebugRow": {
-    "description": "Row that opens the scheduler debug page"
   },
   "humanBrHeader": "Multiple bubbles",
   "@humanBrHeader": {
@@ -2119,7 +2103,7 @@
   "@humanStickerHeader": {
     "description": "Section header of the sticker behaviour settings"
   },
-  "proactiveFooter": "Controls reminders set via remind, morning/evening greetings and icebreakers. Per-persona clingy check-ins and explicit reminders still run unless Do Not Disturb is on.",
+  "proactiveFooter": "Controls AI reminders and per-role check-ins. Turn off to stay completely quiet.",
   "@proactiveFooter": {
     "description": "Note at the top of the proactive page"
   },
@@ -2135,10 +2119,6 @@
   "@proactiveMaxConsecutive": {
     "description": "Slider row label"
   },
-  "proactiveDnd": "Do not disturb",
-  "@proactiveDnd": {
-    "description": "Checkbox row that blocks everything"
-  },
   "proactiveQuiet": "Quiet hours",
   "@proactiveQuiet": {
     "description": "Checkbox row"
@@ -2151,103 +2131,9 @@
   "@proactiveQuietUntil": {
     "description": "Time row"
   },
-  "proactiveUrgent": "Urgent items may pass quiet hours",
-  "@proactiveUrgent": {
-    "description": "Checkbox row"
-  },
-  "proactiveTriggers": "Automatic triggers",
-  "@proactiveTriggers": {
-    "description": "Section header"
-  },
-  "proactiveTriggersFooter": "These only wake the assistant; it decides what to say based on your persona and recent context.",
-  "@proactiveTriggersFooter": {
-    "description": "Section footer"
-  },
-  "proactiveGreetMorning": "Morning greeting",
-  "@proactiveGreetMorning": {
-    "description": "Checkbox row"
-  },
-  "proactiveMorningAt": "Morning at",
-  "@proactiveMorningAt": {
-    "description": "Time row"
-  },
-  "proactiveGreetEvening": "Evening greeting",
-  "@proactiveGreetEvening": {
-    "description": "Checkbox row"
-  },
-  "proactiveEveningAt": "Evening at",
-  "@proactiveEveningAt": {
-    "description": "Time row"
-  },
-  "proactiveIcebreak": "Break the ice after",
-  "@proactiveIcebreak": {
-    "description": "Slider row label"
-  },
-  "proactiveIcebreakUnit": "{days} days",
-  "@proactiveIcebreakUnit": {
-    "description": "Value of the icebreaker slider",
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "proactiveDebugPanel": "Debug panel",
-  "@proactiveDebugPanel": {
-    "description": "Row that opens the scheduler debug page"
-  },
-  "schedTitle": "Scheduler debug",
-  "@schedTitle": {
-    "description": "Title of the scheduler debug page"
-  },
-  "schedPending": "Pending ({count})",
-  "@schedPending": {
-    "description": "Section header of the open task list",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "schedPendingFooter": "Send icon fires the task now and ignores the clock and the gate. Bin cancels it.",
-  "@schedPendingFooter": {
-    "description": "Section footer of the open task list"
-  },
-  "schedEmpty": "Nothing is queued",
-  "@schedEmpty": {
-    "description": "Empty open task list"
-  },
-  "schedFinished": "Recently finished",
-  "@schedFinished": {
-    "description": "Section header of the finished task list"
-  },
-  "schedTestTask": "Queue a test task in 1 minute",
-  "@schedTestTask": {
-    "description": "Row that queues a test task"
-  },
-  "schedGate": "Gate decisions",
-  "@schedGate": {
-    "description": "Section header of the gate log"
-  },
-  "schedToolCalls": "Tool calls",
-  "@schedToolCalls": {
-    "description": "Section header of the tool log"
-  },
-  "schedEmptyLog": "(empty)",
-  "@schedEmptyLog": {
-    "description": "Shown when a log has nothing in it"
-  },
   "schedDue": "due",
   "@schedDue": {
     "description": "State of a task whose time has come"
-  },
-  "schedCondition": "condition",
-  "@schedCondition": {
-    "description": "Label of the gate condition of a task"
-  },
-  "schedFailures": "failures",
-  "@schedFailures": {
-    "description": "Label of the failure count of a task"
   },
   "schedUrgent": "urgent",
   "@schedUrgent": {
@@ -2265,7 +2151,7 @@
       }
     }
   },
-  "humanBackupTitle": "Backup and import",
+  "humanBackupTitle": "Stickers & memory JSON",
   "@humanBackupTitle": {
     "description": "Title of the backup page"
   },
@@ -2474,55 +2360,13 @@
   "@attachVideoFailed": {
     "description": "Message in the fullscreen video player when the file fails to decode"
   },
-  "personaClingyHeader": "Clinginess",
+  "personaClingyHeader": "Proactive",
   "@personaClingyHeader": {
     "description": "Section header of the clinginess settings on the persona editor"
   },
-  "personaClingyFooter": "When on, this persona messages you on its own after you stay quiet for the chosen time.",
+  "personaClingyFooter": "Only enabled roles reach out on their own, using recent chat, memory and inner monologue. Explicit reminders always work.",
   "@personaClingyFooter": {
     "description": "Note under the clinginess section"
-  },
-  "personaClingyTitle": "Proactive messages",
-  "@personaClingyTitle": {
-    "description": "Switch that lets the persona speak up on its own"
-  },
-  "personaClingySub": "Speaks up on its own when you have been quiet",
-  "@personaClingySub": {
-    "description": "Subtitle of the proactive messages switch"
-  },
-  "personaClingyInterval": "Message after quiet for",
-  "@personaClingyInterval": {
-    "description": "Row that picks how long the user has to stay quiet before the persona writes first"
-  },
-  "personaClingyCap": "Limit proactive count",
-  "@personaClingyCap": {
-    "description": "Switch that caps consecutive proactive messages"
-  },
-  "personaClingyCapSub": "Pauses after this many proactive messages in a row; your reply resets the count",
-  "@personaClingyCapSub": {
-    "description": "Subtitle of the proactive count limit switch"
-  },
-  "personaClingyMax": "Max proactive in a row",
-  "@personaClingyMax": {
-    "description": "Row that picks the cap on consecutive proactive messages"
-  },
-  "personaClingyMinutes": "{min} min",
-  "@personaClingyMinutes": {
-    "description": "Minutes label for the clinginess interval picker",
-    "placeholders": {
-      "min": {
-        "type": "int"
-      }
-    }
-  },
-  "personaClingyHours": "{h} h",
-  "@personaClingyHours": {
-    "description": "Hours label for the clinginess interval picker",
-    "placeholders": {
-      "h": {
-        "type": "int"
-      }
-    }
   },
   "whatsNewTitle": "What's new in v{version}",
   "@whatsNewTitle": {
@@ -2533,7 +2377,7 @@
       }
     }
   },
-  "whatsNewBody": "This update rebuilds the AI gateway, human engine, and non-workspace tooling from first principles:\n\n• Modern AI Gateway & Sticky Model Pool: Replaced the legacy fallback chain with a weighted model pool and per-chat sticky routing (preserving prompt cache until failure), multi-key pools with automatic round-robin retry & Retry-After support, and clean 3-protocol support (OpenAI Chat, OpenAI Responses, Anthropic Claude).\n• Single Reply Pipeline & Pure-Newline Human Engine: Unified plain streaming and humanized replies into one pipeline; removed <i-br> tags, mood/stage meters and fake wallet balances; splits bubbles by plain newlines while protecting code blocks and Markdown tables.\n• Decoupled Tool Center & Scoped Memory: Separated global tool permissions and MCP servers from the human module into ToolCenter; added independent read_skill and update_world tools; kept persona-scoped memory and unified proactive scheduling.\n\nFull release notes and builds are on GitHub Releases.",
+  "whatsNewBody": "v1.10.0 brings a ground-up refresh across the AI gateway, humanized companion engine, proactive messaging, and visual polish:\n\n• Modern AI Gateway & Sticky Model Pool: Weighted model pool with per-chat sticky routing, multi-key round-robin pool, HTTP error retry/backoff, and clean 3-protocol support (OpenAI Chat, OpenAI Responses, Anthropic Claude).\n• Human Engine v2: Replaced tool-based memory and affection meters with Codex-style external Markdown memory, visible & editable per-role inner monologue, structured Markdown bubble splitting, and zero-roundtrip inline stickers & quotes.\n• Proactive System v2: Replaced noisy global cron greetings with explicit remind reminders (with a live pending-reminders list) and per-role check-in cadence (Off / Occasional / Frequent), fixed background SQLite flush & foreground locking, and added notification deep-links straight to the chat.\n• Liquid Glass UI Refresh: Calibrated typography, concentric continuous-corner content cards, frosted floating bars, and redrawn optical vector icons while keeping the Telegram layout and wallpapers intact.\n\nFull release notes and builds are on GitHub Releases.",
   "@whatsNewBody": {
     "description": "Body of the one-time whats-new dialog, one bullet per line"
   },
@@ -4678,14 +4522,13 @@
   "humanInboundWaitSub": "Rapid-fire messages become one request after this wait.",
   "humanInboundOff": "Off",
   "humanAdvancedRow": "Advanced fine-tuning",
-  "humanAdvancedSub": "Pacing, recall, stickers and tool permissions",
+  "humanAdvancedSub": "Pacing, stickers, transfers and tool permissions",
   "humanAdvancedTitle": "Advanced fine-tuning",
   "humanInteractionHeader": "Interaction and expression",
   "humanTransferCards": "Transfer and red-packet cards",
   "humanTransferCardsSub": "Offer the pretty card without any fake balance.",
   "memoryFilter": "Showing",
   "memoryGlobalProfile": "Global profile",
-  "humanChatStatusReset": "Reset status to online",
   "imageGenTitle": "Image Generation",
   "imageGenDefaultHeader": "Default Image Model",
   "imageGenClear": "Clear default image config",
@@ -4891,5 +4734,24 @@
   "memoryDistillDone": "Memory & monologue updated",
   "memoryDistillNothing": "No new messages to distill",
   "memoryDistillFailed": "Could not distill memory",
-  "memoryClearChat": "Clear this role's memory & monologue"
+  "memoryClearChat": "Clear this role's memory & monologue",
+  "proactiveNotifTap": "You have a reminder",
+  "proactiveLimitsFooter": "Urgent reminders still pass through quiet hours. Consecutive cap resets as soon as you reply.",
+  "proactiveRemindersHeader": "Pending reminders ({count})",
+  "@proactiveRemindersHeader": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "proactiveRemindersFooter": "Reminders scheduled by your assistants via remind. Tap send to trigger now or trash to cancel.",
+  "proactiveRemindersEmpty": "No pending reminders",
+  "personaProactiveFreqTitle": "Check-in frequency",
+  "personaProactiveOff": "Off",
+  "personaProactiveOffSub": "Never initiates unprompted (reminders still work)",
+  "personaProactiveOccasional": "Occasional",
+  "personaProactiveOccasionalSub": "Naturally reaches out after 8–20 hours of silence",
+  "personaProactiveFrequent": "Frequent",
+  "personaProactiveFrequentSub": "Checks in gently after 40–90 minutes of silence"
 }

@@ -121,8 +121,7 @@ List<HTool> companionRemindTools({
             .toIso8601String()
             .substring(0, 16)
             .replaceFirst('T', ' ');
-        final quietNote = hub.settings.inQuietHours(task.fireAt) &&
-                !(task.urgent && hub.settings.allowUrgent)
+        final quietNote = hub.settings.inQuietHours(task.fireAt) && !task.urgent
             ? ' (inside quiet hours; will defer until morning)'
             : '';
         return 'Reminder ${task.id} set for $fireLocal (in ${humanAgo(delayMs)})$quietNote.';

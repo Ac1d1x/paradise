@@ -1444,15 +1444,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statusOnline => 'online';
 
   @override
-  String get statusAway => 'away';
-
-  @override
-  String get statusDnd => 'do not disturb';
-
-  @override
-  String get statusRead => 'read';
-
-  @override
   String get searchGeneric => 'Search';
 
   @override
@@ -1674,10 +1665,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get humanDataHeader => 'Data and advanced';
 
   @override
-  String get humanBackupRow => 'Backup and import';
-
-  @override
-  String get humanSchedDebugRow => 'Scheduler debug panel';
+  String get humanBackupRow => 'Stickers & memory JSON';
 
   @override
   String get humanBrHeader => 'Multiple bubbles';
@@ -1740,7 +1728,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get proactiveFooter =>
-      'Controls reminders set via remind, morning/evening greetings and icebreakers. Per-persona clingy check-ins and explicit reminders still run unless Do Not Disturb is on.';
+      'Controls AI reminders and per-role check-ins. Turn off to stay completely quiet.';
 
   @override
   String get proactiveToggle => 'Allow proactive messages';
@@ -1752,9 +1740,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get proactiveMaxConsecutive => 'Max in a row without a reply';
 
   @override
-  String get proactiveDnd => 'Do not disturb';
-
-  @override
   String get proactiveQuiet => 'Quiet hours';
 
   @override
@@ -1764,76 +1749,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get proactiveQuietUntil => 'Quiet until';
 
   @override
-  String get proactiveUrgent => 'Urgent items may pass quiet hours';
-
-  @override
-  String get proactiveTriggers => 'Automatic triggers';
-
-  @override
-  String get proactiveTriggersFooter =>
-      'These only wake the assistant; it decides what to say based on your persona and recent context.';
-
-  @override
-  String get proactiveGreetMorning => 'Morning greeting';
-
-  @override
-  String get proactiveMorningAt => 'Morning at';
-
-  @override
-  String get proactiveGreetEvening => 'Evening greeting';
-
-  @override
-  String get proactiveEveningAt => 'Evening at';
-
-  @override
-  String get proactiveIcebreak => 'Break the ice after';
-
-  @override
-  String proactiveIcebreakUnit(int days) {
-    return '$days days';
-  }
-
-  @override
-  String get proactiveDebugPanel => 'Debug panel';
-
-  @override
-  String get schedTitle => 'Scheduler debug';
-
-  @override
-  String schedPending(int count) {
-    return 'Pending ($count)';
-  }
-
-  @override
-  String get schedPendingFooter =>
-      'Send icon fires the task now and ignores the clock and the gate. Bin cancels it.';
-
-  @override
-  String get schedEmpty => 'Nothing is queued';
-
-  @override
-  String get schedFinished => 'Recently finished';
-
-  @override
-  String get schedTestTask => 'Queue a test task in 1 minute';
-
-  @override
-  String get schedGate => 'Gate decisions';
-
-  @override
-  String get schedToolCalls => 'Tool calls';
-
-  @override
-  String get schedEmptyLog => '(empty)';
-
-  @override
   String get schedDue => 'due';
-
-  @override
-  String get schedCondition => 'condition';
-
-  @override
-  String get schedFailures => 'failures';
 
   @override
   String get schedUrgent => 'urgent';
@@ -1844,7 +1760,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get humanBackupTitle => 'Backup and import';
+  String get humanBackupTitle => 'Stickers & memory JSON';
 
   @override
   String get humanSavedCopied => 'Saved and copied';
@@ -2008,41 +1924,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get attachVideoFailed => 'This video cannot be played';
 
   @override
-  String get personaClingyHeader => 'Clinginess';
+  String get personaClingyHeader => 'Proactive';
 
   @override
   String get personaClingyFooter =>
-      'When on, this persona messages you on its own after you stay quiet for the chosen time.';
-
-  @override
-  String get personaClingyTitle => 'Proactive messages';
-
-  @override
-  String get personaClingySub =>
-      'Speaks up on its own when you have been quiet';
-
-  @override
-  String get personaClingyInterval => 'Message after quiet for';
-
-  @override
-  String get personaClingyCap => 'Limit proactive count';
-
-  @override
-  String get personaClingyCapSub =>
-      'Pauses after this many proactive messages in a row; your reply resets the count';
-
-  @override
-  String get personaClingyMax => 'Max proactive in a row';
-
-  @override
-  String personaClingyMinutes(int min) {
-    return '$min min';
-  }
-
-  @override
-  String personaClingyHours(int h) {
-    return '$h h';
-  }
+      'Only enabled roles reach out on their own, using recent chat, memory and inner monologue. Explicit reminders always work.';
 
   @override
   String whatsNewTitle(String version) {
@@ -2051,7 +1937,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get whatsNewBody =>
-      'This update rebuilds the AI gateway, human engine, and non-workspace tooling from first principles:\n\n• Modern AI Gateway & Sticky Model Pool: Replaced the legacy fallback chain with a weighted model pool and per-chat sticky routing (preserving prompt cache until failure), multi-key pools with automatic round-robin retry & Retry-After support, and clean 3-protocol support (OpenAI Chat, OpenAI Responses, Anthropic Claude).\n• Single Reply Pipeline & Pure-Newline Human Engine: Unified plain streaming and humanized replies into one pipeline; removed <i-br> tags, mood/stage meters and fake wallet balances; splits bubbles by plain newlines while protecting code blocks and Markdown tables.\n• Decoupled Tool Center & Scoped Memory: Separated global tool permissions and MCP servers from the human module into ToolCenter; added independent read_skill and update_world tools; kept persona-scoped memory and unified proactive scheduling.\n\nFull release notes and builds are on GitHub Releases.';
+      'v1.10.0 brings a ground-up refresh across the AI gateway, humanized companion engine, proactive messaging, and visual polish:\n\n• Modern AI Gateway & Sticky Model Pool: Weighted model pool with per-chat sticky routing, multi-key round-robin pool, HTTP error retry/backoff, and clean 3-protocol support (OpenAI Chat, OpenAI Responses, Anthropic Claude).\n• Human Engine v2: Replaced tool-based memory and affection meters with Codex-style external Markdown memory, visible & editable per-role inner monologue, structured Markdown bubble splitting, and zero-roundtrip inline stickers & quotes.\n• Proactive System v2: Replaced noisy global cron greetings with explicit remind reminders (with a live pending-reminders list) and per-role check-in cadence (Off / Occasional / Frequent), fixed background SQLite flush & foreground locking, and added notification deep-links straight to the chat.\n• Liquid Glass UI Refresh: Calibrated typography, concentric continuous-corner content cards, frosted floating bars, and redrawn optical vector icons while keeping the Telegram layout and wallpapers intact.\n\nFull release notes and builds are on GitHub Releases.';
 
   @override
   String get attachCamera => 'Camera';
@@ -4063,7 +3949,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get humanAdvancedSub =>
-      'Pacing, recall, stickers and tool permissions';
+      'Pacing, stickers, transfers and tool permissions';
 
   @override
   String get humanAdvancedTitle => 'Advanced fine-tuning';
@@ -4083,9 +3969,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memoryGlobalProfile => 'Global profile';
-
-  @override
-  String get humanChatStatusReset => 'Reset status to online';
 
   @override
   String get imageGenTitle => 'Image Generation';
@@ -4523,4 +4406,47 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memoryClearChat => 'Clear this role\'s memory & monologue';
+
+  @override
+  String get proactiveNotifTap => 'You have a reminder';
+
+  @override
+  String get proactiveLimitsFooter =>
+      'Urgent reminders still pass through quiet hours. Consecutive cap resets as soon as you reply.';
+
+  @override
+  String proactiveRemindersHeader(int count) {
+    return 'Pending reminders ($count)';
+  }
+
+  @override
+  String get proactiveRemindersFooter =>
+      'Reminders scheduled by your assistants via remind. Tap send to trigger now or trash to cancel.';
+
+  @override
+  String get proactiveRemindersEmpty => 'No pending reminders';
+
+  @override
+  String get personaProactiveFreqTitle => 'Check-in frequency';
+
+  @override
+  String get personaProactiveOff => 'Off';
+
+  @override
+  String get personaProactiveOffSub =>
+      'Never initiates unprompted (reminders still work)';
+
+  @override
+  String get personaProactiveOccasional => 'Occasional';
+
+  @override
+  String get personaProactiveOccasionalSub =>
+      'Naturally reaches out after 8–20 hours of silence';
+
+  @override
+  String get personaProactiveFrequent => 'Frequent';
+
+  @override
+  String get personaProactiveFrequentSub =>
+      'Checks in gently after 40–90 minutes of silence';
 }

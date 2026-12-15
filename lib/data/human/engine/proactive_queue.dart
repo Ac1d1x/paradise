@@ -1,33 +1,30 @@
-import 'dart:math' show max;
+import 'dart:math' show Random, max;
 
-import '../../models.dart';
+import '../../models.dart' show ProactiveFreq;
 import '../human_models.dart';
 
-/// Three clear reasons to initiate a message.
-enum ProactiveType { reminder, greeting, checkin }
+/// Two clean proactive reasons: explicit `remind` reminders and organic
+/// per-persona check-ins.
+enum ProactiveType { reminder, checkin }
 
 ProactiveType proactiveTypeOf(String? raw) => switch (raw) {
       'reminder' => ProactiveType.reminder,
-      'greeting' => ProactiveType.greeting,
       _ => ProactiveType.checkin,
     };
 
 String proactiveWire(ProactiveType type) => switch (type) {
       ProactiveType.reminder => 'reminder',
-      ProactiveType.greeting => 'greeting',
       ProactiveType.checkin => 'check_in',
     };
 
 String templateFor(ProactiveType type) => switch (type) {
       ProactiveType.reminder =>
-        'Type reminder. Something the user asked you to remember is due. Say it naturally.',
-      ProactiveType.greeting =>
-        'Type greeting. It is a fixed greeting time. Say hello the way you normally would.',
+        'Something the user asked you to remind them about is due now. Bring it up naturally in your own voice.',
       ProactiveType.checkin =>
-        'Type check-in. It has been quiet for a while. Reach out gently in your own tone.',
+        'It has been quiet for a while. Reach out naturally based on the time of day, your recent chat, external memory, and inner monologue — or reply empty if this is not a good moment.',
     };
 
-enum TaskStatus { pending, suspended, firing, done, skipped, cancelled, failed }
+enum TaskStatus { pending, firing, done, cancelled, failed }
 
 class ScheduledTask {
   ScheduledTask({
@@ -36,14 +33,12 @@ class ScheduledTask {
     required this.fireAt,
     required this.prompt,
     required this.createdAt,
-    this.condition = 'always',
-    this.type = ProactiveType.checkin,
+    this.type = ProactiveType.reminder,
     this.status = TaskStatus.pending,
     this.failures = 0,
     this.urgent = false,
     this.note = '',
     this.firedAt = 0,
-    this.tag = '',
   });
 
   final String id;
@@ -51,17 +46,14 @@ class ScheduledTask {
   int fireAt;
   String prompt;
   final int createdAt;
-  String condition;
   ProactiveType type;
   TaskStatus status;
   int failures;
   bool urgent;
   String note;
   int firedAt;
-  String tag;
 
-  bool get open =>
-      status == TaskStatus.pending || status == TaskStatus.suspended;
+  bool get open => status == TaskStatus.pending;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -69,14 +61,12 @@ class ScheduledTask {
         'fireAt': fireAt,
         'prompt': prompt,
         'createdAt': createdAt,
-        'condition': condition,
         'type': proactiveWire(type),
         'status': status.name,
         'failures': failures,
-        'urgent': urgent,
-        'note': note,
-        'firedAt': firedAt,
-        if (tag.isNotEmpty) 'tag': tag,
+        if (urgent) 'urgent': true,
+        if (note.isNotEmpty) 'note': note,
+        if (firedAt > 0) 'firedAt': firedAt,
       };
 
   factory ScheduledTask.fromJson(Map<String, dynamic> j) => ScheduledTask(
@@ -85,17 +75,15 @@ class ScheduledTask {
         fireAt: (j['fireAt'] as num).toInt(),
         prompt: j['prompt'] as String? ?? '',
         createdAt: (j['createdAt'] as num?)?.toInt() ?? 0,
-        condition: j['condition'] as String? ?? 'always',
         type: proactiveTypeOf(j['type'] as String?),
         status: TaskStatus.values.firstWhere(
           (e) => e.name == j['status'],
-          orElse: () => TaskStatus.pending,
+          orElse: () => TaskStatus.cancelled,
         ),
         failures: (j['failures'] as num?)?.toInt() ?? 0,
         urgent: j['urgent'] as bool? ?? false,
         note: j['note'] as String? ?? '',
         firedAt: (j['firedAt'] as num?)?.toInt() ?? 0,
-        tag: j['tag'] as String? ?? '',
       );
 }
 
@@ -108,7 +96,30 @@ class Gate {
   final int until;
 }
 
-/// The single proactive queue and gating policy.
+/// Computes the next jittered organic check-in timestamp for a persona,
+/// automatically shifting past quiet hours with a natural wake offset.
+int nextCheckinTargetMs({
+  required ProactiveFreq freq,
+  required int baseMs,
+  required HumanSettings cfg,
+  Random? rng,
+}) {
+  final r = rng ?? Random();
+  final (minMin, maxMin) = switch (freq) {
+    ProactiveFreq.frequent => (40, 90),
+    ProactiveFreq.occasional => (8 * 60, 20 * 60),
+    ProactiveFreq.off => (0, 0),
+  };
+  if (maxMin <= 0) return 0;
+  final delayMin = minMin + r.nextInt(maxMin - minMin + 1);
+  var target = baseMs + delayMin * 60000;
+  if (cfg.inQuietHours(target)) {
+    target = cfg.quietEndMs(target) + (5 + r.nextInt(21)) * 60000;
+  }
+  return target;
+}
+
+/// Persisted queue of explicit reminders and unified gating policy.
 class Scheduler {
   final List<ScheduledTask> tasks = [];
   var _seq = 0;
@@ -120,8 +131,7 @@ class Scheduler {
     required String chatId,
     required int delayMs,
     required String prompt,
-    String condition = 'always',
-    ProactiveType type = ProactiveType.checkin,
+    ProactiveType type = ProactiveType.reminder,
     bool urgent = false,
     int? now,
   }) {
@@ -132,7 +142,6 @@ class Scheduler {
       fireAt: t + max(0, delayMs),
       prompt: prompt.trim(),
       createdAt: t,
-      condition: condition.trim().isEmpty ? 'always' : condition.trim(),
       type: type,
       urgent: urgent,
     );
@@ -147,7 +156,7 @@ class Scheduler {
           if (t.open && (chatId == null || t.chatId == chatId)) t
       ]..sort((a, b) => a.fireAt.compareTo(b.fireAt));
 
-  bool cancel(String id, {String reason = 'cancelled by the assistant'}) {
+  bool cancel(String id, {String reason = 'cancelled'}) {
     final t = byId(id);
     if (t == null || !t.open) return false;
     t.status = TaskStatus.cancelled;
@@ -155,177 +164,31 @@ class Scheduler {
     return true;
   }
 
-  bool modify(String id,
-      {int? delayMs, String? prompt, String? condition, int? now}) {
-    final t = byId(id);
-    if (t == null || !t.open) return false;
-    final base = now ?? DateTime.now().millisecondsSinceEpoch;
-    if (delayMs != null) t.fireAt = base + max(0, delayMs);
-    if (prompt != null && prompt.trim().isNotEmpty) t.prompt = prompt.trim();
-    if (condition != null && condition.trim().isNotEmpty) {
-      t.condition = condition.trim();
-    }
-    t.status = TaskStatus.pending;
-    t.note = 'modified';
-    return true;
-  }
-
-  /// A user message parks optional follow-ups so the reply can reconsider them.
-  /// Explicit reminders are never parked or dropped by normal chat.
-  int suspendForChat(String chatId) {
-    var n = 0;
-    for (final t in tasks) {
-      if (t.chatId == chatId &&
-          t.status == TaskStatus.pending &&
-          t.type != ProactiveType.reminder) {
-        t.status = TaskStatus.suspended;
-        n++;
-      }
-    }
-    return n;
-  }
-
-  int settleSuspended(String chatId) {
-    var n = 0;
-    for (final t in tasks) {
-      if (t.chatId == chatId &&
-          t.status == TaskStatus.suspended &&
-          t.type != ProactiveType.reminder) {
-        t.status = TaskStatus.cancelled;
-        t.note = 'user replied, not renewed';
-        n++;
-      }
-    }
-    return n;
-  }
-
   List<ScheduledTask> due(int now) => [
         for (final t in tasks)
           if (t.status == TaskStatus.pending && t.fireAt <= now) t
       ];
 
-  bool conditionHolds(ScheduledTask t, HumanState s, int now) {
-    final c = t.condition.toLowerCase();
-    if (c.isEmpty || c == 'always') return true;
-    for (final part in c.split(RegExp(r'[,&+]|\band\b'))) {
-      switch (part.trim()) {
-        case 'user_silent':
-        case 'silent':
-          if (s.lastUserAt > t.createdAt) return false;
-        case 'user_active':
-          if (now - s.lastUserAt > 10 * 60 * 1000) return false;
-        case 'ai_free':
-          final eff = s.effective(now);
-          if (eff == StatusKind.away || eff == StatusKind.dnd) return false;
-      }
+  Gate gate(ScheduledTask t, HumanState s, HumanSettings cfg, int now) {
+    if (!cfg.enabled || !cfg.proactive) {
+      return const Gate(Verdict.skip, 'proactive messages are off');
     }
-    return true;
-  }
-
-  Gate gate(ScheduledTask t, HumanState s, HumanSettings cfg, int now,
-      {int? maxConsecutive}) {
-    final isClingy = t.tag.startsWith('clingy:');
-    if (!cfg.proactive && !isClingy && t.type != ProactiveType.reminder) {
-      return const Gate(Verdict.skip, 'proactive messages are switched off');
-    }
-    if (!conditionHolds(t, s, now)) {
-      return const Gate(Verdict.skip, 'condition no longer holds');
-    }
-    final cap = maxConsecutive ?? cfg.maxConsecutive;
-    if (s.consecutiveProactive >= cap && !t.urgent) {
+    if (t.type == ProactiveType.checkin &&
+        s.consecutiveProactive >= cfg.maxConsecutive) {
       return Gate(Verdict.skip,
-          'reached $cap proactive messages in a row, waiting for the user');
+          'reached ${cfg.maxConsecutive} proactive turns in a row');
     }
-    if (cfg.dnd) return const Gate(Verdict.skip, 'do not disturb is on');
-    if (cfg.inQuietHours(now) && !(t.urgent && cfg.allowUrgent)) {
-      return Gate(Verdict.defer, 'quiet hours', until: _quietEnd(now, cfg));
-    }
-    if (s.effective(now) == StatusKind.dnd) {
-      return Gate(Verdict.defer, 'status is dnd', until: now + 30 * 60000);
+    if (cfg.inQuietHours(now) && !t.urgent) {
+      return Gate(Verdict.defer, 'quiet hours', until: cfg.quietEndMs(now));
     }
     return const Gate(Verdict.fire, 'ok');
   }
 
-  int _quietEnd(int now, HumanSettings cfg) {
-    final d = DateTime.fromMillisecondsSinceEpoch(now);
-    var end = DateTime(
-        d.year, d.month, d.day, cfg.quietEnd ~/ 60, cfg.quietEnd % 60);
-    if (!end.isAfter(d)) end = end.add(const Duration(days: 1));
-    return end.millisecondsSinceEpoch;
-  }
-
-  List<ScheduledTask> autoTasks({
-    required String chatId,
-    required HumanState s,
-    required HumanSettings cfg,
-    required int now,
-    Persona? persona,
-  }) {
-    final out = <ScheduledTask>[];
-    final d = DateTime.fromMillisecondsSinceEpoch(now);
-    final day = '${d.year}-${d.month}-${d.day}';
-    final minute = d.hour * 60 + d.minute;
-    void add(String key, ProactiveType type, String prompt) {
-      s.autoKeys.add(key);
-      out.add(schedule(
-          chatId: chatId,
-          delayMs: 0,
-          prompt: prompt,
-          type: type,
-          now: now));
-    }
-
-    if (cfg.proactive) {
-      if (cfg.greetMorning &&
-          !s.autoKeys.contains('$day:morning') &&
-          minute >= cfg.morningAt &&
-          minute < cfg.morningAt + 180) {
-        add('$day:morning', ProactiveType.greeting, 'Good morning greeting.');
-      }
-      if (cfg.greetEvening &&
-          !s.autoKeys.contains('$day:evening') &&
-          minute >= cfg.eveningAt &&
-          minute < cfg.eveningAt + 180) {
-        add('$day:evening', ProactiveType.greeting, 'Good evening greeting.');
-      }
-      if (s.lastUserAt > 0 &&
-          now - s.lastUserAt > cfg.icebreakDays * 86400000 &&
-          !s.autoKeys.contains('ice:${s.lastUserAt}')) {
-        add('ice:${s.lastUserAt}', ProactiveType.checkin,
-            'It has been ${(now - s.lastUserAt) ~/ 86400000} days since the last chat.');
-      }
-    }
-
-    if (persona != null && persona.clingy && s.lastUserAt > 0) {
-      final interval = persona.clingySilentMin * 60000;
-      final silentFor = now - max(s.lastUserAt, s.lastAiAt);
-      final tag = 'clingy:$chatId';
-      if (interval > 0 &&
-          silentFor >= interval &&
-          !tasks.any((t) => t.open && t.tag == tag) &&
-          (!persona.clingyCap || s.consecutiveProactive < persona.clingyMax)) {
-        final task = schedule(
-          chatId: chatId,
-          delayMs: 0,
-          prompt:
-              'The user has been quiet for about ${persona.clingySilentMin} minutes. Check in naturally in your own tone.',
-          condition: 'user_silent',
-          type: ProactiveType.checkin,
-          now: now,
-        )..tag = tag;
-        out.add(task);
-      }
-    }
-
-    s.autoKeys.removeWhere((k) => !k.startsWith(day) && !k.startsWith('ice:'));
-    return out;
-  }
-
   void trim() {
     final done = tasks.where((t) => !t.open).toList();
-    if (done.length <= 60) return;
+    if (done.length <= 30) return;
     done.sort((a, b) => a.createdAt.compareTo(b.createdAt));
-    for (final t in done.take(done.length - 60)) {
+    for (final t in done.take(done.length - 30)) {
       tasks.remove(t);
     }
   }

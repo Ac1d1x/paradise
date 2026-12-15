@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/widgets.dart';
 
@@ -82,20 +84,28 @@ class _TabBar extends StatelessWidget {
     final st = context.store;
     final labels = [context.l.tabChats, context.l.tabSettings, context.l.tabProfile];
     return Glass(
-      radius: 28,
-      height: 56,
+      radius: 30,
+      height: 60,
       child: LayoutBuilder(builder: (_, box) {
         final w = box.maxWidth / 3;
         return Stack(children: [
-          // selector pill with the quint slide
+          // Liquid Glass lens selection pill
           AnimatedPositioned(
-            duration: const Duration(milliseconds: 380),
+            duration: const Duration(milliseconds: 360),
             curve: TgCurves.easeOutQuint,
             left: w * index,
             width: w,
             top: 0,
             bottom: 0,
-            child: Container(margin: const EdgeInsets.all(4), decoration: BoxDecoration(color: p.tabSel.withAlpha(24), borderRadius: BorderRadius.circular(24))),
+            child: Container(
+              margin: const EdgeInsets.all(4.5),
+              decoration: BoxDecoration(
+                color: p.dark
+                    ? const Color(0x22FFFFFF)
+                    : const Color(0x11111114),
+                borderRadius: BorderRadius.circular(26),
+              ),
+            ),
           ),
           Row(children: [
             for (var i = 0; i < 3; i++)
@@ -105,12 +115,12 @@ class _TabBar extends StatelessWidget {
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                     Stack(clipBehavior: Clip.none, children: [
                       AnimatedScale(
-                        scale: index == i ? 1.1 : 1,
-                        duration: const Duration(milliseconds: 300),
+                        scale: index == i ? 1.06 : 1,
+                        duration: const Duration(milliseconds: 280),
                         curve: TgCurves.easeOutBack,
                         child: i == 2
                             ? Avatar(name: st.userName, color: 4, size: 24, path: st.userAvatar)
-                            : TgIcon(i == 0 ? Ic.chats : Ic.gear, color: index == i ? p.tabSel : p.tabUnsel.withAlpha(170), size: 24, stroke: 1.8),
+                            : TgIcon(i == 0 ? Ic.chats : Ic.gear, color: index == i ? p.tabInk : p.subtitle, size: 23, stroke: 1.75),
                       ),
                       if (i == 0)
                         Positioned(
@@ -127,7 +137,7 @@ class _TabBar extends StatelessWidget {
                     const SizedBox(height: 2),
                     AnimatedDefaultTextStyle(
                       duration: const Duration(milliseconds: 200),
-                      style: TextStyle(color: index == i ? p.tabSel : p.tabUnsel.withAlpha(170), fontSize: 11, fontWeight: FontWeight.w500, decoration: TextDecoration.none),
+                      style: TextStyle(color: index == i ? p.tabInk : p.subtitle, fontSize: 10.5, fontWeight: index == i ? FontWeight.w600 : FontWeight.w500, decoration: TextDecoration.none),
                       child: Text(labels[i]),
                     ),
                   ]),
@@ -288,47 +298,67 @@ class _ChatsTabState extends State<ChatsTab> {
                   },
                 ),
         ),
-        // header with title and search pill
+        // Frosted floating header with large bold title and circular glass menu
         Positioned(
           left: 0,
           right: 0,
           top: 0,
-          child: Container(
-            color: p.bar,
-            padding: EdgeInsets.only(top: top),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              SizedBox(
-                height: 56,
-                child: Row(children: [
-                  const SizedBox(width: 20),
-                  Expanded(child: Text(context.l.chatsTitle, style: TextStyle(color: p.title, fontSize: 22, fontWeight: FontWeight.w600, decoration: TextDecoration.none))),
-                  Builder(builder: (ctx) => Tap(scale: .88, onTap: () => _topMenu(ctx), child: SizedBox(width: 48, height: 48, child: Center(child: TgIcon(Ic.more, color: p.icon, size: 24))))),
-                  const SizedBox(width: 4),
-                ]),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                child: Tap(
-                  scale: .985,
-                  onTap: () => Navigator.of(context).push(TgRoute(builder: (_) => const SearchPage())),
-                  child: Container(
-                    height: 40,
-                    decoration: BoxDecoration(color: p.title.withAlpha(p.dark ? 18 : 13), borderRadius: BorderRadius.circular(20)),
+          child: ClipRect(
+            child: BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: p.bg.withValues(alpha: p.dark ? 0.80 : 0.84),
+                  border: Border(bottom: BorderSide(color: p.divider, width: 0.5)),
+                ),
+                padding: EdgeInsets.only(top: top),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  SizedBox(
+                    height: 58,
                     child: Row(children: [
+                      const SizedBox(width: 20),
+                      Expanded(child: Text(context.l.chatsTitle, style: TextStyle(color: p.title, fontSize: 28, fontWeight: FontWeight.w700, decoration: TextDecoration.none))),
+                      Builder(
+                        builder: (ctx) => GlassCircle(
+                          icon: Ic.more,
+                          size: 40,
+                          iconSize: 20,
+                          color: p.icon,
+                          onTap: () => _topMenu(ctx),
+                        ),
+                      ),
                       const SizedBox(width: 14),
-                      TgIcon(Ic.search, color: p.hint, size: 20, stroke: 1.8),
-                      const SizedBox(width: 10),
-                      Text(context.l.chatsSearchHint, style: TextStyle(color: p.hint, fontSize: 15, decoration: TextDecoration.none, fontWeight: FontWeight.w400)),
                     ]),
                   ),
-                ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                    child: Tap(
+                      scale: .985,
+                      onTap: () => Navigator.of(context).push(TgRoute(builder: (_) => const SearchPage())),
+                      child: Container(
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: p.tile,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: p.divider, width: 0.5),
+                        ),
+                        child: Row(children: [
+                          const SizedBox(width: 14),
+                          TgIcon(Ic.search, color: p.hint, size: 19, stroke: 1.75),
+                          const SizedBox(width: 10),
+                          Text(context.l.chatsSearchHint, style: TextStyle(color: p.hint, fontSize: 15, decoration: TextDecoration.none, fontWeight: FontWeight.w400)),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ]),
               ),
-            ]),
+            ),
           ),
         ),
         Positioned(
           right: 16,
-          bottom: mq.padding.bottom + 8 + 56 + 16,
+          bottom: mq.padding.bottom + 8 + 60 + 16,
           child: IgnorePointer(
             ignoring: !_fab,
             child: TweenAnimationBuilder<double>(
@@ -339,11 +369,12 @@ class _ChatsTabState extends State<ChatsTab> {
               child: Tap(
                 scale: .92,
                 onTap: _newPersona,
-                child: Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(color: p.send, shape: BoxShape.circle, boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 10, offset: Offset(0, 3))]),
-                  child: Center(child: TgIcon(Ic.pencil, color: const Color(0xFFFFFFFF), size: 26)),
+                child: Glass(
+                  radius: 27,
+                  width: 54,
+                  height: 54,
+                  tint: p.primaryInkBg,
+                  child: Center(child: TgIcon(Ic.pencil, color: p.primaryInkFg, size: 24, stroke: 1.8)),
                 ),
               ),
             ),
@@ -453,11 +484,11 @@ class DialogRow extends StatelessWidget {
               Expanded(
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Row(children: [
-                    Flexible(child: Text(chat.persona.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.name, fontSize: 17, fontWeight: FontWeight.w500, height: 1.2, decoration: TextDecoration.none))),
-                    if (chat.muted) ...[const SizedBox(width: 5), TgIcon(Ic.mute, color: p.muteIcon, size: 16, stroke: 1.6)],
+                    Flexible(child: Text(chat.persona.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.name, fontSize: 16.5, fontWeight: FontWeight.w600, height: 1.2, decoration: TextDecoration.none))),
+                    if (chat.muted) ...[const SizedBox(width: 5), TgIcon(Ic.mute, color: p.muteIcon, size: 15, stroke: 1.6)],
                     const SizedBox(width: 6),
                     if (state != null) ...[MsgStatus(state: state, color: p.sentCheck, list: true, danger: p.danger), const SizedBox(width: 2)],
-                    Text(time, style: TextStyle(color: p.date, fontSize: 13, decoration: TextDecoration.none, fontWeight: FontWeight.w400)),
+                    Text(time, style: TextStyle(color: p.date, fontSize: 12.5, fontFeatures: const [ui.FontFeature.tabularFigures()], decoration: TextDecoration.none, fontWeight: FontWeight.w400)),
                     const SizedBox(width: 14),
                   ]),
                   const SizedBox(height: 3),

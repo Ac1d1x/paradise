@@ -1,3 +1,5 @@
+import 'dart:ui' show FontFeature;
+
 import 'package:flutter/widgets.dart';
 
 import '../core/anim.dart';
@@ -23,8 +25,13 @@ class TgGroupHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-        child: Text(text, style: TextStyle(color: context.p.accent, fontSize: 15, fontWeight: FontWeight.w500, decoration: _none)),
+        padding: const EdgeInsets.fromLTRB(28, 22, 24, 8),
+        child: Text(text,
+            style: TextStyle(
+                color: context.p.subtitle,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                decoration: _none)),
       );
 }
 
@@ -35,13 +42,35 @@ class TgGroup extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (header != null) TgGroupHeader(header!),
-          Container(color: context.p.bg, child: Column(children: children)),
-        ],
-      );
+  Widget build(BuildContext context) {
+    final p = context.p;
+    final r = BorderRadius.circular(22);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (header != null) TgGroupHeader(header!),
+        Container(
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            color: p.cardBg,
+            borderRadius: r,
+            border: Border.all(color: p.cardRim, width: 0.65),
+            boxShadow: [
+              BoxShadow(
+                color: p.cardShadow,
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: r,
+            child: Column(children: children),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class TgSettingsCell extends StatelessWidget {
@@ -77,34 +106,41 @@ class TgSettingsCell extends StatelessWidget {
     final p = context.p;
     final solid = colors.length == 1;
     final row = SizedBox(
-      height: sub == null ? 52 : 60,
+      height: sub == null ? 54 : 62,
       child: Row(children: [
-        const SizedBox(width: 16),
+        const SizedBox(width: 14),
         Container(
-          width: 30,
-          height: 30,
+          width: 32,
+          height: 32,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(9),
             color: solid ? colors.single : null,
             gradient: solid ? null : LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: p.iconTile(colors)),
           ),
-          child: Center(child: TgIcon(icon, color: const Color(0xFFFFFFFF), size: 19, stroke: 1.7)),
+          child: Center(child: TgIcon(icon, color: const Color(0xFFFFFFFF), size: 18, stroke: 1.7)),
         ),
-        const SizedBox(width: 16),
+        const SizedBox(width: 14),
         Expanded(
           child: Container(
             decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: p.divider, width: .5))),
             child: Row(children: [
               Expanded(
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: danger ? p.danger : p.title, fontSize: 16, height: 1.2, decoration: _none, fontWeight: FontWeight.w400)),
+                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: danger ? p.danger : p.title, fontSize: 16, height: 1.25, decoration: _none, fontWeight: FontWeight.w400)),
                   if (sub != null) Text(sub!, maxLines: subtitleLines, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.subtitle, fontSize: 13, height: 1.3, decoration: _none, fontWeight: FontWeight.w400)),
                 ]),
               ),
-              if (value != null) Text(value!, style: TextStyle(color: p.subtitle, fontSize: 15, decoration: _none, fontWeight: FontWeight.w400)),
+              if (value != null)
+                Text(value!,
+                    style: TextStyle(
+                        color: p.subtitle,
+                        fontSize: 15,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        decoration: _none,
+                        fontWeight: FontWeight.w400)),
               if (trailing != null) trailing!,
-              if (showChevron && onTap != null && trailing == null && value == null) TgIcon(Ic.chevron, color: p.subtitle, size: 18),
-              const SizedBox(width: 16),
+              if (showChevron && onTap != null && trailing == null && value == null) TgIcon(Ic.chevron, color: p.hint, size: 16, stroke: 1.8),
+              const SizedBox(width: 14),
             ]),
           ),
         ),
@@ -133,24 +169,38 @@ class TgSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.p;
+    final r = BorderRadius.circular(22);
     return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (header != null) TgHeaderCell(header!),
           Container(
-            color: p.bg,
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (header != null) TgHeaderCell(header!),
-                  ...children,
-                ]),
+            margin: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              color: p.cardBg,
+              borderRadius: r,
+              border: Border.all(color: p.cardRim, width: 0.65),
+              boxShadow: [
+                BoxShadow(
+                  color: p.cardShadow,
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: r,
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: children),
+            ),
           ),
           if (footer != null)
             TgInfoCell(footer!)
           else if (gap)
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
         ]);
   }
 }
@@ -163,24 +213,21 @@ class TgHeaderCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.p;
-    return SizedBox(
-      height: 40,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(21, 15, 21, 0),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-              child: Text(text,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      color: p.accent,
-                      fontSize: 15,
-                      height: 1.2,
-                      fontWeight: FontWeight.w600,
-                      decoration: _none))),
-          if (trailing != null) trailing!,
-        ]),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(28, 16, 24, 8),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Expanded(
+            child: Text(text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: p.subtitle,
+                    fontSize: 13.5,
+                    height: 1.2,
+                    fontWeight: FontWeight.w600,
+                    decoration: _none))),
+        if (trailing != null) trailing!,
+      ]),
     );
   }
 }
@@ -201,13 +248,13 @@ class TgInfoCell extends StatelessWidget {
         curve: Curves.easeOutCubic,
         alignment: Alignment.topCenter,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(21, 10, 21, 17),
+          padding: const EdgeInsets.fromLTRB(28, 9, 28, 16),
           child: Text(text,
               textAlign: center ? TextAlign.center : TextAlign.start,
               style: TextStyle(
                   color: context.p.subtitle,
-                  fontSize: 14,
-                  height: 1.35,
+                  fontSize: 13,
+                  height: 1.4,
                   fontWeight: FontWeight.w400,
                   decoration: _none)),
         ),
@@ -313,8 +360,9 @@ class TgTextCell extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          color: p.accent,
-                          fontSize: 16,
+                          color: p.subtitle,
+                          fontSize: 15,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                           fontWeight: FontWeight.w400,
                           decoration: _none)),
                 ),
@@ -522,15 +570,16 @@ class TgChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.p;
+    final fg = accent ? (p.seed != null ? p.accent : p.jade) : p.subtitle;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-          color: accent ? p.accent.withAlpha(32) : p.selector,
-          borderRadius: BorderRadius.circular(5)),
+          color: accent ? fg.withValues(alpha: 0.12) : p.tile,
+          borderRadius: BorderRadius.circular(999)),
       child: Text(label,
           style: TextStyle(
-              color: accent ? p.accent : p.subtitle,
-              fontSize: 11,
+              color: fg,
+              fontSize: 11.5,
               height: 1.3,
               fontWeight: FontWeight.w600,
               decoration: _none)),
@@ -538,8 +587,8 @@ class TgChip extends StatelessWidget {
   }
 }
 
-/// ActionBar with the elevation shadow Telegram draws once the list scrolls,
-/// an optional done check, and an optional tab strip glued underneath.
+/// Top navigation bar on air surface with a floating 40pt circular Glass back
+/// button and a gentle hairline when scrolled.
 class TgActionBar extends StatelessWidget {
   const TgActionBar(
       {super.key,
@@ -560,37 +609,35 @@ class TgActionBar extends StatelessWidget {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       decoration: BoxDecoration(
-        color: p.bar,
-        boxShadow: [
-          if (raised)
-            BoxShadow(
-                color:
-                    p.dark ? const Color(0x40000000) : const Color(0x1A000000),
-                blurRadius: 3,
-                offset: const Offset(0, 1))
-        ],
+        color: raised ? p.bar : p.gray,
+        border: Border(
+          bottom: BorderSide(
+            color: raised ? p.divider : const Color(0x00000000),
+            width: 0.5,
+          ),
+        ),
       ),
       padding: EdgeInsets.only(top: top),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         SizedBox(
-          height: 56,
+          height: 58,
           child: Row(children: [
-            Tap(
-                scale: .88,
-                onTap: () => Navigator.of(context).maybePop(),
-                child: SizedBox(
-                    width: 56,
-                    height: 56,
-                    child: Center(
-                        child: TgIcon(Ic.back, color: p.icon, size: 24)))),
-            const SizedBox(width: 8),
+            const SizedBox(width: 14),
+            GlassCircle(
+              icon: Ic.back,
+              size: 40,
+              iconSize: 20,
+              color: p.icon,
+              onTap: () => Navigator.of(context).maybePop(),
+            ),
+            const SizedBox(width: 12),
             Expanded(
                 child: Text(title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                         color: p.title,
-                        fontSize: 20,
+                        fontSize: 19,
                         fontWeight: FontWeight.w600,
                         decoration: _none))),
             ...actions,

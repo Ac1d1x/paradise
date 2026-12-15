@@ -6,6 +6,23 @@ import 'human/human_models.dart';
 import 'observable.dart';
 import 'workspace/workspace.dart';
 
+/// Per-character proactive check-in cadence.
+///
+/// Explicit `remind` reminders still work even when this is [off].
+enum ProactiveFreq { off, occasional, frequent }
+
+ProactiveFreq proactiveFreqOf(Object? raw, {bool legacyClingy = false, int legacySilentMin = 90}) {
+  if (raw is String) {
+    return switch (raw) {
+      'occasional' => ProactiveFreq.occasional,
+      'frequent' => ProactiveFreq.frequent,
+      _ => ProactiveFreq.off,
+    };
+  }
+  if (!legacyClingy) return ProactiveFreq.off;
+  return legacySilentMin >= 240 ? ProactiveFreq.occasional : ProactiveFreq.frequent;
+}
+
 class Persona {
   Persona({
     required this.name,
@@ -23,10 +40,7 @@ class Persona {
     this.agent,
     this.processDetails,
     this.showToolCalls,
-    this.clingy = false,
-    this.clingySilentMin = 90,
-    this.clingyCap = false,
-    this.clingyMax = 3,
+    this.proactiveFreq = ProactiveFreq.off,
     this.skillIds,
     this.worldBookIds,
     this.imageEnabled = false,
@@ -94,22 +108,9 @@ class Persona {
   bool? processDetails;
   bool? showToolCalls;
 
-  /// "Clingy" proactive chatter. When on and the user has been silent for
-  /// [clingySilentMin] minutes the scheduler queues a check-in so the persona
-  /// speaks up on its own. The silence is measured from the last message of
-  /// either side, so one check-in never chains straight into the next one.
-  bool clingy;
-
-  /// Minutes of user silence that triggers a proactive check-in.
-  int clingySilentMin;
-
-  /// Cap on consecutive proactive messages. Off means the feature imposes no
-  /// limit of its own and the global proactive chain setting keeps applying.
-  bool clingyCap;
-
-  /// The cap value, in consecutive proactive messages. The counter refreshes
-  /// every time the user sends a message.
-  int clingyMax;
+  /// Per-character organic check-in cadence. Defaults to [ProactiveFreq.off]
+  /// so utility/test characters never message unprompted.
+  ProactiveFreq proactiveFreq;
 
   /// Skills this role may use. Null follows the global set (every enabled
   /// skill), an explicit list names exactly the skills in the prompt. Empty
@@ -179,10 +180,7 @@ class Persona {
         if (agent != null) 'agent': agent,
         if (processDetails != null) 'processDetails': processDetails,
         if (showToolCalls != null) 'showToolCalls': showToolCalls,
-        'clingy': clingy,
-        'clingySilentMin': clingySilentMin,
-        'clingyCap': clingyCap,
-        'clingyMax': clingyMax,
+        if (proactiveFreq != ProactiveFreq.off) 'proactiveFreq': proactiveFreq.name,
         if (skillIds != null) 'skillIds': skillIds,
         if (worldBookIds != null) 'worldBookIds': worldBookIds,
         if (imageEnabled) 'imageEnabled': true,
@@ -215,11 +213,11 @@ class Persona {
         agent: j['agent'] as bool?,
         processDetails: j['processDetails'] as bool?,
         showToolCalls: j['showToolCalls'] as bool?,
-        // personas saved before clingy existed stay quiet until switched on
-        clingy: j['clingy'] as bool? ?? false,
-        clingySilentMin: (j['clingySilentMin'] as num?)?.toInt() ?? 90,
-        clingyCap: j['clingyCap'] as bool? ?? false,
-        clingyMax: (j['clingyMax'] as num?)?.toInt() ?? 3,
+        proactiveFreq: proactiveFreqOf(
+          j['proactiveFreq'],
+          legacyClingy: j['clingy'] as bool? ?? false,
+          legacySilentMin: (j['clingySilentMin'] as num?)?.toInt() ?? 90,
+        ),
         skillIds: j['skillIds'] is List ? [for (final e in j['skillIds'] as List) '$e'] : null,
         worldBookIds: j['worldBookIds'] is List ? [for (final e in j['worldBookIds'] as List) '$e'] : null,
         // every one of these is optional: a persona saved before the

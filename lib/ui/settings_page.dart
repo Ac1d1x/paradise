@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -162,16 +163,24 @@ class SettingsTab extends StatelessWidget {
           left: 0,
           right: 0,
           top: 0,
-          child: Container(
-            color: p.bar,
-            padding: EdgeInsets.only(top: top),
-            child: SizedBox(
-              height: 56,
-              child: Row(children: [
-                const SizedBox(width: 20),
-                Expanded(child: Text(l.settingsTitle, style: TextStyle(color: p.title, fontSize: 22, fontWeight: FontWeight.w600, decoration: TextDecoration.none))),
-                const SizedBox(width: 20),
-              ]),
+          child: ClipRect(
+            child: BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: p.gray.withValues(alpha: p.dark ? 0.80 : 0.84),
+                  border: Border(bottom: BorderSide(color: p.divider, width: 0.5)),
+                ),
+                padding: EdgeInsets.only(top: top),
+                child: SizedBox(
+                  height: 58,
+                  child: Row(children: [
+                    const SizedBox(width: 20),
+                    Expanded(child: Text(l.settingsTitle, style: TextStyle(color: p.title, fontSize: 28, fontWeight: FontWeight.w700, decoration: TextDecoration.none))),
+                    const SizedBox(width: 20),
+                  ]),
+                ),
+              ),
             ),
           ),
         ),

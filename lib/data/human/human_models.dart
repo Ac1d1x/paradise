@@ -45,27 +45,14 @@ class HumanSettings {
 
   // Proactive messages
   bool proactive = true;
-  int maxConsecutive = 3;
+  int maxConsecutive = 2;
   bool quiet = true;
   int quietStart = 23 * 60;
   int quietEnd = 8 * 60;
-  bool dnd = false;
-  bool allowUrgent = false;
-  bool greetMorning = true;
-  bool greetEvening = true;
-  int morningAt = 8 * 60 + 30;
-  int eveningAt = 22 * 60;
-  int icebreakDays = 3;
 
   // Stickers
   double stickerFreq = 0.35;
-  bool aiSaveSticker = true;
   bool stickerOnly = true;
-
-  // Recall
-  bool recall = true;
-  int recallPerHour = 4;
-  int recallWindowSec = 180;
 
   bool inQuietHours(int nowMs) {
     if (!quiet) return false;
@@ -75,6 +62,14 @@ class HumanSettings {
     return quietStart < quietEnd
         ? (m >= quietStart && m < quietEnd)
         : (m >= quietStart || m < quietEnd);
+  }
+
+  /// Next wall-clock timestamp when the current quiet window ends.
+  int quietEndMs(int nowMs) {
+    final d = DateTime.fromMillisecondsSinceEpoch(nowMs);
+    var end = DateTime(d.year, d.month, d.day, quietEnd ~/ 60, quietEnd % 60);
+    if (!end.isAfter(d)) end = end.add(const Duration(days: 1));
+    return end.millisecondsSinceEpoch;
   }
 
   Map<String, dynamic> toJson() => {
@@ -94,19 +89,8 @@ class HumanSettings {
         'quiet': quiet,
         'quietStart': quietStart,
         'quietEnd': quietEnd,
-        'dnd': dnd,
-        'allowUrgent': allowUrgent,
-        'greetMorning': greetMorning,
-        'greetEvening': greetEvening,
-        'morningAt': morningAt,
-        'eveningAt': eveningAt,
-        'icebreakDays': icebreakDays,
         'stickerFreq': stickerFreq,
-        'aiSaveSticker': aiSaveSticker,
         'stickerOnly': stickerOnly,
-        'recall': recall,
-        'recallPerHour': recallPerHour,
-        'recallWindowSec': recallWindowSec,
       };
 
   factory HumanSettings.fromJson(Map<String, dynamic> j) {
@@ -126,23 +110,12 @@ class HumanSettings {
     s.inboundDebounceMs =
         _i(j['inboundDebounceMs'], s.inboundDebounceMs).clamp(0, 4000);
     s.proactive = _b(j['proactive'], s.proactive);
-    s.maxConsecutive = _i(j['maxConsecutive'], s.maxConsecutive);
+    s.maxConsecutive = _i(j['maxConsecutive'], s.maxConsecutive).clamp(1, 10);
     s.quiet = _b(j['quiet'], s.quiet);
     s.quietStart = _i(j['quietStart'], s.quietStart);
     s.quietEnd = _i(j['quietEnd'], s.quietEnd);
-    s.dnd = _b(j['dnd'], s.dnd);
-    s.allowUrgent = _b(j['allowUrgent'], s.allowUrgent);
-    s.greetMorning = _b(j['greetMorning'], s.greetMorning);
-    s.greetEvening = _b(j['greetEvening'], s.greetEvening);
-    s.morningAt = _i(j['morningAt'], s.morningAt);
-    s.eveningAt = _i(j['eveningAt'], s.eveningAt);
-    s.icebreakDays = _i(j['icebreakDays'], s.icebreakDays);
     s.stickerFreq = _d(j['stickerFreq'], s.stickerFreq);
-    s.aiSaveSticker = _b(j['aiSaveSticker'], s.aiSaveSticker);
     s.stickerOnly = _b(j['stickerOnly'], s.stickerOnly);
-    s.recall = _b(j['recall'], s.recall);
-    s.recallPerHour = _i(j['recallPerHour'], s.recallPerHour);
-    s.recallWindowSec = _i(j['recallWindowSec'], s.recallWindowSec);
     return s;
   }
 }
@@ -223,7 +196,7 @@ const _presetValues = <HumanPreset, _Preset>{
     jitter: 0.2,
     inboundDebounceMs: 1500,
     proactive: true,
-    maxConsecutive: 3,
+    maxConsecutive: 2,
     stickerFreq: 0.35,
   ),
   HumanPreset.crisp: _Preset(
@@ -235,7 +208,7 @@ const _presetValues = <HumanPreset, _Preset>{
     jitter: 0.12,
     inboundDebounceMs: 0,
     proactive: true,
-    maxConsecutive: 3,
+    maxConsecutive: 2,
     stickerFreq: 0.2,
   ),
   HumanPreset.gentle: _Preset(
@@ -271,18 +244,12 @@ class HumanRandom {
 
 // ------------------------------------------------------------------ status
 
-enum StatusKind { online, away, dnd, typing, readNoReply }
+enum StatusKind { online, typing }
 
-String statusWire(StatusKind k) => switch (k) {
-      StatusKind.readNoReply => 'read_no_reply',
-      _ => k.name,
-    };
+String statusWire(StatusKind k) => k.name;
 
 StatusKind statusFrom(String? raw) => switch (raw) {
-      'away' => StatusKind.away,
-      'dnd' => StatusKind.dnd,
       'typing' => StatusKind.typing,
-      'read_no_reply' => StatusKind.readNoReply,
       _ => StatusKind.online,
     };
 
@@ -300,20 +267,16 @@ class HumanState {
   int lastUserAt = 0;
   int lastAiAt = 0;
   int lastReadAt = 0;
+
+  /// Number of consecutive proactive turns sent without a user reply.
+  /// Incremented once per proactive turn (not per split bubble).
   int consecutiveProactive = 0;
-  final List<int> recallStamps = [];
+
+  /// Target epoch ms for this chat's next organic check-in (0 = unscheduled).
+  int nextCheckinAt = 0;
 
   /// Read-once legacy card migration payload (dropped once migrated to WorldBook).
   Map<String, dynamic>? legacyCard;
-
-  /// Day keys (`yyyy-m-d:morning`) of auto-scheduled greetings already created.
-  final Set<String> autoKeys = {};
-
-  StatusKind effective(int now, {bool dnd = false}) {
-    if (status == StatusKind.typing) return StatusKind.typing;
-    if (dnd) return StatusKind.dnd;
-    return status;
-  }
 
   void noteUser(int now) {
     if (firstAt == 0) firstAt = now;
@@ -323,19 +286,17 @@ class HumanState {
     userMsgs++;
     lastUserAt = now;
     consecutiveProactive = 0;
-    if (status == StatusKind.readNoReply || status == StatusKind.typing) {
+    nextCheckinAt = 0;
+    if (status == StatusKind.typing) {
       status = StatusKind.online;
     }
   }
 
-  void noteAi(int now, {bool proactive = false}) {
+  void noteAi(int now) {
     aiMsgs++;
     lastAiAt = now;
-    if (proactive) consecutiveProactive++;
+    nextCheckinAt = 0;
   }
-
-  int recallsInLastHour(int now) =>
-      recallStamps.where((t) => now - t < 3600000).length;
 
   int silence(int now) => now - max(lastUserAt, lastAiAt);
 
@@ -350,9 +311,8 @@ class HumanState {
         'lastAiAt': lastAiAt,
         'lastReadAt': lastReadAt,
         'consecutiveProactive': consecutiveProactive,
-        'recallStamps': recallStamps,
+        if (nextCheckinAt > 0) 'nextCheckinAt': nextCheckinAt,
         if (legacyCard != null) 'card': legacyCard,
-        'autoKeys': autoKeys.toList(),
       };
 
   factory HumanState.fromJson(Map<String, dynamic> j) {
@@ -366,15 +326,10 @@ class HumanState {
     s.lastAiAt = _i(j['lastAiAt'], 0);
     s.lastReadAt = _i(j['lastReadAt'], 0);
     s.consecutiveProactive = _i(j['consecutiveProactive'], 0);
-    s.recallStamps.addAll([
-      for (final e in (j['recallStamps'] as List? ?? const [])) (e as num).toInt()
-    ]);
+    s.nextCheckinAt = _i(j['nextCheckinAt'], 0);
     if (j['card'] is Map) {
       s.legacyCard = Map<String, dynamic>.from(j['card'] as Map);
     }
-    s.autoKeys.addAll([
-      for (final e in (j['autoKeys'] as List? ?? const [])) '$e'
-    ]);
     return s;
   }
 }

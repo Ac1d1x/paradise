@@ -272,7 +272,7 @@ void main() {
     sourceAi.saveApiKey('custom', 'sk-custom');
     source.setTextSize(22);
     source.setLocale('en');
-    source.human!.settings.dnd = true;
+    source.human!.settings.quiet = false;
     await legacyWallet({
       'balance': 4321,
       'txs': [
@@ -300,7 +300,7 @@ void main() {
     local.setTextSize(18);
     local.setLocale('zh');
     local.setDark(false);
-    local.human!.settings.dnd = false;
+    local.human!.settings.quiet = true;
     local.tools.upsertServer(McpServerConfig(
         id: 'local', name: 'local mcp', url: 'https://local.mcp'));
     await legacyWallet({
@@ -324,7 +324,7 @@ void main() {
 
     expect(local.textSize, 18);
     expect(local.localeTag, 'zh');
-    expect(local.human!.settings.dnd, isFalse);
+    expect(local.human!.settings.quiet, isTrue);
     expect(local.tools.mcpServers.single.name, 'local mcp');
 
     final openai = localAi.providerOf('openai')!;
@@ -374,7 +374,7 @@ void main() {
     sourceAi.addPoolEntry('openai', 'gpt-source');
     source.setTextSize(22);
     source.setLocale('en');
-    source.human!.settings.dnd = true;
+    source.human!.settings.quiet = false;
     await legacyWallet({
       'balance': 4321,
       'txs': [
@@ -397,7 +397,7 @@ void main() {
     localAi.saveApiKey('local_only', 'sk-local-only');
     local.setTextSize(18);
     local.setLocale('zh');
-    local.human!.settings.dnd = false;
+    local.human!.settings.quiet = true;
     local.tools.upsertServer(McpServerConfig(
         id: 'local', name: 'local mcp', url: 'https://local.mcp'));
     await legacyWallet({
@@ -421,7 +421,7 @@ void main() {
     expect(localAi.keysOf('local_only'), isEmpty);
     expect(local.textSize, 22);
     expect(local.localeTag, 'en');
-    expect(local.human!.settings.dnd, isTrue);
+    expect(local.human!.settings.quiet, isFalse);
     expect(local.tools.mcpServers.single.name, 'local mcp',
         reason: 'MCP credentials never come from a file');
     final overwritten = (await legacyWalletOf())!;
@@ -453,7 +453,7 @@ void main() {
     });
     source.human!.scheduler
         .schedule(chatId: sourceChat.id, delayMs: 60000, prompt: 'source task', now: 1000);
-    source.human!.settings.dnd = true;
+    source.human!.settings.quiet = false;
     source.human!.changed();
     final raw = source.exportBackupString();
 
@@ -475,6 +475,6 @@ void main() {
         isTrue);
     expect(blank.human!.scheduler.tasks.any((t) => t.prompt == 'source task'),
         isTrue);
-    expect(blank.human!.settings.dnd, isTrue);
+    expect(blank.human!.settings.quiet, isFalse);
   });
 }

@@ -426,7 +426,7 @@ class _UnifiedReplySession implements ReplySession {
     required int toolRuns,
   }) {
     if (humanEnv == null && !cancelled && delivered > 0) {
-      chat.human.noteAi(store.nowMs, proactive: task != null);
+      chat.human.noteAi(store.nowMs);
     }
     store.humanMode.settleAfterReply(
       chat,

@@ -55,15 +55,8 @@ class HumanModePlugin {
   }
 
   void onUser(Chat c) {
-    final hh = hub();
-    if (hh == null) return;
-    final now = _nowMs;
-    c.human.noteUser(now);
-    final parked = hh.scheduler.suspendForChat(c.id);
-    if (parked > 0) {
-      hh.logGate('${c.persona.name}: $parked pending task(s) parked on user reply');
-      hh.changed(tasks: true);
-    }
+    if (hub() == null) return;
+    c.human.noteUser(_nowMs);
   }
 
   String describeMessage(Msg m, {bool hasAnyTools = true}) =>
@@ -116,7 +109,7 @@ class HumanModePlugin {
       proactive: proactive,
     );
     c.msgs.add(m);
-    c.human.noteAi(m.time, proactive: proactive);
+    c.human.noteAi(m.time);
     final seen = openChatId() == c.id && _foreground;
     if (seen) {
       m.data['seen'] = true;
@@ -289,17 +282,8 @@ class HumanModePlugin {
     required int delivered,
     required int toolRuns,
   }) {
-    final hh = hub();
     if (restoreStatus != null && c.human.status == StatusKind.typing) {
       c.human.status = restoreStatus;
-    }
-    if (hh != null && !cancelled && task == null) {
-      final n = hh.scheduler.settleSuspended(c.id);
-      if (n > 0) {
-        hh.logGate(
-            '${c.persona.name}: $n parked task(s) dropped after the reply');
-        hh.changed(tasks: true);
-      }
     }
     if (task != null) {
       task.note = failure ??
