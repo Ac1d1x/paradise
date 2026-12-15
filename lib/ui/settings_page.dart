@@ -12,7 +12,7 @@ import '../app_info.dart' show appVersion;
 import '../data/backup/backup_module.dart';
 import '../data/models.dart';
 import '../data/speech_config.dart';
-import '../data/ai/provider_model.dart';
+import '../data/ai/schema.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
 import 'bubble.dart';
@@ -31,6 +31,7 @@ import 'ai_model_picker.dart';
 import 'ai_reply_page.dart';
 import 'ai_settings_page.dart';
 import 'capability_pages.dart';
+import 'image_gen_page.dart';
 import 'speech_page.dart';
 import 'human_pages.dart' show HumanBackupPage, openHumanSettings;
 import 'tg_cells.dart';
@@ -102,11 +103,24 @@ class SettingsTab extends StatelessWidget {
                   listenable: st.human ?? st,
                   builder: (_, __) => TgSettingsCell(icon: Ic.smile, colors: _cyan, title: l.humanTitle, sub: humanSettingsSummary(st, l), onTap: () => openHumanSettings(context)),
                 ),
-                TgSettingsCell(icon: Ic.folder, colors: _gray, title: l.wsTitle, sub: st.workspace.all.isEmpty ? l.wsSub : wsSettingsSummary(st), onTap: () => openWorkspaceSettings(context)),
-                TgSettingsCell(icon: Ic.globe, colors: _purple, title: l.mcpTitle, sub: mcpSettingsSummary(context), onTap: () => openMcpSettings(context)),
+                ListenableBuilder(
+                  listenable: st.workspace,
+                  builder: (_, __) => TgSettingsCell(icon: Ic.folder, colors: _gray, title: l.wsTitle, sub: st.workspace.all.isEmpty ? l.wsSub : wsSettingsSummary(st), onTap: () => openWorkspaceSettings(context)),
+                ),
+                ListenableBuilder(
+                  listenable: st.tools,
+                  builder: (_, __) => TgSettingsCell(icon: Ic.globe, colors: _purple, title: l.mcpTitle, sub: mcpSettingsSummary(context), onTap: () => openMcpSettings(context)),
+                ),
                 ListenableBuilder(
                   listenable: st.skills,
                   builder: (_, __) => TgSettingsCell(icon: Ic.fileCode, colors: _purple, title: l.skillTitle, sub: skillSettingsSummary(st, l), onTap: () => openSkillsSettings(context)),
+                ),
+                TgSettingsCell(
+                  icon: Ic.image,
+                  colors: _orange,
+                  title: l.imageGenTitle,
+                  sub: imageGenSummary(context, l),
+                  onTap: () => openImageGenSettings(context),
                 ),
                 TgSettingsCell(icon: Ic.unmute, colors: _cyan, title: l.speechTitle, sub: speechSummary(context, l), last: true, onTap: () => openSpeechSettings(context)),
               ]),
@@ -327,7 +341,7 @@ class SettingsTab extends StatelessWidget {
   static String _autoBackupModeLabel(Store st, AppLocalizations l) {
     final ab = st.autoBackup;
     return switch (ab.mode) {
-      'interval' => l.autoBackupModeInterval(ab.intervalMin),
+      'interval' => l.autoBackupModeInterval((ab.intervalMin / 60).round().clamp(1, 999)),
       'window' => l.autoBackupModeWindow(_clockMin(ab.windowStart), _clockMin(ab.windowEnd)),
       'off' => l.autoBackupOff,
       _ => l.autoBackupModeChange,

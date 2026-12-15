@@ -1,5 +1,5 @@
 import '../models.dart';
-import 'adapter.dart';
+import 'wire.dart';
 import 'content.dart';
 
 // locked so the assistant always knows the transport and the language

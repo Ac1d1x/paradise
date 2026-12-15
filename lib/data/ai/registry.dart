@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 
 import 'model_catalog.dart';
 import 'model_id.dart';
-import 'provider_types.dart';
+import 'schema.dart';
 
 const _catalogUrl = 'https://models.dev/api.json';
 const _cacheTtl = Duration(days: 14);
@@ -243,7 +243,7 @@ void resetCatalog() {
   _pending = null;
 }
 
-ModelMeta _toMeta(CatalogModel m, String id, String? name, ModelSource source) => ModelMeta(
+ModelEntry _toEntry(CatalogModel m, String id, String? name, ModelSource source) => ModelEntry(
       id: id,
       name: name ?? m.n,
       contextWindow: m.c,
@@ -256,7 +256,7 @@ ModelMeta _toMeta(CatalogModel m, String id, String? name, ModelSource source) =
     );
 
 // fill missing capability fields from the catalog without overwriting api data
-ModelMeta enrich(ModelMeta model, String providerId, {bool crossProvider = true}) {
+ModelEntry enrich(ModelEntry model, String providerId, {bool crossProvider = true}) {
   // a bare upstream entry carries no limits at all, so match it against the
   // fetched models.dev feed by id and by name, then the bundled subset
   final hit = _lookupAnywhere(providerId, model.id, model.name, crossProvider);
@@ -270,7 +270,7 @@ ModelMeta enrich(ModelMeta model, String providerId, {bool crossProvider = true}
       video: model.video || (g.video ?? false),
     );
   }
-  final fromCatalog = _toMeta(hit, model.id, model.name, model.source == ModelSource.manual ? ModelSource.catalog : model.source);
+  final fromCatalog = _toEntry(hit, model.id, model.name, model.source == ModelSource.manual ? ModelSource.catalog : model.source);
   return model.copyWith(
     name: model.name.isNotEmpty ? model.name : fromCatalog.name,
     contextWindow: model.contextWindow == 0 ? fromCatalog.contextWindow : model.contextWindow,
@@ -283,33 +283,38 @@ ModelMeta enrich(ModelMeta model, String providerId, {bool crossProvider = true}
 }
 
 // used when the provider exposes no model list endpoint
-Future<List<ModelMeta>> catalogModels(String providerId) async {
+Future<List<ModelEntry>> catalogModels(String providerId) async {
   final remote = await _loadRemote();
   for (final key in _candidateKeys(providerId)) {
     final models = remote[key]?.models;
-    if (models != null) return models.entries.map((e) => _toMeta(e.value, e.key, null, ModelSource.catalog)).toList();
+    if (models != null) return models.entries.map((e) => _toEntry(e.value, e.key, null, ModelSource.catalog)).toList();
   }
   for (final key in _candidateKeys(providerId)) {
     final models = modelCatalog[key]?.models;
-    if (models != null) return models.entries.map((e) => _toMeta(e.value, e.key, null, ModelSource.catalog)).toList();
+    if (models != null) return models.entries.map((e) => _toEntry(e.value, e.key, null, ModelSource.catalog)).toList();
   }
   return const [];
 }
 
 /// Every successful pull replaces the previous upstream list: an id the server
 /// no longer returns disappears instead of lingering as a zombie. Hand-added
-/// entries are user data rather than upstream state, so they survive the pull
-/// unless the new list already carries the same id (the fresh api row wins).
-List<ModelMeta> mergeModels(Provider provider, List<ModelMeta> fetched) {
+/// entries and per-model protocol overrides survive the pull.
+List<ModelEntry> mergeModels(Provider provider, List<ModelEntry> fetched) {
   final cross = !provider.relay;
-  final byId = <String, ModelMeta>{};
+  final previous = {for (final m in provider.models) m.id: m};
+  final byId = <String, ModelEntry>{};
   for (final model in fetched) {
     if (model.id.trim().isEmpty) continue;
-    // Enrich the fresh row itself; the stored copy is deliberately ignored so
-    // stale windows and capabilities cannot survive a re-pull.
-    // Relay providers skip the cross-provider match: their ids are their own,
-    // and a plain `auto` must never grow OpenRouter's 2M window.
-    byId[model.id] = enrich(model, provider.id, crossProvider: cross);
+    var enriched = enrich(model, provider.id, crossProvider: cross);
+    final old = previous[model.id];
+    if (old != null) {
+      enriched = enriched.copyWith(
+        protocolOverride: old.protocolOverride,
+        tools: old.tools,
+        streaming: old.streaming,
+      );
+    }
+    byId[model.id] = enriched;
   }
   for (final m in provider.models) {
     if (m.source == ModelSource.manual && !byId.containsKey(m.id)) {

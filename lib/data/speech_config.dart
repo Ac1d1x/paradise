@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'ai/provider_model.dart';
+import 'ai/schema.dart';
 
 /// The voice module's own settings.
 ///
@@ -38,7 +38,7 @@ class SpeechConfig extends ChangeNotifier {
   String _voice = 'alloy';
   double _speed = 1.0;
   String _instructions = '';
-  AuthStyle _authStyle = AuthStyle.bearer;
+  AuthMode _authStyle = AuthMode.bearer;
 
   TtsEngine get engine => _engine;
   String get baseUrl => _baseUrl;
@@ -51,7 +51,7 @@ class SpeechConfig extends ChangeNotifier {
   /// gpt-4o-mini-tts family reads it, the older models ignore it, so it is
   /// optional and never required for a working setup.
   String get instructions => _instructions;
-  AuthStyle get authStyle => _authStyle;
+  AuthMode get authStyle => _authStyle;
 
   /// True when the endpoint engine has everything it needs to be called.
   /// The device engine needs nothing at all, which is why it is the default.
@@ -73,7 +73,7 @@ class SpeechConfig extends ChangeNotifier {
     _voice = _sp.getString(_kVoice) ?? 'alloy';
     _speed = _sp.getDouble(_kSpeed) ?? 1.0;
     _instructions = _sp.getString(_kInstructions) ?? '';
-    _authStyle = authStyleOf(_sp.getString(_kAuthStyle) ?? 'bearer');
+    _authStyle = authModeOf(_sp.getString(_kAuthStyle) ?? 'bearer');
   }
 
   void setEngine(TtsEngine v) {
@@ -131,24 +131,21 @@ class SpeechConfig extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setAuthStyle(AuthStyle v) {
+  void setAuthStyle(AuthMode v) {
     if (_authStyle == v) return;
     _authStyle = v;
-    unawaited(_sp.setString(_kAuthStyle, authWire(v)));
+    unawaited(_sp.setString(_kAuthStyle, authModeWire(v)));
     notifyListeners();
   }
 
   /// A provider shaped view of this module, so the speech client and the shared
-  /// auth header builder can be reused unchanged. The id is a constant because
-  /// nothing persists a reference to it: the module is a singleton, not an
-  /// entry in a list.
-  Provider get asProvider => Provider.defaults(
+  /// auth header builder can be reused unchanged.
+  Provider get asProvider => Provider(
         id: 'speech',
         name: 'Speech',
-        kind: ProviderKind.openaiChat,
+        protocol: ApiProtocol.openaiChat,
         baseUrl: _baseUrl,
-        apiKeyRef: 'speech',
-        authStyle: _authStyle,
+        authMode: _authStyle,
         speechPath: '/audio/speech',
         builtIn: true,
       );
@@ -161,7 +158,7 @@ class SpeechConfig extends ChangeNotifier {
         'voice': _voice,
         'speed': _speed,
         'instructions': _instructions,
-        'authStyle': authWire(_authStyle),
+        'authStyle': authModeWire(_authStyle),
       };
 
   /// Wipes the endpoint and the key. The device engine is left selected so the

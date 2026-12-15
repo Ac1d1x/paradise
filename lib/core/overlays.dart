@@ -493,7 +493,7 @@ class _DialogBody extends StatelessWidget {
   }
 }
 
-Future<String?> showTgInput(BuildContext context, {required String title, required String initial, required String hint, bool obscure = false, int maxLines = 1, String? confirmLabel}) {
+Future<String?> showTgInput(BuildContext context, {required String title, String initial = '', String hint = '', bool obscure = false, int maxLines = 1, String? confirmLabel}) {
   final ctl = TextEditingController(text: initial);
   return showTgDialog<String>(
     context,

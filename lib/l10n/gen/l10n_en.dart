@@ -119,268 +119,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get actionEdit => 'Edit';
 
   @override
-  String get actionRemoveShort => 'Remove';
-
-  @override
-  String get actionEnable => 'Enable';
-
-  @override
-  String get actionDisable => 'Disable';
-
-  @override
-  String get actionMoveUp => 'Move Up';
-
-  @override
-  String get actionMoveDown => 'Move Down';
-
-  @override
-  String get actionCurrent => 'Current';
-
-  @override
   String get aiTabProviders => 'Providers';
-
-  @override
-  String get aiTabChain => 'Chain';
-
-  @override
-  String get aiTabAdvanced => 'Advanced';
 
   @override
   String get aiTitle => 'AI Configuration';
 
   @override
-  String get aiReadyTitle => 'AI is ready';
-
-  @override
-  String get aiNotReadyTitle => 'AI is not set up';
-
-  @override
-  String get aiNotReadyMessage =>
-      'Add an API key to a provider, then put one of its models on the chain.';
-
-  @override
-  String aiOnChainCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count models',
-      one: '1 model',
-    );
-    return '$_temp0 on the chain';
-  }
-
-  @override
-  String get aiProvidersHeader => 'Providers';
-
-  @override
-  String get aiProvidersFooter =>
-      'Model capabilities come from the provider API and a built-in catalog. The context window decides when the history gets compacted.';
-
-  @override
-  String get aiAddProvider => 'Add Provider';
-
-  @override
-  String get aiAddProviderTitle => 'Add provider';
-
-  @override
-  String get aiAddProviderHint => 'Name, for example My Relay';
-
-  @override
-  String get aiKeySet => 'API key set';
-
-  @override
-  String get aiNoKey => 'No API key';
-
-  @override
-  String aiProviderOnChain(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count models',
-      one: '1 model',
-    );
-    return '$_temp0 on the chain';
-  }
-
-  @override
-  String aiProviderModels(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count models',
-      one: '1 model',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get aiChainHeader => 'Fallback chain';
-
-  @override
-  String aiChainActiveCount(int active, int total) {
-    return '$active of $total on';
-  }
-
-  @override
-  String get aiChainEmpty => 'No chain configured';
-
-  @override
-  String get aiChainEmptyHint =>
-      'The chain is empty. Add a model and requests will go to it first.';
-
-  @override
-  String get aiChainFooter =>
-      'Cooling targets are tried after available targets.';
-
-  @override
-  String get aiHealthOk => 'Healthy';
-
-  @override
-  String get aiHealthUnknown => 'No recent result';
-
-  @override
-  String get aiHealthCoolingLabel => 'Cooling down';
-
-  @override
-  String aiHealthCooling(int seconds) {
-    return 'Cooling down ($seconds s)';
-  }
-
-  @override
-  String get aiHealthNoKey => 'Missing API key';
-
-  @override
-  String get aiHealthInvalid => 'Invalid key';
-
-  @override
-  String get aiHealthQuota => 'Quota exhausted';
-
-  @override
-  String get aiHealthDisabled => 'Disabled';
-
-  @override
-  String aiHealthTtft(int ms) {
-    return 'TTFT: $ms ms';
-  }
-
-  @override
-  String get aiHealthReset => 'Clear all cooldowns';
-
-  @override
-  String get aiNodeMore => 'Node actions';
-
-  @override
-  String get aiNodeTest => 'Test this node';
-
-  @override
-  String get aiNodeTesting => 'Testing…';
-
-  @override
-  String aiNodeTestOk(int ms) {
-    return 'Node responded in $ms ms';
-  }
-
-  @override
-  String get aiNodeEditParams => 'Edit parameters';
-
-  @override
-  String get aiNodeDuplicate => 'Duplicate node';
-
-  @override
-  String aiNodeInherited(String value) {
-    return 'Inherited: $value';
-  }
-
-  @override
-  String get aiNodeTopP => 'Top-P';
-
-  @override
-  String get aiNodeTopPUnset => 'Not sent';
+  String get aiAddProvider => 'Add provider';
 
   @override
   String get aiNodeReasoning => 'Reasoning effort';
 
   @override
-  String get aiNodeReasoningAuto => 'Automatic';
-
-  @override
-  String get aiNodeReasoningOff => 'Off';
-
-  @override
-  String get aiNodeReasoningLow => 'Low';
-
-  @override
-  String get aiNodeReasoningMedium => 'Medium';
-
-  @override
-  String get aiNodeReasoningHigh => 'High';
-
-  @override
-  String get aiRouteTitle => 'Route preview';
-
-  @override
-  String aiRouteNext(String route) {
-    return 'Next message will try: $route';
-  }
-
-  @override
-  String get aiRouteNone => 'No runnable targets';
-
-  @override
-  String aiRouteCoolingTarget(String target, int seconds) {
-    return '$target (cooling down: $seconds s)';
-  }
-
-  @override
-  String aiRouteSkipped(String target, String reason) {
-    return 'Skipped: $target · $reason';
-  }
-
-  @override
-  String get aiRouteProviderDisabled => 'Provider disabled';
-
-  @override
-  String get aiRouteProviderMissing => 'Provider missing';
-
-  @override
   String get aiNetTimeouts => 'Timeouts (ms)';
-
-  @override
-  String get aiNetConnect => 'Connection';
-
-  @override
-  String get aiNetFirstEvent => 'First event';
-
-  @override
-  String get aiNetIdle => 'Idle';
-
-  @override
-  String get aiNetTotal => 'Total';
-
-  @override
-  String get aiNetCooldownEnabled => 'Enable failure cooldowns';
-
-  @override
-  String get aiNetUnlimited => 'Unlimited';
-
-  @override
-  String get aiNetUnlimitedHint => 'Total timeout: 0 = unlimited';
-
-  @override
-  String aiNetRange(String field, String min, String max) {
-    return '$field: enter a value from $min to $max.';
-  }
 
   @override
   String get aiDiagTitle => 'Request log';
 
   @override
   String get aiDiagRecord => 'Record requests';
-
-  @override
-  String aiDiagMemoryOnly(int count) {
-    return 'Last $count requests · In memory only';
-  }
 
   @override
   String get aiDiagEmpty => 'No requests recorded';
@@ -392,81 +149,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiDiagCopied => 'Request log copied';
 
   @override
-  String get aiDiagKindChat => 'Chat';
-
-  @override
-  String get aiDiagKindCompact => 'Compaction';
-
-  @override
-  String get aiDiagKindProbe => 'Probe';
-
-  @override
-  String get aiDiagKindImage => 'Image';
-
-  @override
-  String get aiDiagKindSpeech => 'Speech';
-
-  @override
-  String get aiDiagOutcomeOk => 'Succeeded';
-
-  @override
-  String get aiDiagOutcomeError => 'Failed';
-
-  @override
-  String get aiDiagOutcomeStopped => 'Stopped';
-
-  @override
-  String aiDiagKey(String label) {
-    return 'Key: $label';
-  }
-
-  @override
-  String aiDiagTotal(int ms) {
-    return 'Total: $ms ms';
-  }
-
-  @override
-  String aiDiagAttempts(int count) {
-    return 'Attempts: $count';
-  }
-
-  @override
-  String aiDiagErrorType(String kind) {
-    return 'Error: $kind';
-  }
-
-  @override
-  String aiDiagHttpStatus(int status) {
-    return 'HTTP $status';
-  }
-
-  @override
-  String get aiAddModel => 'Add Model';
-
-  @override
   String get aiCompactionHeader => 'Context compaction';
-
-  @override
-  String get aiCompactionFooter =>
-      'On a context overflow compaction is retried once, then the history is hard truncated.';
 
   @override
   String get aiCompactionToggle => 'Compact long conversations';
 
   @override
-  String get aiCompactionToggleSub => 'Early turns become a summary';
-
-  @override
   String get aiSummaryModel => 'Summary model';
 
   @override
-  String get aiSummaryModelFollows => 'Follows the first model on the chain';
-
-  @override
   String get aiSummaryLength => 'Summary length';
-
-  @override
-  String get aiCompactTestRow => 'Test compaction';
 
   @override
   String get aiCompactTestTitle => 'Compaction test';
@@ -563,31 +255,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiHistoryImagesOffSub => 'Text placeholders only';
 
   @override
-  String get aiAddToChainTitle => 'Add to chain';
-
-  @override
   String get aiSummaryModelPickerTitle => 'Model used for summaries';
-
-  @override
-  String get aiSummaryLengthTitle => 'Summary length';
-
-  @override
-  String get aiLengthTight => 'Tight';
-
-  @override
-  String get aiLengthBalanced => 'Balanced';
-
-  @override
-  String get aiLengthDetailed => 'Detailed';
-
-  @override
-  String get aiChainMenuRetries => 'Retries';
-
-  @override
-  String get aiRetriesTitle => 'Retries before moving on';
-
-  @override
-  String get aiRetriesNone => 'No retries';
 
   @override
   String get aiSamplingHeader => 'Sampling';
@@ -620,19 +288,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiUseCatalogDefault => 'Use the catalog default';
 
   @override
-  String get aiSummaryNoNodes => 'The chain has no nodes yet';
+  String get aiSummaryNoNodes => 'The model pool is empty';
 
   @override
   String get aiSummaryNoKey => 'No API key configured';
-
-  @override
-  String get aiCapsReasoning => 'reasoning';
-
-  @override
-  String get aiCapsVision => 'vision';
-
-  @override
-  String get aiCapsVideo => 'video';
 
   @override
   String get aiTokensUnknown => 'unknown';
@@ -816,7 +475,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAi => 'AI';
 
   @override
-  String get settingsAiSubNone => 'No model on the chain';
+  String get settingsAiSubNone => 'No model in the pool';
 
   @override
   String get settingsAppearance => 'Chat Appearance';
@@ -1267,18 +926,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get personaModelGlobal => 'Global';
 
   @override
-  String get personaModelGlobalSub => 'Follow whatever the chain is set to';
+  String get personaModelGlobalSub => 'Follow the global model pool';
 
   @override
   String get personaModelFooterOverride =>
-      'Off means a failure on this model ends the reply instead of trying the global chain.';
+      'Off means a failure on this model ends the reply instead of falling back to the global model pool.';
 
   @override
   String get personaModelFooterGlobal =>
-      'Global follows the chain in Settings > AI. Pick a model to run this persona on its own.';
+      'Global follows the weighted model pool in Settings > AI. Pick a model to pin this persona to it.';
 
   @override
-  String get personaModelGlobalChain => 'Global chain';
+  String get personaModelGlobalChain => 'Global model pool';
 
   @override
   String get personaModelOnlyThis => 'this persona only';
@@ -1290,10 +949,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get personaModelChange => 'Change';
 
   @override
-  String get personaModelFallback => 'Fall back to the global chain';
+  String get personaModelFallback => 'Fall back to the global model pool';
 
   @override
-  String get personaModelUseGlobal => 'Use Global Chain';
+  String get personaModelUseGlobal => 'Use global model pool';
 
   @override
   String get presetAssistantBio => 'A calm all round helper';
@@ -1309,33 +968,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get presetTutorBio => 'Explains it like a friend';
-
-  @override
-  String get aiFollowChain => 'Follow the first node on the chain';
-
-  @override
-  String get aiFollowChainSub => 'Use the current main model for summaries';
-
-  @override
-  String get aiModelTabChat => 'Chat';
-
-  @override
-  String get aiModelTabImage => 'Image';
-
-  @override
-  String get aiModelTabAll => 'All';
-
-  @override
-  String get aiSearchModels => 'Search models';
-
-  @override
-  String get aiNoModelsLoaded =>
-      'No models loaded yet.\nFetch a list from a provider first.';
-
-  @override
-  String aiNoModelMatches(String query) {
-    return 'Nothing matches \"$query\"';
-  }
 
   @override
   String get codeGeneric => 'code';
@@ -1596,11 +1228,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String aiErrRouteCooling(String target) {
-    return '$target: cooling down';
-  }
-
-  @override
   String get errorUnknown => 'Request failed';
 
   @override
@@ -1624,17 +1251,6 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$count votes',
       one: '1 vote',
       zero: 'No votes yet',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String pluralRetries(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count retries',
-      one: '1 retry',
     );
     return '$_temp0';
   }
@@ -1850,7 +1466,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiReplyMarkdownSub =>
-      'Render bold, code blocks and headings in bubbles; off strips them in character mode';
+      'Render bold, code blocks, math and links in bubbles; turn off to display plain text';
 
   @override
   String get aiReplyAgentPassUnlimited => 'Unlimited';
@@ -1866,7 +1482,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiReplyPersonaFooter =>
-      'A persona card can override either switch for its own conversations. On Follow global it keeps the setting above.';
+      'A persona card can override Process details, Thinking and Tool calls for its own chats. Choosing Follow global uses the settings above.';
 
   @override
   String get aiReplySummaryThinking => 'thinking';
@@ -1891,7 +1507,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get personaReplyFooter =>
-      'Overrides Settings > AI replies for this persona alone. It changes what the user sees in this chat and nothing about how the persona talks.';
+      'Overrides Settings > Dialogue & Reply for this persona alone. It only changes what you see in this chat, not how the persona speaks.';
 
   @override
   String get chatEditMessageTitle => 'Edit message';
@@ -2037,7 +1653,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get humanFooter =>
-      'Break tags, proactive messages, stickers, recall, mood and memory. Turn it off to get the plain assistant back.';
+      'Split bubbles naturally, paced typing, inline stickers & quotes, external memory, inner monologue and proactive wake-ups. Turn off to return to plain streaming.';
 
   @override
   String get humanEnabled => 'Humanized mode';
@@ -2050,9 +1666,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get humanMemoryRow => 'Long term memory';
-
-  @override
-  String get humanChatsRow => 'Conversations: mood, card, schedule';
 
   @override
   String get humanToolsHeader => 'Tools';
@@ -2099,7 +1712,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get humanRandomFooter =>
-      'A fixed seed replays the same dice for the same chat and turn, handy for debugging. Empty means a new roll each time.';
+      'Scales inter-bubble pauses, typing jitter and punctuation style to make replies feel natural.';
 
   @override
   String get humanTypingSpread => 'Typing speed spread';
@@ -2117,29 +1730,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get humanPunctMinimal => 'Minimal';
 
   @override
-  String get humanSeedHint => 'Random seed (number, empty = random)';
-
-  @override
-  String get humanRecallHeader => 'Recall';
-
-  @override
-  String get humanRecallFooter =>
-      'Only bubbles that were already shown can be recalled.';
-
-  @override
-  String get humanRecallToggle => 'Allow recalling messages';
-
-  @override
-  String get humanRecallPerHour => 'Recalls per hour';
-
-  @override
-  String get humanRecallWindow => 'Recall window';
-
-  @override
   String get humanStickerFreq => 'How often it sends stickers';
-
-  @override
-  String get humanAiSaveSticker => 'Let the AI save stickers';
 
   @override
   String get humanStickerOnly => 'Allow sticker-only replies';
@@ -2149,7 +1740,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get proactiveFooter =>
-      'The assistant decides when to write first with schedule_message. These are the guard rails around it.';
+      'Controls reminders set via remind, morning/evening greetings and icebreakers. Per-persona clingy check-ins and explicit reminders still run unless Do Not Disturb is on.';
 
   @override
   String get proactiveToggle => 'Allow proactive messages';
@@ -2180,7 +1771,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get proactiveTriggersFooter =>
-      'These only wake the assistant, it writes the words. Greetings are skipped at the stranger stage.';
+      'These only wake the assistant; it decides what to say based on your persona and recent context.';
 
   @override
   String get proactiveGreetMorning => 'Morning greeting';
@@ -2201,9 +1792,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String proactiveIcebreakUnit(int days) {
     return '$days days';
   }
-
-  @override
-  String get humanNotSet => 'Not set';
 
   @override
   String get proactiveDebugPanel => 'Debug panel';
@@ -2301,73 +1889,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get humanMemoryGroup => 'Memory';
 
   @override
-  String get humanCardsGroup => 'Character cards (SillyTavern chara_card_v2)';
-
-  @override
-  String get humanCardsFooter =>
-      'Pick a conversation to export or import its card.';
-
-  @override
-  String get humanChatsTitle => 'Conversations';
-
-  @override
-  String get humanChatState => 'State';
-
-  @override
-  String get humanChatStage => 'Stage';
-
-  @override
-  String get humanChatMessages => 'messages';
-
-  @override
-  String get humanChatMinutes => 'minutes together';
-
-  @override
-  String get humanChatStatus => 'Status';
-
-  @override
-  String get humanChatClearTasks => 'Clear pending proactive tasks';
-
-  @override
-  String get humanChatCardHeader => 'Character card';
-
-  @override
-  String get humanChatCardFooter =>
-      'Your character sheet now lives in the world book: one book per role, fired by keywords, bound on the role\'s own card.';
-
-  @override
   String get memoryTitle => 'Memory';
 
   @override
-  String get memoryNew => 'New memory';
-
-  @override
-  String get memoryNewWhat => 'What should be remembered?';
-
-  @override
-  String get memoryNewType => 'Type';
-
-  @override
   String get memoryFooter =>
-      'Weight fades with time since last use. Under the threshold an entry is forgotten and no longer injected. Promises and todos never fade until completed.';
-
-  @override
-  String get memoryEmpty => 'No memories yet';
-
-  @override
-  String get memoryForgotten => 'forgotten';
-
-  @override
-  String get memoryDue => 'due';
-
-  @override
-  String get memoryNotNeeded => 'Not needed any more';
-
-  @override
-  String get memoryRestore => 'Restore';
-
-  @override
-  String get memoryClose => 'Close';
+      'External memory and inner monologue are distilled in the background between chats (zero tool calls). Tap any section to edit directly.';
 
   @override
   String get toolPermTitle => 'Allow this tool?';
@@ -2382,9 +1908,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toolPermAsk => 'Ask';
 
   @override
-  String get toolsTitle => 'Tools and MCP';
-
-  @override
   String get toolAddServer => 'Add MCP server';
 
   @override
@@ -2395,10 +1918,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get toolServersHeader => 'MCP servers (Streamable HTTP)';
-
-  @override
-  String get toolServersFooter =>
-      'Tap a permission to cycle Allow → Ask → Deny. Ask raises a confirmation before every call, Deny refuses and tells the assistant why. MCP tools default to Ask.';
 
   @override
   String get toolConnecting => 'Connecting…';
@@ -2439,285 +1958,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get provName => 'Name';
 
   @override
-  String get provProtocol => 'Protocol';
-
-  @override
-  String get provApiKey => 'API key';
-
-  @override
-  String get provBaseUrl => 'Base URL';
-
-  @override
-  String get provBaseUrlEmpty => 'Empty, this provider will not work';
-
-  @override
-  String get provChatPath => 'Chat path';
-
-  @override
-  String get provModels => 'Models';
-
-  @override
-  String get provFetchModels => 'Fetch models';
-
-  @override
-  String get provFetchBusy => 'Working...';
-
-  @override
-  String provFetchDone(int count, String source) {
-    return '$count models, from $source';
-  }
-
-  @override
-  String get provFetchNever => 'Pull the real list from the provider on demand';
-
-  @override
-  String get provSourceApi => 'the API';
-
-  @override
-  String get provSourceCatalog => 'the built in table';
-
-  @override
   String get provTest => 'Test connection';
-
-  @override
-  String provTestFailed(String reason) {
-    return 'Failed: $reason';
-  }
-
-  @override
-  String provTestOk(String reply) {
-    return 'Working: $reply';
-  }
-
-  @override
-  String get provTestNever => 'Send one minimal request';
 
   @override
   String get provAddManual => 'Add a model by hand';
 
   @override
-  String get provAddManualSub => 'For when the list endpoint does not work';
-
-  @override
-  String provCountModels(int count) {
-    return '$count models';
-  }
-
-  @override
-  String get provOnChain => 'On the chain';
-
-  @override
   String get provDelete => 'Delete this provider';
-
-  @override
-  String get provFootnote =>
-      'Capabilities are filled in from the provider API and the built in table. A model marked unknown window skips compaction checks in long chats.';
-
-  @override
-  String get provPasteKey => 'Paste your API key';
-
-  @override
-  String get provModelIdHint => 'Model id';
-
-  @override
-  String get provProtocolSub => 'Most relays and self hosted servers';
-
-  @override
-  String provFetchedBulletin(int count) {
-    return 'Fetched $count models';
-  }
-
-  @override
-  String get provUsingCatalog => 'Using the built in model table';
-
-  @override
-  String get provFetchFailed => 'Could not fetch models';
-
-  @override
-  String get provAdded => 'Added';
 
   @override
   String get provNoKeyFirst => 'Add an API key first';
 
   @override
-  String get provConnectionWorks => 'Connection works';
-
-  @override
-  String get aiWizOpenAiChat => 'OpenAI compatible (Chat Completions)';
-
-  @override
-  String get aiWizPreset => 'Provider preset';
-
-  @override
-  String get aiWizCustom => 'Custom';
-
-  @override
-  String get aiWizDetect => 'Detect and add';
-
-  @override
-  String get aiWizInvalidAddress => 'Enter a valid HTTP or HTTPS address.';
-
-  @override
-  String get aiWizConnection => 'Connectivity';
-
-  @override
-  String get aiWizReply => 'Reply test';
-
-  @override
-  String get aiWizChecking => 'Checking…';
-
-  @override
-  String get aiWizWaiting => 'Waiting';
-
-  @override
-  String aiWizLatency(int latencyMs) {
-    return 'Reply received in $latencyMs ms';
-  }
-
-  @override
-  String get aiWizMissingV1 => 'The base URL may be missing /v1.';
-
-  @override
-  String get aiWizAddAnyway => 'Add anyway';
-
-  @override
-  String get aiWizSeedChain => 'Start the model chain?';
-
-  @override
-  String aiWizSeedModel(String model) {
-    return 'Add $model as the first model in the chain?';
-  }
-
-  @override
-  String get aiKeyPool => 'Key pool';
-
-  @override
-  String get aiKeyEmpty => 'No API keys yet';
-
-  @override
-  String aiKeyCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count keys',
-      one: '1 key',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get aiKeyAdd => 'Add API key';
-
-  @override
-  String get aiKeyEdit => 'Edit API key';
-
-  @override
-  String get aiKeyLabel => 'Label';
-
-  @override
-  String get aiKeyDefault => 'Default';
-
-  @override
-  String get aiKeyKeepSecret => 'Leave blank to keep the current key';
-
-  @override
-  String get aiKeyDeleteTitle => 'Delete this API key?';
-
-  @override
   String get aiKeyTest => 'Test this key';
-
-  @override
-  String get aiKeyRunTest => 'Run test';
-
-  @override
-  String get aiKeyAutomatic => 'Automatic';
-
-  @override
-  String get aiKeyDisabled => 'Disabled';
-
-  @override
-  String get aiKeyUnknown => 'Not tested';
-
-  @override
-  String get aiKeyHealthy => 'Healthy';
-
-  @override
-  String get aiKeyInvalid => 'Invalid key';
-
-  @override
-  String get aiKeyQuota => 'Out of quota';
-
-  @override
-  String aiKeyCooling(int seconds) {
-    return 'Cooling down: ${seconds}s';
-  }
 
   @override
   String get provEnabledTitle => 'Enabled';
 
   @override
   String get provEnabledDuplicate => 'Duplicate this provider';
-
-  @override
-  String provEnabledCopyName(String name) {
-    return '$name (copy)';
-  }
-
-  @override
-  String get provEnabledExport => 'Export config (no keys)';
-
-  @override
-  String get provEnabledModelsPath => 'Model list path';
-
-  @override
-  String get provEnabledImagesPath => 'Image path';
-
-  @override
-  String get provEnabledSpeechPath => 'Speech path';
-
-  @override
-  String get provEnabledExtraBody => 'Extra request body';
-
-  @override
-  String provDeleteTitle(String name) {
-    return 'Delete $name?';
-  }
-
-  @override
-  String get provDeleteMessage =>
-      'Its API key and its chain nodes are removed too. Chats are not touched.';
-
-  @override
-  String get provDeleted => 'Deleted';
-
-  @override
-  String get provSaved => 'Saved';
-
-  @override
-  String provWindow(String tokens) {
-    return 'window $tokens';
-  }
-
-  @override
-  String provOut(String tokens) {
-    return 'out $tokens';
-  }
-
-  @override
-  String get provTagImage => 'image out';
-
-  @override
-  String get provTagUnknownWindow => 'unknown window';
-
-  @override
-  String provChainNodeMeta(int retries) {
-    return '$retries retries · off';
-  }
-
-  @override
-  String provChainNodeMetaOn(int retries) {
-    return '$retries retries';
-  }
 
   @override
   String get attachCaptionHint => 'Add a caption...';
@@ -2776,36 +2035,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get personaClingyMax => 'Max proactive in a row';
 
   @override
-  String get personaClingyQuietTitle => 'Quiet hours';
-
-  @override
-  String get personaClingyQuietSub =>
-      'No proactive messages inside this window, simulating sleep';
-
-  @override
-  String get personaClingyQuietStart => 'Starts at';
-
-  @override
-  String get personaClingyQuietEnd => 'Ends at';
-
-  @override
-  String get personaClingyUrgentTitle => 'Allow urgent messages';
-
-  @override
-  String get personaClingyUrgentSub =>
-      'Inside quiet hours the model may still speak up for a genuinely restless reason, deciding on its own; nothing is sent when it stays silent';
-
-  @override
-  String get personaClingyUrgentCap => 'Limit urgent count';
-
-  @override
-  String get personaClingyUrgentCapSub =>
-      'Max urgent messages per quiet window, so tokens are not burned through';
-
-  @override
-  String get personaClingyUrgentMax => 'Max urgent per window';
-
-  @override
   String personaClingyMinutes(int min) {
     return '$min min';
   }
@@ -2816,17 +2045,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get personaClingyNeedsProactive =>
-      'The global proactive messages switch is off, so this stays quiet until it is turned on.';
-
-  @override
   String whatsNewTitle(String version) {
     return 'What\'s new in v$version';
   }
 
   @override
   String get whatsNewBody =>
-      'This release upgrades the Agent Loop, radically streamlines the Humanize Engine into a single reply pipeline, and closes the remaining Prompt Cache gaps across World Books and Skills while staying compatible with existing settings and backups:\n\n• Production-grade Agent Loop & mid-run Steering: send a new message while tools are running to steer the next pass immediately (Send appears when text is entered, Stop when empty); fixed in-flight compaction wiping active tool history; added zero-LLM Stage-1 micro-compaction, read-only parallel / write-serial execution barriers, 16K head-tail tool output truncation, graceful max-pass wrap-up, gentle 3-strike identical-error hints, and unified max_tokens truncation detection across all three protocols.\n• One unified reply pipeline & clean module ownership: standard streaming and humanized pacing now share a single reply_pipeline driven by ReplySink; extracted MCP to a standalone leaf module, moved generation and clock tools into the shared conversation layer, and retired the legacy AgentMode wrapper.\n• Radical Humanize Engine cleanup & plain-newline bubble splitting: dropped the <i-br> tag contract so models split bubbles with plain newlines while preserving Markdown tables; all pauses and typing cadence are computed by the engine (by-length or fixed); added inbound debounce (default 1.5s) to coalesce rapid consecutive user messages into one request.\n• Per-role memory isolation & unified proactive engine: long-term memory now isolates per chatId with optional global user profile entries, fuzzy deduplication, and context budgets; merged duplicate schedulers into one proactive engine that never silently cancels explicit reminders on casual replies.\n• Retired zombie metrics & fake wallet ledger: removed floating-point sentiment/rating/busy-schedule state and the pretend balance ledger while keeping lightweight transfer/red-packet cards and full legacy backup compatibility; discrete relationship stage prompts now live in the cache-stable system prefix.\n• Modern feel presets & two-layer Humanize Settings: first screen focuses on Natural / Crisp / Gentle / Custom presets and clear toggles, while Advanced Tuning keeps every real cadence, recall, and sticker knob intact; Memory screen adds All / Global / Per-role filters.\n• World Book & Skills Prompt Cache stability: constant lore stays in the static system prefix while keyword-triggered entries attach to the active user turn; fixed probability seeds when the Humanize Engine is off and fixed editable-world tool wording; sorted <available_skills> deterministically by skill id.\n\nSee GitHub Releases for the full notes and installers.';
+      'This update rebuilds the AI gateway, human engine, and non-workspace tooling from first principles:\n\n• Modern AI Gateway & Sticky Model Pool: Replaced the legacy fallback chain with a weighted model pool and per-chat sticky routing (preserving prompt cache until failure), multi-key pools with automatic round-robin retry & Retry-After support, and clean 3-protocol support (OpenAI Chat, OpenAI Responses, Anthropic Claude).\n• Single Reply Pipeline & Pure-Newline Human Engine: Unified plain streaming and humanized replies into one pipeline; removed <i-br> tags, mood/stage meters and fake wallet balances; splits bubbles by plain newlines while protecting code blocks and Markdown tables.\n• Decoupled Tool Center & Scoped Memory: Separated global tool permissions and MCP servers from the human module into ToolCenter; added independent read_skill and update_world tools; kept persona-scoped memory and unified proactive scheduling.\n\nFull release notes and builds are on GitHub Releases.';
 
   @override
   String get attachCamera => 'Camera';
@@ -3128,10 +2353,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wsWriteNoChange => 'No change';
 
   @override
-  String get toolDescGetTime =>
-      'Read the current date, time zone and when either of you last wrote';
-
-  @override
   String get toolDescAsk =>
       'Ask you a question with tappable options and wait for the answer';
 
@@ -3334,10 +2555,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiNetworkHeader => 'Network';
 
   @override
-  String get aiNetworkFooter =>
-      'Applied to every AI request: chat, tools, model list and the one off calls. Leave empty for defaults.';
-
-  @override
   String get aiUserAgent => 'User-Agent';
 
   @override
@@ -3371,38 +2588,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get provAuthStyle => 'Auth style';
 
   @override
-  String get provAuthBearerSub => 'Sent as the Authorization header';
-
-  @override
-  String get provAuthQuerySub => 'Appended to the url as a query parameter';
-
-  @override
   String get provSessionHeader => 'Session header';
 
   @override
-  String get provSessionHeaderEmpty =>
-      'Off, add one if the gateway routes on it';
-
-  @override
-  String get provSessionHeaderHint => 'Header name, the value is filled in';
-
-  @override
-  String get provUserAgent => 'User-Agent';
-
-  @override
-  String get provUserAgentDefault => 'Follows the global setting';
-
-  @override
-  String get provUserAgentHint => 'User-Agent for this provider only';
-
-  @override
   String get provExtraHeaders => 'Custom request headers';
-
-  @override
-  String get provHeadersNone => 'None';
-
-  @override
-  String get provHeadersHint => 'One per line, Name: Value';
 
   @override
   String get onboardSkip => 'Skip';
@@ -4043,9 +3232,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Set a default image and speech endpoint in Settings > AI replies first.';
 
   @override
-  String get aiSettingsVoiceImage => 'Voice and drawing';
-
-  @override
   String get aiSettingsVoiceImageSub =>
       'Default endpoints for the roles that ask for them';
 
@@ -4057,9 +3243,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiSettingsImageSize => 'Image size';
-
-  @override
-  String get actionNone => 'None';
 
   @override
   String get voiceImageFollowGlobal => 'Follow global';
@@ -4225,9 +3408,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storageClearDone => 'Cache cleared';
-
-  @override
-  String get humanChatCardMoved => 'Character card in the world book';
 
   @override
   String get worldBookTitle => 'World book';
@@ -4682,20 +3862,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsGroupGeneral => 'General and data';
 
   @override
-  String get toolCoreHeader => 'Resident tools';
-
-  @override
-  String get toolCoreFooter =>
-      'Always available in both modes: rich cards, questions, web and time fallbacks, and skill reading.';
-
-  @override
-  String get toolCompanionHeader => 'Companion tools';
-
-  @override
-  String get toolCompanionFooter =>
-      'Only mounted in companion mode; each action disappears when its switch is off.';
-
-  @override
   String get toolWorkspaceHeader => 'Workspace pack';
 
   @override
@@ -4707,29 +3873,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'The model sees one progressive mcp tool that lists, inspects and calls these remote tools on demand.';
 
   @override
-  String toolsSummary(int resident, String workspace, int mcp) {
-    return 'Resident $resident · workspace $workspace · MCP $mcp';
-  }
-
-  @override
   String get toolDescSendCard =>
       'Send one rich card: html, svg, LaTeX, file, workspace image or a pretend transfer';
-
-  @override
-  String get toolDescFetchUrl =>
-      'Fetch a web page as readable text when no workspace is bound';
-
-  @override
-  String get toolDescMemory =>
-      'Search and save long-term memory, close todos and refine its own world notes';
-
-  @override
-  String get toolDescScheduleTool =>
-      'Write to you later, change or cancel a queued message';
-
-  @override
-  String get toolDescChatAction =>
-      'Quote, send a sticker, shift its mood and presence, recall or save a sticker';
 
   @override
   String get settingsGroupCapabilities => 'Capability modules';
@@ -4749,7 +3894,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get baseToolsFooter =>
-      'The base pack is the light default: rich cards, questions, time and webpage fallbacks. It is independent of the humanized engine, workspace, MCP and skills.';
+      'Lightweight defaults: rich cards (send_card) and interactive polls (ask). Current time is injected automatically.';
 
   @override
   String get baseToolsEnabledSub =>
@@ -4757,7 +3902,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get baseToolsPermissionFooter =>
-      'Tap a row to cycle Allow / Ask / Deny. When a workspace is ready, its shell provides time and network access, so the duplicate fallbacks are hidden.';
+      'Tap a row to cycle Allow / Ask / Deny.';
 
   @override
   String get mcpTitle => 'MCP extensions';
@@ -4799,7 +3944,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get humanToolsEnabledSub =>
-      'memory, schedule and chat_action. Off gives a zero-tool companion while the persona engine keeps running.';
+      'remind (scheduled reminders & check-ins). Memory, stickers and quotes work inline with zero tool round-trips.';
 
   @override
   String get humanToolsFooter =>
@@ -4914,19 +4059,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get humanInboundOff => 'Off';
 
   @override
-  String get humanStageMode => 'Relationship stage';
-
-  @override
-  String get humanStageModeSub =>
-      'Persona-only keeps the character card in charge. Milestones only change the static prefix.';
-
-  @override
-  String get humanStagePersona => 'Follow character card';
-
-  @override
-  String get humanStageMilestone => 'Milestone progression';
-
-  @override
   String get humanAdvancedRow => 'Advanced fine-tuning';
 
   @override
@@ -4950,8 +4082,445 @@ class AppLocalizationsEn extends AppLocalizations {
   String get memoryFilter => 'Showing';
 
   @override
-  String get memoryAllRoles => 'All roles';
+  String get memoryGlobalProfile => 'Global profile';
 
   @override
-  String get memoryGlobalProfile => 'Global profile';
+  String get humanChatStatusReset => 'Reset status to online';
+
+  @override
+  String get imageGenTitle => 'Image Generation';
+
+  @override
+  String get imageGenDefaultHeader => 'Default Image Model';
+
+  @override
+  String get imageGenClear => 'Clear default image config';
+
+  @override
+  String get extendedToolsHeader => 'EXTENDED TOOLS';
+
+  @override
+  String get extendedToolsFooter =>
+      'Skill reading, image generation and speech mount when enabled; manage their call permissions here.';
+
+  @override
+  String get toolDescGenerateImage =>
+      'Generate an image from a prompt and send it to the chat';
+
+  @override
+  String get toolDescSpeak =>
+      'Speak a short line aloud with an optional voice card';
+
+  @override
+  String get aiCompactionAutoFooter =>
+      'Automatically summarizes older turns into a checkpoint when history nears the model context window.';
+
+  @override
+  String get aiCompactionFollowActive => 'Follow active model';
+
+  @override
+  String get aiCompactionFollowActiveSub => 'Use the active conversation model';
+
+  @override
+  String get aiCompactionThreshold => 'Trigger threshold';
+
+  @override
+  String get aiEditorPolish => 'Polish';
+
+  @override
+  String get aiEditorShorten => 'Shorter';
+
+  @override
+  String get aiEditorExpand => 'Expand';
+
+  @override
+  String get aiEditorCasual => 'Casual';
+
+  @override
+  String get aiEditorFormal => 'Formal';
+
+  @override
+  String get aiEditorTranslate => 'Translate';
+
+  @override
+  String get aiNoModelsAvailable => 'No models available';
+
+  @override
+  String get aiTabPool => 'Model Pool';
+
+  @override
+  String get aiDiagClear => 'Clear log';
+
+  @override
+  String get aiPoolSectionHeader => 'Model Pool & Sticky Routing';
+
+  @override
+  String get aiPoolSectionFooter =>
+      'New chats pick a model by weight. Sticky routing keeps each chat pinned to its last working model for prompt caching and switches by weight on failure.';
+
+  @override
+  String get aiStickyTitle => 'Sticky routing (prompt cache)';
+
+  @override
+  String get aiStickySub => 'Pin each chat to one model until it fails';
+
+  @override
+  String get aiPoolEmptyTitle => 'No models in pool';
+
+  @override
+  String get aiPoolEmptySub =>
+      'Add models below, or configure a provider first';
+
+  @override
+  String get aiPoolAdd => 'Add model to pool';
+
+  @override
+  String get aiPoolPickTitle => 'Add model to pool';
+
+  @override
+  String get aiPoolAlreadyIn => 'Already in pool';
+
+  @override
+  String get aiStickyReset => 'Reset sticky bindings';
+
+  @override
+  String get aiStickyResetDone => 'Sticky routing bindings cleared';
+
+  @override
+  String get aiRetryHeader => 'HTTP Auto Retry';
+
+  @override
+  String get aiRetryFooter =>
+      'Within a key pool, a failed key rotates immediately to the next. If all keys fail, waits the interval and restarts from key #1.';
+
+  @override
+  String get aiRetryRounds => 'Retry rounds';
+
+  @override
+  String get aiRetryRoundsTitle => 'HTTP Retry Rounds';
+
+  @override
+  String get aiRetryOff => 'Off';
+
+  @override
+  String get aiRetryOffZero => 'Off (0)';
+
+  @override
+  String aiRetryRoundsCount(int n) {
+    return '$n rounds';
+  }
+
+  @override
+  String get aiRetryInterval => 'Retry interval';
+
+  @override
+  String get aiRetryRespectHeader => 'Respect Retry-After header';
+
+  @override
+  String get aiPoolMissingProvider => 'Missing provider';
+
+  @override
+  String get aiPoolProviderOff => 'Provider off';
+
+  @override
+  String get aiPoolNoKey => 'No key';
+
+  @override
+  String aiPoolWeightShort(int weight, int pct) {
+    return 'W $weight ($pct%)';
+  }
+
+  @override
+  String get aiPoolWeightTitle => 'Routing weight';
+
+  @override
+  String get aiPoolWeightInput => 'Weight (1 - 1000)';
+
+  @override
+  String get aiPoolInherit => 'Inherit';
+
+  @override
+  String get aiPoolRemove => 'Remove from pool';
+
+  @override
+  String get aiNetTimeoutsHint =>
+      'connect(s), firstEvent(s), idle(s), total(s, 0=none)';
+
+  @override
+  String get aiRelayEnabledBulletin => 'Free relay enabled and added to pool';
+
+  @override
+  String get aiProvidersConfigured => 'Providers';
+
+  @override
+  String get aiAddProviderSub => 'OpenAI, Claude, DeepSeek, or custom gateway';
+
+  @override
+  String get aiProviderNoKey => 'No key';
+
+  @override
+  String aiProviderModelCount(int n) {
+    return '$n models';
+  }
+
+  @override
+  String get aiProviderFreeBadge => 'FREE';
+
+  @override
+  String get aiProviderTemplateTitle => 'Choose provider template';
+
+  @override
+  String provFetchedCount(int n) {
+    return 'Fetched $n models';
+  }
+
+  @override
+  String provConnectedLatency(int ms) {
+    return 'Connected · ${ms}ms';
+  }
+
+  @override
+  String get provDefaultProtocol => 'Default protocol';
+
+  @override
+  String get provBaseUrlTapHint => 'https://api.openai.com/v1';
+
+  @override
+  String get provTesting => 'Testing...';
+
+  @override
+  String provKeyPoolHeader(int n) {
+    return 'API Key Pool ($n)';
+  }
+
+  @override
+  String get provKeyPoolFooter =>
+      'Rotated in list order. A failed key switches immediately to the next; after all keys fail, restarts from #1 after the retry interval.';
+
+  @override
+  String get provAddSingleKey => 'Add API key';
+
+  @override
+  String get provBulkImportKeys => 'Bulk import keys (one per line)';
+
+  @override
+  String get provBulkImportTitle => 'Bulk import API keys';
+
+  @override
+  String get provBulkImportHint => 'Paste one key per line';
+
+  @override
+  String provBulkImported(int n) {
+    return 'Imported $n keys';
+  }
+
+  @override
+  String provModelsHeader(int n) {
+    return 'Models ($n)';
+  }
+
+  @override
+  String get provFetchFromEndpoint => 'Fetch models from /models';
+
+  @override
+  String get provFetching => 'Fetching...';
+
+  @override
+  String get provCompatHeader => 'Gateway Compatibility & Advanced';
+
+  @override
+  String get provShowAdvanced => 'Show advanced options';
+
+  @override
+  String get provInstructionRole => 'Instruction role';
+
+  @override
+  String get provMaxTokensField => 'Max tokens field';
+
+  @override
+  String get provReasoningDialect => 'Reasoning dialect';
+
+  @override
+  String get provStreamUsage => 'Stream usage (stream_options)';
+
+  @override
+  String get provPromptCache => 'Prompt cache hints';
+
+  @override
+  String get provNotSet => 'None';
+
+  @override
+  String get provEndpointPaths => 'Endpoint paths';
+
+  @override
+  String get provTimeoutOverride => 'Timeout override';
+
+  @override
+  String get provTimeoutOverrideTitle => 'Timeout override (blank = global)';
+
+  @override
+  String get provTimeoutOverrideHint =>
+      'connect(s), firstEvent(s), idle(s), total(s)';
+
+  @override
+  String get provExtraBodyJson => 'Extra request body (JSON)';
+
+  @override
+  String get provExtraBodyJsonTitle => 'Extra request body JSON';
+
+  @override
+  String provInvalidJson(String error) {
+    return 'Invalid JSON: $error';
+  }
+
+  @override
+  String get provCloned => 'Provider cloned';
+
+  @override
+  String get provDeleteConfirmTitle => 'Delete provider?';
+
+  @override
+  String get provDeleteConfirmMsg =>
+      'This removes its API keys and pool entries.';
+
+  @override
+  String get provKeyEdit => 'Edit label / secret';
+
+  @override
+  String get provKeyMoveUp => 'Move up';
+
+  @override
+  String get provKeyMoveDown => 'Move down';
+
+  @override
+  String get provKeyDelete => 'Delete key';
+
+  @override
+  String get provKeyLabelTitle => 'Key label';
+
+  @override
+  String get provInPool => 'In Pool';
+
+  @override
+  String get provAddToPoolShort => '+ Pool';
+
+  @override
+  String get provModelIdInput => 'Model ID';
+
+  @override
+  String get provAuthCustom => 'Custom header';
+
+  @override
+  String get provAuthHeaderName => 'Auth header name';
+
+  @override
+  String get provAuthPrefix => 'Value prefix (optional)';
+
+  @override
+  String get provChatPathTitle => 'Chat path (blank = protocol default)';
+
+  @override
+  String get provModelsPathTitle => 'Models path';
+
+  @override
+  String get provImagesPathTitle => 'Images path';
+
+  @override
+  String get provModelDisplayName => 'Display name';
+
+  @override
+  String get provModelProtocolOverride => 'Protocol override';
+
+  @override
+  String get provModelInheritProvider => 'Inherit';
+
+  @override
+  String get provModelContextWindow => 'Context window';
+
+  @override
+  String get provModelMaxOutput => 'Max output';
+
+  @override
+  String get provModelVision => 'Vision input';
+
+  @override
+  String get provModelVideo => 'Video input';
+
+  @override
+  String get provModelReasoning => 'Reasoning model';
+
+  @override
+  String get provModelTools => 'Tool calling';
+
+  @override
+  String get provModelStreaming => 'Streaming (SSE)';
+
+  @override
+  String get provModelTextToImage => 'Image generation';
+
+  @override
+  String get provModelDelete => 'Delete model';
+
+  @override
+  String get toolDescRemind =>
+      'Schedule or cancel a future reminder using local clock time or minutes';
+
+  @override
+  String get memoryGlobalFooter =>
+      'Shared across every persona: your name, routine, preferences and boundaries. Automatically refined in the background.';
+
+  @override
+  String get memoryGlobalHint =>
+      'e.g. Call me Alex. Night owl. Prefers concise replies.';
+
+  @override
+  String get memoryEmptyDoc => '(Empty — tap to write)';
+
+  @override
+  String get memoryTapToEdit => 'Tap to view or edit';
+
+  @override
+  String get memoryMonologueHeader => 'Inner monologue';
+
+  @override
+  String get memoryMonologueFooter =>
+      '1-2 quiet first-person sentences reflecting how this persona currently feels after recent chats. Refreshed automatically in the background.';
+
+  @override
+  String get memoryMonologueEmpty =>
+      'No inner monologue yet — chat a little or tap Distill now.';
+
+  @override
+  String get memoryMonologueHint =>
+      '1-2 first-person sentences in this persona\'s voice...';
+
+  @override
+  String get memoryRoleHeader => 'Role memory';
+
+  @override
+  String get memoryRoleHint =>
+      'Shared experiences, promises, and running jokes with this persona...';
+
+  @override
+  String get memoryDistillNow => 'Distill memory & monologue now';
+
+  @override
+  String get memoryDistilling => 'Distilling...';
+
+  @override
+  String memoryPendingCount(int n) {
+    return '$n new messages since last update';
+  }
+
+  @override
+  String get memoryDistillDone => 'Memory & monologue updated';
+
+  @override
+  String get memoryDistillNothing => 'No new messages to distill';
+
+  @override
+  String get memoryDistillFailed => 'Could not distill memory';
+
+  @override
+  String get memoryClearChat => 'Clear this role\'s memory & monologue';
 }

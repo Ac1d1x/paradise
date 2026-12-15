@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import '../models.dart';
 import 'message_files.dart';
 import 'reply_tool.dart';
-import 'tikz_guard.dart';
 
 typedef CardSend = Future<Msg?> Function(
   String text, {
@@ -23,13 +22,18 @@ typedef CardTransfer = Future<({String id, double amount})> Function({
   required String kind,
 });
 
-/// One rich-content card shared by the Agent and companion tool tables.
+final _tikzRe = RegExp(
+  r'\\begin\s*\{tikz(?:picture)?\}|\\end\s*\{tikz(?:picture)?\}|\\begin\s*\{axis\}|'
+  r'\\draw\b|\\filldraw\b|\\fill\b|\\node\b|\\path\b|\\coordinate\b|\\foreach\b|\\addplot\b',
+);
+
+/// Catches TikZ drawing commands before KaTeX fails on them.
+bool looksLikeTikz(String src) => _tikzRe.hasMatch(src);
+
+/// One rich-content card shared by all reply modes.
 ///
-/// Everything the card can render is declared by [CardSend]; a caller that can
-/// read sandbox paths adds `image`, and a caller with a pretend wallet adds
-/// `transfer` to the `kind` enum. No network image or video url is accepted:
-/// a guessed URL is how the old tools hallucinated media, and a card must come
-/// from text the model actually wrote or a file it actually read.
+/// `image` and `path` only appear when the caller actually provides a sandbox
+/// file reader (`readBytes != null`), and `transfer` only when enabled.
 HTool sendCardTool({
   required CardSend send,
   CardReadBytes? readBytes,
@@ -41,12 +45,14 @@ HTool sendCardTool({
   final description = [
     'Send one rich card into the chat. Use kind html for a sandboxed page,',
     'svg for a vector drawing, latex for math, file for a text document,',
-    if (readBytes != null)
-      'image for a picture read from a workspace path,',
+    if (readBytes != null) 'image for a picture read from a workspace path,',
     if (transfer != null)
-      'transfer for a pretend wallet transfer or red packet.',
+      'transfer for a pretend transfer or red packet card.',
     'Never invent a network image or video url: a card comes from text you',
-    'write or a workspace file you actually read.',
+    if (readBytes != null)
+      'write or a workspace file you actually read.'
+    else
+      'write yourself.',
   ].join(' ');
 
   return HTool(
@@ -60,14 +66,15 @@ HTool sendCardTool({
       },
       'content': {
         'type': 'string',
-        'description': 'Markup, LaTeX source or file body. Not used with path.',
-      },
-      'path': {
-        'type': 'string',
         'description': readBytes != null
-            ? 'Workspace path to read for kind file or image.'
-            : 'Reserved for callers that can read workspace paths.',
+            ? 'Markup, LaTeX source or file body. Not used with path.'
+            : 'Markup, LaTeX source or file body.',
       },
+      if (readBytes != null)
+        'path': {
+          'type': 'string',
+          'description': 'Workspace path to read for kind file or image.',
+        },
       'name': {
         'type': 'string',
         'description': 'File or image name with its extension.',

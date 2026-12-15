@@ -4,7 +4,8 @@ import '../../conversation/reply_run.dart';
 import '../../conversation/reply_sink.dart';
 import '../../models.dart';
 import '../human_models.dart';
-import 'br_parser.dart';
+import '../sticker_lib.dart';
+import 'bubble_splitter.dart';
 import 'human_pacing.dart';
 import 'human_run_state.dart';
 
@@ -16,11 +17,18 @@ typedef HumanSay = Msg Function(
   bool proactive,
 });
 
-/// Humanized presentation for the shared reply loop.
+/// Picks a sticker matching [query] (by id, emotion, tag or name), or null.
+typedef HumanStickerPicker = UserSticker? Function(
+    String query, HumanRandom rng);
+
+/// Resolves a short message id (e.g. `abc123`) to the full `Msg.id`.
+typedef HumanReplyResolver = String? Function(String shortId);
+
+/// Humanized presentation sink for the single shared reply pipeline.
 ///
-/// It turns plain newlines into paced bubbles, owns the typing indicator and
-/// flushes the bubble queue before a tool batch runs. It never calls the model
-/// loop itself; the loop hands it text and lifecycle events.
+/// Splits streamed text into natural bubbles (protecting code, tables, lists),
+/// intercepts zero-roundtrip inline `[sticker: ...]` and `[reply: ...]`
+/// directives, paces typing, and records interrupted drafts.
 class HumanReplySink implements ReplySink {
   HumanReplySink({
     required this.chat,
@@ -28,7 +36,7 @@ class HumanReplySink implements ReplySink {
     required this.settings,
     required this.state,
     required this.rng,
-    required this.parser,
+    required this.splitter,
     required this.env,
     required this.proactive,
     required this.restoreStatus,
@@ -37,16 +45,27 @@ class HumanReplySink implements ReplySink {
     required this.service,
     required this.sleep,
     required this.noteInterrupted,
+    this.pickSticker,
+    this.resolveReply,
   }) {
     run.onInterrupt = _interrupt;
   }
+
+  static final _exactStickerRe = RegExp(
+    r'^\[sticker:\s*([^\]]+?)\s*\]$',
+    caseSensitive: false,
+  );
+  static final _replyPrefixRe = RegExp(
+    r'^\[reply:\s*#?([A-Za-z0-9_-]+)\]\s*',
+    caseSensitive: false,
+  );
 
   final Chat chat;
   final ConversationRun run;
   final HumanSettings settings;
   final HumanState state;
   final HumanRandom rng;
-  final BrParser parser;
+  final BubbleSplitter splitter;
   final HumanRunState env;
   final bool proactive;
   final StatusKind restoreStatus;
@@ -55,6 +74,8 @@ class HumanReplySink implements ReplySink {
   final void Function(String text) service;
   final Future<void> Function(int ms) sleep;
   final void Function(String note) noteInterrupted;
+  final HumanStickerPicker? pickSticker;
+  final HumanReplyResolver? resolveReply;
 
   final List<String> _queued = [];
   Future<void> _pipeline = Future<void>.value();
@@ -74,51 +95,66 @@ class HumanReplySink implements ReplySink {
   int get deliveredOutputCount => _delivered;
 
   void _interrupt() {
-    final tail = parser.abort().droppedText.trim();
+    final tail = splitter.abort().trim();
     final dropped = [..._queued, if (tail.isNotEmpty) tail];
     if (dropped.isNotEmpty) noteInterrupted(dropped.join(' | '));
     _queued.clear();
     if (state.status == StatusKind.typing) state.status = restoreStatus;
   }
 
-  int _pause(int ms) {
-    return rng.jitter(
-      (ms * settings.paceScale).round(),
-      settings.randomRange,
-    );
-  }
+  int _pause(int ms) => rng.jitter(
+        (ms * settings.paceScale).round(),
+        settings.jitter,
+      );
 
-  Future<void> _show(BrSegment segment, {required int generation}) async {
+  Future<void> _show(String segment, {required int generation}) async {
     if (generation != _generation || run.cancelled) return;
-    // Composing is proof the user's message was read. The later bubbles are
-    // idempotent no-ops.
+    final trimmedSeg = segment.trim();
+
+    // Zero-roundtrip inline `[sticker: ...]` directive.
+    final stickerMatch = _exactStickerRe.firstMatch(trimmedSeg);
+    if (stickerMatch != null) {
+      await _showSticker(stickerMatch.group(1)!.trim(),
+          generation: generation, rawSegment: segment);
+      return;
+    }
+
+    // Optional leading `[reply: #shortId]` directive.
+    var body = segment;
+    String? inlineReply;
+    final replyMatch = _replyPrefixRe.firstMatch(body.trimLeft());
+    if (replyMatch != null) {
+      final token = replyMatch.group(1)!.trim();
+      inlineReply = resolveReply?.call(token);
+      body = body.trimLeft().substring(replyMatch.end);
+    }
+
     advance(St.sent, St.read);
     final hesitate = env.nextAt - _now;
     if (hesitate > 0) await sleep(hesitate);
-    final typeMs =
-        typingMs(segment.text, random: rng.raw, spread: settings.randomRange);
+    final typeMs = typingMs(body, random: rng.raw, spread: settings.jitter);
     if (!run.cancelled && typeMs > 0) {
       chat.typing = true;
       state.status = StatusKind.typing;
       chat.touch();
-      await sleep(typeMs.round());
+      await sleep(typeMs);
     }
-    _queued.remove(segment.text);
+    _queued.remove(segment);
     if (run.cancelled) return;
-    final text = _styled(segment.text);
+    final text = _styled(body);
     if (text.isEmpty) return;
     say(
       text,
-      reply: env.quote,
+      reply: inlineReply ?? env.quote,
       proactive: proactive,
     );
     env.quote = null;
     env.textSent++;
     _delivered++;
     final bubblePause = humanBubblePause(
-      segment.text,
+      body,
       fixed: settings.pauseMode == 'fixed',
-      fixedMs: settings.brDefaultMs,
+      fixedMs: settings.pauseBaseMs,
     );
     env.nextAt = _now + (bubblePause > 0 ? _pause(bubblePause) : 0);
     if (!run.cancelled) {
@@ -127,10 +163,50 @@ class HumanReplySink implements ReplySink {
     }
   }
 
-  void _enqueue(List<BrSegment> segments) {
+  Future<void> _showSticker(
+    String query, {
+    required int generation,
+    required String rawSegment,
+  }) async {
+    _queued.remove(rawSegment);
+    if (generation != _generation || run.cancelled) return;
+    if (settings.stickerFreq <= 0.02 || pickSticker == null) return;
+    // If sticker-only replies are disallowed, skip when no text was sent and
+    // nothing else is queued.
+    if (!settings.stickerOnly && env.textSent == 0 && _queued.isEmpty) return;
+    final sticker = pickSticker!(query, rng);
+    if (sticker == null) return;
+
+    advance(St.sent, St.read);
+    final hesitate = env.nextAt - _now;
+    if (hesitate > 0) await sleep(hesitate);
+    if (run.cancelled) return;
+    say(
+      '',
+      kind: MsgKind.sticker,
+      data: {
+        'emoji': sticker.kind == StickerKind.emoji ? sticker.value : '',
+        'sid': sticker.id,
+        'path': sticker.kind == StickerKind.emoji ? '' : sticker.value,
+        'gif': sticker.kind == StickerKind.gif,
+        'thumb': sticker.thumb,
+      },
+      reply: env.quote,
+      proactive: proactive,
+    );
+    env.quote = null;
+    _delivered++;
+    env.nextAt = _now + _pause(350);
+    if (!run.cancelled) {
+      state.status = restoreStatus;
+      chat.touch();
+    }
+  }
+
+  void _enqueue(List<String> segments) {
     for (final segment in segments) {
-      if (segment.text.trim() == '<silent>') continue;
-      _queued.add(segment.text);
+      if (segment.trim() == '<silent>') continue;
+      _queued.add(segment);
       final generation = _generation;
       _pipeline = _pipeline.then(
         (_) => generation == _generation
@@ -141,7 +217,11 @@ class HumanReplySink implements ReplySink {
   }
 
   String _styled(String text) {
-    final trimmed = cleanBubble(text);
+    // Strip any stray inline directives that survived inside prose.
+    final stripped = text
+        .replaceAll(BubbleSplitter.stickerTokenRe, '')
+        .replaceFirst(_replyPrefixRe, '');
+    final trimmed = cleanBubble(stripped);
     if (trimmed.isEmpty) return '';
     if (_inFence(trimmed)) return trimmed;
     String? tidied;
@@ -157,10 +237,6 @@ class HumanReplySink implements ReplySink {
     return tidied == null || tidied.isEmpty ? trimmed : tidied;
   }
 
-  /// True when [text] carries an unclosed ``` fence anywhere in it, or is
-  /// entirely inside one. The punctuation passes are prose shaping and must
-  /// not touch a code block. It lives here rather than in `human_pacing.dart`
-  /// because this is its only caller; the pacing copy was never used.
   bool _inFence(String text) {
     var fence = false;
     for (final line in text.split('\n')) {
@@ -171,7 +247,7 @@ class HumanReplySink implements ReplySink {
 
   @override
   Future<void> onPassStart({bool isWrapUp = false}) async {
-    parser.resetForNextPass();
+    splitter.resetForNextPass();
   }
 
   @override
@@ -181,16 +257,16 @@ class HumanReplySink implements ReplySink {
       _accepted = true;
       chat.touch();
     }
-    _enqueue(parser.push(delta));
+    _enqueue(splitter.push(delta));
   }
 
   @override
   Future<void> onPassEnd(ToolLoopPass pass) async {
     _passHadText = pass.hasText;
     if (pass.failure != null && pass.hasText) {
-      _enqueue(parser.release());
+      _enqueue(splitter.release());
     } else {
-      _enqueue(parser.finish());
+      _enqueue(splitter.finish());
     }
     if (pass.hasCalls) await _pipeline;
   }
@@ -222,7 +298,7 @@ class HumanReplySink implements ReplySink {
   @override
   Future<void> onFatalFailure(String failure) async {
     if (run.cancelled) return;
-    _enqueue(parser.release());
+    _enqueue(splitter.release());
     await _pipeline.catchError((Object _) {});
     if (!proactive) {
       advance(St.sending, St.failed);
@@ -242,7 +318,7 @@ class HumanReplySink implements ReplySink {
         result.failure == null &&
         !_reported) {
       if (state.status == StatusKind.readNoReply || proactive) {
-        // A deliberate silence needs no apology.
+        // Deliberate silence needs no error notice.
       } else {
         advance(St.sent, St.read);
         service(L10n.current.errorEmpty);

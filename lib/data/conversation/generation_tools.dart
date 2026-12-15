@@ -3,11 +3,12 @@ import '../../l10n/errors.dart';
 import '../../l10n/x.dart';
 import '../ai/errors.dart';
 import '../ai/image_gen.dart';
-import '../ai/provider_model.dart' show TtsEngine;
+import '../ai/schema.dart' show ApiKeyEntry, TtsEngine;
 import '../ai_config.dart';
 import 'message_files.dart';
 import 'reply_tool.dart';
 import '../gen_prefs.dart';
+import '../image_gen_config.dart';
 import '../models.dart';
 import '../speech_config.dart';
 
@@ -18,29 +19,18 @@ String _str(Map<String, dynamic> args, String key) =>
 
 /// The drawing and speaking tools for [c], built from the role's own switches
 /// and the module defaults.
-///
-/// Returns nothing at all when neither channel is usable, so a persona that
-/// never asked for them keeps exactly the tool table it had before this file
-/// existed. A channel is only offered when it is switched on AND fully
-/// configured: handing the model a tool that can only fail teaches it to stop
-/// trying, and the failure it reads is not the one the user needs.
-///
-/// [send] appends one message the way the caller's own text path does, so the
-/// humanize engine can pace a card through its bubble queue while the agent
-/// loop drops it straight in. [cancel] is the run token, so a stop during a
-/// slow image request ends the request instead of leaving it to finish against
-/// a transcript nobody is watching any more.
 List<HTool> generationTools(
   Chat c, {
   required AiConfig? cfg,
   required SpeechConfig? voice,
+  ImageGenConfig? imageGen,
   required Future<Msg?> Function(String text,
           {MsgKind kind, Map<String, dynamic>? data})
       send,
   AiCancel? cancel,
 }) {
   if (cfg == null || voice == null) return const [];
-  final prefs = genPrefsFor(c, cfg.settings, voice);
+  final prefs = genPrefsFor(c, cfg.settings, voice, imageGen: imageGen);
   if (!prefs.imageReady && !prefs.ttsReady) return const [];
 
   final tools = <HTool>[];
@@ -67,55 +57,84 @@ List<HTool> generationTools(
         final prompt = _str(a, 'prompt').trim();
         if (prompt.isEmpty) return 'Error: prompt is required.';
         final provider = prefs.imageProvider(cfg.settings);
-        final key =
-            provider == null ? null : cfg.usableKeys(provider.id).firstOrNull;
-        if (provider == null || !provider.enabled)
+        if (provider == null || !provider.enabled) {
           return 'Error: the configured image provider is unavailable.';
-
-        final size = _str(a, 'size').trim();
-        try {
-          final (drawn, bytes) = await cfg.gateway.trackRequest(
-            kind: 'image',
-            provider: provider,
-            model: prefs.imageModelId,
-            keyLabel: key?.label ?? '',
-            secret: key?.secret ?? '',
-            cancel: cancel,
-            request: () async {
-              final image = await generateImage(
-                provider: provider,
-                apiKey: key?.secret ?? '',
-                model: prefs.imageModelId,
-                prompt: prompt,
-                size: size.isEmpty ? prefs.imageSize : size,
-                settings: cfg.settings,
-                cancel: cancel,
-              );
-              final data = image.bytes ??
-                  await downloadImage(image.url!, cancel: cancel);
-              if (data.isEmpty)
-                throw AiError(AiErrorKind.empty, L10n.current.errorEmpty);
-              return (image, data);
-            },
-          );
-
-          // the bytes are kept on disk because a message has to survive a
-          // restart, and a url from the endpoint is short lived by design
-          final f = await chatDocumentFile('ai_images', 'drawing.png');
-          await f.writeAsBytes(bytes);
-
-          final revised = drawn.revisedPrompt?.trim() ?? '';
-          final m =
-              await send(_str(a, 'caption').trim(), kind: MsgKind.photo, data: {
-            'path': f.path,
-            'name': 'drawing.png',
-            'size': bytes.length,
-            if (revised.isNotEmpty) 'prompt': revised,
-          });
-          return m == null ? 'Interrupted.' : 'Picture sent to the user.';
-        } catch (cause) {
-          return 'Error: ${describeErrorL10n(toAiError(cause))}';
         }
+        final keys = cfg.usableKeys(provider.id);
+        final slots = keys.isEmpty
+            ? const <ApiKeyEntry?>[null]
+            : <ApiKeyEntry?>[...keys];
+        final retry = cfg.settings.retry;
+        final rounds = retry.maxRetries.clamp(0, 10) + 1;
+        final size = _str(a, 'size').trim();
+
+        AiError? lastError;
+        (GeneratedImage, List<int>)? result;
+        for (var round = 0; round < rounds && result == null; round++) {
+          if (round > 0 && retry.retryIntervalMs > 0) {
+            await Future<void>.delayed(
+                Duration(milliseconds: retry.retryIntervalMs));
+          }
+          if (cancel?.cancelled == true) return 'Interrupted.';
+          var allKeyFatal = true;
+          for (final key in slots) {
+            if (cancel?.cancelled == true) return 'Interrupted.';
+            try {
+              result = await cfg.gateway.trackRequest(
+                kind: 'image',
+                provider: provider,
+                model: prefs.imageModelId,
+                keyLabel: key?.label ?? '',
+                secret: key?.secret ?? '',
+                cancel: cancel,
+                request: () async {
+                  final image = await generateImage(
+                    provider: provider,
+                    apiKey: key?.secret ?? '',
+                    model: prefs.imageModelId,
+                    prompt: prompt,
+                    size: size.isEmpty ? prefs.imageSize : size,
+                    settings: cfg.settings,
+                    cancel: cancel,
+                  );
+                  final data = image.bytes ??
+                      await downloadImage(image.url!, cancel: cancel);
+                  if (data.isEmpty) {
+                    throw AiError(AiErrorKind.empty, L10n.current.errorEmpty);
+                  }
+                  return (image, data);
+                },
+              );
+              break;
+            } catch (cause) {
+              final err = toAiError(cause);
+              lastError = err;
+              if (err.kind == AiErrorKind.aborted) return 'Interrupted.';
+              if (err.isRequestFatal) {
+                return 'Error: ${describeErrorL10n(err)}';
+              }
+              if (!err.isKeyFatal) allKeyFatal = false;
+            }
+          }
+          if (result == null && allKeyFatal) break;
+        }
+        if (result == null) {
+          return 'Error: ${describeErrorL10n(lastError ?? AiError(AiErrorKind.empty, L10n.current.errorEmpty))}';
+        }
+
+        final (drawn, bytes) = result;
+        final f = await chatDocumentFile('ai_images', 'drawing.png');
+        await f.writeAsBytes(bytes);
+
+        final revised = drawn.revisedPrompt?.trim() ?? '';
+        final m =
+            await send(_str(a, 'caption').trim(), kind: MsgKind.photo, data: {
+          'path': f.path,
+          'name': 'drawing.png',
+          'size': bytes.length,
+          if (revised.isNotEmpty) 'prompt': revised,
+        });
+        return m == null ? 'Interrupted.' : 'Picture sent to the user.';
       },
       required: ['prompt'],
     ));
@@ -147,8 +166,9 @@ List<HTool> generationTools(
 
         TtsEndpoint? endpoint;
         if (useApi) {
-          if (prefs.ttsBaseUrl.isEmpty)
+          if (prefs.ttsBaseUrl.isEmpty) {
             return 'Error: no speech endpoint is configured.';
+          }
           endpoint = TtsEndpoint(
             provider: prefs.ttsProvider,
             apiKey: prefs.ttsApiKey,
@@ -157,8 +177,6 @@ List<HTool> generationTools(
           );
         }
 
-        // the card is written first when one was asked for, so the audio the
-        // user taps is the same audio that was just played
         Msg? card;
         if (a['attach'] == true && useApi) {
           try {
@@ -181,7 +199,6 @@ List<HTool> generationTools(
               'text': text,
             });
           } catch (_) {
-            // a failed card must not stop the line from being said
             card = null;
           }
         }

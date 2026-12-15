@@ -14,7 +14,7 @@ import '../ai/content.dart';
 import '../ai/conversation_compaction.dart';
 import '../ai/conversation_model.dart';
 import '../ai/prompt.dart';
-import '../ai/provider_model.dart';
+import '../ai/schema.dart';
 import '../db.dart';
 import '../models.dart';
 import '../persona/persona_store.dart';
@@ -28,10 +28,10 @@ import '../world_book/world_book.dart';
 import '../world_book/world_store.dart';
 import 'chat_host.dart';
 import 'conversation_history.dart';
-import 'reply_run.dart';
 import 'reply_pipeline.dart';
-import 'reply_sink.dart';
+import 'reply_run.dart';
 import 'reply_tool.dart';
+import 'skill_tool.dart';
 import 'trace_store.dart';
 
 /// The chat transcript runtime: list CRUD, message rows, persistence and the
@@ -461,12 +461,6 @@ class ChatController {
     int clingySilentMin = 90,
     bool clingyCap = false,
     int clingyMax = 3,
-    bool clingyQuietOn = false,
-    int clingyQuietStart = 1320,
-    int clingyQuietEnd = 480,
-    bool clingyUrgent = false,
-    bool clingyUrgentCap = true,
-    int clingyUrgentMax = 1,
     List<String>? skillIds,
     List<String>? worldBookIds,
     bool imageEnabled = false,
@@ -502,12 +496,6 @@ class ChatController {
         clingySilentMin: clingySilentMin,
         clingyCap: clingyCap,
         clingyMax: clingyMax,
-        clingyQuietOn: clingyQuietOn,
-        clingyQuietStart: clingyQuietStart,
-        clingyQuietEnd: clingyQuietEnd,
-        clingyUrgent: clingyUrgent,
-        clingyUrgentCap: clingyUrgentCap,
-        clingyUrgentMax: clingyUrgentMax,
         skillIds: skillIds,
         worldBookIds: worldBookIds,
         imageEnabled: imageEnabled,
@@ -560,12 +548,6 @@ class ChatController {
     int? clingySilentMin,
     bool? clingyCap,
     int? clingyMax,
-    bool? clingyQuietOn,
-    int? clingyQuietStart,
-    int? clingyQuietEnd,
-    bool? clingyUrgent,
-    bool? clingyUrgentCap,
-    int? clingyUrgentMax,
     List<String>? skillIds,
     List<String>? worldBookIds,
     bool clearSkillIds = false,
@@ -590,12 +572,6 @@ class ChatController {
     if (clingySilentMin != null) c.persona.clingySilentMin = clingySilentMin;
     if (clingyCap != null) c.persona.clingyCap = clingyCap;
     if (clingyMax != null) c.persona.clingyMax = clingyMax;
-    if (clingyQuietOn != null) c.persona.clingyQuietOn = clingyQuietOn;
-    if (clingyQuietStart != null) c.persona.clingyQuietStart = clingyQuietStart;
-    if (clingyQuietEnd != null) c.persona.clingyQuietEnd = clingyQuietEnd;
-    if (clingyUrgent != null) c.persona.clingyUrgent = clingyUrgent;
-    if (clingyUrgentCap != null) c.persona.clingyUrgentCap = clingyUrgentCap;
-    if (clingyUrgentMax != null) c.persona.clingyUrgentMax = clingyUrgentMax;
     if (clearSkillIds) {
       c.persona.skillIds = null;
     } else if (skillIds != null) {
@@ -662,6 +638,50 @@ class ChatController {
     c.touch();
   }
 
+  void editMsg(Chat c, Msg m, String text) {
+    final t = text.trim();
+    if (t.isEmpty || t == m.text || m.recalled) return;
+    m.edits.add(m.text);
+    m.text = t;
+    m.edited = true;
+    if (!m.out && host.humanOn) {
+      final parts = host.splitEditedAssistantText(t);
+      if (parts.length > 1) {
+        m.text = parts.first;
+        final at = c.msgs.indexOf(m);
+        for (var i = 1; i < parts.length; i++) {
+          c.msgs.insert(
+            at + i,
+            Msg(
+              id: nextId(),
+              out: false,
+              text: parts[i],
+              time: m.time + i,
+              edited: true,
+              edits: [m.edits.last],
+            ),
+          );
+        }
+        _dirtyIdsFallback.add(c.id);
+        _reindex(c);
+      }
+    }
+    c.touch();
+    save();
+  }
+
+  void pinMsg(Chat c, Msg m, [bool? on]) {
+    m.pinned = on ?? !m.pinned;
+    c.touch();
+    save();
+  }
+
+  void acceptTransfer(Chat c, Msg m, {bool accept = true}) {
+    m.data['status'] = accept ? 'accepted' : 'declined';
+    c.touch();
+    save();
+  }
+
   void canvasRenderFailed(Chat c, Msg m, String error) {
     final trimmed = error.length > 160 ? error.substring(0, 160) : error;
     if ('${m.data['renderError'] ?? ''}' == trimmed) return;
@@ -721,15 +741,15 @@ class ChatController {
     if (t.isEmpty && kind == MsgKind.text) return;
     final active = runs[c.id];
     if (active != null && active.steerable) {
-      if (host.humanOn) host.humanOnUser(c, t);
+      host.humanOnUser(c);
       active.steeringQueue.add(t);
       addOut(c, text: t, kind: kind, data: data, reply: reply);
       return;
     }
     if (host.humanOn) {
-      host.humanInterrupt(c);
-      host.humanOnUser(c, t);
+      interruptRun(c);
     }
+    host.humanOnUser(c);
     addOut(c, text: t, kind: kind, data: data, reply: reply);
     _replyAfterInbound(c);
   }
@@ -742,7 +762,7 @@ class ChatController {
     if (active != null && active.steerable) {
       final joiner =
           items.map((e) => e.text).where((e) => e.isNotEmpty).join(' ');
-      if (host.humanOn) host.humanOnUser(c, joiner);
+      host.humanOnUser(c);
       if (joiner.isNotEmpty) active.steeringQueue.add(joiner);
       for (var i = 0; i < items.length; i++) {
         final it = items[i];
@@ -755,9 +775,9 @@ class ChatController {
       return;
     }
     if (host.humanOn) {
-      host.humanInterrupt(c);
-      host.humanOnUser(c, items.map((e) => e.text).join(' '));
+      interruptRun(c);
     }
+    host.humanOnUser(c);
     for (var i = 0; i < items.length; i++) {
       final it = items[i];
       addOut(c,
@@ -852,7 +872,7 @@ class ChatController {
   void regenerate(Chat c) {
     cancelAskForChat(c.id);
     if (host.humanOn) {
-      host.humanInterrupt(c);
+      interruptRun(c);
       while (c.msgs.isNotEmpty &&
           !c.msgs.last.out &&
           !c.msgs.last.service &&
@@ -876,15 +896,26 @@ class ChatController {
 
   bool busy(Chat c) => runs.containsKey(c.id);
 
+  /// Cancels any active generation on [c], recording interrupted draft text if
+  /// the active sink installed an interrupt hook.
+  void interruptRun(Chat c) {
+    cancelAskForChat(c.id);
+    final run = runs[c.id];
+    if (run == null) return;
+    run.onInterrupt?.call();
+    run.onInterrupt = null;
+    host.closeWorkspaceSessions(c.id);
+    run.token.cancel();
+    if (!identical(runs[c.id], run)) return;
+    traces.endThinking(c);
+    runs.remove(c.id);
+    c.typing = false;
+    c.touch();
+  }
+
   void stop(Chat c) {
     _replyTimers.remove(c.id)?.cancel();
-    cancelAskForChat(c.id);
-    if (host.humanOn) {
-      host.humanInterrupt(c);
-      return;
-    }
-    host.closeWorkspaceSessions(c.id);
-    runs[c.id]?.token.cancel();
+    interruptRun(c);
   }
 
   void service(Chat c, String text) {
@@ -916,7 +947,7 @@ class ChatController {
           {AiCancel? cancel}) =>
       _preparedHistory(chat, system, cancel: cancel);
 
-  Future<List<ChatTurn>?> compact(Chat chat, ChainNode? fallback,
+  Future<List<ChatTurn>?> compact(Chat chat, ModelRef? fallback,
           {AiCancel? cancel}) =>
       _compact(chat, fallback, cancel: cancel);
 
@@ -934,17 +965,37 @@ class ChatController {
             : null,
       );
 
-  int? contextWindowFor(Chat chat) {
+  ModelRef? leadModelFor(Chat chat) {
     final config = host.ai;
     if (config == null) return null;
-    final node = config.gateway
-        .plan(nodes: chainFor(chat))
-        .targets
-        .firstOrNull
-        ?.node;
-    if (node == null) return null;
-    final window = config.gateway.contextWindowFor(node);
+    final target = config.gateway.leadTarget(
+      sessionId: chat.id,
+      overrideProviderId: chat.persona.modelProvider,
+      overrideModelId: chat.persona.modelId,
+      allowFallback: chat.persona.modelFallback,
+    );
+    if (target == null) return null;
+    return ModelRef(providerId: target.provider.id, modelId: target.modelId);
+  }
+
+  int? contextWindowFor(Chat chat) {
+    final config = host.ai;
+    final lead = leadModelFor(chat);
+    if (config == null || lead == null) return null;
+    final window = config.gateway.contextWindowFor(lead.providerId, lead.modelId);
     return window > 0 ? window : null;
+  }
+
+  ModelCaps capsFor(Chat chat) {
+    final config = host.ai;
+    if (config == null) return const ModelCaps();
+    final p = chat.persona;
+    var caps = const ModelCaps();
+    if (p.hasModelOverride) {
+      caps = caps | capsOf(config.settings, p.modelProvider, p.modelId);
+      if (!p.modelFallback) return caps;
+    }
+    return caps | poolCaps(config.settings, config.settings.pool);
   }
 
   Future<List<ChatTurn>> _history(Chat chat) {
@@ -953,24 +1004,10 @@ class ChatController {
       items: _historyItems(chat),
       messages: chat.msgs,
       checkpoint: config?.compactionOf(chat.id),
-      capabilities: config == null
-          ? const ModelCaps()
-          : chainCaps(config.settings, chainFor(chat)),
-      historyImages: config?.settings.historyImages ?? defaultHistoryImages,
+      capabilities: capsFor(chat),
+      historyImages: settings.historyImages,
       injectDepth: (turns) => _injectDepth(chat, turns),
       contextWindow: () => contextWindowFor(chat),
-    );
-  }
-
-  List<ChainNode> chainFor(Chat chat) {
-    final config = host.ai;
-    if (config == null) return const [];
-    return conversationChain(
-      config.settings.chain,
-      conversationId: chat.id,
-      providerId: chat.persona.modelProvider,
-      modelId: chat.persona.modelId,
-      allowFallback: chat.persona.modelFallback,
     );
   }
 
@@ -980,8 +1017,10 @@ class ChatController {
         ? null
         : GatewayConversationModel(
             gateway: config.gateway,
-            nodes: () => chainFor(chat),
             sessionId: chat.id,
+            overrideProviderId: chat.persona.modelProvider,
+            overrideModelId: chat.persona.modelId,
+            allowFallback: chat.persona.modelFallback,
             onServing: trackServing ? host.noteServing : null,
           );
   }
@@ -1088,29 +1127,6 @@ class ChatController {
     return [...turns, ChatTurn('user', [block])];
   }
 
-  String worldEditableBlock(Chat c) {
-    try {
-      final ids = c.persona.worldBookIds;
-      if (ids == null || ids.isEmpty) return '';
-      final rows = <String>[];
-      for (final book in worldBooks.resolve(ids)) {
-        for (final e in book.entries) {
-          if (!e.aiEditable || !e.enabled || e.content.trim().isEmpty) continue;
-          rows.add(
-              '- ${e.id}: ${e.comment.trim().isEmpty ? book.name : e.comment.trim()}');
-        }
-      }
-      if (rows.isEmpty) return '';
-      return [
-        '# Your own world book notes',
-        'The user lets you refine these entries of the world book yourself, one small adjustment at a time, by calling memory with action "update_world". Keep each change in the spirit of what it already says.',
-        rows.join('\n'),
-      ].join('\n');
-    } catch (_) {
-      return '';
-    }
-  }
-
   List<String> worldHistoryText(Chat c, {int max = 40}) {
     final real =
         c.msgs.where((m) => !m.service && m.text.trim().isNotEmpty).toList();
@@ -1144,32 +1160,9 @@ class ChatController {
 
   HTool? skillToolFor(Chat c) {
     if (!settings.skillsEnabled) return null;
-    if (skillsFor(c).isEmpty) return null;
-    return HTool(
-      'read_skill',
-      'Read an installed skill by its id and follow the returned instructions. Call it before doing a task that matches a skill description.',
-      {
-        'skill': {
-          'type': 'string',
-          'description':
-              'Skill id as listed in <available_skills>, for example "pdf-tools".'
-        },
-      },
-      (a) async {
-        final raw = a['skill'] ?? a['id'] ?? a['name'] ?? '';
-        final id = '$raw'.trim();
-        if (id.isEmpty) {
-          final ids = skillsFor(c).map((s) => s.id).join(', ');
-          return 'Error: skill is required. Available: $ids.';
-        }
-        final body = await skills.readSkill(id);
-        if (body == null) {
-          final ids = skillsFor(c).map((s) => s.id).join(', ');
-          return 'Error: no enabled skill named "$id". Available: $ids.';
-        }
-        return body;
-      },
-      required: const ['skill'],
+    return readSkillTool(
+      skills: skillsFor(c),
+      readSkill: skills.readSkill,
     );
   }
 
@@ -1202,7 +1195,8 @@ class ChatController {
   ConversationCompaction _compactionFor(Chat chat) => ConversationCompaction(
         chatId: chat.id,
         config: () => host.ai,
-        nodes: () => chainFor(chat),
+        settings: () => settings.compaction,
+        leadModel: () => leadModelFor(chat),
         systemPrompt: () => systemPrompt(chat),
         historyItems: () => _historyItems(chat),
         history: () => _history(chat),
@@ -1214,7 +1208,7 @@ class ChatController {
     return _attachWorldTail(chat, turns);
   }
 
-  Future<List<ChatTurn>?> _compact(Chat chat, ChainNode? fallback,
+  Future<List<ChatTurn>?> _compact(Chat chat, ModelRef? fallback,
       {AiCancel? cancel}) async {
     final turns = await _compactionFor(chat).compact(fallback, cancel: cancel);
     return turns == null ? null : _attachWorldTail(chat, turns);
@@ -1223,50 +1217,81 @@ class ChatController {
   Future<CompactionReport> compactForTest(Chat chat) =>
       _compactionFor(chat).inspect();
 
-  Future<void> replyTo(Chat chat) async {
-    if (busy(chat)) return;
-    if (host.humanOn) {
-      await host.humanReply(chat);
-      return;
-    }
+  /// The single unified reply pipeline for the entire app (plain streaming,
+  /// humanized paced bubbles, and proactive wakes).
+  Future<bool> replyTo(Chat chat, {Object? trigger}) async {
+    if (busy(chat)) return false;
     final model = modelFor(chat);
     final unavailable = model == null
         ? L10n.current.aiSummaryNoNodes
         : model.unavailableReason();
     if (unavailable != null || model == null) {
       _advance(chat, St.sending, St.failed);
-      service(chat, unavailable ?? L10n.current.aiSummaryNoNodes);
-      return;
+      final reason = unavailable ?? L10n.current.aiSummaryNoNodes;
+      if (trigger == null) service(chat, reason);
+      host.noteTriggerFailure(trigger, reason);
+      return false;
     }
 
     final run = ConversationRun();
     runs[chat.id] = run;
     chat.touch();
+
+    final session = host.beginReplySession(
+      chat,
+      run,
+      trigger: trigger,
+      appendPlain: (text, {required streaming, kind = MsgKind.text, data}) =>
+          _appendReply(chat, text,
+              streaming: streaming, kind: kind, data: data),
+      advance: (from, to) => _advance(chat, from, to),
+      service: (text) => service(chat, text),
+    );
     _advance(chat, St.sending, St.sent);
 
+    var toolRuns = 0;
+    String? failure;
     try {
-      final prepared = await _preparePlainReply(chat, run);
-      final sink = StreamReplySink(
-        chat: chat,
-        cancel: run.token,
-        append: (text, {required streaming}) =>
-            _appendReply(chat, text, streaming: streaming),
-        advance: (from, to) => _advance(chat, from, to),
-        notice: (text) => service(chat, text),
+      final caps = await session.assembleCapabilities();
+      if (run.cancelled) {
+        await session.sink.abort();
+        return false;
+      }
+      final base = systemPrompt(chat);
+      final system =
+          caps.staticPrompt.isEmpty ? base : '$base\n\n${caps.staticPrompt}';
+      final rawTurns = await _preparedHistory(chat, system, cancel: run.token);
+      if (run.cancelled) {
+        await session.sink.abort();
+        return false;
+      }
+      final turns = session.decorateTurns(
+        rawTurns,
+        hasAnyTools: caps.tools.isNotEmpty,
       );
-      await runReplyPipeline(
+      final loop = await runReplyPipeline(
         run: run,
         model: model,
-        maxPass: settings.agentMaxPass,
-        system: prepared.system,
-        turns: prepared.turns,
-        tools: prepared.tools,
-        sink: sink,
-        compact: (node) => _compact(chat, node, cancel: run.token),
+        maxPass: caps.tools.isEmpty ? 1 : settings.agentMaxPass,
+        system: system,
+        turns: turns,
+        tools: caps.tools,
+        sink: session.sink,
+        compact: (node) async {
+          if (run.cancelled) return null;
+          final rebuilt = await _compact(chat, node, cancel: run.token);
+          if (rebuilt == null || run.cancelled) return null;
+          return session.decorateTurns(
+            rebuilt,
+            hasAnyTools: caps.tools.isNotEmpty,
+          );
+        },
         executeTool: (call, tool) => _executeTool(chat, run, call, tool),
         endReasoning: () async => traces.endThinking(chat),
         onReasoning: settings.showThinkingFor(chat)
-            ? (delta) => traces.traceThinking(chat, delta)
+            ? (delta) {
+                if (!run.cancelled) traces.traceThinking(chat, delta);
+              }
             : null,
         contextWindowTokens: contextWindowFor(chat),
         pollSteering: () async {
@@ -1274,24 +1299,44 @@ class ChatController {
           return run.steeringQueue.removeAt(0);
         },
       );
-    } finally {
-      for (final message in chat.msgs.where((message) => message.streaming)) {
-        message.streaming = false;
-        streams.drop(message.id);
+      toolRuns = loop?.toolRuns ?? 0;
+      failure = loop?.failure ?? (loop == null ? 'reply failed' : null);
+    } catch (error) {
+      if (!run.cancelled) {
+        failure = '$error';
+        await session.sink.onFatalFailure(failure);
       }
-      _advance(chat, St.sending, St.sent);
-      chat.typing = false;
-      runs.remove(chat.id);
-      host.closeWorkspaceSessions(chat.id);
-      chat.touch();
+    } finally {
+      run.onInterrupt = null;
+      final delivered = session.sink.deliveredOutputCount;
+      final owned = identical(runs[chat.id], run);
+      if (owned) {
+        traces.endThinking(chat);
+        for (final message in chat.msgs.where((message) => message.streaming)) {
+          message.streaming = false;
+          streams.drop(message.id);
+        }
+        chat.typing = false;
+        runs.remove(chat.id);
+        host.closeWorkspaceSessions(chat.id);
+      }
+      session.finish(
+        cancelled: run.cancelled,
+        failure: failure,
+        delivered: delivered,
+        toolRuns: toolRuns,
+      );
+      if (owned) {
+        _advance(chat, St.sending, St.sent);
+        chat.touch();
+      }
       _dirtyIdsFallback.add(chat.id);
       save();
     }
+    return failure == null && !run.cancelled;
   }
 
   /// Humanized chats collect rapid-fire messages before asking the model once.
-  /// The user's bubbles are already on screen and on disk; only the request
-  /// waits. A zero setting keeps the old immediate behavior.
   void _replyAfterInbound(Chat chat) {
     _replyTimers.remove(chat.id)?.cancel();
     final wait = host.humanOn ? host.humanInboundDebounceMs : 0;
@@ -1303,19 +1348,6 @@ class ChatController {
       _replyTimers.remove(chat.id);
       unawaited(replyTo(chat));
     });
-  }
-
-  Future<PreparedReply> _preparePlainReply(
-      Chat chat, ConversationRun run) async {
-    Future<Msg?> sendGenerated(String text,
-            {MsgKind kind = MsgKind.text, Map<String, dynamic>? data}) async =>
-        _appendReply(chat, text, streaming: false, kind: kind, data: data);
-    final caps = await host.capabilitiesFor(chat, run, send: sendGenerated);
-    final base = systemPrompt(chat);
-    final system =
-        caps.staticPrompt.isEmpty ? base : '$base\n\n${caps.staticPrompt}';
-    final turns = await _preparedHistory(chat, system, cancel: run.token);
-    return (system: system, turns: turns, tools: caps.tools);
   }
 
   Future<ToolResultPart> _executeTool(Chat chat, ConversationRun run,

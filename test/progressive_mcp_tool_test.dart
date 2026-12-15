@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/conversation/mcp_tool.dart';
-import 'package:paradise/data/conversation/tool_permission.dart';
+import 'package:paradise/data/conversation/reply_tool.dart';
 
 McpToolEntry _entry(
   String key, {

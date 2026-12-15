@@ -81,10 +81,26 @@ Future<T?> showAiSelect<T>(
   required String title,
   required T value,
   required List<({T value, String label, String? sub})> options,
+}) async {
+  final res = await showTgSheet<({T value})>(
+    context,
+    (_) => _SelectSheet<T>(title: title, value: value, options: options),
+  );
+  return res?.value;
+}
+
+/// Single choice sheet where `null` is itself a valid selectable option (such
+/// as "Follow global"). Returns `null` only when dismissed, and `(value: v)`
+/// when an option is picked.
+Future<({T? value})?> showAiSelectOptional<T>(
+  BuildContext context, {
+  required String title,
+  required T? value,
+  required List<({T? value, String label, String? sub})> options,
 }) =>
-    showTgSheet<T>(
+    showTgSheet<({T? value})>(
       context,
-      (_) => _SelectSheet<T>(title: title, value: value, options: options),
+      (_) => _SelectSheet<T?>(title: title, value: value, options: options),
     );
 
 class _SelectSheet<T> extends StatelessWidget {
@@ -114,7 +130,7 @@ class _SelectSheet<T> extends StatelessWidget {
                 for (final o in options)
                   Tap(
                     scale: .99,
-                    onTap: () => Navigator.of(context).pop(o.value),
+                    onTap: () => Navigator.of(context).pop((value: o.value)),
                     child: Container(
                       margin: const EdgeInsets.only(bottom: 6),
                       padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),

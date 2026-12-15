@@ -1,13 +1,11 @@
 import '../ai/content.dart';
 import '../ai/conversation_model.dart';
-import 'reply_tool.dart';
 
 /// One completed pass plus the shared error classification.
 class ToolLoopPass {
   const ToolLoopPass({
     required this.outcome,
     required this.failure,
-    required this.table,
     this.isWrapUp = false,
   });
 
@@ -16,8 +14,6 @@ class ToolLoopPass {
   /// The routing or stream error in display form, or null when the pass was
   /// clean.
   final String? failure;
-
-  final Map<String, HTool> table;
   final bool isWrapUp;
 
   bool get hasText => outcome.text.trim().isNotEmpty;
@@ -42,15 +38,7 @@ class ToolLoopResult {
   final int steeringCount;
 }
 
-/// Structural loop events. The kernel emits these; the presentation layers
-/// decide what, if anything, they should render.
-///
-/// Every class here has a handler in `reply_pipeline.dart`. An event with no
-/// handler is worse than no event: it allocates on every stream delta or tool
-/// call, and it invites a future reader to trust a stream that is never
-/// delivered. Text and reasoning deltas already travel through the `onText` /
-/// `onReasoning` callbacks and tool results through `onPass`, so a delta or
-/// tool event has nothing left to say.
+/// Structural loop events. Every class here has a handler in `reply_pipeline.dart`.
 sealed class AgentLoopEvent {
   const AgentLoopEvent();
 }

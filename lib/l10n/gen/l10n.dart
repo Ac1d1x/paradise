@@ -309,59 +309,11 @@ abstract class AppLocalizations {
   /// **'Edit'**
   String get actionEdit;
 
-  /// Menu entry that drops one row
-  ///
-  /// In en, this message translates to:
-  /// **'Remove'**
-  String get actionRemoveShort;
-
-  /// Turn a chain node on
-  ///
-  /// In en, this message translates to:
-  /// **'Enable'**
-  String get actionEnable;
-
-  /// Turn a chain node off
-  ///
-  /// In en, this message translates to:
-  /// **'Disable'**
-  String get actionDisable;
-
-  /// Reorder a chain node
-  ///
-  /// In en, this message translates to:
-  /// **'Move Up'**
-  String get actionMoveUp;
-
-  /// Reorder a chain node
-  ///
-  /// In en, this message translates to:
-  /// **'Move Down'**
-  String get actionMoveDown;
-
-  /// Marks the value already in use
-  ///
-  /// In en, this message translates to:
-  /// **'Current'**
-  String get actionCurrent;
-
   /// Tab label on the AI screen
   ///
   /// In en, this message translates to:
   /// **'Providers'**
   String get aiTabProviders;
-
-  /// Tab label on the AI screen
-  ///
-  /// In en, this message translates to:
-  /// **'Chain'**
-  String get aiTabChain;
-
-  /// Tab label on the AI screen
-  ///
-  /// In en, this message translates to:
-  /// **'Advanced'**
-  String get aiTabAdvanced;
 
   /// Action bar title of the AI screen
   ///
@@ -369,227 +321,11 @@ abstract class AppLocalizations {
   /// **'AI Configuration'**
   String get aiTitle;
 
-  /// Header headline when the chain can run
-  ///
-  /// In en, this message translates to:
-  /// **'AI is ready'**
-  String get aiReadyTitle;
-
-  /// Header headline when nothing can run yet
-  ///
-  /// In en, this message translates to:
-  /// **'AI is not set up'**
-  String get aiNotReadyTitle;
-
-  /// Header body when nothing can run yet
-  ///
-  /// In en, this message translates to:
-  /// **'Add an API key to a provider, then put one of its models on the chain.'**
-  String get aiNotReadyMessage;
-
-  /// Chip under the AI header showing how many models are live
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 model} other{{count} models}} on the chain'**
-  String aiOnChainCount(int count);
-
-  /// Section header of the provider list
-  ///
-  /// In en, this message translates to:
-  /// **'Providers'**
-  String get aiProvidersHeader;
-
-  /// Section footer of the provider list
-  ///
-  /// In en, this message translates to:
-  /// **'Model capabilities come from the provider API and a built-in catalog. The context window decides when the history gets compacted.'**
-  String get aiProvidersFooter;
-
   /// Row that creates a custom provider
   ///
   /// In en, this message translates to:
-  /// **'Add Provider'**
-  String get aiAddProvider;
-
-  /// Dialog title for naming a new custom provider
-  ///
-  /// In en, this message translates to:
   /// **'Add provider'**
-  String get aiAddProviderTitle;
-
-  /// Field placeholder for naming a new custom provider
-  ///
-  /// In en, this message translates to:
-  /// **'Name, for example My Relay'**
-  String get aiAddProviderHint;
-
-  /// Provider row subtitle when a key is present
-  ///
-  /// In en, this message translates to:
-  /// **'API key set'**
-  String get aiKeySet;
-
-  /// Provider row subtitle when no key is present
-  ///
-  /// In en, this message translates to:
-  /// **'No API key'**
-  String get aiNoKey;
-
-  /// Provider row subtitle, how many of its models are on the chain
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 model} other{{count} models}} on the chain'**
-  String aiProviderOnChain(int count);
-
-  /// Provider row subtitle, how many models it knows
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 model} other{{count} models}}'**
-  String aiProviderModels(int count);
-
-  /// Section header of the fallback chain
-  ///
-  /// In en, this message translates to:
-  /// **'Fallback chain'**
-  String get aiChainHeader;
-
-  /// Header trailing, how many chain nodes are enabled
-  ///
-  /// In en, this message translates to:
-  /// **'{active} of {total} on'**
-  String aiChainActiveCount(int active, int total);
-
-  /// Placeholder when nothing is on the chain
-  ///
-  /// In en, this message translates to:
-  /// **'No chain configured'**
-  String get aiChainEmpty;
-
-  /// Hint under an empty chain
-  ///
-  /// In en, this message translates to:
-  /// **'The chain is empty. Add a model and requests will go to it first.'**
-  String get aiChainEmptyHint;
-
-  /// Note explaining how the chain is walked
-  ///
-  /// In en, this message translates to:
-  /// **'Cooling targets are tried after available targets.'**
-  String get aiChainFooter;
-
-  /// No description provided for @aiHealthOk.
-  ///
-  /// In en, this message translates to:
-  /// **'Healthy'**
-  String get aiHealthOk;
-
-  /// No description provided for @aiHealthUnknown.
-  ///
-  /// In en, this message translates to:
-  /// **'No recent result'**
-  String get aiHealthUnknown;
-
-  /// No description provided for @aiHealthCoolingLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Cooling down'**
-  String get aiHealthCoolingLabel;
-
-  /// No description provided for @aiHealthCooling.
-  ///
-  /// In en, this message translates to:
-  /// **'Cooling down ({seconds} s)'**
-  String aiHealthCooling(int seconds);
-
-  /// No description provided for @aiHealthNoKey.
-  ///
-  /// In en, this message translates to:
-  /// **'Missing API key'**
-  String get aiHealthNoKey;
-
-  /// No description provided for @aiHealthInvalid.
-  ///
-  /// In en, this message translates to:
-  /// **'Invalid key'**
-  String get aiHealthInvalid;
-
-  /// No description provided for @aiHealthQuota.
-  ///
-  /// In en, this message translates to:
-  /// **'Quota exhausted'**
-  String get aiHealthQuota;
-
-  /// No description provided for @aiHealthDisabled.
-  ///
-  /// In en, this message translates to:
-  /// **'Disabled'**
-  String get aiHealthDisabled;
-
-  /// No description provided for @aiHealthTtft.
-  ///
-  /// In en, this message translates to:
-  /// **'TTFT: {ms} ms'**
-  String aiHealthTtft(int ms);
-
-  /// No description provided for @aiHealthReset.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear all cooldowns'**
-  String get aiHealthReset;
-
-  /// No description provided for @aiNodeMore.
-  ///
-  /// In en, this message translates to:
-  /// **'Node actions'**
-  String get aiNodeMore;
-
-  /// No description provided for @aiNodeTest.
-  ///
-  /// In en, this message translates to:
-  /// **'Test this node'**
-  String get aiNodeTest;
-
-  /// No description provided for @aiNodeTesting.
-  ///
-  /// In en, this message translates to:
-  /// **'Testing…'**
-  String get aiNodeTesting;
-
-  /// No description provided for @aiNodeTestOk.
-  ///
-  /// In en, this message translates to:
-  /// **'Node responded in {ms} ms'**
-  String aiNodeTestOk(int ms);
-
-  /// No description provided for @aiNodeEditParams.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit parameters'**
-  String get aiNodeEditParams;
-
-  /// No description provided for @aiNodeDuplicate.
-  ///
-  /// In en, this message translates to:
-  /// **'Duplicate node'**
-  String get aiNodeDuplicate;
-
-  /// No description provided for @aiNodeInherited.
-  ///
-  /// In en, this message translates to:
-  /// **'Inherited: {value}'**
-  String aiNodeInherited(String value);
-
-  /// No description provided for @aiNodeTopP.
-  ///
-  /// In en, this message translates to:
-  /// **'Top-P'**
-  String get aiNodeTopP;
-
-  /// No description provided for @aiNodeTopPUnset.
-  ///
-  /// In en, this message translates to:
-  /// **'Not sent'**
-  String get aiNodeTopPUnset;
+  String get aiAddProvider;
 
   /// No description provided for @aiNodeReasoning.
   ///
@@ -597,131 +333,11 @@ abstract class AppLocalizations {
   /// **'Reasoning effort'**
   String get aiNodeReasoning;
 
-  /// No description provided for @aiNodeReasoningAuto.
-  ///
-  /// In en, this message translates to:
-  /// **'Automatic'**
-  String get aiNodeReasoningAuto;
-
-  /// No description provided for @aiNodeReasoningOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Off'**
-  String get aiNodeReasoningOff;
-
-  /// No description provided for @aiNodeReasoningLow.
-  ///
-  /// In en, this message translates to:
-  /// **'Low'**
-  String get aiNodeReasoningLow;
-
-  /// No description provided for @aiNodeReasoningMedium.
-  ///
-  /// In en, this message translates to:
-  /// **'Medium'**
-  String get aiNodeReasoningMedium;
-
-  /// No description provided for @aiNodeReasoningHigh.
-  ///
-  /// In en, this message translates to:
-  /// **'High'**
-  String get aiNodeReasoningHigh;
-
-  /// No description provided for @aiRouteTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Route preview'**
-  String get aiRouteTitle;
-
-  /// No description provided for @aiRouteNext.
-  ///
-  /// In en, this message translates to:
-  /// **'Next message will try: {route}'**
-  String aiRouteNext(String route);
-
-  /// No description provided for @aiRouteNone.
-  ///
-  /// In en, this message translates to:
-  /// **'No runnable targets'**
-  String get aiRouteNone;
-
-  /// No description provided for @aiRouteCoolingTarget.
-  ///
-  /// In en, this message translates to:
-  /// **'{target} (cooling down: {seconds} s)'**
-  String aiRouteCoolingTarget(String target, int seconds);
-
-  /// No description provided for @aiRouteSkipped.
-  ///
-  /// In en, this message translates to:
-  /// **'Skipped: {target} · {reason}'**
-  String aiRouteSkipped(String target, String reason);
-
-  /// No description provided for @aiRouteProviderDisabled.
-  ///
-  /// In en, this message translates to:
-  /// **'Provider disabled'**
-  String get aiRouteProviderDisabled;
-
-  /// No description provided for @aiRouteProviderMissing.
-  ///
-  /// In en, this message translates to:
-  /// **'Provider missing'**
-  String get aiRouteProviderMissing;
-
   /// No description provided for @aiNetTimeouts.
   ///
   /// In en, this message translates to:
   /// **'Timeouts (ms)'**
   String get aiNetTimeouts;
-
-  /// No description provided for @aiNetConnect.
-  ///
-  /// In en, this message translates to:
-  /// **'Connection'**
-  String get aiNetConnect;
-
-  /// No description provided for @aiNetFirstEvent.
-  ///
-  /// In en, this message translates to:
-  /// **'First event'**
-  String get aiNetFirstEvent;
-
-  /// No description provided for @aiNetIdle.
-  ///
-  /// In en, this message translates to:
-  /// **'Idle'**
-  String get aiNetIdle;
-
-  /// No description provided for @aiNetTotal.
-  ///
-  /// In en, this message translates to:
-  /// **'Total'**
-  String get aiNetTotal;
-
-  /// No description provided for @aiNetCooldownEnabled.
-  ///
-  /// In en, this message translates to:
-  /// **'Enable failure cooldowns'**
-  String get aiNetCooldownEnabled;
-
-  /// No description provided for @aiNetUnlimited.
-  ///
-  /// In en, this message translates to:
-  /// **'Unlimited'**
-  String get aiNetUnlimited;
-
-  /// No description provided for @aiNetUnlimitedHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Total timeout: 0 = unlimited'**
-  String get aiNetUnlimitedHint;
-
-  /// No description provided for @aiNetRange.
-  ///
-  /// In en, this message translates to:
-  /// **'{field}: enter a value from {min} to {max}.'**
-  String aiNetRange(String field, String min, String max);
 
   /// No description provided for @aiDiagTitle.
   ///
@@ -734,12 +350,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Record requests'**
   String get aiDiagRecord;
-
-  /// No description provided for @aiDiagMemoryOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'Last {count} requests · In memory only'**
-  String aiDiagMemoryOnly(int count);
 
   /// No description provided for @aiDiagEmpty.
   ///
@@ -759,101 +369,11 @@ abstract class AppLocalizations {
   /// **'Request log copied'**
   String get aiDiagCopied;
 
-  /// No description provided for @aiDiagKindChat.
-  ///
-  /// In en, this message translates to:
-  /// **'Chat'**
-  String get aiDiagKindChat;
-
-  /// No description provided for @aiDiagKindCompact.
-  ///
-  /// In en, this message translates to:
-  /// **'Compaction'**
-  String get aiDiagKindCompact;
-
-  /// No description provided for @aiDiagKindProbe.
-  ///
-  /// In en, this message translates to:
-  /// **'Probe'**
-  String get aiDiagKindProbe;
-
-  /// No description provided for @aiDiagKindImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Image'**
-  String get aiDiagKindImage;
-
-  /// No description provided for @aiDiagKindSpeech.
-  ///
-  /// In en, this message translates to:
-  /// **'Speech'**
-  String get aiDiagKindSpeech;
-
-  /// No description provided for @aiDiagOutcomeOk.
-  ///
-  /// In en, this message translates to:
-  /// **'Succeeded'**
-  String get aiDiagOutcomeOk;
-
-  /// No description provided for @aiDiagOutcomeError.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed'**
-  String get aiDiagOutcomeError;
-
-  /// No description provided for @aiDiagOutcomeStopped.
-  ///
-  /// In en, this message translates to:
-  /// **'Stopped'**
-  String get aiDiagOutcomeStopped;
-
-  /// No description provided for @aiDiagKey.
-  ///
-  /// In en, this message translates to:
-  /// **'Key: {label}'**
-  String aiDiagKey(String label);
-
-  /// No description provided for @aiDiagTotal.
-  ///
-  /// In en, this message translates to:
-  /// **'Total: {ms} ms'**
-  String aiDiagTotal(int ms);
-
-  /// No description provided for @aiDiagAttempts.
-  ///
-  /// In en, this message translates to:
-  /// **'Attempts: {count}'**
-  String aiDiagAttempts(int count);
-
-  /// No description provided for @aiDiagErrorType.
-  ///
-  /// In en, this message translates to:
-  /// **'Error: {kind}'**
-  String aiDiagErrorType(String kind);
-
-  /// No description provided for @aiDiagHttpStatus.
-  ///
-  /// In en, this message translates to:
-  /// **'HTTP {status}'**
-  String aiDiagHttpStatus(int status);
-
-  /// Row that appends a model to the chain
-  ///
-  /// In en, this message translates to:
-  /// **'Add Model'**
-  String get aiAddModel;
-
   /// Section header of the compaction settings
   ///
   /// In en, this message translates to:
   /// **'Context compaction'**
   String get aiCompactionHeader;
-
-  /// Section footer of the compaction settings
-  ///
-  /// In en, this message translates to:
-  /// **'On a context overflow compaction is retried once, then the history is hard truncated.'**
-  String get aiCompactionFooter;
 
   /// Checkbox row
   ///
@@ -861,35 +381,17 @@ abstract class AppLocalizations {
   /// **'Compact long conversations'**
   String get aiCompactionToggle;
 
-  /// Checkbox row subtitle
-  ///
-  /// In en, this message translates to:
-  /// **'Early turns become a summary'**
-  String get aiCompactionToggleSub;
-
   /// Row that picks the model used for summaries
   ///
   /// In en, this message translates to:
   /// **'Summary model'**
   String get aiSummaryModel;
 
-  /// Subtitle when the summary model follows the chain
-  ///
-  /// In en, this message translates to:
-  /// **'Follows the first model on the chain'**
-  String get aiSummaryModelFollows;
-
   /// Row that picks the summary budget
   ///
   /// In en, this message translates to:
   /// **'Summary length'**
   String get aiSummaryLength;
-
-  /// Row that opens the compaction test screen
-  ///
-  /// In en, this message translates to:
-  /// **'Test compaction'**
-  String get aiCompactTestRow;
 
   /// Title of the compaction test screen
   ///
@@ -1059,59 +561,11 @@ abstract class AppLocalizations {
   /// **'Text placeholders only'**
   String get aiHistoryImagesOffSub;
 
-  /// Model picker title when appending to the chain
-  ///
-  /// In en, this message translates to:
-  /// **'Add to chain'**
-  String get aiAddToChainTitle;
-
   /// Model picker title for the summary model
   ///
   /// In en, this message translates to:
   /// **'Model used for summaries'**
   String get aiSummaryModelPickerTitle;
-
-  /// Selector sheet title for the summary budget
-  ///
-  /// In en, this message translates to:
-  /// **'Summary length'**
-  String get aiSummaryLengthTitle;
-
-  /// Descriptor for a short summary budget
-  ///
-  /// In en, this message translates to:
-  /// **'Tight'**
-  String get aiLengthTight;
-
-  /// Descriptor for a medium summary budget
-  ///
-  /// In en, this message translates to:
-  /// **'Balanced'**
-  String get aiLengthBalanced;
-
-  /// Descriptor for a long summary budget
-  ///
-  /// In en, this message translates to:
-  /// **'Detailed'**
-  String get aiLengthDetailed;
-
-  /// Menu entry that opens the retry count
-  ///
-  /// In en, this message translates to:
-  /// **'Retries'**
-  String get aiChainMenuRetries;
-
-  /// Selector sheet title for the retry count
-  ///
-  /// In en, this message translates to:
-  /// **'Retries before moving on'**
-  String get aiRetriesTitle;
-
-  /// Option for zero retries
-  ///
-  /// In en, this message translates to:
-  /// **'No retries'**
-  String get aiRetriesNone;
 
   /// Section header of the sampling settings
   ///
@@ -1176,7 +630,7 @@ abstract class AppLocalizations {
   /// Chain summary when a key exists but nothing is on the chain
   ///
   /// In en, this message translates to:
-  /// **'The chain has no nodes yet'**
+  /// **'The model pool is empty'**
   String get aiSummaryNoNodes;
 
   /// Chain summary when no key is configured at all
@@ -1184,24 +638,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No API key configured'**
   String get aiSummaryNoKey;
-
-  /// Capability tag on a chain node
-  ///
-  /// In en, this message translates to:
-  /// **'reasoning'**
-  String get aiCapsReasoning;
-
-  /// Capability tag on a chain node
-  ///
-  /// In en, this message translates to:
-  /// **'vision'**
-  String get aiCapsVision;
-
-  /// Capability tag on a chain node
-  ///
-  /// In en, this message translates to:
-  /// **'video'**
-  String get aiCapsVideo;
 
   /// Shown for a context window the catalog does not know
   ///
@@ -1554,7 +990,7 @@ abstract class AppLocalizations {
   /// Settings row subtitle when no model is configured
   ///
   /// In en, this message translates to:
-  /// **'No model on the chain'**
+  /// **'No model in the pool'**
   String get settingsAiSubNone;
 
   /// Settings row
@@ -2358,25 +1794,25 @@ abstract class AppLocalizations {
   /// Follow chain row subtitle from the persona editor
   ///
   /// In en, this message translates to:
-  /// **'Follow whatever the chain is set to'**
+  /// **'Follow the global model pool'**
   String get personaModelGlobalSub;
 
   /// Model section footer when an override is set
   ///
   /// In en, this message translates to:
-  /// **'Off means a failure on this model ends the reply instead of trying the global chain.'**
+  /// **'Off means a failure on this model ends the reply instead of falling back to the global model pool.'**
   String get personaModelFooterOverride;
 
   /// Model section footer when no override is set
   ///
   /// In en, this message translates to:
-  /// **'Global follows the chain in Settings > AI. Pick a model to run this persona on its own.'**
+  /// **'Global follows the weighted model pool in Settings > AI. Pick a model to pin this persona to it.'**
   String get personaModelFooterGlobal;
 
   /// Model row title when no override is set
   ///
   /// In en, this message translates to:
-  /// **'Global chain'**
+  /// **'Global model pool'**
   String get personaModelGlobalChain;
 
   /// Model row subtitle tail when an override is set
@@ -2400,13 +1836,13 @@ abstract class AppLocalizations {
   /// Checkbox row under a model override
   ///
   /// In en, this message translates to:
-  /// **'Fall back to the global chain'**
+  /// **'Fall back to the global model pool'**
   String get personaModelFallback;
 
   /// Row that drops the model override
   ///
   /// In en, this message translates to:
-  /// **'Use Global Chain'**
+  /// **'Use global model pool'**
   String get personaModelUseGlobal;
 
   /// One liner of the Assistant template
@@ -2438,54 +1874,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Explains it like a friend'**
   String get presetTutorBio;
-
-  /// Default title of the follow chain row in the model picker
-  ///
-  /// In en, this message translates to:
-  /// **'Follow the first node on the chain'**
-  String get aiFollowChain;
-
-  /// Default subtitle of the follow chain row in the model picker
-  ///
-  /// In en, this message translates to:
-  /// **'Use the current main model for summaries'**
-  String get aiFollowChainSub;
-
-  /// Model picker tab limiting the list to chat models
-  ///
-  /// In en, this message translates to:
-  /// **'Chat'**
-  String get aiModelTabChat;
-
-  /// Model picker tab limiting the list to image models
-  ///
-  /// In en, this message translates to:
-  /// **'Image'**
-  String get aiModelTabImage;
-
-  /// Model picker tab showing every model
-  ///
-  /// In en, this message translates to:
-  /// **'All'**
-  String get aiModelTabAll;
-
-  /// Search field placeholder in the model picker
-  ///
-  /// In en, this message translates to:
-  /// **'Search models'**
-  String get aiSearchModels;
-
-  /// Model picker empty state before any provider was queried
-  ///
-  /// In en, this message translates to:
-  /// **'No models loaded yet.\nFetch a list from a provider first.'**
-  String get aiNoModelsLoaded;
-
-  /// Model picker empty state for a query that hit nothing
-  ///
-  /// In en, this message translates to:
-  /// **'Nothing matches \"{query}\"'**
-  String aiNoModelMatches(String query);
 
   /// Language label of a fenced code block with no language given
   ///
@@ -2943,12 +2331,6 @@ abstract class AppLocalizations {
   /// **'{target}: no usable API key'**
   String aiErrRouteNoKey(String target);
 
-  /// No description provided for @aiErrRouteCooling.
-  ///
-  /// In en, this message translates to:
-  /// **'{target}: cooling down'**
-  String aiErrRouteCooling(String target);
-
   /// Fallback for an unclassified failure
   ///
   /// In en, this message translates to:
@@ -2978,12 +2360,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =0{No votes yet} =1{1 vote} other{{count} votes}}'**
   String pluralVotes(int count);
-
-  /// Count of retries before the chain moves on
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 retry} other{{count} retries}}'**
-  String pluralRetries(int count);
 
   /// Count of characters for the summary length
   ///
@@ -3324,7 +2700,7 @@ abstract class AppLocalizations {
   /// Switch subtitle
   ///
   /// In en, this message translates to:
-  /// **'Render bold, code blocks and headings in bubbles; off strips them in character mode'**
+  /// **'Render bold, code blocks, math and links in bubbles; turn off to display plain text'**
   String get aiReplyMarkdownSub;
 
   /// Label of the no cap option
@@ -3348,7 +2724,7 @@ abstract class AppLocalizations {
   /// Note explaining the per persona override
   ///
   /// In en, this message translates to:
-  /// **'A persona card can override either switch for its own conversations. On Follow global it keeps the setting above.'**
+  /// **'A persona card can override Process details, Thinking and Tool calls for its own chats. Choosing Follow global uses the settings above.'**
   String get aiReplyPersonaFooter;
 
   /// Chip in the settings row summary
@@ -3396,7 +2772,7 @@ abstract class AppLocalizations {
   /// Section footer of the per persona reply section
   ///
   /// In en, this message translates to:
-  /// **'Overrides Settings > AI replies for this persona alone. It changes what the user sees in this chat and nothing about how the persona talks.'**
+  /// **'Overrides Settings > Dialogue & Reply for this persona alone. It only changes what you see in this chat, not how the persona speaks.'**
   String get personaReplyFooter;
 
   /// Dialog title when editing a message
@@ -3660,7 +3036,7 @@ abstract class AppLocalizations {
   /// Note at the top of the humanize page
   ///
   /// In en, this message translates to:
-  /// **'Break tags, proactive messages, stickers, recall, mood and memory. Turn it off to get the plain assistant back.'**
+  /// **'Split bubbles naturally, paced typing, inline stickers & quotes, external memory, inner monologue and proactive wake-ups. Turn off to return to plain streaming.'**
   String get humanFooter;
 
   /// Master switch of the humanize layer
@@ -3686,12 +3062,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Long term memory'**
   String get humanMemoryRow;
-
-  /// Row that opens the per conversation pages
-  ///
-  /// In en, this message translates to:
-  /// **'Conversations: mood, card, schedule'**
-  String get humanChatsRow;
 
   /// Section header
   ///
@@ -3780,7 +3150,7 @@ abstract class AppLocalizations {
   /// Section footer of the randomness settings
   ///
   /// In en, this message translates to:
-  /// **'A fixed seed replays the same dice for the same chat and turn, handy for debugging. Empty means a new roll each time.'**
+  /// **'Scales inter-bubble pauses, typing jitter and punctuation style to make replies feel natural.'**
   String get humanRandomFooter;
 
   /// Slider row label
@@ -3813,53 +3183,11 @@ abstract class AppLocalizations {
   /// **'Minimal'**
   String get humanPunctMinimal;
 
-  /// Field placeholder of the random seed
-  ///
-  /// In en, this message translates to:
-  /// **'Random seed (number, empty = random)'**
-  String get humanSeedHint;
-
-  /// Section header of the recall settings
-  ///
-  /// In en, this message translates to:
-  /// **'Recall'**
-  String get humanRecallHeader;
-
-  /// Section footer of the recall settings
-  ///
-  /// In en, this message translates to:
-  /// **'Only bubbles that were already shown can be recalled.'**
-  String get humanRecallFooter;
-
-  /// Checkbox row
-  ///
-  /// In en, this message translates to:
-  /// **'Allow recalling messages'**
-  String get humanRecallToggle;
-
-  /// Slider row label
-  ///
-  /// In en, this message translates to:
-  /// **'Recalls per hour'**
-  String get humanRecallPerHour;
-
-  /// Slider row label
-  ///
-  /// In en, this message translates to:
-  /// **'Recall window'**
-  String get humanRecallWindow;
-
   /// Slider row label
   ///
   /// In en, this message translates to:
   /// **'How often it sends stickers'**
   String get humanStickerFreq;
-
-  /// Checkbox row
-  ///
-  /// In en, this message translates to:
-  /// **'Let the AI save stickers'**
-  String get humanAiSaveSticker;
 
   /// Checkbox row
   ///
@@ -3876,7 +3204,7 @@ abstract class AppLocalizations {
   /// Note at the top of the proactive page
   ///
   /// In en, this message translates to:
-  /// **'The assistant decides when to write first with schedule_message. These are the guard rails around it.'**
+  /// **'Controls reminders set via remind, morning/evening greetings and icebreakers. Per-persona clingy check-ins and explicit reminders still run unless Do Not Disturb is on.'**
   String get proactiveFooter;
 
   /// Master switch of proactive messages
@@ -3936,7 +3264,7 @@ abstract class AppLocalizations {
   /// Section footer
   ///
   /// In en, this message translates to:
-  /// **'These only wake the assistant, it writes the words. Greetings are skipped at the stranger stage.'**
+  /// **'These only wake the assistant; it decides what to say based on your persona and recent context.'**
   String get proactiveTriggersFooter;
 
   /// Checkbox row
@@ -3974,12 +3302,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{days} days'**
   String proactiveIcebreakUnit(int days);
-
-  /// Value of an empty optional field
-  ///
-  /// In en, this message translates to:
-  /// **'Not set'**
-  String get humanNotSet;
 
   /// Row that opens the scheduler debug page
   ///
@@ -4155,137 +3477,17 @@ abstract class AppLocalizations {
   /// **'Memory'**
   String get humanMemoryGroup;
 
-  /// Section header of the character card group
-  ///
-  /// In en, this message translates to:
-  /// **'Character cards (SillyTavern chara_card_v2)'**
-  String get humanCardsGroup;
-
-  /// Section footer of the character card group
-  ///
-  /// In en, this message translates to:
-  /// **'Pick a conversation to export or import its card.'**
-  String get humanCardsFooter;
-
-  /// Title of the conversation list
-  ///
-  /// In en, this message translates to:
-  /// **'Conversations'**
-  String get humanChatsTitle;
-
-  /// Section header of the per conversation state
-  ///
-  /// In en, this message translates to:
-  /// **'State'**
-  String get humanChatState;
-
-  /// Label of the relationship stage
-  ///
-  /// In en, this message translates to:
-  /// **'Stage'**
-  String get humanChatStage;
-
-  /// Label of the message count
-  ///
-  /// In en, this message translates to:
-  /// **'messages'**
-  String get humanChatMessages;
-
-  /// Label of how long the two have been talking
-  ///
-  /// In en, this message translates to:
-  /// **'minutes together'**
-  String get humanChatMinutes;
-
-  /// Row that cycles the presence
-  ///
-  /// In en, this message translates to:
-  /// **'Status'**
-  String get humanChatStatus;
-
-  /// Row that drops the open tasks of this conversation
-  ///
-  /// In en, this message translates to:
-  /// **'Clear pending proactive tasks'**
-  String get humanChatClearTasks;
-
-  /// Section header of the character card
-  ///
-  /// In en, this message translates to:
-  /// **'Character card'**
-  String get humanChatCardHeader;
-
-  /// Section footer that points at the world book
-  ///
-  /// In en, this message translates to:
-  /// **'Your character sheet now lives in the world book: one book per role, fired by keywords, bound on the role\'s own card.'**
-  String get humanChatCardFooter;
-
   /// Title of the memory page
   ///
   /// In en, this message translates to:
   /// **'Memory'**
   String get memoryTitle;
 
-  /// Prompt title for a new memory
-  ///
-  /// In en, this message translates to:
-  /// **'New memory'**
-  String get memoryNew;
-
-  /// Placeholder of the new memory prompt
-  ///
-  /// In en, this message translates to:
-  /// **'What should be remembered?'**
-  String get memoryNewWhat;
-
-  /// Dialog title of the memory type picker
-  ///
-  /// In en, this message translates to:
-  /// **'Type'**
-  String get memoryNewType;
-
   /// Note at the top of the memory page
   ///
   /// In en, this message translates to:
-  /// **'Weight fades with time since last use. Under the threshold an entry is forgotten and no longer injected. Promises and todos never fade until completed.'**
+  /// **'External memory and inner monologue are distilled in the background between chats (zero tool calls). Tap any section to edit directly.'**
   String get memoryFooter;
-
-  /// Empty memory list
-  ///
-  /// In en, this message translates to:
-  /// **'No memories yet'**
-  String get memoryEmpty;
-
-  /// Marker of a memory that decayed away
-  ///
-  /// In en, this message translates to:
-  /// **'forgotten'**
-  String get memoryForgotten;
-
-  /// Marker of a memory that has a deadline
-  ///
-  /// In en, this message translates to:
-  /// **'due'**
-  String get memoryDue;
-
-  /// Menu entry that completes a memory
-  ///
-  /// In en, this message translates to:
-  /// **'Not needed any more'**
-  String get memoryNotNeeded;
-
-  /// Menu entry that brings a forgotten memory back
-  ///
-  /// In en, this message translates to:
-  /// **'Restore'**
-  String get memoryRestore;
-
-  /// Menu entry that just dismisses the dialog
-  ///
-  /// In en, this message translates to:
-  /// **'Close'**
-  String get memoryClose;
 
   /// Dialog title of the tool permission prompt
   ///
@@ -4311,12 +3513,6 @@ abstract class AppLocalizations {
   /// **'Ask'**
   String get toolPermAsk;
 
-  /// Title of the tools page
-  ///
-  /// In en, this message translates to:
-  /// **'Tools and MCP'**
-  String get toolsTitle;
-
   /// Dialog title when adding a server
   ///
   /// In en, this message translates to:
@@ -4340,12 +3536,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'MCP servers (Streamable HTTP)'**
   String get toolServersHeader;
-
-  /// Section footer of the server list
-  ///
-  /// In en, this message translates to:
-  /// **'Tap a permission to cycle Allow → Ask → Deny. Ask raises a confirmation before every call, Deny refuses and tells the assistant why. MCP tools default to Ask.'**
-  String get toolServersFooter;
 
   /// Row label while the tool list refreshes
   ///
@@ -4419,101 +3609,11 @@ abstract class AppLocalizations {
   /// **'Name'**
   String get provName;
 
-  /// Row that picks the wire protocol
-  ///
-  /// In en, this message translates to:
-  /// **'Protocol'**
-  String get provProtocol;
-
-  /// Row and prompt title of the key
-  ///
-  /// In en, this message translates to:
-  /// **'API key'**
-  String get provApiKey;
-
-  /// Row and prompt title of the base url
-  ///
-  /// In en, this message translates to:
-  /// **'Base URL'**
-  String get provBaseUrl;
-
-  /// Subtitle when no base url is set
-  ///
-  /// In en, this message translates to:
-  /// **'Empty, this provider will not work'**
-  String get provBaseUrlEmpty;
-
-  /// Row that edits the request path
-  ///
-  /// In en, this message translates to:
-  /// **'Chat path'**
-  String get provChatPath;
-
-  /// Group header of the model rows
-  ///
-  /// In en, this message translates to:
-  /// **'Models'**
-  String get provModels;
-
-  /// Row that pulls the list from the provider
-  ///
-  /// In en, this message translates to:
-  /// **'Fetch models'**
-  String get provFetchModels;
-
-  /// Subtitle while the list is loading
-  ///
-  /// In en, this message translates to:
-  /// **'Working...'**
-  String get provFetchBusy;
-
-  /// Subtitle once the list is in
-  ///
-  /// In en, this message translates to:
-  /// **'{count} models, from {source}'**
-  String provFetchDone(int count, String source);
-
-  /// Subtitle before the list was ever fetched
-  ///
-  /// In en, this message translates to:
-  /// **'Pull the real list from the provider on demand'**
-  String get provFetchNever;
-
-  /// Source half of the fetch subtitle
-  ///
-  /// In en, this message translates to:
-  /// **'the API'**
-  String get provSourceApi;
-
-  /// Source half of the fetch subtitle
-  ///
-  /// In en, this message translates to:
-  /// **'the built in table'**
-  String get provSourceCatalog;
-
   /// Row that sends one probe request
   ///
   /// In en, this message translates to:
   /// **'Test connection'**
   String get provTest;
-
-  /// Subtitle after a failed probe
-  ///
-  /// In en, this message translates to:
-  /// **'Failed: {reason}'**
-  String provTestFailed(String reason);
-
-  /// Subtitle after a successful probe
-  ///
-  /// In en, this message translates to:
-  /// **'Working: {reply}'**
-  String provTestOk(String reply);
-
-  /// Subtitle before the probe ran
-  ///
-  /// In en, this message translates to:
-  /// **'Send one minimal request'**
-  String get provTestNever;
 
   /// Row and prompt title of the manual model
   ///
@@ -4521,77 +3621,11 @@ abstract class AppLocalizations {
   /// **'Add a model by hand'**
   String get provAddManual;
 
-  /// Row subtitle
-  ///
-  /// In en, this message translates to:
-  /// **'For when the list endpoint does not work'**
-  String get provAddManualSub;
-
-  /// Header above the model list
-  ///
-  /// In en, this message translates to:
-  /// **'{count} models'**
-  String provCountModels(int count);
-
-  /// Header above the chain nodes of this provider
-  ///
-  /// In en, this message translates to:
-  /// **'On the chain'**
-  String get provOnChain;
-
   /// Danger row that removes the provider
   ///
   /// In en, this message translates to:
   /// **'Delete this provider'**
   String get provDelete;
-
-  /// Note at the bottom of the page
-  ///
-  /// In en, this message translates to:
-  /// **'Capabilities are filled in from the provider API and the built in table. A model marked unknown window skips compaction checks in long chats.'**
-  String get provFootnote;
-
-  /// Placeholder of the key prompt
-  ///
-  /// In en, this message translates to:
-  /// **'Paste your API key'**
-  String get provPasteKey;
-
-  /// Placeholder of the manual model prompt
-  ///
-  /// In en, this message translates to:
-  /// **'Model id'**
-  String get provModelIdHint;
-
-  /// Subtitle of the openai compatible protocol
-  ///
-  /// In en, this message translates to:
-  /// **'Most relays and self hosted servers'**
-  String get provProtocolSub;
-
-  /// Bulletin after a successful list fetch
-  ///
-  /// In en, this message translates to:
-  /// **'Fetched {count} models'**
-  String provFetchedBulletin(int count);
-
-  /// Bulletin when the fetch fell back to the catalog
-  ///
-  /// In en, this message translates to:
-  /// **'Using the built in model table'**
-  String get provUsingCatalog;
-
-  /// Bulletin when the list could not be fetched at all
-  ///
-  /// In en, this message translates to:
-  /// **'Could not fetch models'**
-  String get provFetchFailed;
-
-  /// Bulletin after adding a model by hand
-  ///
-  /// In en, this message translates to:
-  /// **'Added'**
-  String get provAdded;
 
   /// Probe failure when no key is set
   ///
@@ -4599,203 +3633,11 @@ abstract class AppLocalizations {
   /// **'Add an API key first'**
   String get provNoKeyFirst;
 
-  /// Probe success when the model answered nothing
-  ///
-  /// In en, this message translates to:
-  /// **'Connection works'**
-  String get provConnectionWorks;
-
-  /// No description provided for @aiWizOpenAiChat.
-  ///
-  /// In en, this message translates to:
-  /// **'OpenAI compatible (Chat Completions)'**
-  String get aiWizOpenAiChat;
-
-  /// No description provided for @aiWizPreset.
-  ///
-  /// In en, this message translates to:
-  /// **'Provider preset'**
-  String get aiWizPreset;
-
-  /// No description provided for @aiWizCustom.
-  ///
-  /// In en, this message translates to:
-  /// **'Custom'**
-  String get aiWizCustom;
-
-  /// No description provided for @aiWizDetect.
-  ///
-  /// In en, this message translates to:
-  /// **'Detect and add'**
-  String get aiWizDetect;
-
-  /// No description provided for @aiWizInvalidAddress.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a valid HTTP or HTTPS address.'**
-  String get aiWizInvalidAddress;
-
-  /// No description provided for @aiWizConnection.
-  ///
-  /// In en, this message translates to:
-  /// **'Connectivity'**
-  String get aiWizConnection;
-
-  /// No description provided for @aiWizReply.
-  ///
-  /// In en, this message translates to:
-  /// **'Reply test'**
-  String get aiWizReply;
-
-  /// No description provided for @aiWizChecking.
-  ///
-  /// In en, this message translates to:
-  /// **'Checking…'**
-  String get aiWizChecking;
-
-  /// No description provided for @aiWizWaiting.
-  ///
-  /// In en, this message translates to:
-  /// **'Waiting'**
-  String get aiWizWaiting;
-
-  /// No description provided for @aiWizLatency.
-  ///
-  /// In en, this message translates to:
-  /// **'Reply received in {latencyMs} ms'**
-  String aiWizLatency(int latencyMs);
-
-  /// No description provided for @aiWizMissingV1.
-  ///
-  /// In en, this message translates to:
-  /// **'The base URL may be missing /v1.'**
-  String get aiWizMissingV1;
-
-  /// No description provided for @aiWizAddAnyway.
-  ///
-  /// In en, this message translates to:
-  /// **'Add anyway'**
-  String get aiWizAddAnyway;
-
-  /// No description provided for @aiWizSeedChain.
-  ///
-  /// In en, this message translates to:
-  /// **'Start the model chain?'**
-  String get aiWizSeedChain;
-
-  /// No description provided for @aiWizSeedModel.
-  ///
-  /// In en, this message translates to:
-  /// **'Add {model} as the first model in the chain?'**
-  String aiWizSeedModel(String model);
-
-  /// No description provided for @aiKeyPool.
-  ///
-  /// In en, this message translates to:
-  /// **'Key pool'**
-  String get aiKeyPool;
-
-  /// No description provided for @aiKeyEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'No API keys yet'**
-  String get aiKeyEmpty;
-
-  /// No description provided for @aiKeyCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, one {1 key} other {{count} keys}}'**
-  String aiKeyCount(int count);
-
-  /// No description provided for @aiKeyAdd.
-  ///
-  /// In en, this message translates to:
-  /// **'Add API key'**
-  String get aiKeyAdd;
-
-  /// No description provided for @aiKeyEdit.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit API key'**
-  String get aiKeyEdit;
-
-  /// No description provided for @aiKeyLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Label'**
-  String get aiKeyLabel;
-
-  /// No description provided for @aiKeyDefault.
-  ///
-  /// In en, this message translates to:
-  /// **'Default'**
-  String get aiKeyDefault;
-
-  /// No description provided for @aiKeyKeepSecret.
-  ///
-  /// In en, this message translates to:
-  /// **'Leave blank to keep the current key'**
-  String get aiKeyKeepSecret;
-
-  /// No description provided for @aiKeyDeleteTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete this API key?'**
-  String get aiKeyDeleteTitle;
-
   /// No description provided for @aiKeyTest.
   ///
   /// In en, this message translates to:
   /// **'Test this key'**
   String get aiKeyTest;
-
-  /// No description provided for @aiKeyRunTest.
-  ///
-  /// In en, this message translates to:
-  /// **'Run test'**
-  String get aiKeyRunTest;
-
-  /// No description provided for @aiKeyAutomatic.
-  ///
-  /// In en, this message translates to:
-  /// **'Automatic'**
-  String get aiKeyAutomatic;
-
-  /// No description provided for @aiKeyDisabled.
-  ///
-  /// In en, this message translates to:
-  /// **'Disabled'**
-  String get aiKeyDisabled;
-
-  /// No description provided for @aiKeyUnknown.
-  ///
-  /// In en, this message translates to:
-  /// **'Not tested'**
-  String get aiKeyUnknown;
-
-  /// No description provided for @aiKeyHealthy.
-  ///
-  /// In en, this message translates to:
-  /// **'Healthy'**
-  String get aiKeyHealthy;
-
-  /// No description provided for @aiKeyInvalid.
-  ///
-  /// In en, this message translates to:
-  /// **'Invalid key'**
-  String get aiKeyInvalid;
-
-  /// No description provided for @aiKeyQuota.
-  ///
-  /// In en, this message translates to:
-  /// **'Out of quota'**
-  String get aiKeyQuota;
-
-  /// No description provided for @aiKeyCooling.
-  ///
-  /// In en, this message translates to:
-  /// **'Cooling down: {seconds}s'**
-  String aiKeyCooling(int seconds);
 
   /// No description provided for @provEnabledTitle.
   ///
@@ -4808,102 +3650,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Duplicate this provider'**
   String get provEnabledDuplicate;
-
-  /// No description provided for @provEnabledCopyName.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} (copy)'**
-  String provEnabledCopyName(String name);
-
-  /// No description provided for @provEnabledExport.
-  ///
-  /// In en, this message translates to:
-  /// **'Export config (no keys)'**
-  String get provEnabledExport;
-
-  /// No description provided for @provEnabledModelsPath.
-  ///
-  /// In en, this message translates to:
-  /// **'Model list path'**
-  String get provEnabledModelsPath;
-
-  /// No description provided for @provEnabledImagesPath.
-  ///
-  /// In en, this message translates to:
-  /// **'Image path'**
-  String get provEnabledImagesPath;
-
-  /// No description provided for @provEnabledSpeechPath.
-  ///
-  /// In en, this message translates to:
-  /// **'Speech path'**
-  String get provEnabledSpeechPath;
-
-  /// No description provided for @provEnabledExtraBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Extra request body'**
-  String get provEnabledExtraBody;
-
-  /// Confirmation title
-  ///
-  /// In en, this message translates to:
-  /// **'Delete {name}?'**
-  String provDeleteTitle(String name);
-
-  /// Confirmation body
-  ///
-  /// In en, this message translates to:
-  /// **'Its API key and its chain nodes are removed too. Chats are not touched.'**
-  String get provDeleteMessage;
-
-  /// Bulletin after removing the provider
-  ///
-  /// In en, this message translates to:
-  /// **'Deleted'**
-  String get provDeleted;
-
-  /// Bulletin after storing the key
-  ///
-  /// In en, this message translates to:
-  /// **'Saved'**
-  String get provSaved;
-
-  /// Model row tag, the context window
-  ///
-  /// In en, this message translates to:
-  /// **'window {tokens}'**
-  String provWindow(String tokens);
-
-  /// Model row tag, the output cap
-  ///
-  /// In en, this message translates to:
-  /// **'out {tokens}'**
-  String provOut(String tokens);
-
-  /// Model row tag for image output
-  ///
-  /// In en, this message translates to:
-  /// **'image out'**
-  String get provTagImage;
-
-  /// Model row tag for a context window the catalog does not know
-  ///
-  /// In en, this message translates to:
-  /// **'unknown window'**
-  String get provTagUnknownWindow;
-
-  /// Chain row trailing, the node is disabled
-  ///
-  /// In en, this message translates to:
-  /// **'{retries} retries · off'**
-  String provChainNodeMeta(int retries);
-
-  /// Chain row trailing
-  ///
-  /// In en, this message translates to:
-  /// **'{retries} retries'**
-  String provChainNodeMetaOn(int retries);
 
   /// Placeholder of the caption field
   ///
@@ -5007,60 +3753,6 @@ abstract class AppLocalizations {
   /// **'Max proactive in a row'**
   String get personaClingyMax;
 
-  /// Switch for the time window with no proactive messages
-  ///
-  /// In en, this message translates to:
-  /// **'Quiet hours'**
-  String get personaClingyQuietTitle;
-
-  /// Subtitle of the quiet hours switch
-  ///
-  /// In en, this message translates to:
-  /// **'No proactive messages inside this window, simulating sleep'**
-  String get personaClingyQuietSub;
-
-  /// Row that picks when the quiet hours begin
-  ///
-  /// In en, this message translates to:
-  /// **'Starts at'**
-  String get personaClingyQuietStart;
-
-  /// Row that picks when the quiet hours end
-  ///
-  /// In en, this message translates to:
-  /// **'Ends at'**
-  String get personaClingyQuietEnd;
-
-  /// Switch that lets the model speak up inside quiet hours when it truly has to
-  ///
-  /// In en, this message translates to:
-  /// **'Allow urgent messages'**
-  String get personaClingyUrgentTitle;
-
-  /// Subtitle of the urgent messages switch
-  ///
-  /// In en, this message translates to:
-  /// **'Inside quiet hours the model may still speak up for a genuinely restless reason, deciding on its own; nothing is sent when it stays silent'**
-  String get personaClingyUrgentSub;
-
-  /// Switch that caps urgent messages per quiet window
-  ///
-  /// In en, this message translates to:
-  /// **'Limit urgent count'**
-  String get personaClingyUrgentCap;
-
-  /// Subtitle of the urgent count limit switch
-  ///
-  /// In en, this message translates to:
-  /// **'Max urgent messages per quiet window, so tokens are not burned through'**
-  String get personaClingyUrgentCapSub;
-
-  /// Row that picks the cap on urgent messages in one quiet window
-  ///
-  /// In en, this message translates to:
-  /// **'Max urgent per window'**
-  String get personaClingyUrgentMax;
-
   /// Minutes label for the clinginess interval picker
   ///
   /// In en, this message translates to:
@@ -5073,12 +3765,6 @@ abstract class AppLocalizations {
   /// **'{h} h'**
   String personaClingyHours(int h);
 
-  /// Warning under the clinginess section while the global proactive switch is off
-  ///
-  /// In en, this message translates to:
-  /// **'The global proactive messages switch is off, so this stays quiet until it is turned on.'**
-  String get personaClingyNeedsProactive;
-
   /// Title of the one-time whats-new dialog
   ///
   /// In en, this message translates to:
@@ -5088,7 +3774,7 @@ abstract class AppLocalizations {
   /// Body of the one-time whats-new dialog, one bullet per line
   ///
   /// In en, this message translates to:
-  /// **'This release upgrades the Agent Loop, radically streamlines the Humanize Engine into a single reply pipeline, and closes the remaining Prompt Cache gaps across World Books and Skills while staying compatible with existing settings and backups:\n\n• Production-grade Agent Loop & mid-run Steering: send a new message while tools are running to steer the next pass immediately (Send appears when text is entered, Stop when empty); fixed in-flight compaction wiping active tool history; added zero-LLM Stage-1 micro-compaction, read-only parallel / write-serial execution barriers, 16K head-tail tool output truncation, graceful max-pass wrap-up, gentle 3-strike identical-error hints, and unified max_tokens truncation detection across all three protocols.\n• One unified reply pipeline & clean module ownership: standard streaming and humanized pacing now share a single reply_pipeline driven by ReplySink; extracted MCP to a standalone leaf module, moved generation and clock tools into the shared conversation layer, and retired the legacy AgentMode wrapper.\n• Radical Humanize Engine cleanup & plain-newline bubble splitting: dropped the <i-br> tag contract so models split bubbles with plain newlines while preserving Markdown tables; all pauses and typing cadence are computed by the engine (by-length or fixed); added inbound debounce (default 1.5s) to coalesce rapid consecutive user messages into one request.\n• Per-role memory isolation & unified proactive engine: long-term memory now isolates per chatId with optional global user profile entries, fuzzy deduplication, and context budgets; merged duplicate schedulers into one proactive engine that never silently cancels explicit reminders on casual replies.\n• Retired zombie metrics & fake wallet ledger: removed floating-point sentiment/rating/busy-schedule state and the pretend balance ledger while keeping lightweight transfer/red-packet cards and full legacy backup compatibility; discrete relationship stage prompts now live in the cache-stable system prefix.\n• Modern feel presets & two-layer Humanize Settings: first screen focuses on Natural / Crisp / Gentle / Custom presets and clear toggles, while Advanced Tuning keeps every real cadence, recall, and sticker knob intact; Memory screen adds All / Global / Per-role filters.\n• World Book & Skills Prompt Cache stability: constant lore stays in the static system prefix while keyword-triggered entries attach to the active user turn; fixed probability seeds when the Humanize Engine is off and fixed editable-world tool wording; sorted <available_skills> deterministically by skill id.\n\nSee GitHub Releases for the full notes and installers.'**
+  /// **'This update rebuilds the AI gateway, human engine, and non-workspace tooling from first principles:\n\n• Modern AI Gateway & Sticky Model Pool: Replaced the legacy fallback chain with a weighted model pool and per-chat sticky routing (preserving prompt cache until failure), multi-key pools with automatic round-robin retry & Retry-After support, and clean 3-protocol support (OpenAI Chat, OpenAI Responses, Anthropic Claude).\n• Single Reply Pipeline & Pure-Newline Human Engine: Unified plain streaming and humanized replies into one pipeline; removed <i-br> tags, mood/stage meters and fake wallet balances; splits bubbles by plain newlines while protecting code blocks and Markdown tables.\n• Decoupled Tool Center & Scoped Memory: Separated global tool permissions and MCP servers from the human module into ToolCenter; added independent read_skill and update_world tools; kept persona-scoped memory and unified proactive scheduling.\n\nFull release notes and builds are on GitHub Releases.'**
   String get whatsNewBody;
 
   /// Label of the camera tile at the top of the gallery grid
@@ -5637,12 +4323,6 @@ abstract class AppLocalizations {
   /// **'No change'**
   String get wsWriteNoChange;
 
-  /// No description provided for @toolDescGetTime.
-  ///
-  /// In en, this message translates to:
-  /// **'Read the current date, time zone and when either of you last wrote'**
-  String get toolDescGetTime;
-
   /// No description provided for @toolDescAsk.
   ///
   /// In en, this message translates to:
@@ -6009,12 +4689,6 @@ abstract class AppLocalizations {
   /// **'Network'**
   String get aiNetworkHeader;
 
-  /// Section footer of the request wire settings
-  ///
-  /// In en, this message translates to:
-  /// **'Applied to every AI request: chat, tools, model list and the one off calls. Leave empty for defaults.'**
-  String get aiNetworkFooter;
-
   /// Row and prompt title of the user agent override
   ///
   /// In en, this message translates to:
@@ -6081,71 +4755,17 @@ abstract class AppLocalizations {
   /// **'Auth style'**
   String get provAuthStyle;
 
-  /// Subtitle of the bearer option
-  ///
-  /// In en, this message translates to:
-  /// **'Sent as the Authorization header'**
-  String get provAuthBearerSub;
-
-  /// Subtitle of the query key option
-  ///
-  /// In en, this message translates to:
-  /// **'Appended to the url as a query parameter'**
-  String get provAuthQuerySub;
-
   /// Row that names a per conversation routing header
   ///
   /// In en, this message translates to:
   /// **'Session header'**
   String get provSessionHeader;
 
-  /// Subtitle when no session header is set
-  ///
-  /// In en, this message translates to:
-  /// **'Off, add one if the gateway routes on it'**
-  String get provSessionHeaderEmpty;
-
-  /// Placeholder of the session header prompt
-  ///
-  /// In en, this message translates to:
-  /// **'Header name, the value is filled in'**
-  String get provSessionHeaderHint;
-
-  /// Row that overrides the user agent for one provider
-  ///
-  /// In en, this message translates to:
-  /// **'User-Agent'**
-  String get provUserAgent;
-
-  /// Subtitle when the provider has no user agent of its own
-  ///
-  /// In en, this message translates to:
-  /// **'Follows the global setting'**
-  String get provUserAgentDefault;
-
-  /// Placeholder of the provider user agent prompt
-  ///
-  /// In en, this message translates to:
-  /// **'User-Agent for this provider only'**
-  String get provUserAgentHint;
-
   /// Row and prompt title of the per provider headers
   ///
   /// In en, this message translates to:
   /// **'Custom request headers'**
   String get provExtraHeaders;
-
-  /// Subtitle when no extra headers are set
-  ///
-  /// In en, this message translates to:
-  /// **'None'**
-  String get provHeadersNone;
-
-  /// Placeholder of the headers prompt
-  ///
-  /// In en, this message translates to:
-  /// **'One per line, Name: Value'**
-  String get provHeadersHint;
 
   /// Onboarding top-right skip
   ///
@@ -7251,12 +5871,6 @@ abstract class AppLocalizations {
   /// **'Set a default image and speech endpoint in Settings > AI replies first.'**
   String get voiceImageNotConfigured;
 
-  /// Settings row title for the default voice and drawing endpoints
-  ///
-  /// In en, this message translates to:
-  /// **'Voice and drawing'**
-  String get aiSettingsVoiceImage;
-
   /// Settings row subtitle for the default voice and drawing endpoints
   ///
   /// In en, this message translates to:
@@ -7280,12 +5894,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Image size'**
   String get aiSettingsImageSize;
-
-  /// Menu action that clears a choice
-  ///
-  /// In en, this message translates to:
-  /// **'None'**
-  String get actionNone;
 
   /// Value shown when a setting follows the global default
   ///
@@ -7598,12 +6206,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cache cleared'**
   String get storageClearDone;
-
-  /// Row that opens the world book page
-  ///
-  /// In en, this message translates to:
-  /// **'Character card in the world book'**
-  String get humanChatCardMoved;
 
   /// World book UI
   ///
@@ -8421,30 +7023,6 @@ abstract class AppLocalizations {
   /// **'General and data'**
   String get settingsGroupGeneral;
 
-  /// No description provided for @toolCoreHeader.
-  ///
-  /// In en, this message translates to:
-  /// **'Resident tools'**
-  String get toolCoreHeader;
-
-  /// No description provided for @toolCoreFooter.
-  ///
-  /// In en, this message translates to:
-  /// **'Always available in both modes: rich cards, questions, web and time fallbacks, and skill reading.'**
-  String get toolCoreFooter;
-
-  /// No description provided for @toolCompanionHeader.
-  ///
-  /// In en, this message translates to:
-  /// **'Companion tools'**
-  String get toolCompanionHeader;
-
-  /// No description provided for @toolCompanionFooter.
-  ///
-  /// In en, this message translates to:
-  /// **'Only mounted in companion mode; each action disappears when its switch is off.'**
-  String get toolCompanionFooter;
-
   /// No description provided for @toolWorkspaceHeader.
   ///
   /// In en, this message translates to:
@@ -8463,41 +7041,11 @@ abstract class AppLocalizations {
   /// **'The model sees one progressive mcp tool that lists, inspects and calls these remote tools on demand.'**
   String get toolMcpFooter;
 
-  /// One-line tool summary under the top-level Tools and MCP row
-  ///
-  /// In en, this message translates to:
-  /// **'Resident {resident} · workspace {workspace} · MCP {mcp}'**
-  String toolsSummary(int resident, String workspace, int mcp);
-
   /// No description provided for @toolDescSendCard.
   ///
   /// In en, this message translates to:
   /// **'Send one rich card: html, svg, LaTeX, file, workspace image or a pretend transfer'**
   String get toolDescSendCard;
-
-  /// No description provided for @toolDescFetchUrl.
-  ///
-  /// In en, this message translates to:
-  /// **'Fetch a web page as readable text when no workspace is bound'**
-  String get toolDescFetchUrl;
-
-  /// No description provided for @toolDescMemory.
-  ///
-  /// In en, this message translates to:
-  /// **'Search and save long-term memory, close todos and refine its own world notes'**
-  String get toolDescMemory;
-
-  /// No description provided for @toolDescScheduleTool.
-  ///
-  /// In en, this message translates to:
-  /// **'Write to you later, change or cancel a queued message'**
-  String get toolDescScheduleTool;
-
-  /// No description provided for @toolDescChatAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Quote, send a sticker, shift its mood and presence, recall or save a sticker'**
-  String get toolDescChatAction;
 
   /// No description provided for @settingsGroupCapabilities.
   ///
@@ -8532,7 +7080,7 @@ abstract class AppLocalizations {
   /// No description provided for @baseToolsFooter.
   ///
   /// In en, this message translates to:
-  /// **'The base pack is the light default: rich cards, questions, time and webpage fallbacks. It is independent of the humanized engine, workspace, MCP and skills.'**
+  /// **'Lightweight defaults: rich cards (send_card) and interactive polls (ask). Current time is injected automatically.'**
   String get baseToolsFooter;
 
   /// No description provided for @baseToolsEnabledSub.
@@ -8544,7 +7092,7 @@ abstract class AppLocalizations {
   /// No description provided for @baseToolsPermissionFooter.
   ///
   /// In en, this message translates to:
-  /// **'Tap a row to cycle Allow / Ask / Deny. When a workspace is ready, its shell provides time and network access, so the duplicate fallbacks are hidden.'**
+  /// **'Tap a row to cycle Allow / Ask / Deny.'**
   String get baseToolsPermissionFooter;
 
   /// No description provided for @mcpTitle.
@@ -8616,7 +7164,7 @@ abstract class AppLocalizations {
   /// No description provided for @humanToolsEnabledSub.
   ///
   /// In en, this message translates to:
-  /// **'memory, schedule and chat_action. Off gives a zero-tool companion while the persona engine keeps running.'**
+  /// **'remind (scheduled reminders & check-ins). Memory, stickers and quotes work inline with zero tool round-trips.'**
   String get humanToolsEnabledSub;
 
   /// No description provided for @humanToolsFooter.
@@ -8823,30 +7371,6 @@ abstract class AppLocalizations {
   /// **'Off'**
   String get humanInboundOff;
 
-  /// No description provided for @humanStageMode.
-  ///
-  /// In en, this message translates to:
-  /// **'Relationship stage'**
-  String get humanStageMode;
-
-  /// No description provided for @humanStageModeSub.
-  ///
-  /// In en, this message translates to:
-  /// **'Persona-only keeps the character card in charge. Milestones only change the static prefix.'**
-  String get humanStageModeSub;
-
-  /// No description provided for @humanStagePersona.
-  ///
-  /// In en, this message translates to:
-  /// **'Follow character card'**
-  String get humanStagePersona;
-
-  /// No description provided for @humanStageMilestone.
-  ///
-  /// In en, this message translates to:
-  /// **'Milestone progression'**
-  String get humanStageMilestone;
-
   /// No description provided for @humanAdvancedRow.
   ///
   /// In en, this message translates to:
@@ -8889,17 +7413,815 @@ abstract class AppLocalizations {
   /// **'Showing'**
   String get memoryFilter;
 
-  /// No description provided for @memoryAllRoles.
-  ///
-  /// In en, this message translates to:
-  /// **'All roles'**
-  String get memoryAllRoles;
-
   /// No description provided for @memoryGlobalProfile.
   ///
   /// In en, this message translates to:
   /// **'Global profile'**
   String get memoryGlobalProfile;
+
+  /// No description provided for @humanChatStatusReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset status to online'**
+  String get humanChatStatusReset;
+
+  /// No description provided for @imageGenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Image Generation'**
+  String get imageGenTitle;
+
+  /// No description provided for @imageGenDefaultHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Default Image Model'**
+  String get imageGenDefaultHeader;
+
+  /// No description provided for @imageGenClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear default image config'**
+  String get imageGenClear;
+
+  /// No description provided for @extendedToolsHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'EXTENDED TOOLS'**
+  String get extendedToolsHeader;
+
+  /// No description provided for @extendedToolsFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill reading, image generation and speech mount when enabled; manage their call permissions here.'**
+  String get extendedToolsFooter;
+
+  /// No description provided for @toolDescGenerateImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate an image from a prompt and send it to the chat'**
+  String get toolDescGenerateImage;
+
+  /// No description provided for @toolDescSpeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak a short line aloud with an optional voice card'**
+  String get toolDescSpeak;
+
+  /// No description provided for @aiCompactionAutoFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically summarizes older turns into a checkpoint when history nears the model context window.'**
+  String get aiCompactionAutoFooter;
+
+  /// No description provided for @aiCompactionFollowActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow active model'**
+  String get aiCompactionFollowActive;
+
+  /// No description provided for @aiCompactionFollowActiveSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the active conversation model'**
+  String get aiCompactionFollowActiveSub;
+
+  /// No description provided for @aiCompactionThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'Trigger threshold'**
+  String get aiCompactionThreshold;
+
+  /// No description provided for @aiEditorPolish.
+  ///
+  /// In en, this message translates to:
+  /// **'Polish'**
+  String get aiEditorPolish;
+
+  /// No description provided for @aiEditorShorten.
+  ///
+  /// In en, this message translates to:
+  /// **'Shorter'**
+  String get aiEditorShorten;
+
+  /// No description provided for @aiEditorExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand'**
+  String get aiEditorExpand;
+
+  /// No description provided for @aiEditorCasual.
+  ///
+  /// In en, this message translates to:
+  /// **'Casual'**
+  String get aiEditorCasual;
+
+  /// No description provided for @aiEditorFormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Formal'**
+  String get aiEditorFormal;
+
+  /// No description provided for @aiEditorTranslate.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate'**
+  String get aiEditorTranslate;
+
+  /// No description provided for @aiNoModelsAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No models available'**
+  String get aiNoModelsAvailable;
+
+  /// No description provided for @aiTabPool.
+  ///
+  /// In en, this message translates to:
+  /// **'Model Pool'**
+  String get aiTabPool;
+
+  /// No description provided for @aiDiagClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear log'**
+  String get aiDiagClear;
+
+  /// No description provided for @aiPoolSectionHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Model Pool & Sticky Routing'**
+  String get aiPoolSectionHeader;
+
+  /// No description provided for @aiPoolSectionFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'New chats pick a model by weight. Sticky routing keeps each chat pinned to its last working model for prompt caching and switches by weight on failure.'**
+  String get aiPoolSectionFooter;
+
+  /// No description provided for @aiStickyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticky routing (prompt cache)'**
+  String get aiStickyTitle;
+
+  /// No description provided for @aiStickySub.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin each chat to one model until it fails'**
+  String get aiStickySub;
+
+  /// No description provided for @aiPoolEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No models in pool'**
+  String get aiPoolEmptyTitle;
+
+  /// No description provided for @aiPoolEmptySub.
+  ///
+  /// In en, this message translates to:
+  /// **'Add models below, or configure a provider first'**
+  String get aiPoolEmptySub;
+
+  /// No description provided for @aiPoolAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add model to pool'**
+  String get aiPoolAdd;
+
+  /// No description provided for @aiPoolPickTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add model to pool'**
+  String get aiPoolPickTitle;
+
+  /// No description provided for @aiPoolAlreadyIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in pool'**
+  String get aiPoolAlreadyIn;
+
+  /// No description provided for @aiStickyReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset sticky bindings'**
+  String get aiStickyReset;
+
+  /// No description provided for @aiStickyResetDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticky routing bindings cleared'**
+  String get aiStickyResetDone;
+
+  /// No description provided for @aiRetryHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTP Auto Retry'**
+  String get aiRetryHeader;
+
+  /// No description provided for @aiRetryFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Within a key pool, a failed key rotates immediately to the next. If all keys fail, waits the interval and restarts from key #1.'**
+  String get aiRetryFooter;
+
+  /// No description provided for @aiRetryRounds.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry rounds'**
+  String get aiRetryRounds;
+
+  /// No description provided for @aiRetryRoundsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTP Retry Rounds'**
+  String get aiRetryRoundsTitle;
+
+  /// No description provided for @aiRetryOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get aiRetryOff;
+
+  /// No description provided for @aiRetryOffZero.
+  ///
+  /// In en, this message translates to:
+  /// **'Off (0)'**
+  String get aiRetryOffZero;
+
+  /// No description provided for @aiRetryRoundsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} rounds'**
+  String aiRetryRoundsCount(int n);
+
+  /// No description provided for @aiRetryInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry interval'**
+  String get aiRetryInterval;
+
+  /// No description provided for @aiRetryRespectHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Respect Retry-After header'**
+  String get aiRetryRespectHeader;
+
+  /// No description provided for @aiPoolMissingProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing provider'**
+  String get aiPoolMissingProvider;
+
+  /// No description provided for @aiPoolProviderOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider off'**
+  String get aiPoolProviderOff;
+
+  /// No description provided for @aiPoolNoKey.
+  ///
+  /// In en, this message translates to:
+  /// **'No key'**
+  String get aiPoolNoKey;
+
+  /// No description provided for @aiPoolWeightShort.
+  ///
+  /// In en, this message translates to:
+  /// **'W {weight} ({pct}%)'**
+  String aiPoolWeightShort(int weight, int pct);
+
+  /// No description provided for @aiPoolWeightTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Routing weight'**
+  String get aiPoolWeightTitle;
+
+  /// No description provided for @aiPoolWeightInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Weight (1 - 1000)'**
+  String get aiPoolWeightInput;
+
+  /// No description provided for @aiPoolInherit.
+  ///
+  /// In en, this message translates to:
+  /// **'Inherit'**
+  String get aiPoolInherit;
+
+  /// No description provided for @aiPoolRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from pool'**
+  String get aiPoolRemove;
+
+  /// No description provided for @aiNetTimeoutsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'connect(s), firstEvent(s), idle(s), total(s, 0=none)'**
+  String get aiNetTimeoutsHint;
+
+  /// No description provided for @aiRelayEnabledBulletin.
+  ///
+  /// In en, this message translates to:
+  /// **'Free relay enabled and added to pool'**
+  String get aiRelayEnabledBulletin;
+
+  /// No description provided for @aiProvidersConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Providers'**
+  String get aiProvidersConfigured;
+
+  /// No description provided for @aiAddProviderSub.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenAI, Claude, DeepSeek, or custom gateway'**
+  String get aiAddProviderSub;
+
+  /// No description provided for @aiProviderNoKey.
+  ///
+  /// In en, this message translates to:
+  /// **'No key'**
+  String get aiProviderNoKey;
+
+  /// No description provided for @aiProviderModelCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} models'**
+  String aiProviderModelCount(int n);
+
+  /// No description provided for @aiProviderFreeBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'FREE'**
+  String get aiProviderFreeBadge;
+
+  /// No description provided for @aiProviderTemplateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose provider template'**
+  String get aiProviderTemplateTitle;
+
+  /// No description provided for @provFetchedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetched {n} models'**
+  String provFetchedCount(int n);
+
+  /// No description provided for @provConnectedLatency.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected · {ms}ms'**
+  String provConnectedLatency(int ms);
+
+  /// No description provided for @provDefaultProtocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Default protocol'**
+  String get provDefaultProtocol;
+
+  /// No description provided for @provBaseUrlTapHint.
+  ///
+  /// In en, this message translates to:
+  /// **'https://api.openai.com/v1'**
+  String get provBaseUrlTapHint;
+
+  /// No description provided for @provTesting.
+  ///
+  /// In en, this message translates to:
+  /// **'Testing...'**
+  String get provTesting;
+
+  /// No description provided for @provKeyPoolHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'API Key Pool ({n})'**
+  String provKeyPoolHeader(int n);
+
+  /// No description provided for @provKeyPoolFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotated in list order. A failed key switches immediately to the next; after all keys fail, restarts from #1 after the retry interval.'**
+  String get provKeyPoolFooter;
+
+  /// No description provided for @provAddSingleKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Add API key'**
+  String get provAddSingleKey;
+
+  /// No description provided for @provBulkImportKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Bulk import keys (one per line)'**
+  String get provBulkImportKeys;
+
+  /// No description provided for @provBulkImportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bulk import API keys'**
+  String get provBulkImportTitle;
+
+  /// No description provided for @provBulkImportHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste one key per line'**
+  String get provBulkImportHint;
+
+  /// No description provided for @provBulkImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported {n} keys'**
+  String provBulkImported(int n);
+
+  /// No description provided for @provModelsHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Models ({n})'**
+  String provModelsHeader(int n);
+
+  /// No description provided for @provFetchFromEndpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetch models from /models'**
+  String get provFetchFromEndpoint;
+
+  /// No description provided for @provFetching.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetching...'**
+  String get provFetching;
+
+  /// No description provided for @provCompatHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Gateway Compatibility & Advanced'**
+  String get provCompatHeader;
+
+  /// No description provided for @provShowAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Show advanced options'**
+  String get provShowAdvanced;
+
+  /// No description provided for @provInstructionRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Instruction role'**
+  String get provInstructionRole;
+
+  /// No description provided for @provMaxTokensField.
+  ///
+  /// In en, this message translates to:
+  /// **'Max tokens field'**
+  String get provMaxTokensField;
+
+  /// No description provided for @provReasoningDialect.
+  ///
+  /// In en, this message translates to:
+  /// **'Reasoning dialect'**
+  String get provReasoningDialect;
+
+  /// No description provided for @provStreamUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'Stream usage (stream_options)'**
+  String get provStreamUsage;
+
+  /// No description provided for @provPromptCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Prompt cache hints'**
+  String get provPromptCache;
+
+  /// No description provided for @provNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get provNotSet;
+
+  /// No description provided for @provEndpointPaths.
+  ///
+  /// In en, this message translates to:
+  /// **'Endpoint paths'**
+  String get provEndpointPaths;
+
+  /// No description provided for @provTimeoutOverride.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeout override'**
+  String get provTimeoutOverride;
+
+  /// No description provided for @provTimeoutOverrideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeout override (blank = global)'**
+  String get provTimeoutOverrideTitle;
+
+  /// No description provided for @provTimeoutOverrideHint.
+  ///
+  /// In en, this message translates to:
+  /// **'connect(s), firstEvent(s), idle(s), total(s)'**
+  String get provTimeoutOverrideHint;
+
+  /// No description provided for @provExtraBodyJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra request body (JSON)'**
+  String get provExtraBodyJson;
+
+  /// No description provided for @provExtraBodyJsonTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra request body JSON'**
+  String get provExtraBodyJsonTitle;
+
+  /// No description provided for @provInvalidJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid JSON: {error}'**
+  String provInvalidJson(String error);
+
+  /// No description provided for @provCloned.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider cloned'**
+  String get provCloned;
+
+  /// No description provided for @provDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete provider?'**
+  String get provDeleteConfirmTitle;
+
+  /// No description provided for @provDeleteConfirmMsg.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes its API keys and pool entries.'**
+  String get provDeleteConfirmMsg;
+
+  /// No description provided for @provKeyEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit label / secret'**
+  String get provKeyEdit;
+
+  /// No description provided for @provKeyMoveUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move up'**
+  String get provKeyMoveUp;
+
+  /// No description provided for @provKeyMoveDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Move down'**
+  String get provKeyMoveDown;
+
+  /// No description provided for @provKeyDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete key'**
+  String get provKeyDelete;
+
+  /// No description provided for @provKeyLabelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Key label'**
+  String get provKeyLabelTitle;
+
+  /// No description provided for @provInPool.
+  ///
+  /// In en, this message translates to:
+  /// **'In Pool'**
+  String get provInPool;
+
+  /// No description provided for @provAddToPoolShort.
+  ///
+  /// In en, this message translates to:
+  /// **'+ Pool'**
+  String get provAddToPoolShort;
+
+  /// No description provided for @provModelIdInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Model ID'**
+  String get provModelIdInput;
+
+  /// No description provided for @provAuthCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom header'**
+  String get provAuthCustom;
+
+  /// No description provided for @provAuthHeaderName.
+  ///
+  /// In en, this message translates to:
+  /// **'Auth header name'**
+  String get provAuthHeaderName;
+
+  /// No description provided for @provAuthPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Value prefix (optional)'**
+  String get provAuthPrefix;
+
+  /// No description provided for @provChatPathTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat path (blank = protocol default)'**
+  String get provChatPathTitle;
+
+  /// No description provided for @provModelsPathTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Models path'**
+  String get provModelsPathTitle;
+
+  /// No description provided for @provImagesPathTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Images path'**
+  String get provImagesPathTitle;
+
+  /// No description provided for @provModelDisplayName.
+  ///
+  /// In en, this message translates to:
+  /// **'Display name'**
+  String get provModelDisplayName;
+
+  /// No description provided for @provModelProtocolOverride.
+  ///
+  /// In en, this message translates to:
+  /// **'Protocol override'**
+  String get provModelProtocolOverride;
+
+  /// No description provided for @provModelInheritProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'Inherit'**
+  String get provModelInheritProvider;
+
+  /// No description provided for @provModelContextWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Context window'**
+  String get provModelContextWindow;
+
+  /// No description provided for @provModelMaxOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'Max output'**
+  String get provModelMaxOutput;
+
+  /// No description provided for @provModelVision.
+  ///
+  /// In en, this message translates to:
+  /// **'Vision input'**
+  String get provModelVision;
+
+  /// No description provided for @provModelVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video input'**
+  String get provModelVideo;
+
+  /// No description provided for @provModelReasoning.
+  ///
+  /// In en, this message translates to:
+  /// **'Reasoning model'**
+  String get provModelReasoning;
+
+  /// No description provided for @provModelTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool calling'**
+  String get provModelTools;
+
+  /// No description provided for @provModelStreaming.
+  ///
+  /// In en, this message translates to:
+  /// **'Streaming (SSE)'**
+  String get provModelStreaming;
+
+  /// No description provided for @provModelTextToImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Image generation'**
+  String get provModelTextToImage;
+
+  /// No description provided for @provModelDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete model'**
+  String get provModelDelete;
+
+  /// No description provided for @toolDescRemind.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule or cancel a future reminder using local clock time or minutes'**
+  String get toolDescRemind;
+
+  /// No description provided for @memoryGlobalFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared across every persona: your name, routine, preferences and boundaries. Automatically refined in the background.'**
+  String get memoryGlobalFooter;
+
+  /// No description provided for @memoryGlobalHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Call me Alex. Night owl. Prefers concise replies.'**
+  String get memoryGlobalHint;
+
+  /// No description provided for @memoryEmptyDoc.
+  ///
+  /// In en, this message translates to:
+  /// **'(Empty — tap to write)'**
+  String get memoryEmptyDoc;
+
+  /// No description provided for @memoryTapToEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to view or edit'**
+  String get memoryTapToEdit;
+
+  /// No description provided for @memoryMonologueHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Inner monologue'**
+  String get memoryMonologueHeader;
+
+  /// No description provided for @memoryMonologueFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'1-2 quiet first-person sentences reflecting how this persona currently feels after recent chats. Refreshed automatically in the background.'**
+  String get memoryMonologueFooter;
+
+  /// No description provided for @memoryMonologueEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No inner monologue yet — chat a little or tap Distill now.'**
+  String get memoryMonologueEmpty;
+
+  /// No description provided for @memoryMonologueHint.
+  ///
+  /// In en, this message translates to:
+  /// **'1-2 first-person sentences in this persona\'s voice...'**
+  String get memoryMonologueHint;
+
+  /// No description provided for @memoryRoleHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Role memory'**
+  String get memoryRoleHeader;
+
+  /// No description provided for @memoryRoleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared experiences, promises, and running jokes with this persona...'**
+  String get memoryRoleHint;
+
+  /// No description provided for @memoryDistillNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Distill memory & monologue now'**
+  String get memoryDistillNow;
+
+  /// No description provided for @memoryDistilling.
+  ///
+  /// In en, this message translates to:
+  /// **'Distilling...'**
+  String get memoryDistilling;
+
+  /// No description provided for @memoryPendingCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} new messages since last update'**
+  String memoryPendingCount(int n);
+
+  /// No description provided for @memoryDistillDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory & monologue updated'**
+  String get memoryDistillDone;
+
+  /// No description provided for @memoryDistillNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No new messages to distill'**
+  String get memoryDistillNothing;
+
+  /// No description provided for @memoryDistillFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not distill memory'**
+  String get memoryDistillFailed;
+
+  /// No description provided for @memoryClearChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear this role\'s memory & monologue'**
+  String get memoryClearChat;
 }
 
 class _AppLocalizationsDelegate

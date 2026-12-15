@@ -9,7 +9,7 @@ import '../../core/theme.dart';
 import '../../core/ui_kit.dart';
 import '../../data/store.dart';
 import '../../data/models.dart';
-import '../../data/human/human_models.dart' show ToolPerm;
+import '../../data/conversation/reply_tool.dart' show ToolPerm;
 import '../../data/workspace/workspace.dart';
 import '../../data/workspace/android_proot_runtime.dart';
 import '../../data/workspace/workspace_tools.dart';
@@ -108,15 +108,18 @@ class _WorkspaceSettingsState extends State<WorkspaceSettingsPage> {
                 // being explained appeared only after you had already decided
                 footer: context.l.wsToolsFooter,
               ),
-              if (ws.toolsEnabled && st.human != null)
-                TgSection(
-                  header: context.l.toolWorkspaceHeader,
-                  footer: context.l.toolWorkspaceFooter,
-                  children: [
-                    for (var i = 0; i < kWorkspaceTools.length; i++)
-                      _permRow(context, st, kWorkspaceTools.elementAt(i),
-                          last: i == kWorkspaceTools.length - 1),
-                  ],
+              if (ws.toolsEnabled)
+                ListenableBuilder(
+                  listenable: st.tools,
+                  builder: (context, _) => TgSection(
+                    header: context.l.toolWorkspaceHeader,
+                    footer: context.l.toolWorkspaceFooter,
+                    children: [
+                      for (var i = 0; i < kWorkspaceTools.length; i++)
+                        _permRow(context, st, kWorkspaceTools.elementAt(i),
+                            last: i == kWorkspaceTools.length - 1),
+                    ],
+                  ),
                 ),
               TgSection(
                 header: context.l.wsTitle,
@@ -159,9 +162,7 @@ class _WorkspaceSettingsState extends State<WorkspaceSettingsPage> {
       {required bool last}) {
     final l = context.l;
     final p = context.p;
-    final hub = st.human;
-    if (hub == null) return const SizedBox.shrink();
-    final perm = hub.permFor(name, external: false);
+    final perm = st.tools.permFor(name, external: false);
     final label = switch (perm) {
       ToolPerm.allow => l.toolPermAllow,
       ToolPerm.ask => l.toolPermAsk,
@@ -173,7 +174,7 @@ class _WorkspaceSettingsState extends State<WorkspaceSettingsPage> {
       value: label,
       divider: !last,
       color: perm == ToolPerm.deny ? p.danger : null,
-      onTap: () => hub.setPerm(name, ToolPerm.values[(perm.index + 1) % 3]),
+      onTap: () => st.tools.setPerm(name, ToolPerm.values[(perm.index + 1) % 3]),
     );
   }
 

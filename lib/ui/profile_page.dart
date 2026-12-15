@@ -13,6 +13,7 @@ import '../data/models.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
 import 'account_page.dart';
+import 'human_data_pages.dart' show MemoryPage;
 import 'nav.dart';
 import 'persona_card.dart';
 import 'workspace/workspace_prompts.dart' show askTypeDelete;
@@ -119,7 +120,8 @@ class _ProfilePageState extends State<ProfilePage> {
     final w = mq.size.width;
     final bottom = widget.mine ? mq.padding.bottom + 96 : mq.padding.bottom + 24;
     return ListenableBuilder(
-      listenable: Listenable.merge([_scroll, if (chat != null) chat!]),
+      listenable: Listenable.merge(
+          [_scroll, if (chat != null) chat!, if (st.human != null) st.human!]),
       builder: (context, _) {
         final t = _progress.clamp(-1.0, 1.0);
         final h = _l3(kBar, kBar + kDefault, kBar + kSpacer, t);
@@ -303,6 +305,42 @@ class _ProfilePageState extends State<ProfilePage> {
       cell(l.profileActivity(st.chats.length, st.chats.fold<int>(0, (a, c) => a + c.msgs.where((m) => m.out).length)), l.profileLabelActivity, copy: false);
     } else {
       cell(chat!.persona.bio, l.profileLabelAbout);
+      final monologue = st.human?.memory.monologueOf(chat!.id).trim() ?? '';
+      if (st.human != null) {
+        cells.add(Tap(
+          highlight: true,
+          onTap: () => Navigator.of(context).push(
+            TgRoute(builder: (_) => MemoryPage(initialChatId: chat!.id)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 16, 10),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                monologue.isEmpty ? l.memoryMonologueEmpty : monologue,
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: monologue.isEmpty ? p.subtitle : p.title,
+                  fontSize: 15.5,
+                  height: 1.3,
+                  decoration: TextDecoration.none,
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                l.memoryMonologueHeader,
+                style: TextStyle(
+                  color: p.accent,
+                  fontSize: 13,
+                  decoration: TextDecoration.none,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ]),
+          ),
+        ));
+      }
       cell(chat!.persona.prompt, l.profileLabelInstructions);
       // Global while the persona follows the chain, its own model once it has
       // one. Read only here, the override is set in the persona editor.

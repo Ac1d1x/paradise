@@ -15,10 +15,18 @@ void main() {
 
   test('public facades and domain files stay inside their line budgets', () {
     expect(linesOf('lib/data/store.dart'), lessThanOrEqualTo(700));
-    expect(linesOf('lib/data/human/companion_conversation.dart'),
-        lessThanOrEqualTo(300));
-    expect(linesOf('lib/data/human/companion_engine.dart'),
-        lessThanOrEqualTo(850));
+    expect(linesOf('lib/data/human/human_mode.dart'), lessThanOrEqualTo(350));
+    expect(linesOf('lib/data/tool_center.dart'), lessThanOrEqualTo(200));
+    expect(
+        File(p.join(root.path, 'lib/data/human/companion_conversation.dart'))
+            .existsSync(),
+        isFalse,
+        reason: 'retired pass-through wrapper must stay deleted');
+    expect(
+        File(p.join(root.path, 'lib/data/human/companion_engine.dart'))
+            .existsSync(),
+        isFalse,
+        reason: 'retired second reply pipeline must stay deleted');
     for (final name in const [
       'tool_loop.dart',
       'loop_events.dart',
@@ -28,8 +36,6 @@ void main() {
       expect(linesOf('lib/data/conversation/$name'), lessThanOrEqualTo(350),
           reason: '$name must stay a focused loop module');
     }
-    expect(linesOf('lib/data/conversation/clock_tool.dart'),
-        lessThanOrEqualTo(60));
     final engineDir = Directory(p.join(root.path, 'lib/data/human/engine'));
     expect(engineDir.existsSync(), isTrue);
     for (final file in engineDir.listSync().whereType<File>()) {

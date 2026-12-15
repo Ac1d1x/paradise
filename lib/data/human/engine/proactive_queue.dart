@@ -3,8 +3,7 @@ import 'dart:math' show max;
 import '../../models.dart';
 import '../human_models.dart';
 
-/// Three clear reasons to speak first. Old serialized values are folded into
-/// these on read; no fourth wake type survives.
+/// Three clear reasons to initiate a message.
 enum ProactiveType { reminder, greeting, checkin }
 
 ProactiveType proactiveTypeOf(String? raw) => switch (raw) {
@@ -61,7 +60,8 @@ class ScheduledTask {
   int firedAt;
   String tag;
 
-  bool get open => status == TaskStatus.pending || status == TaskStatus.suspended;
+  bool get open =>
+      status == TaskStatus.pending || status == TaskStatus.suspended;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -108,7 +108,7 @@ class Gate {
   final int until;
 }
 
-/// The queue and the one gate every proactive wake passes through.
+/// The single proactive queue and gating policy.
 class Scheduler {
   final List<ScheduledTask> tasks = [];
   var _seq = 0;
@@ -170,8 +170,8 @@ class Scheduler {
     return true;
   }
 
-  /// A user message parks optional follow-ups so the reply can reconsider
-  /// them. Explicit reminders are never parked or dropped by chat.
+  /// A user message parks optional follow-ups so the reply can reconsider them.
+  /// Explicit reminders are never parked or dropped by normal chat.
   int suspendForChat(String chatId) {
     var n = 0;
     for (final t in tasks) {
@@ -224,7 +224,8 @@ class Scheduler {
 
   Gate gate(ScheduledTask t, HumanState s, HumanSettings cfg, int now,
       {int? maxConsecutive}) {
-    if (!cfg.proactive) {
+    final isClingy = t.tag.startsWith('clingy:');
+    if (!cfg.proactive && !isClingy && t.type != ProactiveType.reminder) {
       return const Gate(Verdict.skip, 'proactive messages are switched off');
     }
     if (!conditionHolds(t, s, now)) {
@@ -274,24 +275,27 @@ class Scheduler {
           now: now));
     }
 
-    if (cfg.greetMorning &&
-        !s.autoKeys.contains('$day:morning') &&
-        minute >= cfg.morningAt &&
-        minute < cfg.morningAt + 180) {
-      add('$day:morning', ProactiveType.greeting, 'Good morning greeting.');
+    if (cfg.proactive) {
+      if (cfg.greetMorning &&
+          !s.autoKeys.contains('$day:morning') &&
+          minute >= cfg.morningAt &&
+          minute < cfg.morningAt + 180) {
+        add('$day:morning', ProactiveType.greeting, 'Good morning greeting.');
+      }
+      if (cfg.greetEvening &&
+          !s.autoKeys.contains('$day:evening') &&
+          minute >= cfg.eveningAt &&
+          minute < cfg.eveningAt + 180) {
+        add('$day:evening', ProactiveType.greeting, 'Good evening greeting.');
+      }
+      if (s.lastUserAt > 0 &&
+          now - s.lastUserAt > cfg.icebreakDays * 86400000 &&
+          !s.autoKeys.contains('ice:${s.lastUserAt}')) {
+        add('ice:${s.lastUserAt}', ProactiveType.checkin,
+            'It has been ${(now - s.lastUserAt) ~/ 86400000} days since the last chat.');
+      }
     }
-    if (cfg.greetEvening &&
-        !s.autoKeys.contains('$day:evening') &&
-        minute >= cfg.eveningAt &&
-        minute < cfg.eveningAt + 180) {
-      add('$day:evening', ProactiveType.greeting, 'Good evening greeting.');
-    }
-    if (s.lastUserAt > 0 &&
-        now - s.lastUserAt > cfg.icebreakDays * 86400000 &&
-        !s.autoKeys.contains('ice:${s.lastUserAt}')) {
-      add('ice:${s.lastUserAt}', ProactiveType.checkin,
-          'It has been ${(now - s.lastUserAt) ~/ 86400000} days since the last chat.');
-    }
+
     if (persona != null && persona.clingy && s.lastUserAt > 0) {
       final interval = persona.clingySilentMin * 60000;
       final silentFor = now - max(s.lastUserAt, s.lastAiAt);
@@ -304,7 +308,7 @@ class Scheduler {
           chatId: chatId,
           delayMs: 0,
           prompt:
-              'The user has been quiet for a while. Check in in your own tone.',
+              'The user has been quiet for about ${persona.clingySilentMin} minutes. Check in naturally in your own tone.',
           condition: 'user_silent',
           type: ProactiveType.checkin,
           now: now,
@@ -312,6 +316,7 @@ class Scheduler {
         out.add(task);
       }
     }
+
     s.autoKeys.removeWhere((k) => !k.startsWith(day) && !k.startsWith('ice:'));
     return out;
   }
@@ -325,8 +330,7 @@ class Scheduler {
     }
   }
 
-  List<Map<String, dynamic>> toJson() =>
-      [for (final t in tasks) t.toJson()];
+  List<Map<String, dynamic>> toJson() => [for (final t in tasks) t.toJson()];
 
   void loadJson(List<dynamic> raw) {
     tasks
@@ -348,9 +352,7 @@ class Scheduler {
         final task =
             ScheduledTask.fromJson(Map<String, dynamic>.from(e as Map));
         if (!known.add(task.id)) continue;
-        if (task.status == TaskStatus.firing) {
-          task.status = TaskStatus.pending;
-        }
+        if (task.status == TaskStatus.firing) task.status = TaskStatus.pending;
         tasks.add(task);
         added++;
       } catch (_) {}
@@ -358,4 +360,3 @@ class Scheduler {
     return added;
   }
 }
-

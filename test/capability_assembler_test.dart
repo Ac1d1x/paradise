@@ -7,25 +7,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 HTool _tool(String name) => HTool(name, '', {}, (_) async => name);
 
-CapabilityInputs _inputs({bool generation = false}) =>
-    CapabilityInputs(
+CapabilityInputs _inputs({bool generation = false}) => CapabilityInputs(
       baseTools: [
         _tool('send_card'),
         _tool('ask'),
-        _tool('get_time'),
-        _tool('fetch_url'),
       ],
       humanTools: [
-        _tool('memory'),
-        _tool('schedule'),
-        _tool('chat_action'),
+        _tool('remind'),
       ],
       workspaceTools: [_tool('exec_command'), _tool('view_image')],
       mcpTool: _tool('mcp'),
       skillTool: _tool('read_skill'),
-      generationTools: [if (generation) _tool('draw')],
-      humanEnginePromptBlocks: const ['# OUTPUT CONTRACT'],
-      humanToolsPromptBlocks: const ['# Memory tool'],
+      generationTools: [if (generation) _tool('generate_image')],
+      humanEnginePrompt: (_) => '# How you text',
       workspacePrompt: 'workspace',
       skillsPrompt: 'skills',
     );
@@ -33,8 +27,7 @@ CapabilityInputs _inputs({bool generation = false}) =>
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('all five modules off and no generation tools gives a pure chat',
-      () {
+  test('all five modules off and no generation tools gives a pure chat', () {
     final caps = const CapabilityAssembler().assemble(
       switches: const CapabilitySwitches(
         baseToolsEnabled: false,
@@ -44,13 +37,13 @@ void main() {
         mcpEnabled: false,
         skillsEnabled: false,
       ),
-      inputs: _inputs(),
+      inputs: const CapabilityInputs(),
     );
     expect(caps.tools, isEmpty);
     expect(caps.staticPrompt, isEmpty);
   });
 
-  test('base tools stand alone and the human engine hides duplicate clock',
+  test('base tools stand alone and human engine adds speaking style without memory tool',
       () {
     final caps = const CapabilityAssembler().assemble(
       switches: const CapabilitySwitches(
@@ -62,14 +55,13 @@ void main() {
       ),
       inputs: _inputs(),
     );
-    expect(caps.tools.map((tool) => tool.name),
-        ['ask', 'fetch_url', 'send_card']);
-    expect(caps.staticPrompt, contains('# OUTPUT CONTRACT'));
-    expect(caps.staticPrompt, isNot(contains('# Memory tool')));
+    expect(caps.tools.map((tool) => tool.name), ['ask', 'send_card']);
+    expect(caps.staticPrompt, contains('# How you text'));
     expect(caps.tools.map((tool) => tool.name), isNot(contains('memory')));
+    expect(caps.tools.map((tool) => tool.name), isNot(contains('remind')));
   });
 
-  test('human tools need both the engine and their own sub-switch', () {
+  test('human remind tool needs both the engine and its own sub-switch', () {
     final caps = const CapabilityAssembler().assemble(
       switches: const CapabilitySwitches(
         baseToolsEnabled: false,
@@ -81,13 +73,12 @@ void main() {
       ),
       inputs: _inputs(),
     );
-    expect(caps.tools.map((tool) => tool.name),
-        ['chat_action', 'memory', 'schedule']);
-    expect(caps.staticPrompt, contains('# OUTPUT CONTRACT'));
-    expect(caps.staticPrompt, contains('# Memory tool'));
+    expect(caps.tools.map((tool) => tool.name), ['remind']);
+    expect(caps.staticPrompt, contains('# How you text'));
+    expect(caps.staticPrompt, contains('# Tools'));
   });
 
-  test('workspace tools stay even when base tools cover the same ground', () {
+  test('workspace tools combine cleanly with lean base tools', () {
     final caps = const CapabilityAssembler().assemble(
       switches: const CapabilitySwitches(workspaceEnabled: true),
       inputs: _inputs(),
@@ -95,8 +86,8 @@ void main() {
     final names = caps.tools.map((tool) => tool.name).toList();
     expect(names,
         containsAll(['send_card', 'ask', 'exec_command', 'view_image']));
-    expect(names, contains('get_time'));
-    expect(names, contains('fetch_url'));
+    expect(names, isNot(contains('get_time')));
+    expect(names, isNot(contains('fetch_url')));
   });
 
   test('mcp and skills can be switched independently', () {
@@ -106,7 +97,10 @@ void main() {
         mcpEnabled: true,
         skillsEnabled: false,
       ),
-      inputs: _inputs(),
+      inputs: CapabilityInputs(
+        mcpTool: _tool('mcp'),
+        skillTool: _tool('read_skill'),
+      ),
     );
     expect(mcpOnly.tools.map((tool) => tool.name), ['mcp']);
     final skillsOnly = const CapabilityAssembler().assemble(
@@ -115,7 +109,10 @@ void main() {
         mcpEnabled: false,
         skillsEnabled: true,
       ),
-      inputs: _inputs(),
+      inputs: CapabilityInputs(
+        mcpTool: _tool('mcp'),
+        skillTool: _tool('read_skill'),
+      ),
     );
     expect(skillsOnly.tools.map((tool) => tool.name), ['read_skill']);
   });

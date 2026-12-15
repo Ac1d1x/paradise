@@ -9,7 +9,8 @@ import '../core/anim.dart';
 import '../core/overlays.dart';
 import '../core/theme.dart';
 import '../core/ui_kit.dart';
-import '../data/ai/provider_model.dart';
+import '../data/ai/schema.dart';
+import '../data/image_gen_config.dart';
 import '../data/models.dart';
 import '../data/picked_files.dart';
 import '../data/speech_config.dart';
@@ -113,14 +114,6 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
   late int _clingySilentMin = widget.chat?.persona.clingySilentMin ?? 90;
   late bool _clingyCap = widget.chat?.persona.clingyCap ?? false;
   late int _clingyMax = widget.chat?.persona.clingyMax ?? 3;
-  // quiet hours: no proactive check-ins inside the window (simulated sleep),
-  // optionally lifted for genuinely urgent thoughts the model decides on its own
-  late bool _clingyQuietOn = widget.chat?.persona.clingyQuietOn ?? false;
-  late int _clingyQuietStart = widget.chat?.persona.clingyQuietStart ?? 1320;
-  late int _clingyQuietEnd = widget.chat?.persona.clingyQuietEnd ?? 480;
-  late bool _clingyUrgent = widget.chat?.persona.clingyUrgent ?? false;
-  late bool _clingyUrgentCap = widget.chat?.persona.clingyUrgentCap ?? true;
-  late int _clingyUrgentMax = widget.chat?.persona.clingyUrgentMax ?? 1;
   // skills this role may use, null follows the global set
   late List<String>? _skillIds = widget.chat?.persona.skillIds == null ? null : [...widget.chat!.persona.skillIds!];
   // world books this role plays with, an explicit list (empty means no world)
@@ -137,7 +130,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
   // endpoint and model overrides: empty follows the voice module, which is the
   // common case; a role that must use a different server can name its own.
   late String _ttsBaseUrl = widget.chat?.persona.ttsBaseUrl ?? '';
-  late final String _ttsModel = widget.chat?.persona.ttsModel ?? '';
+  late String _ttsModel = widget.chat?.persona.ttsModel ?? '';
   late String _ttsVoice = widget.chat?.persona.ttsVoice ?? '';
   late bool _ttsAutoSpeak = widget.chat?.persona.ttsAutoSpeak ?? false;
   int _preset = -1;
@@ -268,12 +261,6 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
           clingySilentMin: _clingySilentMin,
           clingyCap: _clingyCap,
           clingyMax: _clingyMax,
-          clingyQuietOn: _clingyQuietOn,
-          clingyQuietStart: _clingyQuietStart,
-          clingyQuietEnd: _clingyQuietEnd,
-          clingyUrgent: _clingyUrgent,
-          clingyUrgentCap: _clingyUrgentCap,
-          clingyUrgentMax: _clingyUrgentMax,
           skillIds: _skillIds == null ? null : [..._skillIds!],
           worldBookIds: [..._worldBookIds],
           clearSkillIds: _skillIds == null);
@@ -302,16 +289,10 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
           processDetails: _processDetails,
           thinking: _thinking,
           showToolCalls: _showToolCalls,
-clingy: _clingy,
+          clingy: _clingy,
           clingySilentMin: _clingySilentMin,
           clingyCap: _clingyCap,
           clingyMax: _clingyMax,
-          clingyQuietOn: _clingyQuietOn,
-          clingyQuietStart: _clingyQuietStart,
-          clingyQuietEnd: _clingyQuietEnd,
-          clingyUrgent: _clingyUrgent,
-          clingyUrgentCap: _clingyUrgentCap,
-          clingyUrgentMax: _clingyUrgentMax,
           skillIds: _skillIds == null ? null : [..._skillIds!],
           worldBookIds: [..._worldBookIds],
           imageEnabled: _imageOn,
@@ -338,7 +319,7 @@ clingy: _clingy,
   Future<void> _pickOverride(
       String title, bool? current, void Function(bool?) set) async {
     final l = context.l;
-    final v = await showAiSelect<bool?>(
+    final picked = await showAiSelectOptional<bool>(
       context,
       title: title,
       value: current,
@@ -352,8 +333,8 @@ clingy: _clingy,
         (value: false, label: l.profileOff, sub: l.personaReplyAlwaysOff),
       ],
     );
-    if (v == null && current == null) return;
-    setState(() => set(v));
+    if (picked == null || picked.value == current) return;
+    setState(() => set(picked.value));
   }
 
   // anything typed counts as a change worth confirming before leaving
@@ -378,16 +359,10 @@ clingy: _clingy,
         _processDetails != c.processDetails ||
         _thinking != c.thinking ||
         _showToolCalls != (c.showToolCalls ?? c.agent) ||
-_clingy != c.clingy ||
+        _clingy != c.clingy ||
         _clingySilentMin != c.clingySilentMin ||
         _clingyCap != c.clingyCap ||
         _clingyMax != c.clingyMax ||
-        _clingyQuietOn != c.clingyQuietOn ||
-        _clingyQuietStart != c.clingyQuietStart ||
-        _clingyQuietEnd != c.clingyQuietEnd ||
-        _clingyUrgent != c.clingyUrgent ||
-        _clingyUrgentCap != c.clingyUrgentCap ||
-        _clingyUrgentMax != c.clingyUrgentMax ||
         !_sameSkills(_skillIds, c.skillIds) ||
         !_sameBooks(_worldBookIds, c.worldBookIds) ||
         _imageOn != c.imageEnabled ||
@@ -870,12 +845,9 @@ _clingy != c.clingy ||
   // check-in never chains straight into the next one.
   Widget _clingySection() {
     final l = context.l;
-    // the gate drops every proactive task while the global switch is off, so
-    // a clingy persona would silently stay quiet: say so right in the editor
-    final proactiveOn = Store.read(context).human?.settings.proactive ?? false;
     return TgSection(
       header: l.personaClingyHeader,
-      footer: _clingy && !proactiveOn ? l.personaClingyNeedsProactive : l.personaClingyFooter,
+      footer: l.personaClingyFooter,
       children: [
         TgCheckCell(
           icon: Ic.bell,
@@ -905,109 +877,12 @@ _clingy != c.clingy ||
               icon: Ic.list,
               title: l.personaClingyMax,
               value: '$_clingyMax',
-              divider: _clingyQuietOn || _clingyUrgent,
+              divider: false,
               onTap: _pickMax,
             ),
-          TgCheckCell(
-            icon: Ic.moon,
-            title: l.personaClingyQuietTitle,
-            subtitle: l.personaClingyQuietSub,
-            value: _clingyQuietOn,
-            divider: _clingyQuietOn,
-            onChanged: (v) => setState(() => _clingyQuietOn = v),
-          ),
-          if (_clingyQuietOn) ...[
-            TgTextCell(
-              icon: Ic.calendar,
-              title: l.personaClingyQuietStart,
-              value: _fmtClock(_clingyQuietStart),
-              onTap: _pickQuietStart,
-            ),
-            TgTextCell(
-              icon: Ic.calendar,
-              title: l.personaClingyQuietEnd,
-              value: _fmtClock(_clingyQuietEnd),
-              divider: false,
-              onTap: _pickQuietEnd,
-            ),
-          ],
-          TgCheckCell(
-            icon: Ic.bell,
-            title: l.personaClingyUrgentTitle,
-            subtitle: l.personaClingyUrgentSub,
-            value: _clingyUrgent,
-            divider: _clingyUrgent,
-            onChanged: (v) => setState(() => _clingyUrgent = v),
-          ),
-          if (_clingyUrgent) ...[
-            TgCheckCell(
-              icon: Ic.minus,
-              title: l.personaClingyUrgentCap,
-              subtitle: l.personaClingyUrgentCapSub,
-              value: _clingyUrgentCap,
-              divider: _clingyUrgentCap,
-              onChanged: (v) => setState(() => _clingyUrgentCap = v),
-            ),
-            if (_clingyUrgentCap)
-              TgTextCell(
-                icon: Ic.list,
-                title: l.personaClingyUrgentMax,
-                value: '$_clingyUrgentMax',
-                divider: false,
-                onTap: _pickUrgentMax,
-              ),
-          ],
         ],
       ],
     );
-  }
-
-  /// '22:00' style clock label from minutes since midnight
-  String _fmtClock(int m) {
-    final h = (m ~/ 60).toString().padLeft(2, '0');
-    final mm = (m % 60).toString().padLeft(2, '0');
-    return '$h:$mm';
-  }
-
-  Future<void> _pickQuietStart() async {
-    final l = context.l;
-    const opts = [1200, 1260, 1320, 1380, 0];
-    final v = await showAiSelect<int>(
-      context,
-      title: l.personaClingyQuietStart,
-      value: _clingyQuietStart,
-      options: [
-        for (final m in opts) (value: m, label: _fmtClock(m), sub: null),
-      ],
-    );
-    if (v != null) setState(() => _clingyQuietStart = v);
-  }
-
-  Future<void> _pickQuietEnd() async {
-    final l = context.l;
-    const opts = [360, 420, 480, 540, 600];
-    final v = await showAiSelect<int>(
-      context,
-      title: l.personaClingyQuietEnd,
-      value: _clingyQuietEnd,
-      options: [
-        for (final m in opts) (value: m, label: _fmtClock(m), sub: null),
-      ],
-    );
-    if (v != null) setState(() => _clingyQuietEnd = v);
-  }
-
-  Future<void> _pickUrgentMax() async {
-    final l = context.l;
-    final v = await showAiSelect<int>(
-      context,
-      title: l.personaClingyUrgentMax,
-      value: _clingyUrgentMax,
-      options: [
-        for (var n = 1; n <= 5; n++) (value: n, label: '$n', sub: null),
-      ],
-    );
-    if (v != null) setState(() => _clingyUrgentMax = v);
   }
 
   String _fmtMin(int m) {
@@ -1106,8 +981,9 @@ _clingy != c.clingy ||
     final cfg = AiScope.read(context);
     final settings = cfg.settings;
     final speech = SpeechScope.read(context);
+    final imageGen = ImageGenScope.read(context);
 
-    final globalImage = settings.imageProviderId.isNotEmpty && settings.imageModelId.isNotEmpty;
+    final globalImage = imageGen.configured;
 
     String pair(String id, String model, String fallbackLabel) {
       if (id.trim().isEmpty && model.trim().isEmpty) return fallbackLabel;
@@ -1121,8 +997,8 @@ _clingy != c.clingy ||
     final engine = _ttsEngine ?? speech.engine;
     final ttsReady = _ttsOn &&
         (engine == TtsEngine.system ||
-            (speech.baseUrl.isNotEmpty && speech.apiKey.isNotEmpty) ||
-            (_ttsBaseUrl.trim().isNotEmpty && _ttsModel.trim().isNotEmpty));
+            _ttsBaseUrl.trim().isNotEmpty ||
+            (speech.baseUrl.isNotEmpty && speech.apiKey.isNotEmpty));
 
     return TgSection(
       header: l.voiceImageHeader,
@@ -1148,7 +1024,7 @@ _clingy != c.clingy ||
           TgTextCell(
             icon: Ic.image,
             title: l.voiceImageDrawSize,
-            subtitle: _imageSize.trim().isEmpty ? settings.imageSize : _imageSize.trim(),
+            subtitle: _imageSize.trim().isEmpty ? imageGen.size : _imageSize.trim(),
             value: l.personaModelChange,
             divider: false,
             onTap: _pickImageSize,
@@ -1186,6 +1062,15 @@ _clingy != c.clingy ||
                   : _ttsBaseUrl.trim(),
               value: l.personaModelChange,
               onTap: _pickTtsEndpoint,
+            ),
+            TgTextCell(
+              icon: Ic.ai,
+              title: l.speechModel,
+              subtitle: _ttsModel.trim().isEmpty
+                  ? (speech.model.trim().isEmpty ? l.voiceImageFollowGlobal : speech.model.trim())
+                  : _ttsModel.trim(),
+              value: l.personaModelChange,
+              onTap: _pickTtsModel,
             ),
             TgTextCell(
               icon: Ic.unmute,
@@ -1251,6 +1136,19 @@ _clingy != c.clingy ||
     );
     if (v == null || !mounted) return;
     setState(() => _ttsBaseUrl = v.trim());
+  }
+
+  Future<void> _pickTtsModel() async {
+    final l = context.l;
+    final speech = SpeechScope.read(context);
+    final v = await showTgInput(
+      context,
+      title: l.speechModel,
+      initial: _ttsModel,
+      hint: speech.model.trim().isEmpty ? 'tts-1' : speech.model.trim(),
+    );
+    if (v == null || !mounted) return;
+    setState(() => _ttsModel = v.trim());
   }
 
   /// Which engine speaks for this role: the device, an endpoint, or the voice

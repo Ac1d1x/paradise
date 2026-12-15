@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme.dart';
+import '../ai/compaction_types.dart';
 import '../models.dart';
 
 /// User preferences and transient UI selection detached from the Store facade.
@@ -43,19 +46,15 @@ class StoreSettings {
   bool showThinking = false;
   bool showToolCalls = false;
 
-  /// The five peer capability modules.
+  /// The peer capability module switches.
   bool baseToolsEnabled = true;
   bool mcpEnabled = true;
   bool skillsEnabled = true;
 
-  /// Legacy switch, kept for old personas and backup round-trips.
-  ///
-  /// No production code reads it to decide behaviour; `baseToolsEnabled`
-  /// replaced it, and [showToolCallsFor] reads `showToolCalls`. It cannot be
-  /// deleted because old persona blobs and old backups still carry the key,
-  /// and dropping it would make restoring one silently lose the setting.
-  bool agentMode = false;
   int agentMaxPass = 8;
+  bool stripMarkdownInCharacterMode = false;
+  int historyImages = defaultHistoryImages;
+  CompactionSettings compaction = const CompactionSettings();
   bool onboarded = false;
   String? localeTag;
   String skippedRelease = '';
@@ -72,8 +71,21 @@ class StoreSettings {
     baseToolsEnabled = prefs.getBool('baseToolsEnabled') ?? true;
     mcpEnabled = prefs.getBool('mcpEnabled') ?? true;
     skillsEnabled = prefs.getBool('skillsEnabled') ?? true;
-    agentMode = legacyAgent;
     agentMaxPass = prefs.getInt('agentMaxPass') ?? 8;
+    stripMarkdownInCharacterMode =
+        prefs.getBool('stripMarkdownInCharacterMode') ?? false;
+    historyImages = (prefs.getInt('historyImages') ?? defaultHistoryImages)
+        .clamp(0, maxHistoryImages);
+    final rawCompaction = prefs.getString('compaction.settings');
+    if (rawCompaction != null) {
+      try {
+        compaction = CompactionSettings.fromJson(jsonDecode(rawCompaction));
+      } catch (_) {
+        compaction = const CompactionSettings();
+      }
+    } else {
+      compaction = const CompactionSettings();
+    }
     onboarded = prefs.getBool('onboarded') ?? false;
     dark = prefs.getBool('dark') ?? false;
     textSize = prefs.getDouble('textSize') ?? 16;
@@ -162,16 +174,33 @@ class StoreSettings {
     backupDirty();
   }
 
-  void setAgentMode(bool v) {
-    agentMode = v;
-    prefs.setBool('agentMode', v);
+  void setAgentMaxPass(int v) {
+    agentMaxPass = v;
+    prefs.setInt('agentMaxPass', v);
     notify();
     backupDirty();
   }
 
-  void setAgentMaxPass(int v) {
-    agentMaxPass = v;
-    prefs.setInt('agentMaxPass', v);
+  void setStripMarkdownInCharacterMode(bool v) {
+    if (stripMarkdownInCharacterMode == v) return;
+    stripMarkdownInCharacterMode = v;
+    prefs.setBool('stripMarkdownInCharacterMode', v);
+    notify();
+    backupDirty();
+  }
+
+  void setHistoryImages(int v) {
+    final clamped = v.clamp(0, maxHistoryImages);
+    if (historyImages == clamped) return;
+    historyImages = clamped;
+    prefs.setInt('historyImages', clamped);
+    notify();
+    backupDirty();
+  }
+
+  void setCompaction(CompactionSettings v) {
+    compaction = v;
+    prefs.setString('compaction.settings', jsonEncode(v.toJson()));
     notify();
     backupDirty();
   }

@@ -6,10 +6,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/store.dart';
 import 'package:paradise/data/ai_config.dart';
-import 'package:paradise/data/ai/adapter.dart';
 import 'package:paradise/data/ai/content.dart';
 import 'package:paradise/data/ai/prompt.dart';
-import 'package:paradise/data/ai/provider_model.dart';
+import 'package:paradise/data/ai/schema.dart';
+import 'package:paradise/data/ai/wire.dart';
 import 'package:paradise/main.dart';
 import 'package:paradise/core/provider_icons.dart';
 import 'package:paradise/l10n/gen/l10n_en.dart';
@@ -167,19 +167,18 @@ void main() {
   });
 
   group('per persona model override', () {
-    /// a store with one provider holding a key and a two node chain
-    Future<Store> withChain() async {
+    Future<Store> withPool() async {
       SharedPreferences.setMockInitialValues({});
       final st = await Store.load();
       final ai = await AiConfig.load();
       ai.update((s) => s.copyWith(
-            providers: [
-              Provider.defaults(id: 'p1', name: 'P1', models: [emptyModel('m1')]),
-              Provider.defaults(id: 'p2', name: 'P2', models: [emptyModel('m2')]),
+            providers: const [
+              Provider(id: 'p1', name: 'P1', models: [ModelEntry(id: 'm1')]),
+              Provider(id: 'p2', name: 'P2', models: [ModelEntry(id: 'm2')]),
             ],
-            chain: const [
-              ChainNode(id: 'n1', providerId: 'p1', modelId: 'm1', enabled: true),
-              ChainNode(id: 'n2', providerId: 'p2', modelId: 'm2', enabled: true),
+            pool: const [
+              PoolEntry(id: 'n1', providerId: 'p1', modelId: 'm1', enabled: true),
+              PoolEntry(id: 'n2', providerId: 'p2', modelId: 'm2', enabled: true),
             ],
           ));
       ai.saveApiKey('p1', 'k1');
@@ -188,68 +187,81 @@ void main() {
       return st;
     }
 
-    test('no override means the chain runs untouched', () async {
-      final st = await withChain();
+    List<String> orderedModels(Store st, Chat chat) => st.aiConfig.gateway.router
+        .orderTargets(
+          settings: st.aiConfig.settings,
+          keysOf: st.aiConfig.usableKeys,
+          sessionId: chat.id,
+          overrideProviderId: chat.persona.modelProvider,
+          overrideModelId: chat.persona.modelId,
+          allowFallback: chat.persona.modelFallback,
+        )
+        .map((t) => t.modelId)
+        .toList();
+
+    test('no override means the pool runs untouched', () async {
+      final st = await withPool();
       final chat = st.createChat('Assistant', 'be helpful');
       expect(chat.persona.hasModelOverride, false);
       expect(chat.persona.modelLabel, 'Global');
-      expect(st.chainFor(chat).map((n) => n.id), ['n1', 'n2']);
+      expect(orderedModels(st, chat).toSet(), {'m1', 'm2'});
     });
 
-    test('an override leads the chain, the rest stays as fallback', () async {
-      final st = await withChain();
+    test('an override leads the targets, the rest stays as fallback', () async {
+      final st = await withPool();
       final chat = st.createChat('Assistant', 'be helpful', modelProvider: 'p2', modelId: 'm2');
       expect(chat.persona.modelLabel, 'm2');
-      final nodes = st.chainFor(chat);
-      expect(nodes.first.modelId, 'm2');
-      // m2 is on the chain already, so it must not be tried twice
-      expect(nodes.map((n) => n.modelId), ['m2', 'm1']);
+      final models = orderedModels(st, chat);
+      expect(models.first, 'm2');
+      expect(models, ['m2', 'm1']);
     });
 
     test('the switch off leaves the override standing alone', () async {
-      final st = await withChain();
+      final st = await withPool();
       final chat = st.createChat('Assistant', 'be helpful', modelProvider: 'p2', modelId: 'm2', modelFallback: false);
-      expect(st.chainFor(chat).map((n) => n.modelId), ['m2']);
+      expect(orderedModels(st, chat), ['m2']);
     });
 
-    test('an override on a different model keeps the whole chain behind it', () async {
-      final st = await withChain();
-      st.aiConfig.patchProvider('p2', (p) => p.models = [emptyModel('m2'), emptyModel('m2-turbo')]);
+    test('an override on a different model keeps the whole pool behind it', () async {
+      final st = await withPool();
+      st.aiConfig.patchProvider('p2', (p) => p.copyWith(models: const [ModelEntry(id: 'm2'), ModelEntry(id: 'm2-turbo')]));
       final chat = st.createChat('Assistant', 'be helpful', modelProvider: 'p2', modelId: 'm2-turbo');
-      expect(st.chainFor(chat).map((n) => n.modelId), ['m2-turbo', 'm1', 'm2']);
+      final models = orderedModels(st, chat);
+      expect(models.first, 'm2-turbo');
+      expect(models.skip(1).toSet(), {'m1', 'm2'});
     });
 
-    test('an override works with an empty chain', () async {
+    test('an override works with an empty pool', () async {
       SharedPreferences.setMockInitialValues({});
       final st = await Store.load();
       final ai = await AiConfig.load();
-      ai.update((s) => s.copyWith(providers: [Provider.defaults(id: 'p1', name: 'P1', models: [emptyModel('m1')])]));
+      ai.update((s) => s.copyWith(providers: const [Provider(id: 'p1', name: 'P1', models: [ModelEntry(id: 'm1')])]));
       ai.saveApiKey('p1', 'k1');
       st.attachAi(ai);
 
       final chat = st.createChat('Assistant', 'be helpful', modelProvider: 'p1', modelId: 'm1');
       expect(ai.ready, false);
-      expect(st.chainFor(chat).map((n) => n.modelId), ['m1']);
+      expect(orderedModels(st, chat), ['m1']);
     });
 
     test('a half finished pick counts as no override at all', () async {
-      final st = await withChain();
+      final st = await withPool();
       final chat = st.createChat('Assistant', 'be helpful', modelProvider: 'p2');
       expect(chat.persona.hasModelOverride, false);
       expect(chat.persona.modelLabel, 'Global');
-      expect(st.chainFor(chat).map((n) => n.id), ['n1', 'n2']);
+      expect(orderedModels(st, chat).toSet(), {'m1', 'm2'});
     });
 
-    test('one persona overriding leaves the others on the chain', () async {
-      final st = await withChain();
+    test('one persona overriding leaves the others on the pool', () async {
+      final st = await withPool();
       final a = st.createChat('Assistant', 'be helpful', modelProvider: 'p2', modelId: 'm2');
       final b = st.createChat('Coder', 'write code');
-      expect(st.chainFor(b).map((n) => n.id), ['n1', 'n2']);
-      expect(st.chainFor(a).first.modelId, 'm2');
+      expect(orderedModels(st, b).toSet(), {'m1', 'm2'});
+      expect(orderedModels(st, a).first, 'm2');
     });
 
     test('the override survives a reload and an edit round trip', () async {
-      final st = await withChain();
+      final st = await withPool();
       st.createChat('Coder', 'write code', modelProvider: 'p2', modelId: 'm2', modelFallback: false);
       // chats are written through a 400ms debounce
       await Future<void>.delayed(const Duration(milliseconds: 600));
@@ -346,11 +358,11 @@ void main() {
     await settle(t, 700);
     await t.tap(find.text('AI'));
     await settle(t, 700);
+    await t.tap(find.text('Providers'));
+    await settle(t, 700);
 
-    // the six shipped providers are all logos, so no stray initial appears
     expect(find.byType(ProviderAvatar), findsWidgets);
-    // a custom relay named "Zebra" draws the Z because nothing matches it
-    ai.addProvider(Provider.defaults(id: 'zebra', name: 'Zebra', baseUrl: 'http://10.0.0.2:8080/v1'));
+    ai.addProvider(const Provider(id: 'zebra', name: 'Zebra', baseUrl: 'http://10.0.0.2:8080/v1'));
     await settle(t, 500);
     expect(find.text('Z'), findsOneWidget);
   });
@@ -622,7 +634,13 @@ group('card persistence shape', () {    test('an unknown position or role falls 
     t.view.devicePixelRatio = 2.75;
     final store = await Store.load();
     final ai = await AiConfig.load();
-    ai.patchProvider('openai', (p) => p.models = [emptyModel('gpt-4o')]);
+    ai.addProvider(const Provider(
+      id: 'openai',
+      name: 'OpenAI',
+      baseUrl: 'https://api.openai.com/v1',
+      models: [ModelEntry(id: 'gpt-4o')],
+    ));
+    ai.saveApiKey('openai', 'sk-test');
     store.attachAi(ai);
     // the tests drive in-app screens, not the wizard
     store.onboarded = true;

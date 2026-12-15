@@ -140,213 +140,40 @@
   "@actionEdit": {
     "description": "Generic edit button"
   },
-  "actionRemoveShort": "移除",
-  "@actionRemoveShort": {
-    "description": "Menu entry that drops one row"
-  },
-  "actionEnable": "啟用",
-  "@actionEnable": {
-    "description": "Turn a chain node on"
-  },
-  "actionDisable": "停用",
-  "@actionDisable": {
-    "description": "Turn a chain node off"
-  },
-  "actionMoveUp": "上移",
-  "@actionMoveUp": {
-    "description": "Reorder a chain node"
-  },
-  "actionMoveDown": "下移",
-  "@actionMoveDown": {
-    "description": "Reorder a chain node"
-  },
-  "actionCurrent": "目前",
-  "@actionCurrent": {
-    "description": "Marks the value already in use"
-  },
-  "aiTabProviders": "服務商",
+  "aiTabProviders": "渠道",
   "@aiTabProviders": {
-    "description": "Tab label on the AI screen"
-  },
-  "aiTabChain": "兜底鏈",
-  "@aiTabChain": {
-    "description": "Tab label on the AI screen"
-  },
-  "aiTabAdvanced": "進階",
-  "@aiTabAdvanced": {
     "description": "Tab label on the AI screen"
   },
   "aiTitle": "AI 設定",
   "@aiTitle": {
     "description": "Action bar title of the AI screen"
   },
-  "aiReadyTitle": "AI 已就緒",
-  "@aiReadyTitle": {
-    "description": "Header headline when the chain can run"
-  },
-  "aiNotReadyTitle": "AI 尚未設定",
-  "@aiNotReadyTitle": {
-    "description": "Header headline when nothing can run yet"
-  },
-  "aiNotReadyMessage": "先為某個服務商新增 API 金鑰，再把它的一個模型放到兜底鏈上。",
-  "@aiNotReadyMessage": {
-    "description": "Header body when nothing can run yet"
-  },
-  "aiOnChainCount": "{count, plural, =1{兜底鏈上有 1 個模型} other{兜底鏈上有 {count} 個模型}}",
-  "@aiOnChainCount": {
-    "description": "Chip under the AI header showing how many models are live"
-  },
-  "aiProvidersHeader": "服務商",
-  "@aiProvidersHeader": {
-    "description": "Section header of the provider list"
-  },
-  "aiProvidersFooter": "模型能力取自服務商 API 與內建目錄，上下文視窗決定了記錄在什麼時候被壓縮。",
-  "@aiProvidersFooter": {
-    "description": "Section footer of the provider list"
-  },
-  "aiAddProvider": "新增服務商",
+  "aiAddProvider": "新增渠道",
   "@aiAddProvider": {
     "description": "Row that creates a custom provider"
   },
-  "aiAddProviderTitle": "新增服務商",
-  "@aiAddProviderTitle": {
-    "description": "Dialog title for naming a new custom provider"
-  },
-  "aiAddProviderHint": "名稱，例如 My Relay",
-  "@aiAddProviderHint": {
-    "description": "Field placeholder for naming a new custom provider"
-  },
-  "aiKeySet": "已設定 API 金鑰",
-  "@aiKeySet": {
-    "description": "Provider row subtitle when a key is present"
-  },
-  "aiNoKey": "未設定 API 金鑰",
-  "@aiNoKey": {
-    "description": "Provider row subtitle when no key is present"
-  },
-  "aiProviderOnChain": "{count, plural, =1{1 個模型} other{{count} 個模型}} 在兜底鏈中",
-  "@aiProviderOnChain": {
-    "description": "Provider row subtitle, how many of its models are on the chain"
-  },
-  "aiProviderModels": "{count, plural, =1{1 個模型} other{{count} 個模型}}",
-  "@aiProviderModels": {
-    "description": "Provider row subtitle, how many models it knows"
-  },
-  "aiChainHeader": "兜底鏈",
-  "@aiChainHeader": {
-    "description": "Section header of the fallback chain"
-  },
-  "aiChainActiveCount": "{total} 個中啟用 {active} 個",
-  "@aiChainActiveCount": {
-    "description": "Header trailing, how many chain nodes are enabled"
-  },
-  "aiChainEmpty": "尚未設定兜底鏈",
-  "@aiChainEmpty": {
-    "description": "Placeholder when nothing is on the chain"
-  },
-  "aiChainEmptyHint": "兜底鏈是空的。加一個模型後，請求會優先傳給它。",
-  "@aiChainEmptyHint": {
-    "description": "Hint under an empty chain"
-  },
-  "aiChainFooter": "冷卻中的節點會排在可用節點之後。",
-  "@aiChainFooter": {
-    "description": "Note explaining how the chain is walked"
-  },
-  "aiHealthOk": "正常",
-  "aiHealthUnknown": "暫無近期結果",
-  "aiHealthCoolingLabel": "冷卻中",
-  "aiHealthCooling": "冷卻中（{seconds} 秒）",
-  "aiHealthNoKey": "缺少 API 金鑰",
-  "aiHealthInvalid": "金鑰無效",
-  "aiHealthQuota": "額度不足",
-  "aiHealthDisabled": "已停用",
-  "aiHealthTtft": "首字延遲：{ms} 毫秒",
-  "aiHealthReset": "清除所有冷卻",
-  "aiNodeMore": "節點操作",
-  "aiNodeTest": "測試此節點",
-  "aiNodeTesting": "測試中…",
-  "aiNodeTestOk": "節點已回應，耗時 {ms} 毫秒",
-  "aiNodeEditParams": "編輯參數",
-  "aiNodeDuplicate": "複製節點",
-  "aiNodeInherited": "繼承：{value}",
-  "aiNodeTopP": "Top-P",
-  "aiNodeTopPUnset": "不傳送",
   "aiNodeReasoning": "推理強度",
-  "aiNodeReasoningAuto": "自動",
-  "aiNodeReasoningOff": "關閉",
-  "aiNodeReasoningLow": "低",
-  "aiNodeReasoningMedium": "中",
-  "aiNodeReasoningHigh": "高",
-  "aiRouteTitle": "路線預演",
-  "aiRouteNext": "下一則訊息將依序嘗試：{route}",
-  "aiRouteNone": "沒有可執行的節點",
-  "aiRouteCoolingTarget": "{target}（冷卻中：{seconds} 秒）",
-  "aiRouteSkipped": "已略過：{target} · {reason}",
-  "aiRouteProviderDisabled": "服務商已停用",
-  "aiRouteProviderMissing": "服務商不存在",
   "aiNetTimeouts": "逾時（毫秒）",
-  "aiNetConnect": "連線",
-  "aiNetFirstEvent": "首個事件",
-  "aiNetIdle": "閒置",
-  "aiNetTotal": "總時長",
-  "aiNetCooldownEnabled": "啟用故障冷卻",
-  "aiNetUnlimited": "不限",
-  "aiNetUnlimitedHint": "總時長：0 代表不限",
-  "aiNetRange": "{field}：請輸入介於 {min} 與 {max} 之間的值。",
   "aiDiagTitle": "請求記錄",
   "aiDiagRecord": "記錄請求",
-  "aiDiagMemoryOnly": "最近 {count} 筆請求 · 僅保留於記憶體",
   "aiDiagEmpty": "暫無請求記錄",
   "aiDiagCopyAll": "複製全部",
   "aiDiagCopied": "已複製請求記錄",
-  "aiDiagKindChat": "聊天",
-  "aiDiagKindCompact": "上下文壓縮",
-  "aiDiagKindProbe": "連線測試",
-  "aiDiagKindImage": "圖像生成",
-  "aiDiagKindSpeech": "語音生成",
-  "aiDiagOutcomeOk": "成功",
-  "aiDiagOutcomeError": "失敗",
-  "aiDiagOutcomeStopped": "已停止",
-  "aiDiagKey": "金鑰：{label}",
-  "aiDiagTotal": "總耗時：{ms} 毫秒",
-  "aiDiagAttempts": "嘗試次數：{count}",
-  "aiDiagErrorType": "錯誤類型：{kind}",
-  "aiDiagHttpStatus": "HTTP {status}",
-  "aiAddModel": "新增模型",
-  "@aiAddModel": {
-    "description": "Row that appends a model to the chain"
-  },
   "aiCompactionHeader": "上下文壓縮",
   "@aiCompactionHeader": {
     "description": "Section header of the compaction settings"
-  },
-  "aiCompactionFooter": "上下文溢出時會重試一次壓縮，仍失敗就直接截斷歷史記錄。",
-  "@aiCompactionFooter": {
-    "description": "Section footer of the compaction settings"
   },
   "aiCompactionToggle": "壓縮過長的對話",
   "@aiCompactionToggle": {
     "description": "Checkbox row"
   },
-  "aiCompactionToggleSub": "較早的對話會被濃縮成摘要",
-  "@aiCompactionToggleSub": {
-    "description": "Checkbox row subtitle"
-  },
   "aiSummaryModel": "摘要模型",
   "@aiSummaryModel": {
     "description": "Row that picks the model used for summaries"
   },
-  "aiSummaryModelFollows": "跟隨兜底鏈上的第一個模型",
-  "@aiSummaryModelFollows": {
-    "description": "Subtitle when the summary model follows the chain"
-  },
   "aiSummaryLength": "摘要長度",
   "@aiSummaryLength": {
     "description": "Row that picks the summary budget"
-  },
-  "aiCompactTestRow": "測試壓縮",
-  "@aiCompactTestRow": {
-    "description": "Row that opens the compaction test screen"
   },
   "aiCompactTestTitle": "測試壓縮",
   "@aiCompactTestTitle": {
@@ -475,41 +302,9 @@
   "@aiHistoryImagesOffSub": {
     "description": "Subtitle of the off option for the history picture ceiling"
   },
-  "aiAddToChainTitle": "新增至兜底鏈",
-  "@aiAddToChainTitle": {
-    "description": "Model picker title when appending to the chain"
-  },
   "aiSummaryModelPickerTitle": "用於產生摘要的模型",
   "@aiSummaryModelPickerTitle": {
     "description": "Model picker title for the summary model"
-  },
-  "aiSummaryLengthTitle": "摘要長度",
-  "@aiSummaryLengthTitle": {
-    "description": "Selector sheet title for the summary budget"
-  },
-  "aiLengthTight": "精簡",
-  "@aiLengthTight": {
-    "description": "Descriptor for a short summary budget"
-  },
-  "aiLengthBalanced": "適中",
-  "@aiLengthBalanced": {
-    "description": "Descriptor for a medium summary budget"
-  },
-  "aiLengthDetailed": "詳盡",
-  "@aiLengthDetailed": {
-    "description": "Descriptor for a long summary budget"
-  },
-  "aiChainMenuRetries": "重試次數",
-  "@aiChainMenuRetries": {
-    "description": "Menu entry that opens the retry count"
-  },
-  "aiRetriesTitle": "換下一個模型前的重試次數",
-  "@aiRetriesTitle": {
-    "description": "Selector sheet title for the retry count"
-  },
-  "aiRetriesNone": "不重試",
-  "@aiRetriesNone": {
-    "description": "Option for zero retries"
   },
   "aiSamplingHeader": "取樣",
   "@aiSamplingHeader": {
@@ -555,10 +350,6 @@
   "@aiNetworkHeader": {
     "description": "Section header of the request wire settings"
   },
-  "aiNetworkFooter": "作用於所有 AI 請求：聊天、工具、模型列表與一次性呼叫。留空保持預設。",
-  "@aiNetworkFooter": {
-    "description": "Section footer of the request wire settings"
-  },
   "aiUserAgent": "User-Agent",
   "@aiUserAgent": {
     "description": "Row and prompt title of the user agent override"
@@ -579,25 +370,13 @@
   "@aiHeadersHint": {
     "description": "Placeholder of the headers prompt"
   },
-  "aiSummaryNoNodes": "兜底鏈還沒有節點",
+  "aiSummaryNoNodes": "模型池中還沒有模型",
   "@aiSummaryNoNodes": {
     "description": "Chain summary when a key exists but nothing is on the chain"
   },
   "aiSummaryNoKey": "尚未設定 API 金鑰",
   "@aiSummaryNoKey": {
     "description": "Chain summary when no key is configured at all"
-  },
-  "aiCapsReasoning": "思考",
-  "@aiCapsReasoning": {
-    "description": "Capability tag on a chain node"
-  },
-  "aiCapsVision": "視覺",
-  "@aiCapsVision": {
-    "description": "Capability tag on a chain node"
-  },
-  "aiCapsVideo": "影片",
-  "@aiCapsVideo": {
-    "description": "Capability tag on a chain node"
   },
   "aiTokensUnknown": "未知",
   "@aiTokensUnknown": {
@@ -831,7 +610,7 @@
   "@settingsAi": {
     "description": "Settings row for the model chain"
   },
-  "settingsAiSubNone": "兜底鏈中沒有模型",
+  "settingsAiSubNone": "模型池中沒有模型",
   "@settingsAiSubNone": {
     "description": "Settings row subtitle when no model is configured"
   },
@@ -1377,19 +1156,19 @@
   "@personaModelGlobal": {
     "description": "Follow chain row title from the persona editor"
   },
-  "personaModelGlobalSub": "依循兜底鏈目前的設定",
+  "personaModelGlobalSub": "跟隨全域模型池設定",
   "@personaModelGlobalSub": {
     "description": "Follow chain row subtitle from the persona editor"
   },
-  "personaModelFooterOverride": "關閉後，這個模型失敗會直接結束回覆，不再嘗試全域兜底鏈。",
+  "personaModelFooterOverride": "關閉後，這個模型失敗會直接結束回覆，不再回退到全域模型池。",
   "@personaModelFooterOverride": {
     "description": "Model section footer when an override is set"
   },
-  "personaModelFooterGlobal": "全域模式下使用「設定 > AI」裡的兜底鏈。選一個模型就能讓人設單獨使用它。",
+  "personaModelFooterGlobal": "全域模式下使用「設定 > AI」裡的模型池。選一個模型就能讓人設單獨使用它。",
   "@personaModelFooterGlobal": {
     "description": "Model section footer when no override is set"
   },
-  "personaModelGlobalChain": "全域兜底鏈",
+  "personaModelGlobalChain": "全域模型池",
   "@personaModelGlobalChain": {
     "description": "Model row title when no override is set"
   },
@@ -1405,11 +1184,11 @@
   "@personaModelChange": {
     "description": "Trailing value inviting the user to pick a model"
   },
-  "personaModelFallback": "回退到全域兜底鏈",
+  "personaModelFallback": "失敗時回退到全域模型池",
   "@personaModelFallback": {
     "description": "Checkbox row under a model override"
   },
-  "personaModelUseGlobal": "使用全域兜底鏈",
+  "personaModelUseGlobal": "使用全域模型池",
   "@personaModelUseGlobal": {
     "description": "Row that drops the model override"
   },
@@ -1432,38 +1211,6 @@
   "presetTutorBio": "像朋友一樣講給你聽",
   "@presetTutorBio": {
     "description": "One liner of the Tutor template"
-  },
-  "aiFollowChain": "跟隨鏈上的第一個節點",
-  "@aiFollowChain": {
-    "description": "Default title of the follow chain row in the model picker"
-  },
-  "aiFollowChainSub": "總結時使用目前的主模型",
-  "@aiFollowChainSub": {
-    "description": "Default subtitle of the follow chain row in the model picker"
-  },
-  "aiModelTabChat": "對話",
-  "@aiModelTabChat": {
-    "description": "Model picker tab limiting the list to chat models"
-  },
-  "aiModelTabImage": "生圖",
-  "@aiModelTabImage": {
-    "description": "Model picker tab limiting the list to image models"
-  },
-  "aiModelTabAll": "全部",
-  "@aiModelTabAll": {
-    "description": "Model picker tab showing every model"
-  },
-  "aiSearchModels": "搜尋模型",
-  "@aiSearchModels": {
-    "description": "Search field placeholder in the model picker"
-  },
-  "aiNoModelsLoaded": "還沒有載入模型。\n請先從服務商取得一份清單。",
-  "@aiNoModelsLoaded": {
-    "description": "Model picker empty state before any provider was queried"
-  },
-  "aiNoModelMatches": "沒有符合「{query}」的結果",
-  "@aiNoModelMatches": {
-    "description": "Model picker empty state for a query that hit nothing"
   },
   "codeGeneric": "程式碼",
   "@codeGeneric": {
@@ -1765,7 +1512,6 @@
   "aiErrRouteProviderMissing": "{target}：服務商已不存在",
   "aiErrRouteProviderDisabled": "{target}：服務商已停用",
   "aiErrRouteNoKey": "{target}：缺少可用的 API Key",
-  "aiErrRouteCooling": "{target}：冷卻中",
   "errorUnknown": "請求失敗",
   "@errorUnknown": {
     "description": "Fallback for an unclassified failure"
@@ -1785,10 +1531,6 @@
   "pluralVotes": "{count, plural, =0{還沒有人投票} =1{1 票} other{{count} 票}}",
   "@pluralVotes": {
     "description": "Count of votes on a poll, also covers zero"
-  },
-  "pluralRetries": "{count, plural, =1{重試 1 次} other{重試 {count} 次}}",
-  "@pluralRetries": {
-    "description": "Count of retries before the chain moves on"
   },
   "pluralChars": "{count, plural, other{{count} 個字元}}",
   "@pluralChars": {
@@ -2019,7 +1761,7 @@
   "@aiReplyMarkdown": {
     "description": "Switch that renders Markdown in bubbles"
   },
-  "aiReplyMarkdownSub": "在氣泡裡渲染粗體、程式碼區塊與標題；關閉後人格化模式會去掉這些標記",
+  "aiReplyMarkdownSub": "在氣泡裡渲染粗體、程式碼區塊、公式與連結；關閉後以純文字顯示",
   "@aiReplyMarkdownSub": {
     "description": "Switch subtitle"
   },
@@ -2040,7 +1782,7 @@
       }
     }
   },
-  "aiReplyPersonaFooter": "人設卡片可以為自己的聊天單獨覆寫這兩個開關中的任一個。選擇跟隨全域時，則沿用上面的設定。",
+  "aiReplyPersonaFooter": "人設卡片可以為單一對話單獨覆寫「詳細流程 / 思考 / 工具」顯示開關；選擇跟隨全域則沿用上方設定。",
   "@aiReplyPersonaFooter": {
     "description": "Note explaining the per persona override"
   },
@@ -2072,7 +1814,7 @@
   "@personaReplyFollowGlobal": {
     "description": "Tri state row value, the persona has no opinion and the global switch decides"
   },
-  "personaReplyFooter": "僅為該人設覆寫「設定 > AI」裡的回覆開關。它只改變使用者在這個聊天中看到的內容，不影響人設說話的方式。",
+  "personaReplyFooter": "僅為該人設覆寫「設定 > 對話與回覆」裡的流程顯示開關，只改變你在這個對話中看到的內容，不影響人設說話方式。",
   "@personaReplyFooter": {
     "description": "Section footer of the per persona reply section"
   },
@@ -2248,7 +1990,7 @@
   "@humanSubtitle": {
     "description": "Settings row subtitle of the humanize entry"
   },
-  "humanFooter": "截斷標籤、主動發信、表情、撤回、心情與記憶。關閉後就能回到樸素的助理模式。",
+  "humanFooter": "自然拆氣泡、擬真打字節奏、零往返內嵌表情與引用、外部記憶、內心獨白與主動發信。關閉後回到樸素串流助理。",
   "@humanFooter": {
     "description": "Note at the top of the humanize page"
   },
@@ -2267,10 +2009,6 @@
   "humanMemoryRow": "長期記憶",
   "@humanMemoryRow": {
     "description": "Row that opens the memory page"
-  },
-  "humanChatsRow": "對話：心情、角色卡、日程",
-  "@humanChatsRow": {
-    "description": "Row that opens the per conversation pages"
   },
   "humanToolsHeader": "工具",
   "@humanToolsHeader": {
@@ -2328,7 +2066,7 @@
   "@humanRandomHeader": {
     "description": "Section header of the randomness settings"
   },
-  "humanRandomFooter": "固定種子會讓同一段對話的同一輪重現相同結果，除錯時很方便；留空則每次都重新擲點。",
+  "humanRandomFooter": "調整氣泡停頓倍率、打字節奏抖動與標點鬆弛度，讓回覆更接近真人打字手感。",
   "@humanRandomFooter": {
     "description": "Section footer of the randomness settings"
   },
@@ -2352,37 +2090,9 @@
   "@humanPunctMinimal": {
     "description": "One of the three punctuation styles"
   },
-  "humanSeedHint": "隨機種子（數字，留空即隨機）",
-  "@humanSeedHint": {
-    "description": "Field placeholder of the random seed"
-  },
-  "humanRecallHeader": "撤回",
-  "@humanRecallHeader": {
-    "description": "Section header of the recall settings"
-  },
-  "humanRecallFooter": "只有已經顯示過的氣泡才能撤回。",
-  "@humanRecallFooter": {
-    "description": "Section footer of the recall settings"
-  },
-  "humanRecallToggle": "允許撤回訊息",
-  "@humanRecallToggle": {
-    "description": "Checkbox row"
-  },
-  "humanRecallPerHour": "每小時撤回次數",
-  "@humanRecallPerHour": {
-    "description": "Slider row label"
-  },
-  "humanRecallWindow": "撤回時限",
-  "@humanRecallWindow": {
-    "description": "Slider row label"
-  },
   "humanStickerFreq": "傳送表情的頻率",
   "@humanStickerFreq": {
     "description": "Slider row label"
-  },
-  "humanAiSaveSticker": "允許 AI 儲存表情",
-  "@humanAiSaveSticker": {
-    "description": "Checkbox row"
   },
   "humanStickerOnly": "允許只發表情的回覆",
   "@humanStickerOnly": {
@@ -2392,7 +2102,7 @@
   "@humanStickerHeader": {
     "description": "Section header of the sticker behaviour settings"
   },
-  "proactiveFooter": "助手以 schedule_message 決定何時主動開口，以下是圍繞它的限制。",
+  "proactiveFooter": "控制 AI 透過 remind 設定的定時提醒、早晚安問候與破冰。關閉後，角色卡片單獨開啟的「黏人」與顯式提醒仍會生效（開啟全域勿擾可統一靜音）。",
   "@proactiveFooter": {
     "description": "Note at the top of the proactive page"
   },
@@ -2432,7 +2142,7 @@
   "@proactiveTriggers": {
     "description": "Section header"
   },
-  "proactiveTriggersFooter": "這些只是喚醒助手，用字由它自己決定。陌生人階段不傳送問候。",
+  "proactiveTriggersFooter": "這些觸發器只會喚醒助手，具體用字由它結合人設與近期上下文自行決定。",
   "@proactiveTriggersFooter": {
     "description": "Section footer"
   },
@@ -2459,10 +2169,6 @@
   "proactiveIcebreakUnit": "{days} 天",
   "@proactiveIcebreakUnit": {
     "description": "Value of the icebreaker slider"
-  },
-  "humanNotSet": "未設定",
-  "@humanNotSet": {
-    "description": "Value of an empty optional field"
   },
   "proactiveDebugPanel": "偵錯面板",
   "@proactiveDebugPanel": {
@@ -2580,93 +2286,13 @@
   "@humanMemoryGroup": {
     "description": "Section header of the memory export group"
   },
-  "humanCardsGroup": "角色卡（SillyTavern chara_card_v2）",
-  "@humanCardsGroup": {
-    "description": "Section header of the character card group"
-  },
-  "humanCardsFooter": "選擇一段對話來匯出或匯入它的角色卡。",
-  "@humanCardsFooter": {
-    "description": "Section footer of the character card group"
-  },
-  "humanChatsTitle": "對話",
-  "@humanChatsTitle": {
-    "description": "Title of the conversation list"
-  },
-  "humanChatState": "狀態",
-  "@humanChatState": {
-    "description": "Section header of the per conversation state"
-  },
-  "humanChatStage": "關係階段",
-  "@humanChatStage": {
-    "description": "Label of the relationship stage"
-  },
-  "humanChatMessages": "則訊息",
-  "@humanChatMessages": {
-    "description": "Label of the message count"
-  },
-  "humanChatMinutes": "分鐘相伴",
-  "@humanChatMinutes": {
-    "description": "Label of how long the two have been talking"
-  },
-  "humanChatStatus": "狀態",
-  "@humanChatStatus": {
-    "description": "Row that cycles the presence"
-  },
-  "humanChatClearTasks": "清除待執行的主動發信任務",
-  "@humanChatClearTasks": {
-    "description": "Row that drops the open tasks of this conversation"
-  },
-  "humanChatCardHeader": "角色卡",
-  "@humanChatCardHeader": {
-    "description": "Section header of the character card"
-  },
-  "humanChatCardFooter": "人設現在住在世界書裡：每個角色一本，按關鍵詞觸發，可從角色卡綁定。",
-  "@humanChatCardFooter": {
-    "description": "Section footer that points at the world book"
-  },
   "memoryTitle": "記憶",
   "@memoryTitle": {
     "description": "Title of the memory page"
   },
-  "memoryNew": "新增記憶",
-  "@memoryNew": {
-    "description": "Prompt title for a new memory"
-  },
-  "memoryNewWhat": "想讓 AI 記住什麼？",
-  "@memoryNewWhat": {
-    "description": "Placeholder of the new memory prompt"
-  },
-  "memoryNewType": "類型",
-  "@memoryNewType": {
-    "description": "Dialog title of the memory type picker"
-  },
-  "memoryFooter": "權重會隨上次使用後經過的時間逐漸衰減。低於門檻的項目會被遺忘，不再注入。承諾與待辦在完成前不會衰減。",
+  "memoryFooter": "外部記憶與內心獨白會在對話間隙由背景自動整理並注入提示詞（零工具往返），隨時可點擊直接編輯。",
   "@memoryFooter": {
     "description": "Note at the top of the memory page"
-  },
-  "memoryEmpty": "尚無記憶",
-  "@memoryEmpty": {
-    "description": "Empty memory list"
-  },
-  "memoryForgotten": "已遺忘",
-  "@memoryForgotten": {
-    "description": "Marker of a memory that decayed away"
-  },
-  "memoryDue": "即將到期",
-  "@memoryDue": {
-    "description": "Marker of a memory that has a deadline"
-  },
-  "memoryNotNeeded": "不再需要",
-  "@memoryNotNeeded": {
-    "description": "Menu entry that completes a memory"
-  },
-  "memoryRestore": "恢復",
-  "@memoryRestore": {
-    "description": "Menu entry that brings a forgotten memory back"
-  },
-  "memoryClose": "關閉",
-  "@memoryClose": {
-    "description": "Menu entry that just dismisses the dialog"
   },
   "toolPermTitle": "允許使用這個工具嗎？",
   "@toolPermTitle": {
@@ -2684,10 +2310,6 @@
   "@toolPermAsk": {
     "description": "Permission state that confirms before every call"
   },
-  "toolsTitle": "工具與 MCP",
-  "@toolsTitle": {
-    "description": "Title of the tools page"
-  },
   "toolAddServer": "新增 MCP 伺服器",
   "@toolAddServer": {
     "description": "Dialog title when adding a server"
@@ -2703,10 +2325,6 @@
   "toolServersHeader": "MCP 伺服器（Streamable HTTP）",
   "@toolServersHeader": {
     "description": "Section header of the server list"
-  },
-  "toolServersFooter": "點按權限可在「允許 → 詢問 → 拒絕」之間循環。選擇「詢問」時每次呼叫前都會跳出確認，選擇「拒絕」則直接拒絕並告訴助理原因。MCP 工具預設為「詢問」。",
-  "@toolServersFooter": {
-    "description": "Section footer of the server list"
   },
   "toolConnecting": "連線中…",
   "@toolConnecting": {
@@ -2756,293 +2374,37 @@
   "@provName": {
     "description": "Row that renames the provider"
   },
-  "provProtocol": "協定",
-  "@provProtocol": {
-    "description": "Row that picks the wire protocol"
-  },
-  "provApiKey": "API 金鑰",
-  "@provApiKey": {
-    "description": "Row and prompt title of the key"
-  },
-  "provBaseUrl": "基礎 URL",
-  "@provBaseUrl": {
-    "description": "Row and prompt title of the base url"
-  },
-  "provBaseUrlEmpty": "空白，此服務商無法使用",
-  "@provBaseUrlEmpty": {
-    "description": "Subtitle when no base url is set"
-  },
-  "provChatPath": "對話路徑",
-  "@provChatPath": {
-    "description": "Row that edits the request path"
-  },
   "provAuthStyle": "認證方式",
   "@provAuthStyle": {
     "description": "Row that picks how the API key is sent"
-  },
-  "provAuthBearerSub": "放在 Authorization 標頭裡傳送",
-  "@provAuthBearerSub": {
-    "description": "Subtitle of the bearer option"
-  },
-  "provAuthQuerySub": "作為查詢參數拼到 URL 上",
-  "@provAuthQuerySub": {
-    "description": "Subtitle of the query key option"
   },
   "provSessionHeader": "會話路由標頭",
   "@provSessionHeader": {
     "description": "Row that names a per conversation routing header"
   },
-  "provSessionHeaderEmpty": "關閉，閘道按它路由會話時再填",
-  "@provSessionHeaderEmpty": {
-    "description": "Subtitle when no session header is set"
-  },
-  "provSessionHeaderHint": "標頭名稱，值由應用自動填寫",
-  "@provSessionHeaderHint": {
-    "description": "Placeholder of the session header prompt"
-  },
-  "provUserAgent": "User-Agent",
-  "@provUserAgent": {
-    "description": "Row that overrides the user agent for one provider"
-  },
-  "provUserAgentDefault": "跟隨全域設定",
-  "@provUserAgentDefault": {
-    "description": "Subtitle when the provider has no user agent of its own"
-  },
-  "provUserAgentHint": "僅對這個服務商生效的 User-Agent",
-  "@provUserAgentHint": {
-    "description": "Placeholder of the provider user agent prompt"
-  },
   "provExtraHeaders": "自訂請求標頭",
   "@provExtraHeaders": {
     "description": "Row and prompt title of the per provider headers"
-  },
-  "provHeadersNone": "無",
-  "@provHeadersNone": {
-    "description": "Subtitle when no extra headers are set"
-  },
-  "provHeadersHint": "每行一個，格式：名稱: 值",
-  "@provHeadersHint": {
-    "description": "Placeholder of the headers prompt"
-  },
-  "provModels": "模型",
-  "@provModels": {
-    "description": "Group header of the model rows"
-  },
-  "provFetchModels": "取得模型",
-  "@provFetchModels": {
-    "description": "Row that pulls the list from the provider"
-  },
-  "provFetchBusy": "處理中...",
-  "@provFetchBusy": {
-    "description": "Subtitle while the list is loading"
-  },
-  "provFetchDone": "來自{source}的 {count} 個模型",
-  "@provFetchDone": {
-    "description": "Subtitle once the list is in"
-  },
-  "provFetchNever": "需要時再向服務商拉取實際清單",
-  "@provFetchNever": {
-    "description": "Subtitle before the list was ever fetched"
-  },
-  "provSourceApi": "API",
-  "@provSourceApi": {
-    "description": "Source half of the fetch subtitle"
-  },
-  "provSourceCatalog": "內建表",
-  "@provSourceCatalog": {
-    "description": "Source half of the fetch subtitle"
   },
   "provTest": "測試連線",
   "@provTest": {
     "description": "Row that sends one probe request"
   },
-  "provTestFailed": "失敗：{reason}",
-  "@provTestFailed": {
-    "description": "Subtitle after a failed probe"
-  },
-  "provTestOk": "正常：{reply}",
-  "@provTestOk": {
-    "description": "Subtitle after a successful probe"
-  },
-  "provTestNever": "發送一次最小請求",
-  "@provTestNever": {
-    "description": "Subtitle before the probe ran"
-  },
   "provAddManual": "手動新增模型",
   "@provAddManual": {
     "description": "Row and prompt title of the manual model"
-  },
-  "provAddManualSub": "用於清單介面無法使用時",
-  "@provAddManualSub": {
-    "description": "Row subtitle"
-  },
-  "provCountModels": "{count} 個模型",
-  "@provCountModels": {
-    "description": "Header above the model list"
-  },
-  "provOnChain": "在兜底鏈中",
-  "@provOnChain": {
-    "description": "Header above the chain nodes of this provider"
   },
   "provDelete": "刪除此服務商",
   "@provDelete": {
     "description": "Danger row that removes the provider"
   },
-  "provFootnote": "能力資訊取自服務商 API 與內建表。標記為未知視窗的模型在長對話中會略過壓縮檢查。",
-  "@provFootnote": {
-    "description": "Note at the bottom of the page"
-  },
-  "provPasteKey": "貼上你的 API 金鑰",
-  "@provPasteKey": {
-    "description": "Placeholder of the key prompt"
-  },
-  "provModelIdHint": "模型 ID",
-  "@provModelIdHint": {
-    "description": "Placeholder of the manual model prompt"
-  },
-  "provProtocolSub": "適用於多數轉接與自建伺服器",
-  "@provProtocolSub": {
-    "description": "Subtitle of the openai compatible protocol"
-  },
-  "provFetchedBulletin": "已取得 {count} 個模型",
-  "@provFetchedBulletin": {
-    "description": "Bulletin after a successful list fetch"
-  },
-  "provUsingCatalog": "正在使用內建模型表",
-  "@provUsingCatalog": {
-    "description": "Bulletin when the fetch fell back to the catalog"
-  },
-  "provFetchFailed": "無法取得模型",
-  "@provFetchFailed": {
-    "description": "Bulletin when the list could not be fetched at all"
-  },
-  "provAdded": "已新增",
-  "@provAdded": {
-    "description": "Bulletin after adding a model by hand"
-  },
   "provNoKeyFirst": "請先新增 API 金鑰",
   "@provNoKeyFirst": {
     "description": "Probe failure when no key is set"
   },
-  "provConnectionWorks": "連線正常",
-  "@provConnectionWorks": {
-    "description": "Probe success when the model answered nothing"
-  },
-  "aiWizOpenAiChat": "OpenAI 相容（Chat Completions）",
-  "aiWizPreset": "供應商預設",
-  "aiWizCustom": "自訂",
-  "aiWizDetect": "偵測並新增",
-  "aiWizInvalidAddress": "請輸入有效的 HTTP 或 HTTPS 網址。",
-  "aiWizConnection": "連線狀態",
-  "aiWizReply": "回覆測試",
-  "aiWizChecking": "正在偵測…",
-  "aiWizWaiting": "等待偵測",
-  "aiWizLatency": "收到回覆，耗時 {latencyMs} 毫秒",
-  "@aiWizLatency": {
-    "placeholders": {
-      "latencyMs": {
-        "type": "int"
-      }
-    }
-  },
-  "aiWizMissingV1": "網址可能缺少 /v1。",
-  "aiWizAddAnyway": "仍然新增",
-  "aiWizSeedChain": "建立模型鏈？",
-  "aiWizSeedModel": "要將 {model} 新增為鏈中的第一個模型嗎？",
-  "@aiWizSeedModel": {
-    "placeholders": {
-      "model": {
-        "type": "String"
-      }
-    }
-  },
-  "aiKeyPool": "金鑰池",
-  "aiKeyEmpty": "尚無 API 金鑰",
-  "aiKeyCount": "{count} 個金鑰",
-  "@aiKeyCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "aiKeyAdd": "新增 API 金鑰",
-  "aiKeyEdit": "編輯 API 金鑰",
-  "aiKeyLabel": "標籤",
-  "aiKeyDefault": "預設",
-  "aiKeyKeepSecret": "留空以保留目前的金鑰",
-  "aiKeyDeleteTitle": "刪除此 API 金鑰？",
   "aiKeyTest": "測試此金鑰",
-  "aiKeyRunTest": "開始測試",
-  "aiKeyAutomatic": "自動選擇",
-  "aiKeyDisabled": "已停用",
-  "aiKeyUnknown": "未測試",
-  "aiKeyHealthy": "正常",
-  "aiKeyInvalid": "金鑰無效",
-  "aiKeyQuota": "額度不足",
-  "aiKeyCooling": "冷卻中：{seconds} 秒",
-  "@aiKeyCooling": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
   "provEnabledTitle": "啟用",
   "provEnabledDuplicate": "複製此供應商",
-  "provEnabledCopyName": "{name}（副本）",
-  "@provEnabledCopyName": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "provEnabledExport": "匯出設定（不含金鑰）",
-  "provEnabledModelsPath": "模型清單路徑",
-  "provEnabledImagesPath": "圖片路徑",
-  "provEnabledSpeechPath": "語音路徑",
-  "provEnabledExtraBody": "額外請求內容",
-  "provDeleteTitle": "刪除{name}？",
-  "@provDeleteTitle": {
-    "description": "Confirmation title"
-  },
-  "provDeleteMessage": "它的 API 金鑰與鏈上的節點也會一併刪除，對話記錄不受影響。",
-  "@provDeleteMessage": {
-    "description": "Confirmation body"
-  },
-  "provDeleted": "已刪除",
-  "@provDeleted": {
-    "description": "Bulletin after removing the provider"
-  },
-  "provSaved": "已儲存",
-  "@provSaved": {
-    "description": "Bulletin after storing the key"
-  },
-  "provWindow": "視窗 {tokens}",
-  "@provWindow": {
-    "description": "Model row tag, the context window"
-  },
-  "provOut": "輸出 {tokens}",
-  "@provOut": {
-    "description": "Model row tag, the output cap"
-  },
-  "provTagImage": "影像輸出",
-  "@provTagImage": {
-    "description": "Model row tag for image output"
-  },
-  "provTagUnknownWindow": "未知視窗",
-  "@provTagUnknownWindow": {
-    "description": "Model row tag for a context window the catalog does not know"
-  },
-  "provChainNodeMeta": "{retries} 次重試 · 關閉",
-  "@provChainNodeMeta": {
-    "description": "Chain row trailing, the node is disabled"
-  },
-  "provChainNodeMetaOn": "{retries} 次重試",
-  "@provChainNodeMetaOn": {
-    "description": "Chain row trailing"
-  },
   "attachCaptionHint": "新增說明…",
   "@attachCaptionHint": {
     "description": "Placeholder of the caption field"
@@ -3155,42 +2517,6 @@
   "@personaClingyMax": {
     "description": "Row that picks the cap on consecutive proactive messages"
   },
-  "personaClingyQuietTitle": "安靜時段",
-  "@personaClingyQuietTitle": {
-    "description": "Switch for the time window with no proactive messages"
-  },
-  "personaClingyQuietSub": "這個時段內不主動發消息，模擬睡覺",
-  "@personaClingyQuietSub": {
-    "description": "Subtitle of the quiet hours switch"
-  },
-  "personaClingyQuietStart": "開始時間",
-  "@personaClingyQuietStart": {
-    "description": "Row that picks when the quiet hours begin"
-  },
-  "personaClingyQuietEnd": "結束時間",
-  "@personaClingyQuietEnd": {
-    "description": "Row that picks when the quiet hours end"
-  },
-  "personaClingyUrgentTitle": "允許緊急發話",
-  "@personaClingyUrgentTitle": {
-    "description": "Switch that lets the model speak up inside quiet hours when it truly has to"
-  },
-  "personaClingyUrgentSub": "時段內真有睡不著的理由時仍可能發消息，由 AI 自行判斷；它選擇沉默時不會發送任何內容",
-  "@personaClingyUrgentSub": {
-    "description": "Subtitle of the urgent messages switch"
-  },
-  "personaClingyUrgentCap": "限制緊急次數",
-  "@personaClingyUrgentCap": {
-    "description": "Switch that caps urgent messages per quiet window"
-  },
-  "personaClingyUrgentCapSub": "每個安靜時段最多緊急發話的次數，防止刷 token",
-  "@personaClingyUrgentCapSub": {
-    "description": "Subtitle of the urgent count limit switch"
-  },
-  "personaClingyUrgentMax": "每時段最多緊急",
-  "@personaClingyUrgentMax": {
-    "description": "Row that picks the cap on urgent messages in one quiet window"
-  },
   "personaClingyMinutes": "{min} 分鐘",
   "@personaClingyMinutes": {
     "description": "Minutes label for the clinginess interval picker",
@@ -3209,10 +2535,6 @@
       }
     }
   },
-  "personaClingyNeedsProactive": "全域主動訊息開關處於關閉狀態，打開前黏人設定不會生效。",
-  "@personaClingyNeedsProactive": {
-    "description": "Warning under the clinginess section while the global proactive switch is off"
-  },
   "whatsNewTitle": "更新內容（v{version}）",
   "@whatsNewTitle": {
     "description": "Title of the one-time whats-new dialog",
@@ -3222,7 +2544,7 @@
       }
     }
   },
-  "whatsNewBody": "本次更新完成 Agent Loop 生產級升級、擬人化引擎結構級根治與全資料層快取閉環，舊設定與歷史備份自動相容：\n\n• 生產級 Agent Loop 與中途轉向（Steering）：支援工具執行中直接輸入新訊息原地糾偏（輸入框有文字時顯示傳送/插話，為空時顯示停止）；修復輪內壓縮遺失在途工具記錄的問題；新增 Stage-1 零成本輪內微壓縮、唯讀並發/寫入串行屏障、16K 工具輸出頭尾截斷、輪次觸頂優雅收尾、連續 3 次同報錯溫和提示，以及三協定 max_tokens 截斷感知。\n• 全應用單一回覆管線與模組歸位：標準串流與擬人表達徹底合流至唯一 reply_pipeline（ReplySink 驅動）；MCP 獨立為葉子模組，生圖/語音與時鐘工具收歸共用對話層，徹底退役歷史 AgentMode 包裝層。\n• 擬人化引擎根治與純換行拆氣泡：不再要求模型輸出 <i-br> 標籤，一律使用一般換行拆分並保護 Markdown 表格不被腰斬；停頓與打字時長全由引擎計算（支援依字數估算 / 固定間隔）；新增入站連發攢訊息防抖（預設 1.5 秒，連發短句合併為一次請求）。\n• 角色隔離記憶與統一喚醒引擎：長期記憶新增角色作用域（chatId 隔離 + 跨角色通用畫像）、近似去重與注入字元上限；合併雙套排程器為統一喚醒引擎，一般閒聊不再誤刪顯式提醒。\n• 去除殭屍數值與假餘額帳本：退役無極浮點情緒/評分/裝忙日程與假錢包帳本（轉帳/紅包保留輕量卡片互動與清晰提示詞，歷史氣泡與舊備份無損相容）；離散關係階段併入靜態 System 前綴，不再與角色卡打架。\n• 兩層漸進擬人設定與現代手感預設：第一屏精簡為「自然真人 / 乾脆俐落 / 慢熱克制 / 自訂」預設與直白核心開關，全部細粒度參數收納進「進階微調」，記憶庫支援依角色/全域篩選。\n• 世界書與技能 Prompt Cache 修復：常駐世界書留在靜態前綴，關鍵字動態觸發條目移至本輪使用者訊息尾部，避免打穿快取；修復非擬人模式下機率骰子恆定與可編輯條目工具名提示；技能清單改為依 ID 穩定排序，不再因呼叫計數重排前綴。\n\n完整更新說明和安裝包請見 GitHub Releases。",
+  "whatsNewBody": "本次更新從第一性原則重構了 AI 閘道、擬人引擎與非工作區工具體系：\n\n• 現代 AI 閘道與黏性權重模型池：以帶權重的黏性模型池取代舊兜底鏈（單一對話固定模型保 Prompt Cache，失敗依權重自動切換）；新增多 Key 輪詢池與 HTTP 自動重試（支援輪次、間隔與 Retry-After），精簡聚焦 OpenAI Chat / OpenAI Responses / Anthropic Claude 三協定。\n• 單一回覆管線與純換行擬人引擎：標準串流與擬人表達徹底合流至唯一管線；移除 <i-br> 截斷標籤、無極心情/關係階段與假餘額帳本，改用純換行拆氣泡並保護程式碼區塊與 Markdown 表格。\n• 獨立工具中心與角色隔離記憶：將全域工具權限與 MCP 服務從擬人模組解耦至 ToolCenter；拆分獨立的 read_skill 與 update_world 工具；保留依角色隔離的長期記憶與統一主動喚醒排程。\n\n完整更新說明與安裝包見 GitHub Releases。",
   "@whatsNewBody": {
     "description": "Body of the one-time whats-new dialog, one bullet per line"
   },
@@ -3345,7 +2667,6 @@
   "wsOpenTerminal": "終端機",
   "wsWriteNoPreview": "無法顯示原內容",
   "wsWriteNoChange": "沒有改動",
-  "toolDescGetTime": "讀取目前日期、時間、時區，以及雙方最後一次說話的時間",
   "toolDescAsk": "向你提問並給出可點的選項，等你作答",
   "toolNoUrl": "（未填寫位址）",
   "wsSubOn": "每個已綁定工作區的對話獲得命令、補丁和圖片工具",
@@ -3777,12 +3098,10 @@
   "voiceImageAutoSpeak": "自動朗讀回覆",
   "voiceImageAutoSpeakSub": "每條回覆完成後自動朗讀，無需模型呼叫工具",
   "voiceImageNotConfigured": "請先在 設定 > AI 回覆 裡設定預設的畫圖和語音介面。",
-  "aiSettingsVoiceImage": "語音與畫圖",
   "aiSettingsVoiceImageSub": "需要這些能力的角色使用的預設介面",
   "aiSettingsImageProvider": "畫圖介面",
   "aiSettingsImageModel": "畫圖模型",
   "aiSettingsImageSize": "圖片尺寸",
-  "actionNone": "無",
   "voiceImageFollowGlobal": "跟隨全域",
   "speechTitle": "語音",
   "speechSummarySystem": "裝置語音",
@@ -3835,10 +3154,6 @@
   "storageClearTitle": "清除快取？",
   "storageClearMessage": "將刪除暫存檔案，聊天記錄、人設、表情貼圖和設定都會保留。",
   "storageClearDone": "快取已清除",
-  "humanChatCardMoved": "世界書裡的角色卡",
-  "@humanChatCardMoved": {
-    "description": "Row that opens the world book page"
-  },
   "worldBookTitle": "世界書",
   "@worldBookTitle": {
     "description": "World book UI"
@@ -4420,41 +3735,18 @@
   },
   "settingsGroupCore": "核心與對話",
   "settingsGroupGeneral": "通用與資料",
-  "toolCoreHeader": "常駐工具",
-  "toolCoreFooter": "兩種模式始終可用：豐富內容卡片、提問、網頁與時間備援、技能讀取。",
-  "toolCompanionHeader": "伴侶專屬",
-  "toolCompanionFooter": "僅在伴侶模式出現，開關關閉時整個動作消失。",
   "toolWorkspaceHeader": "工作區外掛包",
   "toolWorkspaceFooter": "依會話插拔：命令工作階段、stdin、補丁與圖片檢視。",
   "toolMcpFooter": "模型只看到一個漸進式 mcp 工具，按需列出、檢視並呼叫這些遠端工具。",
-  "toolsSummary": "常駐 {resident} · 工作區 {workspace} · MCP {mcp}",
-  "@toolsSummary": {
-    "description": "One-line tool summary under the top-level Tools and MCP row",
-    "placeholders": {
-      "resident": {
-        "type": "int"
-      },
-      "workspace": {
-        "type": "String"
-      },
-      "mcp": {
-        "type": "int"
-      }
-    }
-  },
   "toolDescSendCard": "傳送一張豐富內容卡片：html、svg、LaTeX、檔案、工作區圖片或虛擬轉帳",
-  "toolDescFetchUrl": "未綁定工作區時抓取網頁正文",
-  "toolDescMemory": "搜尋與儲存長期記憶、完成任務、微調自己的世界書",
-  "toolDescScheduleTool": "稍後主動傳訊，修改或取消已排隊的訊息",
-  "toolDescChatAction": "引用、傳表情、調整情緒與狀態、撤回或收藏表情",
   "settingsGroupCapabilities": "能力模組",
   "baseToolsTitle": "基礎工具",
   "baseToolsSubEnabled": "已開 · 卡片、提問、時間與網頁備援",
   "baseToolsSubDisabled": "已關 · 無基礎工具",
   "baseToolsHeader": "基礎工具權限",
-  "baseToolsFooter": "基礎包是輕量預設：豐富卡片、提問、時間與網頁備援。它與擬人引擎、工作區、MCP、技能完全平級。",
+  "baseToolsFooter": "基礎包只保留富卡片（send_card）與提問卡（ask）。目前時間已自動注入上下文，無需呼叫工具。",
   "baseToolsEnabledSub": "即使其他套件都關閉，也能傳卡片、提問、讀取時間與抓取網頁。",
-  "baseToolsPermissionFooter": "點擊一列循環允許 / 詢問 / 禁止。工作區就緒時由終端提供時間與網路，重複的備援工具會自動隱藏。",
+  "baseToolsPermissionFooter": "點擊一列循環允許 / 詢問 / 禁止。",
   "mcpTitle": "MCP 擴充",
   "mcpSubEnabled": "已開",
   "mcpSubDisabled": "已關",
@@ -4466,7 +3758,7 @@
   "skillsEnabledSub": "僅在角色綁定技能時列出目錄並提供 read_skill。",
   "skillsFooter": "技能是平級模組：關閉後目錄與 read_skill 工具同時消失。",
   "humanToolsEnabled": "配套工具",
-  "humanToolsEnabledSub": "memory、schedule、chat_action。關閉後擬人引擎繼續運作，但伴侶工具為零。",
+  "humanToolsEnabledSub": "remind（定時提醒與主動回訪）。記憶、表情與引用均已外置或內嵌，零工具往返。",
   "humanToolsFooter": "這個子開關獨立於上方的引擎總開關。關閉就是徹底沒有伴侶工具，而不是留下一排只能拒絕的動作。",
   "processDetailsHeader": "詳細流程",
   "processDetailsFooter": "統一控制使用者能看到哪些內部過程。隱藏詳細流程時，工具確認與提問卡片仍會正常彈出。",
@@ -4501,10 +3793,6 @@
   "humanInboundWait": "連發攢訊息等待",
   "humanInboundWaitSub": "短時間連續發送的訊息會在等待後合併成一次請求。",
   "humanInboundOff": "關閉",
-  "humanStageMode": "關係階段",
-  "humanStageModeSub": "僅角色卡時由人設決定關係；里程碑只在跨階段時更新靜態前綴。",
-  "humanStagePersona": "遵從角色卡",
-  "humanStageMilestone": "按互動里程碑演進",
   "humanAdvancedRow": "進階微調",
   "humanAdvancedSub": "節奏、撤回、表情與工具權限",
   "humanAdvancedTitle": "進階微調",
@@ -4512,6 +3800,212 @@
   "humanTransferCards": "紅包 / 轉帳卡片",
   "humanTransferCardsSub": "只發漂亮的卡片，不再維護假餘額。",
   "memoryFilter": "篩選範圍",
-  "memoryAllRoles": "全部角色",
-  "memoryGlobalProfile": "全域畫像"
+  "memoryGlobalProfile": "全域畫像",
+  "humanChatStatusReset": "重設為線上狀態",
+  "imageGenTitle": "圖片產生",
+  "imageGenDefaultHeader": "預設生圖管道",
+  "imageGenClear": "清除預設生圖設定",
+  "extendedToolsHeader": "擴充工具權限",
+  "extendedToolsFooter": "技能讀取、生圖與朗讀僅在對應模組或角色開啟時掛載，可在此統一控管呼叫權限。",
+  "toolDescGenerateImage": "根據提示詞產生圖片並傳送到對話",
+  "toolDescSpeak": "朗讀一段短句，並可選附帶可重播語音卡片",
+  "aiCompactionAutoFooter": "當歷史訊息接近模型上下文上限時，自動將早期對話壓縮為摘要檢查點，避免超長報錯。",
+  "aiCompactionFollowActive": "跟隨目前對話模型",
+  "aiCompactionFollowActiveSub": "使用目前回覆所選的模型產生摘要",
+  "aiCompactionThreshold": "觸發門檻",
+  "aiEditorPolish": "潤飾",
+  "aiEditorShorten": "精簡",
+  "aiEditorExpand": "豐富",
+  "aiEditorCasual": "口語",
+  "aiEditorFormal": "正式",
+  "aiEditorTranslate": "互譯",
+  "aiNoModelsAvailable": "沒有可用模型",
+  "aiTabPool": "模型池",
+  "aiDiagClear": "清除日誌",
+  "aiPoolSectionHeader": "模型池與黏性路由",
+  "aiPoolSectionFooter": "新對話依權重從模型池抽取模型；開啟黏性路由後，同一對話會固定使用上次成功的模型以複用快取，失敗時自動依權重切換。",
+  "aiStickyTitle": "黏性路由（保快取）",
+  "aiStickySub": "同一對話固定同一模型，僅在失敗時破黏重選",
+  "aiPoolEmptyTitle": "模型池為空",
+  "aiPoolEmptySub": "點擊下方新增模型，或先到「渠道」開啟免費中轉 / 設定 API Key",
+  "aiPoolAdd": "新增模型到池",
+  "aiPoolPickTitle": "選擇模型加入池",
+  "aiPoolAlreadyIn": "該模型已在模型池中",
+  "aiStickyReset": "重設所有對話黏性綁定",
+  "aiStickyResetDone": "已重設黏性路由快取",
+  "aiRetryHeader": "HTTP 自動重試",
+  "aiRetryFooter": "多 Key 池內一個 Key 失敗立即切下一個；整輪全部失敗後等待間隔，再從第 1 個 Key 重新開始，最多執行設定重試輪次。",
+  "aiRetryRounds": "重試輪次",
+  "aiRetryRoundsTitle": "HTTP 重試輪次",
+  "aiRetryOff": "不重試",
+  "aiRetryOffZero": "不重試 (0)",
+  "aiRetryRoundsCount": "{n} 輪",
+  "@aiRetryRoundsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "aiRetryInterval": "重試間隔",
+  "aiRetryRespectHeader": "尊重 Retry-After 回應標頭",
+  "aiPoolMissingProvider": "渠道不存在",
+  "aiPoolProviderOff": "渠道已停用",
+  "aiPoolNoKey": "無可用 Key",
+  "aiPoolWeightShort": "權重 {weight} ({pct}%)",
+  "@aiPoolWeightShort": {
+    "placeholders": {
+      "weight": {
+        "type": "int"
+      },
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "aiPoolWeightTitle": "路由權重",
+  "aiPoolWeightInput": "路由權重 (1 - 1000)",
+  "aiPoolInherit": "跟隨全域",
+  "aiPoolRemove": "從模型池移除",
+  "aiNetTimeoutsHint": "連線秒, 首字秒, 閒置秒, 總逾時秒(0不限)",
+  "aiRelayEnabledBulletin": "免費中轉已開啟並加入模型池",
+  "aiProvidersConfigured": "已設定渠道",
+  "aiAddProviderSub": "OpenAI / Claude / DeepSeek / 中轉站範本",
+  "aiProviderNoKey": "無 Key",
+  "aiProviderModelCount": "{n} 模型",
+  "@aiProviderModelCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "aiProviderFreeBadge": "免費",
+  "aiProviderTemplateTitle": "選擇渠道範本",
+  "provFetchedCount": "已拉取 {n} 個模型",
+  "@provFetchedCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "provConnectedLatency": "連線成功 · {ms}ms",
+  "@provConnectedLatency": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "provDefaultProtocol": "預設協定",
+  "provBaseUrlTapHint": "點擊填寫，例如 https://api.openai.com/v1",
+  "provTesting": "測試中...",
+  "provKeyPoolHeader": "API Key 池 ({n})",
+  "@provKeyPoolHeader": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "provKeyPoolFooter": "依清單順序輪詢；一個 Key 失敗自動切下一個，全部失敗後等待重試間隔從第 1 個重來。",
+  "provAddSingleKey": "新增單一 Key",
+  "provBulkImportKeys": "批次匯入 Key（每行一個）",
+  "provBulkImportTitle": "批次匯入 API Key",
+  "provBulkImportHint": "每行貼上一個 Key，自動去重",
+  "provBulkImported": "已匯入 {n} 個 Key",
+  "@provBulkImported": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "provModelsHeader": "模型清單 ({n})",
+  "@provModelsHeader": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "provFetchFromEndpoint": "從 /models 拉取模型清單",
+  "provFetching": "拉取中...",
+  "provCompatHeader": "閘道相容與進階覆寫",
+  "provShowAdvanced": "展開進階設定",
+  "provInstructionRole": "指令角色 (Instruction Role)",
+  "provMaxTokensField": "輸出上限欄位",
+  "provReasoningDialect": "思考參數方言",
+  "provStreamUsage": "串流回傳 Token 用量",
+  "provPromptCache": "啟用 Prompt Cache 標記",
+  "provNotSet": "未設定",
+  "provEndpointPaths": "端點路徑覆寫",
+  "provTimeoutOverride": "渠道逾時覆寫",
+  "provTimeoutOverrideTitle": "渠道逾時覆寫（留空跟隨全域）",
+  "provTimeoutOverrideHint": "連線秒, 首字秒, 閒置秒, 總逾時秒 (0=繼承)",
+  "provExtraBodyJson": "額外請求體 (JSON)",
+  "provExtraBodyJsonTitle": "額外請求體 JSON（深度合併）",
+  "provInvalidJson": "JSON 格式無效：{error}",
+  "@provInvalidJson": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "provCloned": "已複製渠道",
+  "provDeleteConfirmTitle": "刪除渠道？",
+  "provDeleteConfirmMsg": "將同時移除該渠道下的所有 Key 與模型池項目。",
+  "provKeyEdit": "修改備註 / 金鑰",
+  "provKeyMoveUp": "上移優先順序",
+  "provKeyMoveDown": "下移優先順序",
+  "provKeyDelete": "刪除此 Key",
+  "provKeyLabelTitle": "Key 備註",
+  "provInPool": "已在池中",
+  "provAddToPoolShort": "+ 入池",
+  "provModelIdInput": "輸入模型 ID",
+  "provAuthCustom": "自訂驗證標頭",
+  "provAuthHeaderName": "驗證標頭名稱",
+  "provAuthPrefix": "值前綴（可留空）",
+  "provChatPathTitle": "Chat 路徑（留空依協定預設）",
+  "provModelsPathTitle": "Models 路徑",
+  "provImagesPathTitle": "Images 路徑",
+  "provModelDisplayName": "顯示別名",
+  "provModelProtocolOverride": "單模型協定覆寫",
+  "provModelInheritProvider": "跟隨渠道",
+  "provModelContextWindow": "上下文視窗 (tokens)",
+  "provModelMaxOutput": "最大輸出 (tokens)",
+  "provModelVision": "視覺輸入 (Vision)",
+  "provModelVideo": "影片輸入 (Video)",
+  "provModelReasoning": "思考/推理模型",
+  "provModelTools": "工具呼叫 (Tools)",
+  "provModelStreaming": "串流輸出 (Streaming)",
+  "provModelTextToImage": "支援生圖 (Text to Image)",
+  "provModelDelete": "刪除模型",
+  "toolDescRemind": "依本地時間或分鐘數設定或取消定時提醒",
+  "memoryGlobalFooter": "所有角色共享的使用者核心畫像（稱呼、作息、偏好、雷區），由背景自動維護，也可手動修改。",
+  "memoryGlobalHint": "例如：稱呼我小白；習慣熬夜；喜歡簡潔直接的溝通方式。",
+  "memoryEmptyDoc": "（空白，點擊可手動填寫）",
+  "memoryTapToEdit": "點擊檢視或編輯",
+  "memoryMonologueHeader": "目前內心獨白",
+  "memoryMonologueFooter": "角色在最近對話後當下最真實的一兩句心理獨白，隨對話在背景自然更新，取代生硬的好感度數值。",
+  "memoryMonologueEmpty": "還沒有獨白，聊幾句或點下方立即整理即可產生。",
+  "memoryMonologueHint": "以該角色第一人稱寫一兩句當下的心裡話……",
+  "memoryRoleHeader": "角色專屬記憶",
+  "memoryRoleHint": "記錄你和這個角色的共同經歷、約定與相處梗……",
+  "memoryDistillNow": "立即整理記憶與獨白",
+  "memoryDistilling": "整理中...",
+  "memoryPendingCount": "距上次整理新增 {n} 則訊息",
+  "@memoryPendingCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "memoryDistillDone": "已更新外部記憶與內心獨白",
+  "memoryDistillNothing": "暫無需要整理的新對話",
+  "memoryDistillFailed": "整理記憶失敗",
+  "memoryClearChat": "清除該角色的記憶與獨白"
 }

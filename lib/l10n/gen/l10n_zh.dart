@@ -114,264 +114,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get actionEdit => '编辑';
 
   @override
-  String get actionRemoveShort => '移除';
-
-  @override
-  String get actionEnable => '启用';
-
-  @override
-  String get actionDisable => '停用';
-
-  @override
-  String get actionMoveUp => '上移';
-
-  @override
-  String get actionMoveDown => '下移';
-
-  @override
-  String get actionCurrent => '当前';
-
-  @override
-  String get aiTabProviders => '服务商';
-
-  @override
-  String get aiTabChain => '兜底链';
-
-  @override
-  String get aiTabAdvanced => '高级';
+  String get aiTabProviders => '渠道';
 
   @override
   String get aiTitle => 'AI 配置';
 
   @override
-  String get aiReadyTitle => 'AI 已就绪';
-
-  @override
-  String get aiNotReadyTitle => 'AI 尚未设置';
-
-  @override
-  String get aiNotReadyMessage => '先给某个服务商添加 API 密钥，再把它的某个模型放到兜底链上。';
-
-  @override
-  String aiOnChainCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '兜底链上有 $count 个模型',
-      one: '兜底链上有 1 个模型',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get aiProvidersHeader => '服务商';
-
-  @override
-  String get aiProvidersFooter => '模型能力来自服务商 API 和内置目录，上下文窗口决定了记录在什么时候被压缩。';
-
-  @override
-  String get aiAddProvider => '添加服务商';
-
-  @override
-  String get aiAddProviderTitle => '添加服务商';
-
-  @override
-  String get aiAddProviderHint => '名称，例如 My Relay';
-
-  @override
-  String get aiKeySet => '已设置 API 密钥';
-
-  @override
-  String get aiNoKey => '未设置 API 密钥';
-
-  @override
-  String aiProviderOnChain(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count 个模型',
-      one: '1 个模型',
-    );
-    return '$_temp0 在兜底链中';
-  }
-
-  @override
-  String aiProviderModels(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count 个模型',
-      one: '1 个模型',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get aiChainHeader => '兜底链';
-
-  @override
-  String aiChainActiveCount(int active, int total) {
-    return '$total 个中启用 $active 个';
-  }
-
-  @override
-  String get aiChainEmpty => '尚未配置兜底链';
-
-  @override
-  String get aiChainEmptyHint => '兜底链是空的。加一个模型后，请求会优先发给它。';
-
-  @override
-  String get aiChainFooter => '冷却中的节点会排在可用节点之后。';
-
-  @override
-  String get aiHealthOk => '正常';
-
-  @override
-  String get aiHealthUnknown => '暂无近期结果';
-
-  @override
-  String get aiHealthCoolingLabel => '冷却中';
-
-  @override
-  String aiHealthCooling(int seconds) {
-    return '冷却中（$seconds 秒）';
-  }
-
-  @override
-  String get aiHealthNoKey => '缺少 API 密钥';
-
-  @override
-  String get aiHealthInvalid => '密钥无效';
-
-  @override
-  String get aiHealthQuota => '额度不足';
-
-  @override
-  String get aiHealthDisabled => '已停用';
-
-  @override
-  String aiHealthTtft(int ms) {
-    return '首字延迟：$ms 毫秒';
-  }
-
-  @override
-  String get aiHealthReset => '清除所有冷却';
-
-  @override
-  String get aiNodeMore => '节点操作';
-
-  @override
-  String get aiNodeTest => '测试此节点';
-
-  @override
-  String get aiNodeTesting => '测试中…';
-
-  @override
-  String aiNodeTestOk(int ms) {
-    return '节点已响应，用时 $ms 毫秒';
-  }
-
-  @override
-  String get aiNodeEditParams => '编辑参数';
-
-  @override
-  String get aiNodeDuplicate => '复制节点';
-
-  @override
-  String aiNodeInherited(String value) {
-    return '继承：$value';
-  }
-
-  @override
-  String get aiNodeTopP => 'Top-P';
-
-  @override
-  String get aiNodeTopPUnset => '不发送';
+  String get aiAddProvider => '添加渠道';
 
   @override
   String get aiNodeReasoning => '推理强度';
 
   @override
-  String get aiNodeReasoningAuto => '自动';
-
-  @override
-  String get aiNodeReasoningOff => '关闭';
-
-  @override
-  String get aiNodeReasoningLow => '低';
-
-  @override
-  String get aiNodeReasoningMedium => '中';
-
-  @override
-  String get aiNodeReasoningHigh => '高';
-
-  @override
-  String get aiRouteTitle => '路线预演';
-
-  @override
-  String aiRouteNext(String route) {
-    return '下一条消息将依次尝试：$route';
-  }
-
-  @override
-  String get aiRouteNone => '没有可运行的节点';
-
-  @override
-  String aiRouteCoolingTarget(String target, int seconds) {
-    return '$target（冷却中：$seconds 秒）';
-  }
-
-  @override
-  String aiRouteSkipped(String target, String reason) {
-    return '已跳过：$target · $reason';
-  }
-
-  @override
-  String get aiRouteProviderDisabled => '提供商已停用';
-
-  @override
-  String get aiRouteProviderMissing => '提供商不存在';
-
-  @override
   String get aiNetTimeouts => '超时（毫秒）';
-
-  @override
-  String get aiNetConnect => '连接';
-
-  @override
-  String get aiNetFirstEvent => '首包';
-
-  @override
-  String get aiNetIdle => '空闲';
-
-  @override
-  String get aiNetTotal => '总时长';
-
-  @override
-  String get aiNetCooldownEnabled => '启用故障冷却';
-
-  @override
-  String get aiNetUnlimited => '不限';
-
-  @override
-  String get aiNetUnlimitedHint => '总时长：0 表示不限';
-
-  @override
-  String aiNetRange(String field, String min, String max) {
-    return '$field：请输入 $min 至 $max 之间的值。';
-  }
 
   @override
   String get aiDiagTitle => '请求日志';
 
   @override
   String get aiDiagRecord => '记录请求日志';
-
-  @override
-  String aiDiagMemoryOnly(int count) {
-    return '最近 $count 条请求 · 仅保存在内存中';
-  }
 
   @override
   String get aiDiagEmpty => '暂无请求日志';
@@ -383,80 +144,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiDiagCopied => '请求日志已复制';
 
   @override
-  String get aiDiagKindChat => '聊天';
-
-  @override
-  String get aiDiagKindCompact => '上下文压缩';
-
-  @override
-  String get aiDiagKindProbe => '连接测试';
-
-  @override
-  String get aiDiagKindImage => '图像生成';
-
-  @override
-  String get aiDiagKindSpeech => '语音生成';
-
-  @override
-  String get aiDiagOutcomeOk => '成功';
-
-  @override
-  String get aiDiagOutcomeError => '失败';
-
-  @override
-  String get aiDiagOutcomeStopped => '已停止';
-
-  @override
-  String aiDiagKey(String label) {
-    return '密钥：$label';
-  }
-
-  @override
-  String aiDiagTotal(int ms) {
-    return '总耗时：$ms 毫秒';
-  }
-
-  @override
-  String aiDiagAttempts(int count) {
-    return '尝试次数：$count';
-  }
-
-  @override
-  String aiDiagErrorType(String kind) {
-    return '错误类型：$kind';
-  }
-
-  @override
-  String aiDiagHttpStatus(int status) {
-    return 'HTTP $status';
-  }
-
-  @override
-  String get aiAddModel => '添加模型';
-
-  @override
   String get aiCompactionHeader => '上下文压缩';
-
-  @override
-  String get aiCompactionFooter => '上下文溢出时会重试一次压缩，仍失败就直接截断历史记录。';
 
   @override
   String get aiCompactionToggle => '压缩过长的对话';
 
   @override
-  String get aiCompactionToggleSub => '较早的对话会被浓缩成摘要';
-
-  @override
   String get aiSummaryModel => '摘要模型';
 
   @override
-  String get aiSummaryModelFollows => '跟随兜底链上的第一个模型';
-
-  @override
   String get aiSummaryLength => '摘要长度';
-
-  @override
-  String get aiCompactTestRow => '测试压缩';
 
   @override
   String get aiCompactTestTitle => '测试压缩';
@@ -552,31 +249,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiHistoryImagesOffSub => '只留文字';
 
   @override
-  String get aiAddToChainTitle => '添加到兜底链';
-
-  @override
   String get aiSummaryModelPickerTitle => '用于生成摘要的模型';
-
-  @override
-  String get aiSummaryLengthTitle => '摘要长度';
-
-  @override
-  String get aiLengthTight => '精简';
-
-  @override
-  String get aiLengthBalanced => '适中';
-
-  @override
-  String get aiLengthDetailed => '详尽';
-
-  @override
-  String get aiChainMenuRetries => '重试次数';
-
-  @override
-  String get aiRetriesTitle => '换下一个模型前的重试次数';
-
-  @override
-  String get aiRetriesNone => '不重试';
 
   @override
   String get aiSamplingHeader => '采样';
@@ -609,19 +282,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiUseCatalogDefault => '使用目录默认值';
 
   @override
-  String get aiSummaryNoNodes => '兜底链还没有节点';
+  String get aiSummaryNoNodes => '模型池里还没有模型';
 
   @override
   String get aiSummaryNoKey => '未配置 API 密钥';
-
-  @override
-  String get aiCapsReasoning => '思考';
-
-  @override
-  String get aiCapsVision => '视觉';
-
-  @override
-  String get aiCapsVideo => '视频';
 
   @override
   String get aiTokensUnknown => '未知';
@@ -804,7 +468,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsAi => 'AI';
 
   @override
-  String get settingsAiSubNone => '兜底链里没有模型';
+  String get settingsAiSubNone => '模型池里没有模型';
 
   @override
   String get settingsAppearance => '聊天外观';
@@ -1220,17 +884,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get personaModelGlobal => '全局';
 
   @override
-  String get personaModelGlobalSub => '跟随兜底链的当前设置';
+  String get personaModelGlobalSub => '跟随全局模型池设置';
 
   @override
-  String get personaModelFooterOverride => '关闭后，这个模型失败会直接结束回复，不再尝试全局兜底链。';
+  String get personaModelFooterOverride => '关闭后，这个模型失败会直接结束回复，不再回退到全局模型池。';
 
   @override
   String get personaModelFooterGlobal =>
-      '全局模式下使用「设置 > AI」里的兜底链。选一个模型就能让人设单独使用它。';
+      '全局模式下使用「设置 > AI」里的模型池。选一个模型就能让人设单独使用它。';
 
   @override
-  String get personaModelGlobalChain => '全局兜底链';
+  String get personaModelGlobalChain => '全局模型池';
 
   @override
   String get personaModelOnlyThis => '仅此人设';
@@ -1242,10 +906,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get personaModelChange => '更改';
 
   @override
-  String get personaModelFallback => '回退到全局兜底链';
+  String get personaModelFallback => '失败时回退到全局模型池';
 
   @override
-  String get personaModelUseGlobal => '使用全局兜底链';
+  String get personaModelUseGlobal => '使用全局模型池';
 
   @override
   String get presetAssistantBio => '沉稳冷静的万能帮手';
@@ -1261,32 +925,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get presetTutorBio => '像朋友一样讲给你听';
-
-  @override
-  String get aiFollowChain => '跟随链上的第一个节点';
-
-  @override
-  String get aiFollowChainSub => '总结时使用当前的主模型';
-
-  @override
-  String get aiModelTabChat => '对话';
-
-  @override
-  String get aiModelTabImage => '生图';
-
-  @override
-  String get aiModelTabAll => '全部';
-
-  @override
-  String get aiSearchModels => '搜索模型';
-
-  @override
-  String get aiNoModelsLoaded => '还没有加载模型。\n请先从服务商获取一份列表。';
-
-  @override
-  String aiNoModelMatches(String query) {
-    return '没有匹配「$query」的结果';
-  }
 
   @override
   String get codeGeneric => '代码';
@@ -1547,11 +1185,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String aiErrRouteCooling(String target) {
-    return '$target：冷却中';
-  }
-
-  @override
   String get errorUnknown => '请求失败';
 
   @override
@@ -1573,17 +1206,6 @@ class AppLocalizationsZh extends AppLocalizations {
       other: '$count 票',
       one: '1 票',
       zero: '还没有投票',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String pluralRetries(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '重试 $count 次',
-      one: '重试 1 次',
     );
     return '$_temp0';
   }
@@ -1793,7 +1415,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiReplyMarkdown => 'Markdown';
 
   @override
-  String get aiReplyMarkdownSub => '气泡里渲染加粗、代码块和标题；关闭后人格化模式会去掉这些标记';
+  String get aiReplyMarkdownSub => '气泡里渲染加粗、代码块、公式与链接；关闭后按纯文本显示';
 
   @override
   String get aiReplyAgentPassUnlimited => '无限制';
@@ -1808,7 +1430,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiReplyPersonaFooter =>
-      '人设卡片可以为自己的聊天单独覆盖这两个开关中的任意一个。选择跟随全局时，则沿用上面的设置。';
+      '人设卡片可以为单个聊天单独覆盖「详细流程 / 思考 / 工具」显示开关；选择跟随全局则沿用上方设置。';
 
   @override
   String get aiReplySummaryThinking => '思考';
@@ -1833,7 +1455,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get personaReplyFooter =>
-      '仅为该人设覆盖「设置 > AI」里的回复开关。它只改变用户在这个聊天中看到的内容，不影响人设说话的方式。';
+      '仅为该人设覆盖「设置 > 对话与回复」里的流程显示开关，只改变你在这个聊天中看到的内容，不影响人设说话方式。';
 
   @override
   String get chatEditMessageTitle => '编辑消息';
@@ -1976,7 +1598,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get humanSubtitle => '正在输入、主动发信、表情、记忆';
 
   @override
-  String get humanFooter => '截断标签、主动发信、表情、撤回、心情与记忆。关闭后即可回到朴素的助手模式。';
+  String get humanFooter =>
+      '自然拆气泡、拟真打字节奏、零往返内联表情与引用、外部记忆、内心独白与主动发信。关闭后回到朴素流式助手。';
 
   @override
   String get humanEnabled => '拟人化模式';
@@ -1989,9 +1612,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get humanMemoryRow => '长期记忆';
-
-  @override
-  String get humanChatsRow => '对话：心情、角色卡、日程';
 
   @override
   String get humanToolsHeader => '工具';
@@ -2036,7 +1656,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get humanRandomHeader => '随机性';
 
   @override
-  String get humanRandomFooter => '固定种子会让同一段对话的同一轮重演相同结果，调试时很方便；留空则每次都重新掷点。';
+  String get humanRandomFooter => '调整气泡停顿倍率、打字节奏抖动与标点松弛度，让回复更接近真人打字手感。';
 
   @override
   String get humanTypingSpread => '正在输入速度的浮动范围';
@@ -2054,28 +1674,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get humanPunctMinimal => '极简';
 
   @override
-  String get humanSeedHint => '随机种子（数字，留空即随机）';
-
-  @override
-  String get humanRecallHeader => '撤回';
-
-  @override
-  String get humanRecallFooter => '只有已经显示过的气泡才能撤回。';
-
-  @override
-  String get humanRecallToggle => '允许撤回消息';
-
-  @override
-  String get humanRecallPerHour => '每小时撤回次数';
-
-  @override
-  String get humanRecallWindow => '撤回时限';
-
-  @override
   String get humanStickerFreq => '发送表情的频率';
-
-  @override
-  String get humanAiSaveSticker => '允许 AI 保存表情';
 
   @override
   String get humanStickerOnly => '允许只发表情的回复';
@@ -2084,7 +1683,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get humanStickerHeader => '表情';
 
   @override
-  String get proactiveFooter => '助手用 schedule_message 决定何时主动开口，下面是围绕它的限制。';
+  String get proactiveFooter =>
+      '控制 AI 通过 remind 设定的定时提醒、早晚安问候与破冰。关闭后，角色卡片单独开启的「粘人」与显式提醒仍会生效（开启全局勿扰可统一静音）。';
 
   @override
   String get proactiveToggle => '允许主动发信';
@@ -2114,7 +1714,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get proactiveTriggers => '自动触发';
 
   @override
-  String get proactiveTriggersFooter => '这些只是叫醒助手，措辞由它自己决定。陌生人阶段不发送问候。';
+  String get proactiveTriggersFooter => '这些触发器只会叫醒助手，具体措辞由它结合人设与近期上下文自行决定。';
 
   @override
   String get proactiveGreetMorning => '早安问候';
@@ -2135,9 +1735,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String proactiveIcebreakUnit(int days) {
     return '$days 天';
   }
-
-  @override
-  String get humanNotSet => '未设置';
 
   @override
   String get proactiveDebugPanel => '调试面板';
@@ -2233,71 +1830,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get humanMemoryGroup => '记忆';
 
   @override
-  String get humanCardsGroup => '角色卡（SillyTavern chara_card_v2）';
-
-  @override
-  String get humanCardsFooter => '选择一段对话来导出或导入它的角色卡。';
-
-  @override
-  String get humanChatsTitle => '对话';
-
-  @override
-  String get humanChatState => '状态';
-
-  @override
-  String get humanChatStage => '关系阶段';
-
-  @override
-  String get humanChatMessages => '条消息';
-
-  @override
-  String get humanChatMinutes => '分钟相伴';
-
-  @override
-  String get humanChatStatus => '状态';
-
-  @override
-  String get humanChatClearTasks => '清除待执行的主动发信任务';
-
-  @override
-  String get humanChatCardHeader => '角色卡';
-
-  @override
-  String get humanChatCardFooter => '人设现在住在世界书里：每个角色一本，按关键词触发，可从角色卡绑定。';
-
-  @override
   String get memoryTitle => '记忆';
 
   @override
-  String get memoryNew => '新建记忆';
-
-  @override
-  String get memoryNewWhat => '想让 AI 记住什么？';
-
-  @override
-  String get memoryNewType => '类型';
-
-  @override
-  String get memoryFooter =>
-      '权重会随上次使用后经过的时间逐渐衰减。低于阈值的条目会被遗忘，不再注入。承诺和待办在完成前不会衰减。';
-
-  @override
-  String get memoryEmpty => '暂无记忆';
-
-  @override
-  String get memoryForgotten => '已遗忘';
-
-  @override
-  String get memoryDue => '即将到期';
-
-  @override
-  String get memoryNotNeeded => '不再需要';
-
-  @override
-  String get memoryRestore => '恢复';
-
-  @override
-  String get memoryClose => '关闭';
+  String get memoryFooter => '外部记忆与内心独白会在对话间隙由后台自动整理并注入提示词（零工具往返），随时可点击直接编辑。';
 
   @override
   String get toolPermTitle => '允许使用这个工具吗？';
@@ -2312,9 +1848,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get toolPermAsk => '询问';
 
   @override
-  String get toolsTitle => '工具与 MCP';
-
-  @override
   String get toolAddServer => '添加 MCP 服务器';
 
   @override
@@ -2325,10 +1858,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get toolServersHeader => 'MCP 服务器（Streamable HTTP）';
-
-  @override
-  String get toolServersFooter =>
-      '点按权限可在「允许 → 询问 → 拒绝」之间循环。选择「询问」时每次调用前都会弹出确认，选择「拒绝」则直接拒绝并告诉助手原因。MCP 工具默认为「询问」。';
 
   @override
   String get toolConnecting => '连接中…';
@@ -2369,277 +1898,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get provName => '名称';
 
   @override
-  String get provProtocol => '协议';
-
-  @override
-  String get provApiKey => 'API 密钥';
-
-  @override
-  String get provBaseUrl => '基础 URL';
-
-  @override
-  String get provBaseUrlEmpty => '为空，该服务商无法使用';
-
-  @override
-  String get provChatPath => '对话路径';
-
-  @override
-  String get provModels => '模型';
-
-  @override
-  String get provFetchModels => '获取模型';
-
-  @override
-  String get provFetchBusy => '处理中...';
-
-  @override
-  String provFetchDone(int count, String source) {
-    return '来自$source的 $count 个模型';
-  }
-
-  @override
-  String get provFetchNever => '按需从服务商拉取真实列表';
-
-  @override
-  String get provSourceApi => 'API';
-
-  @override
-  String get provSourceCatalog => '内置表';
-
-  @override
   String get provTest => '测试连接';
-
-  @override
-  String provTestFailed(String reason) {
-    return '失败：$reason';
-  }
-
-  @override
-  String provTestOk(String reply) {
-    return '正常：$reply';
-  }
-
-  @override
-  String get provTestNever => '发送一次最小请求';
 
   @override
   String get provAddManual => '手动添加模型';
 
   @override
-  String get provAddManualSub => '用于列表接口不可用的时候';
-
-  @override
-  String provCountModels(int count) {
-    return '$count 个模型';
-  }
-
-  @override
-  String get provOnChain => '在兜底链中';
-
-  @override
   String get provDelete => '删除该服务商';
-
-  @override
-  String get provFootnote => '能力信息来自服务商 API 和内置表。标记为未知窗口的模型在长对话中会跳过压缩检查。';
-
-  @override
-  String get provPasteKey => '粘贴你的 API 密钥';
-
-  @override
-  String get provModelIdHint => '模型 ID';
-
-  @override
-  String get provProtocolSub => '适用于大多数中转和自建服务器';
-
-  @override
-  String provFetchedBulletin(int count) {
-    return '已获取 $count 个模型';
-  }
-
-  @override
-  String get provUsingCatalog => '正在使用内置模型表';
-
-  @override
-  String get provFetchFailed => '无法获取模型';
-
-  @override
-  String get provAdded => '已添加';
 
   @override
   String get provNoKeyFirst => '请先添加 API 密钥';
 
   @override
-  String get provConnectionWorks => '连接正常';
-
-  @override
-  String get aiWizOpenAiChat => 'OpenAI 兼容（Chat Completions）';
-
-  @override
-  String get aiWizPreset => '提供商预设';
-
-  @override
-  String get aiWizCustom => '自定义';
-
-  @override
-  String get aiWizDetect => '检测并添加';
-
-  @override
-  String get aiWizInvalidAddress => '请输入有效的 HTTP 或 HTTPS 地址。';
-
-  @override
-  String get aiWizConnection => '连通性';
-
-  @override
-  String get aiWizReply => '回复测试';
-
-  @override
-  String get aiWizChecking => '正在检测…';
-
-  @override
-  String get aiWizWaiting => '等待检测';
-
-  @override
-  String aiWizLatency(int latencyMs) {
-    return '收到回复，耗时 $latencyMs 毫秒';
-  }
-
-  @override
-  String get aiWizMissingV1 => '地址可能缺少 /v1。';
-
-  @override
-  String get aiWizAddAnyway => '仍然添加';
-
-  @override
-  String get aiWizSeedChain => '创建模型链？';
-
-  @override
-  String aiWizSeedModel(String model) {
-    return '要将 $model 添加为链中的第一个模型吗？';
-  }
-
-  @override
-  String get aiKeyPool => '密钥池';
-
-  @override
-  String get aiKeyEmpty => '尚无 API 密钥';
-
-  @override
-  String aiKeyCount(int count) {
-    return '$count 个密钥';
-  }
-
-  @override
-  String get aiKeyAdd => '添加 API 密钥';
-
-  @override
-  String get aiKeyEdit => '编辑 API 密钥';
-
-  @override
-  String get aiKeyLabel => '标签';
-
-  @override
-  String get aiKeyDefault => '默认';
-
-  @override
-  String get aiKeyKeepSecret => '留空以保留当前密钥';
-
-  @override
-  String get aiKeyDeleteTitle => '删除此 API 密钥？';
-
-  @override
   String get aiKeyTest => '测试此密钥';
-
-  @override
-  String get aiKeyRunTest => '开始测试';
-
-  @override
-  String get aiKeyAutomatic => '自动选择';
-
-  @override
-  String get aiKeyDisabled => '已停用';
-
-  @override
-  String get aiKeyUnknown => '未测试';
-
-  @override
-  String get aiKeyHealthy => '正常';
-
-  @override
-  String get aiKeyInvalid => '密钥无效';
-
-  @override
-  String get aiKeyQuota => '额度不足';
-
-  @override
-  String aiKeyCooling(int seconds) {
-    return '冷却中：$seconds 秒';
-  }
 
   @override
   String get provEnabledTitle => '启用';
 
   @override
   String get provEnabledDuplicate => '复制此提供商';
-
-  @override
-  String provEnabledCopyName(String name) {
-    return '$name（副本）';
-  }
-
-  @override
-  String get provEnabledExport => '导出配置（不含密钥）';
-
-  @override
-  String get provEnabledModelsPath => '模型列表路径';
-
-  @override
-  String get provEnabledImagesPath => '图片路径';
-
-  @override
-  String get provEnabledSpeechPath => '语音路径';
-
-  @override
-  String get provEnabledExtraBody => '额外请求体';
-
-  @override
-  String provDeleteTitle(String name) {
-    return '删除$name？';
-  }
-
-  @override
-  String get provDeleteMessage => '它的 API 密钥和链上的节点也会一并删除，聊天记录不受影响。';
-
-  @override
-  String get provDeleted => '已删除';
-
-  @override
-  String get provSaved => '已保存';
-
-  @override
-  String provWindow(String tokens) {
-    return '窗口 $tokens';
-  }
-
-  @override
-  String provOut(String tokens) {
-    return '输出 $tokens';
-  }
-
-  @override
-  String get provTagImage => '图像输出';
-
-  @override
-  String get provTagUnknownWindow => '未知窗口';
-
-  @override
-  String provChainNodeMeta(int retries) {
-    return '$retries 次重试 · 关闭';
-  }
-
-  @override
-  String provChainNodeMetaOn(int retries) {
-    return '$retries 次重试';
-  }
 
   @override
   String get attachCaptionHint => '添加说明…';
@@ -2693,34 +1970,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get personaClingyMax => '最多连续主动';
 
   @override
-  String get personaClingyQuietTitle => '安静时段';
-
-  @override
-  String get personaClingyQuietSub => '这个时段内不主动发消息，模拟睡觉';
-
-  @override
-  String get personaClingyQuietStart => '开始时间';
-
-  @override
-  String get personaClingyQuietEnd => '结束时间';
-
-  @override
-  String get personaClingyUrgentTitle => '允许紧急发话';
-
-  @override
-  String get personaClingyUrgentSub =>
-      '时段内真有睡不着的理由时仍可能发消息，由 AI 自行判断；它选择沉默时不会发送任何内容';
-
-  @override
-  String get personaClingyUrgentCap => '限制紧急次数';
-
-  @override
-  String get personaClingyUrgentCapSub => '每个安静时段最多紧急发话的次数，防止刷 token';
-
-  @override
-  String get personaClingyUrgentMax => '每时段最多紧急';
-
-  @override
   String personaClingyMinutes(int min) {
     return '$min 分钟';
   }
@@ -2731,16 +1980,13 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get personaClingyNeedsProactive => '全局主动消息开关处于关闭状态，打开前粘人设置不会生效。';
-
-  @override
   String whatsNewTitle(String version) {
     return '更新内容（v$version）';
   }
 
   @override
   String get whatsNewBody =>
-      '本次更新完成 Agent Loop 生产级升级、拟人化引擎结构级根治与全数据层缓存闭环，旧配置与历史备份自动兼容：\n\n• 生产级 Agent Loop 与中途转向（Steering）：支持工具运行中直接输入新消息原地纠偏（输入框有文字时显示发送/插话，为空时显示停止）；修复轮内压缩丢失在途工具记录的问题；新增 Stage-1 零成本轮内微压缩、只读并发/写入串行屏障、16K 工具输出头尾截断、轮次触顶优雅收尾、连续 3 次同报错温和提示，以及三协议 max_tokens 截断感知。\n• 全应用单一回复管线与模块归位：标准流式与拟人表达彻底合流至唯一 reply_pipeline（ReplySink 驱动）；MCP 独立为叶子模块，生图/语音与时钟工具收归共享对话层，彻底退役历史 AgentMode 包装层。\n• 拟人化引擎根治与纯换行拆气泡：不再要求模型输出 <i-br> 标签，一律使用普通换行拆分并保护 Markdown 表格不被腰斩；停顿与打字时长全由引擎计算（支持按字数估算 / 固定间隔）；新增入站连发攒消息防抖（默认 1.5 秒，连发短句合并为一次请求）。\n• 角色隔离记忆与统一唤醒引擎：长期记忆新增角色作用域（chatId 隔离 + 跨角色通用画像）、近似去重与注入字符上限；合并双套调度器为统一唤醒引擎，普通闲聊不再误删显式提醒。\n• 去除僵尸数值与假余额账本：退役无极浮点情绪/评分/装忙日程与假钱包账本（转账/红包保留轻量卡片交互与清晰提示词，历史气泡与旧备份无损兼容）；离散关系阶段并入静态 System 前缀，不再跟角色卡打架。\n• 两层渐进拟人设置与现代手感预设：第一屏精简为「自然真人 / 干脆利落 / 慢热克制 / 自定义」预设与直白核心开关，全部细粒度参数收纳进「高级微调」，记忆库支持按角色/全局筛选。\n• 世界书与技能 Prompt Cache 修复：常驻世界书留在静态前缀，关键词动态触发条目移至本轮用户消息尾部，避免打穿缓存；修复非拟人模式下概率骰子恒定与可编辑条目工具名提示；技能列表改为按 ID 稳定排序，不再因调用计数重排前缀。\n\n完整更新说明和安装包见 GitHub Releases。';
+      '本次更新从第一性原则重构了 AI 网关、拟人引擎与非工作区工具体系：\n\n• 现代 AI 网关与粘性权重模型池：用带权重的粘性模型池替代旧兜底链（单会话固定模型保 Prompt Cache，失败按权重自动切换）；新增多 Key 轮询池与 HTTP 自动重试（支持轮次、间隔与 Retry-After），精简聚焦 OpenAI Chat / OpenAI Responses / Anthropic Claude 三协议。\n• 单一回复管线与纯换行拟人引擎：标准流式与拟人表达彻底合流至唯一管线；移除 <i-br> 截断标签、无极心情/关系阶段与假余额账本，改用纯换行拆气泡并保护代码块与 Markdown 表格。\n• 独立工具中心与角色隔离记忆：将全局工具权限与 MCP 服务从拟人模块解耦至 ToolCenter；拆分独立的 read_skill 与 update_world 工具；保留按角色隔离的长期记忆与统一主动唤醒调度。\n\n完整更新说明和安装包见 GitHub Releases。';
 
   @override
   String get attachCamera => '相机';
@@ -3031,9 +2277,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get wsWriteNoChange => '没有改动';
 
   @override
-  String get toolDescGetTime => '读取当前日期、时间、时区，以及双方最后一次说话的时间';
-
-  @override
   String get toolDescAsk => '向你提问并给出可点的选项，等你作答';
 
   @override
@@ -3221,9 +2464,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiNetworkHeader => '网络';
 
   @override
-  String get aiNetworkFooter => '作用于所有 AI 请求：聊天、工具、模型列表和一次性调用。留空保持默认。';
-
-  @override
   String get aiUserAgent => 'User-Agent';
 
   @override
@@ -3257,37 +2497,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get provAuthStyle => '认证方式';
 
   @override
-  String get provAuthBearerSub => '放在 Authorization 头里发送';
-
-  @override
-  String get provAuthQuerySub => '作为查询参数拼到 URL 上';
-
-  @override
   String get provSessionHeader => '会话路由头';
 
   @override
-  String get provSessionHeaderEmpty => '关闭，网关按它路由会话时再填';
-
-  @override
-  String get provSessionHeaderHint => '头名称，值由应用自动填写';
-
-  @override
-  String get provUserAgent => 'User-Agent';
-
-  @override
-  String get provUserAgentDefault => '跟随全局设置';
-
-  @override
-  String get provUserAgentHint => '仅对这个服务商生效的 User-Agent';
-
-  @override
   String get provExtraHeaders => '自定义请求头';
-
-  @override
-  String get provHeadersNone => '无';
-
-  @override
-  String get provHeadersHint => '每行一个，格式：名称: 值';
 
   @override
   String get onboardSkip => '跳过';
@@ -3871,9 +3084,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get voiceImageNotConfigured => '请先在 设置 > AI 回复 里配置默认的画图和语音接口。';
 
   @override
-  String get aiSettingsVoiceImage => '语音与画图';
-
-  @override
   String get aiSettingsVoiceImageSub => '需要这些能力的角色使用的默认接口';
 
   @override
@@ -3884,9 +3094,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiSettingsImageSize => '图片尺寸';
-
-  @override
-  String get actionNone => '无';
 
   @override
   String get voiceImageFollowGlobal => '跟随全局';
@@ -4043,9 +3250,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get storageClearDone => '缓存已清空';
-
-  @override
-  String get humanChatCardMoved => '世界书里的角色卡';
 
   @override
   String get worldBookTitle => '世界书';
@@ -4477,18 +3681,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsGroupGeneral => '通用与数据';
 
   @override
-  String get toolCoreHeader => '常驻工具';
-
-  @override
-  String get toolCoreFooter => '两种模式始终可用：富内容卡片、提问、网页与时间兜底、技能读取。';
-
-  @override
-  String get toolCompanionHeader => '伴侣专属';
-
-  @override
-  String get toolCompanionFooter => '仅在伴侣模式出现，开关关闭时整个动作消失。';
-
-  @override
   String get toolWorkspaceHeader => '工作区外挂包';
 
   @override
@@ -4498,24 +3690,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get toolMcpFooter => '模型只看到一个渐进式 mcp 工具，按需列出、查看并调用这些远程工具。';
 
   @override
-  String toolsSummary(int resident, String workspace, int mcp) {
-    return '常驻 $resident · 工作区 $workspace · MCP $mcp';
-  }
-
-  @override
   String get toolDescSendCard => '发送一张富内容卡片：html、svg、LaTeX、文件、工作区图片或虚拟转账';
-
-  @override
-  String get toolDescFetchUrl => '未绑定工作区时抓取网页正文';
-
-  @override
-  String get toolDescMemory => '搜索与保存长期记忆、完成任务、微调自己的世界书';
-
-  @override
-  String get toolDescScheduleTool => '稍后主动发信，修改或取消已排队的消息';
-
-  @override
-  String get toolDescChatAction => '引用、发表情、调整情绪与状态、撤回或收藏表情';
 
   @override
   String get settingsGroupCapabilities => '能力模块';
@@ -4534,14 +3709,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get baseToolsFooter =>
-      '基础包是轻量默认项：富卡片、提问、时间与网页兜底。它与拟人引擎、工作区、MCP、技能完全平级。';
+      '基础包只保留富卡片（send_card）与提问卡（ask）。当前时间已自动注入上下文，无需调用工具。';
 
   @override
   String get baseToolsEnabledSub => '即使其他包都关着，也能发卡片、提问、读时间和抓网页。';
 
   @override
-  String get baseToolsPermissionFooter =>
-      '点击一行循环允许 / 询问 / 禁止。工作区就绪时由终端提供时间与网络，重复的兜底工具会自动隐藏。';
+  String get baseToolsPermissionFooter => '点击一行循环允许 / 询问 / 禁止。';
 
   @override
   String get mcpTitle => 'MCP 扩展';
@@ -4577,8 +3751,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get humanToolsEnabled => '配套工具';
 
   @override
-  String get humanToolsEnabledSub =>
-      'memory、schedule、chat_action。关闭后拟人引擎继续运行，但伴侣工具为零。';
+  String get humanToolsEnabledSub => 'remind（定时提醒与主动回访）。记忆、表情与引用均已外置或内联，零工具往返。';
 
   @override
   String get humanToolsFooter =>
@@ -4684,18 +3857,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get humanInboundOff => '关闭';
 
   @override
-  String get humanStageMode => '关系阶段';
-
-  @override
-  String get humanStageModeSub => '仅角色卡时由人设决定关系；里程碑只在跨阶段时更新静态前缀。';
-
-  @override
-  String get humanStagePersona => '遵从角色卡';
-
-  @override
-  String get humanStageMilestone => '按互动里程碑演进';
-
-  @override
   String get humanAdvancedRow => '高级微调';
 
   @override
@@ -4717,10 +3878,434 @@ class AppLocalizationsZh extends AppLocalizations {
   String get memoryFilter => '筛选范围';
 
   @override
-  String get memoryAllRoles => '全部角色';
+  String get memoryGlobalProfile => '全局画像';
 
   @override
-  String get memoryGlobalProfile => '全局画像';
+  String get humanChatStatusReset => '重置为在线状态';
+
+  @override
+  String get imageGenTitle => '图片生成';
+
+  @override
+  String get imageGenDefaultHeader => '默认生图渠道';
+
+  @override
+  String get imageGenClear => '清空默认生图配置';
+
+  @override
+  String get extendedToolsHeader => '扩展工具权限';
+
+  @override
+  String get extendedToolsFooter => '技能读取、生图与朗读仅在对应模块或角色开启时挂载，可在此统一管控调用权限。';
+
+  @override
+  String get toolDescGenerateImage => '根据提示词生成图片并发送到聊天';
+
+  @override
+  String get toolDescSpeak => '朗读一段短句，并可选附带可重播语音卡片';
+
+  @override
+  String get aiCompactionAutoFooter =>
+      '当历史消息接近模型上下文上限时，自动将早期对话压缩为摘要检查点，避免超长报错。';
+
+  @override
+  String get aiCompactionFollowActive => '跟随当前对话模型';
+
+  @override
+  String get aiCompactionFollowActiveSub => '使用当前回复所选的模型生成摘要';
+
+  @override
+  String get aiCompactionThreshold => '触发阈值';
+
+  @override
+  String get aiEditorPolish => '润色';
+
+  @override
+  String get aiEditorShorten => '精简';
+
+  @override
+  String get aiEditorExpand => '丰富';
+
+  @override
+  String get aiEditorCasual => '口语';
+
+  @override
+  String get aiEditorFormal => '正式';
+
+  @override
+  String get aiEditorTranslate => '互译';
+
+  @override
+  String get aiNoModelsAvailable => '没有可用模型';
+
+  @override
+  String get aiTabPool => '模型池';
+
+  @override
+  String get aiDiagClear => '清空日志';
+
+  @override
+  String get aiPoolSectionHeader => '模型池与粘性路由';
+
+  @override
+  String get aiPoolSectionFooter =>
+      '新会话按权重从模型池抽取模型；开启粘性路由后，同一会话会固定使用上次成功的模型以复用缓存，失败时自动按权重切换。';
+
+  @override
+  String get aiStickyTitle => '粘性路由（保缓存）';
+
+  @override
+  String get aiStickySub => '同一对话固定同一模型，仅在失败时破粘重选';
+
+  @override
+  String get aiPoolEmptyTitle => '模型池为空';
+
+  @override
+  String get aiPoolEmptySub => '点击下方添加模型，或先到「渠道」开启免费中转 / 配置 API Key';
+
+  @override
+  String get aiPoolAdd => '添加模型到池';
+
+  @override
+  String get aiPoolPickTitle => '选择模型加入池';
+
+  @override
+  String get aiPoolAlreadyIn => '该模型已在模型池中';
+
+  @override
+  String get aiStickyReset => '重置所有会话粘性绑定';
+
+  @override
+  String get aiStickyResetDone => '已重置粘性路由缓存';
+
+  @override
+  String get aiRetryHeader => 'HTTP 自动重试';
+
+  @override
+  String get aiRetryFooter =>
+      '多 Key 池内一个 Key 失败立即切下一个；整轮全部失败后等待间隔，再从第 1 个 Key 重新开始，最多执行设定重试轮次。';
+
+  @override
+  String get aiRetryRounds => '重试轮次';
+
+  @override
+  String get aiRetryRoundsTitle => 'HTTP 重试轮次';
+
+  @override
+  String get aiRetryOff => '不重试';
+
+  @override
+  String get aiRetryOffZero => '不重试 (0)';
+
+  @override
+  String aiRetryRoundsCount(int n) {
+    return '$n 轮';
+  }
+
+  @override
+  String get aiRetryInterval => '重试间隔';
+
+  @override
+  String get aiRetryRespectHeader => '尊重 Retry-After 响应头';
+
+  @override
+  String get aiPoolMissingProvider => '渠道不存在';
+
+  @override
+  String get aiPoolProviderOff => '渠道已停用';
+
+  @override
+  String get aiPoolNoKey => '无可用 Key';
+
+  @override
+  String aiPoolWeightShort(int weight, int pct) {
+    return '权重 $weight ($pct%)';
+  }
+
+  @override
+  String get aiPoolWeightTitle => '路由权重';
+
+  @override
+  String get aiPoolWeightInput => '路由权重 (1 - 1000)';
+
+  @override
+  String get aiPoolInherit => '跟随全局';
+
+  @override
+  String get aiPoolRemove => '从模型池移除';
+
+  @override
+  String get aiNetTimeoutsHint => '连接秒, 首字秒, 空闲秒, 总超时秒(0不限)';
+
+  @override
+  String get aiRelayEnabledBulletin => '免费中转已开启并加入模型池';
+
+  @override
+  String get aiProvidersConfigured => '已配置渠道';
+
+  @override
+  String get aiAddProviderSub => 'OpenAI / Claude / DeepSeek / 中转站模板';
+
+  @override
+  String get aiProviderNoKey => '无 Key';
+
+  @override
+  String aiProviderModelCount(int n) {
+    return '$n 模型';
+  }
+
+  @override
+  String get aiProviderFreeBadge => '免费';
+
+  @override
+  String get aiProviderTemplateTitle => '选择渠道模板';
+
+  @override
+  String provFetchedCount(int n) {
+    return '已拉取 $n 个模型';
+  }
+
+  @override
+  String provConnectedLatency(int ms) {
+    return '连接成功 · ${ms}ms';
+  }
+
+  @override
+  String get provDefaultProtocol => '默认协议';
+
+  @override
+  String get provBaseUrlTapHint => '点击填写，例如 https://api.openai.com/v1';
+
+  @override
+  String get provTesting => '测试中...';
+
+  @override
+  String provKeyPoolHeader(int n) {
+    return 'API Key 池 ($n)';
+  }
+
+  @override
+  String get provKeyPoolFooter =>
+      '按列表顺序轮询；一个 Key 失败自动切下一个，全部失败后等待重试间隔从第 1 个重来。';
+
+  @override
+  String get provAddSingleKey => '添加单个 Key';
+
+  @override
+  String get provBulkImportKeys => '批量导入 Key（每行一个）';
+
+  @override
+  String get provBulkImportTitle => '批量导入 API Key';
+
+  @override
+  String get provBulkImportHint => '每行粘贴一个 Key，自动去重';
+
+  @override
+  String provBulkImported(int n) {
+    return '已导入 $n 个 Key';
+  }
+
+  @override
+  String provModelsHeader(int n) {
+    return '模型列表 ($n)';
+  }
+
+  @override
+  String get provFetchFromEndpoint => '从 /models 拉取模型列表';
+
+  @override
+  String get provFetching => '拉取中...';
+
+  @override
+  String get provCompatHeader => '网关兼容与高级覆盖';
+
+  @override
+  String get provShowAdvanced => '展开高级配置';
+
+  @override
+  String get provInstructionRole => '指令角色 (Instruction Role)';
+
+  @override
+  String get provMaxTokensField => '输出上限字段';
+
+  @override
+  String get provReasoningDialect => '思考参数方言';
+
+  @override
+  String get provStreamUsage => '流式返回 Token 用量';
+
+  @override
+  String get provPromptCache => '启用 Prompt Cache 标记';
+
+  @override
+  String get provNotSet => '未设置';
+
+  @override
+  String get provEndpointPaths => '端点路径覆盖';
+
+  @override
+  String get provTimeoutOverride => '渠道超时覆写';
+
+  @override
+  String get provTimeoutOverrideTitle => '渠道超时覆写（留空跟随全局）';
+
+  @override
+  String get provTimeoutOverrideHint => '连接秒, 首字秒, 空闲秒, 总超时秒 (0=继承)';
+
+  @override
+  String get provExtraBodyJson => '额外请求体 (JSON)';
+
+  @override
+  String get provExtraBodyJsonTitle => '额外请求体 JSON（深度合并）';
+
+  @override
+  String provInvalidJson(String error) {
+    return 'JSON 格式无效：$error';
+  }
+
+  @override
+  String get provCloned => '已克隆渠道';
+
+  @override
+  String get provDeleteConfirmTitle => '删除渠道？';
+
+  @override
+  String get provDeleteConfirmMsg => '将同时移除该渠道下的所有 Key 与模型池项。';
+
+  @override
+  String get provKeyEdit => '修改备注 / 密钥';
+
+  @override
+  String get provKeyMoveUp => '上移优先级';
+
+  @override
+  String get provKeyMoveDown => '下移优先级';
+
+  @override
+  String get provKeyDelete => '删除此 Key';
+
+  @override
+  String get provKeyLabelTitle => 'Key 备注';
+
+  @override
+  String get provInPool => '已在池中';
+
+  @override
+  String get provAddToPoolShort => '+ 入池';
+
+  @override
+  String get provModelIdInput => '输入模型 ID';
+
+  @override
+  String get provAuthCustom => '自定义认证头';
+
+  @override
+  String get provAuthHeaderName => '认证头名称';
+
+  @override
+  String get provAuthPrefix => '值前缀（可留空）';
+
+  @override
+  String get provChatPathTitle => 'Chat 路径（留空按协议默认）';
+
+  @override
+  String get provModelsPathTitle => 'Models 路径';
+
+  @override
+  String get provImagesPathTitle => 'Images 路径';
+
+  @override
+  String get provModelDisplayName => '显示别名';
+
+  @override
+  String get provModelProtocolOverride => '单模型协议覆写';
+
+  @override
+  String get provModelInheritProvider => '跟随渠道';
+
+  @override
+  String get provModelContextWindow => '上下文窗口 (tokens)';
+
+  @override
+  String get provModelMaxOutput => '最大输出 (tokens)';
+
+  @override
+  String get provModelVision => '视觉输入 (Vision)';
+
+  @override
+  String get provModelVideo => '视频输入 (Video)';
+
+  @override
+  String get provModelReasoning => '思考/推理模型';
+
+  @override
+  String get provModelTools => '工具调用 (Tools)';
+
+  @override
+  String get provModelStreaming => '流式输出 (Streaming)';
+
+  @override
+  String get provModelTextToImage => '支持生图 (Text to Image)';
+
+  @override
+  String get provModelDelete => '删除模型';
+
+  @override
+  String get toolDescRemind => '按本地时间或分钟数设定或取消定时提醒';
+
+  @override
+  String get memoryGlobalFooter => '所有角色共享的用户核心画像（称呼、作息、偏好、雷区），由后台自动维护，也可手动修改。';
+
+  @override
+  String get memoryGlobalHint => '例如：称呼我小白；习惯熬夜；喜欢简洁直接的沟通方式。';
+
+  @override
+  String get memoryEmptyDoc => '（空白，点击可手动填写）';
+
+  @override
+  String get memoryTapToEdit => '点击查看或编辑';
+
+  @override
+  String get memoryMonologueHeader => '当前内心独白';
+
+  @override
+  String get memoryMonologueFooter =>
+      '角色在最近对话后当下最真实的一两句心理独白，随对话在后台自然更新，取代生硬的好感度数值。';
+
+  @override
+  String get memoryMonologueEmpty => '还没有独白，聊几句或点下方立即整理即可生成。';
+
+  @override
+  String get memoryMonologueHint => '以该角色第一人称写一两句当下的心里话……';
+
+  @override
+  String get memoryRoleHeader => '角色专属记忆';
+
+  @override
+  String get memoryRoleHint => '记录你和这个角色的共同经历、约定与相处梗……';
+
+  @override
+  String get memoryDistillNow => '立即整理记忆与独白';
+
+  @override
+  String get memoryDistilling => '整理中...';
+
+  @override
+  String memoryPendingCount(int n) {
+    return '距上次整理新增 $n 条消息';
+  }
+
+  @override
+  String get memoryDistillDone => '已更新外部记忆与内心独白';
+
+  @override
+  String get memoryDistillNothing => '暂无需要整理的新对话';
+
+  @override
+  String get memoryDistillFailed => '整理记忆失败';
+
+  @override
+  String get memoryClearChat => '清空该角色的记忆与独白';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -4833,264 +4418,25 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get actionEdit => '編輯';
 
   @override
-  String get actionRemoveShort => '移除';
-
-  @override
-  String get actionEnable => '啟用';
-
-  @override
-  String get actionDisable => '停用';
-
-  @override
-  String get actionMoveUp => '上移';
-
-  @override
-  String get actionMoveDown => '下移';
-
-  @override
-  String get actionCurrent => '目前';
-
-  @override
-  String get aiTabProviders => '服務商';
-
-  @override
-  String get aiTabChain => '兜底鏈';
-
-  @override
-  String get aiTabAdvanced => '進階';
+  String get aiTabProviders => '渠道';
 
   @override
   String get aiTitle => 'AI 設定';
 
   @override
-  String get aiReadyTitle => 'AI 已就緒';
-
-  @override
-  String get aiNotReadyTitle => 'AI 尚未設定';
-
-  @override
-  String get aiNotReadyMessage => '先為某個服務商新增 API 金鑰，再把它的一個模型放到兜底鏈上。';
-
-  @override
-  String aiOnChainCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '兜底鏈上有 $count 個模型',
-      one: '兜底鏈上有 1 個模型',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get aiProvidersHeader => '服務商';
-
-  @override
-  String get aiProvidersFooter => '模型能力取自服務商 API 與內建目錄，上下文視窗決定了記錄在什麼時候被壓縮。';
-
-  @override
-  String get aiAddProvider => '新增服務商';
-
-  @override
-  String get aiAddProviderTitle => '新增服務商';
-
-  @override
-  String get aiAddProviderHint => '名稱，例如 My Relay';
-
-  @override
-  String get aiKeySet => '已設定 API 金鑰';
-
-  @override
-  String get aiNoKey => '未設定 API 金鑰';
-
-  @override
-  String aiProviderOnChain(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count 個模型',
-      one: '1 個模型',
-    );
-    return '$_temp0 在兜底鏈中';
-  }
-
-  @override
-  String aiProviderModels(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count 個模型',
-      one: '1 個模型',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get aiChainHeader => '兜底鏈';
-
-  @override
-  String aiChainActiveCount(int active, int total) {
-    return '$total 個中啟用 $active 個';
-  }
-
-  @override
-  String get aiChainEmpty => '尚未設定兜底鏈';
-
-  @override
-  String get aiChainEmptyHint => '兜底鏈是空的。加一個模型後，請求會優先傳給它。';
-
-  @override
-  String get aiChainFooter => '冷卻中的節點會排在可用節點之後。';
-
-  @override
-  String get aiHealthOk => '正常';
-
-  @override
-  String get aiHealthUnknown => '暫無近期結果';
-
-  @override
-  String get aiHealthCoolingLabel => '冷卻中';
-
-  @override
-  String aiHealthCooling(int seconds) {
-    return '冷卻中（$seconds 秒）';
-  }
-
-  @override
-  String get aiHealthNoKey => '缺少 API 金鑰';
-
-  @override
-  String get aiHealthInvalid => '金鑰無效';
-
-  @override
-  String get aiHealthQuota => '額度不足';
-
-  @override
-  String get aiHealthDisabled => '已停用';
-
-  @override
-  String aiHealthTtft(int ms) {
-    return '首字延遲：$ms 毫秒';
-  }
-
-  @override
-  String get aiHealthReset => '清除所有冷卻';
-
-  @override
-  String get aiNodeMore => '節點操作';
-
-  @override
-  String get aiNodeTest => '測試此節點';
-
-  @override
-  String get aiNodeTesting => '測試中…';
-
-  @override
-  String aiNodeTestOk(int ms) {
-    return '節點已回應，耗時 $ms 毫秒';
-  }
-
-  @override
-  String get aiNodeEditParams => '編輯參數';
-
-  @override
-  String get aiNodeDuplicate => '複製節點';
-
-  @override
-  String aiNodeInherited(String value) {
-    return '繼承：$value';
-  }
-
-  @override
-  String get aiNodeTopP => 'Top-P';
-
-  @override
-  String get aiNodeTopPUnset => '不傳送';
+  String get aiAddProvider => '新增渠道';
 
   @override
   String get aiNodeReasoning => '推理強度';
 
   @override
-  String get aiNodeReasoningAuto => '自動';
-
-  @override
-  String get aiNodeReasoningOff => '關閉';
-
-  @override
-  String get aiNodeReasoningLow => '低';
-
-  @override
-  String get aiNodeReasoningMedium => '中';
-
-  @override
-  String get aiNodeReasoningHigh => '高';
-
-  @override
-  String get aiRouteTitle => '路線預演';
-
-  @override
-  String aiRouteNext(String route) {
-    return '下一則訊息將依序嘗試：$route';
-  }
-
-  @override
-  String get aiRouteNone => '沒有可執行的節點';
-
-  @override
-  String aiRouteCoolingTarget(String target, int seconds) {
-    return '$target（冷卻中：$seconds 秒）';
-  }
-
-  @override
-  String aiRouteSkipped(String target, String reason) {
-    return '已略過：$target · $reason';
-  }
-
-  @override
-  String get aiRouteProviderDisabled => '服務商已停用';
-
-  @override
-  String get aiRouteProviderMissing => '服務商不存在';
-
-  @override
   String get aiNetTimeouts => '逾時（毫秒）';
-
-  @override
-  String get aiNetConnect => '連線';
-
-  @override
-  String get aiNetFirstEvent => '首個事件';
-
-  @override
-  String get aiNetIdle => '閒置';
-
-  @override
-  String get aiNetTotal => '總時長';
-
-  @override
-  String get aiNetCooldownEnabled => '啟用故障冷卻';
-
-  @override
-  String get aiNetUnlimited => '不限';
-
-  @override
-  String get aiNetUnlimitedHint => '總時長：0 代表不限';
-
-  @override
-  String aiNetRange(String field, String min, String max) {
-    return '$field：請輸入介於 $min 與 $max 之間的值。';
-  }
 
   @override
   String get aiDiagTitle => '請求記錄';
 
   @override
   String get aiDiagRecord => '記錄請求';
-
-  @override
-  String aiDiagMemoryOnly(int count) {
-    return '最近 $count 筆請求 · 僅保留於記憶體';
-  }
 
   @override
   String get aiDiagEmpty => '暫無請求記錄';
@@ -5102,80 +4448,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get aiDiagCopied => '已複製請求記錄';
 
   @override
-  String get aiDiagKindChat => '聊天';
-
-  @override
-  String get aiDiagKindCompact => '上下文壓縮';
-
-  @override
-  String get aiDiagKindProbe => '連線測試';
-
-  @override
-  String get aiDiagKindImage => '圖像生成';
-
-  @override
-  String get aiDiagKindSpeech => '語音生成';
-
-  @override
-  String get aiDiagOutcomeOk => '成功';
-
-  @override
-  String get aiDiagOutcomeError => '失敗';
-
-  @override
-  String get aiDiagOutcomeStopped => '已停止';
-
-  @override
-  String aiDiagKey(String label) {
-    return '金鑰：$label';
-  }
-
-  @override
-  String aiDiagTotal(int ms) {
-    return '總耗時：$ms 毫秒';
-  }
-
-  @override
-  String aiDiagAttempts(int count) {
-    return '嘗試次數：$count';
-  }
-
-  @override
-  String aiDiagErrorType(String kind) {
-    return '錯誤類型：$kind';
-  }
-
-  @override
-  String aiDiagHttpStatus(int status) {
-    return 'HTTP $status';
-  }
-
-  @override
-  String get aiAddModel => '新增模型';
-
-  @override
   String get aiCompactionHeader => '上下文壓縮';
-
-  @override
-  String get aiCompactionFooter => '上下文溢出時會重試一次壓縮，仍失敗就直接截斷歷史記錄。';
 
   @override
   String get aiCompactionToggle => '壓縮過長的對話';
 
   @override
-  String get aiCompactionToggleSub => '較早的對話會被濃縮成摘要';
-
-  @override
   String get aiSummaryModel => '摘要模型';
 
   @override
-  String get aiSummaryModelFollows => '跟隨兜底鏈上的第一個模型';
-
-  @override
   String get aiSummaryLength => '摘要長度';
-
-  @override
-  String get aiCompactTestRow => '測試壓縮';
 
   @override
   String get aiCompactTestTitle => '測試壓縮';
@@ -5271,31 +4553,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get aiHistoryImagesOffSub => '只留文字';
 
   @override
-  String get aiAddToChainTitle => '新增至兜底鏈';
-
-  @override
   String get aiSummaryModelPickerTitle => '用於產生摘要的模型';
-
-  @override
-  String get aiSummaryLengthTitle => '摘要長度';
-
-  @override
-  String get aiLengthTight => '精簡';
-
-  @override
-  String get aiLengthBalanced => '適中';
-
-  @override
-  String get aiLengthDetailed => '詳盡';
-
-  @override
-  String get aiChainMenuRetries => '重試次數';
-
-  @override
-  String get aiRetriesTitle => '換下一個模型前的重試次數';
-
-  @override
-  String get aiRetriesNone => '不重試';
 
   @override
   String get aiSamplingHeader => '取樣';
@@ -5328,19 +4586,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get aiUseCatalogDefault => '使用目錄預設值';
 
   @override
-  String get aiSummaryNoNodes => '兜底鏈還沒有節點';
+  String get aiSummaryNoNodes => '模型池中還沒有模型';
 
   @override
   String get aiSummaryNoKey => '尚未設定 API 金鑰';
-
-  @override
-  String get aiCapsReasoning => '思考';
-
-  @override
-  String get aiCapsVision => '視覺';
-
-  @override
-  String get aiCapsVideo => '影片';
 
   @override
   String get aiTokensUnknown => '未知';
@@ -5523,7 +4772,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsAi => 'AI';
 
   @override
-  String get settingsAiSubNone => '兜底鏈中沒有模型';
+  String get settingsAiSubNone => '模型池中沒有模型';
 
   @override
   String get settingsAppearance => '對話外觀';
@@ -5939,17 +5188,17 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get personaModelGlobal => '全域';
 
   @override
-  String get personaModelGlobalSub => '依循兜底鏈目前的設定';
+  String get personaModelGlobalSub => '跟隨全域模型池設定';
 
   @override
-  String get personaModelFooterOverride => '關閉後，這個模型失敗會直接結束回覆，不再嘗試全域兜底鏈。';
+  String get personaModelFooterOverride => '關閉後，這個模型失敗會直接結束回覆，不再回退到全域模型池。';
 
   @override
   String get personaModelFooterGlobal =>
-      '全域模式下使用「設定 > AI」裡的兜底鏈。選一個模型就能讓人設單獨使用它。';
+      '全域模式下使用「設定 > AI」裡的模型池。選一個模型就能讓人設單獨使用它。';
 
   @override
-  String get personaModelGlobalChain => '全域兜底鏈';
+  String get personaModelGlobalChain => '全域模型池';
 
   @override
   String get personaModelOnlyThis => '僅此人設';
@@ -5961,10 +5210,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get personaModelChange => '更改';
 
   @override
-  String get personaModelFallback => '回退到全域兜底鏈';
+  String get personaModelFallback => '失敗時回退到全域模型池';
 
   @override
-  String get personaModelUseGlobal => '使用全域兜底鏈';
+  String get personaModelUseGlobal => '使用全域模型池';
 
   @override
   String get presetAssistantBio => '沉穩冷靜的萬能幫手';
@@ -5980,32 +5229,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get presetTutorBio => '像朋友一樣講給你聽';
-
-  @override
-  String get aiFollowChain => '跟隨鏈上的第一個節點';
-
-  @override
-  String get aiFollowChainSub => '總結時使用目前的主模型';
-
-  @override
-  String get aiModelTabChat => '對話';
-
-  @override
-  String get aiModelTabImage => '生圖';
-
-  @override
-  String get aiModelTabAll => '全部';
-
-  @override
-  String get aiSearchModels => '搜尋模型';
-
-  @override
-  String get aiNoModelsLoaded => '還沒有載入模型。\n請先從服務商取得一份清單。';
-
-  @override
-  String aiNoModelMatches(String query) {
-    return '沒有符合「$query」的結果';
-  }
 
   @override
   String get codeGeneric => '程式碼';
@@ -6266,11 +5489,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String aiErrRouteCooling(String target) {
-    return '$target：冷卻中';
-  }
-
-  @override
   String get errorUnknown => '請求失敗';
 
   @override
@@ -6292,17 +5510,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       other: '$count 票',
       one: '1 票',
       zero: '還沒有人投票',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String pluralRetries(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '重試 $count 次',
-      one: '重試 1 次',
     );
     return '$_temp0';
   }
@@ -6512,7 +5719,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get aiReplyMarkdown => 'Markdown';
 
   @override
-  String get aiReplyMarkdownSub => '在氣泡裡渲染粗體、程式碼區塊與標題；關閉後人格化模式會去掉這些標記';
+  String get aiReplyMarkdownSub => '在氣泡裡渲染粗體、程式碼區塊、公式與連結；關閉後以純文字顯示';
 
   @override
   String get aiReplyAgentPassUnlimited => '無限制';
@@ -6527,7 +5734,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get aiReplyPersonaFooter =>
-      '人設卡片可以為自己的聊天單獨覆寫這兩個開關中的任一個。選擇跟隨全域時，則沿用上面的設定。';
+      '人設卡片可以為單一對話單獨覆寫「詳細流程 / 思考 / 工具」顯示開關；選擇跟隨全域則沿用上方設定。';
 
   @override
   String get aiReplySummaryThinking => '思考';
@@ -6552,7 +5759,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get personaReplyFooter =>
-      '僅為該人設覆寫「設定 > AI」裡的回覆開關。它只改變使用者在這個聊天中看到的內容，不影響人設說話的方式。';
+      '僅為該人設覆寫「設定 > 對話與回覆」裡的流程顯示開關，只改變你在這個對話中看到的內容，不影響人設說話方式。';
 
   @override
   String get chatEditMessageTitle => '編輯訊息';
@@ -6695,7 +5902,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get humanSubtitle => '正在輸入、主動發信、表情、記憶';
 
   @override
-  String get humanFooter => '截斷標籤、主動發信、表情、撤回、心情與記憶。關閉後就能回到樸素的助理模式。';
+  String get humanFooter =>
+      '自然拆氣泡、擬真打字節奏、零往返內嵌表情與引用、外部記憶、內心獨白與主動發信。關閉後回到樸素串流助理。';
 
   @override
   String get humanEnabled => '擬人化模式';
@@ -6708,9 +5916,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get humanMemoryRow => '長期記憶';
-
-  @override
-  String get humanChatsRow => '對話：心情、角色卡、日程';
 
   @override
   String get humanToolsHeader => '工具';
@@ -6755,7 +5960,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get humanRandomHeader => '隨機性';
 
   @override
-  String get humanRandomFooter => '固定種子會讓同一段對話的同一輪重現相同結果，除錯時很方便；留空則每次都重新擲點。';
+  String get humanRandomFooter => '調整氣泡停頓倍率、打字節奏抖動與標點鬆弛度，讓回覆更接近真人打字手感。';
 
   @override
   String get humanTypingSpread => '正在輸入速度的浮動範圍';
@@ -6773,28 +5978,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get humanPunctMinimal => '極簡';
 
   @override
-  String get humanSeedHint => '隨機種子（數字，留空即隨機）';
-
-  @override
-  String get humanRecallHeader => '撤回';
-
-  @override
-  String get humanRecallFooter => '只有已經顯示過的氣泡才能撤回。';
-
-  @override
-  String get humanRecallToggle => '允許撤回訊息';
-
-  @override
-  String get humanRecallPerHour => '每小時撤回次數';
-
-  @override
-  String get humanRecallWindow => '撤回時限';
-
-  @override
   String get humanStickerFreq => '傳送表情的頻率';
-
-  @override
-  String get humanAiSaveSticker => '允許 AI 儲存表情';
 
   @override
   String get humanStickerOnly => '允許只發表情的回覆';
@@ -6803,7 +5987,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get humanStickerHeader => '表情';
 
   @override
-  String get proactiveFooter => '助手以 schedule_message 決定何時主動開口，以下是圍繞它的限制。';
+  String get proactiveFooter =>
+      '控制 AI 透過 remind 設定的定時提醒、早晚安問候與破冰。關閉後，角色卡片單獨開啟的「黏人」與顯式提醒仍會生效（開啟全域勿擾可統一靜音）。';
 
   @override
   String get proactiveToggle => '允許主動發信';
@@ -6833,7 +6018,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get proactiveTriggers => '自動觸發';
 
   @override
-  String get proactiveTriggersFooter => '這些只是喚醒助手，用字由它自己決定。陌生人階段不傳送問候。';
+  String get proactiveTriggersFooter => '這些觸發器只會喚醒助手，具體用字由它結合人設與近期上下文自行決定。';
 
   @override
   String get proactiveGreetMorning => '早安問候';
@@ -6854,9 +6039,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String proactiveIcebreakUnit(int days) {
     return '$days 天';
   }
-
-  @override
-  String get humanNotSet => '未設定';
 
   @override
   String get proactiveDebugPanel => '偵錯面板';
@@ -6952,71 +6134,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get humanMemoryGroup => '記憶';
 
   @override
-  String get humanCardsGroup => '角色卡（SillyTavern chara_card_v2）';
-
-  @override
-  String get humanCardsFooter => '選擇一段對話來匯出或匯入它的角色卡。';
-
-  @override
-  String get humanChatsTitle => '對話';
-
-  @override
-  String get humanChatState => '狀態';
-
-  @override
-  String get humanChatStage => '關係階段';
-
-  @override
-  String get humanChatMessages => '則訊息';
-
-  @override
-  String get humanChatMinutes => '分鐘相伴';
-
-  @override
-  String get humanChatStatus => '狀態';
-
-  @override
-  String get humanChatClearTasks => '清除待執行的主動發信任務';
-
-  @override
-  String get humanChatCardHeader => '角色卡';
-
-  @override
-  String get humanChatCardFooter => '人設現在住在世界書裡：每個角色一本，按關鍵詞觸發，可從角色卡綁定。';
-
-  @override
   String get memoryTitle => '記憶';
 
   @override
-  String get memoryNew => '新增記憶';
-
-  @override
-  String get memoryNewWhat => '想讓 AI 記住什麼？';
-
-  @override
-  String get memoryNewType => '類型';
-
-  @override
-  String get memoryFooter =>
-      '權重會隨上次使用後經過的時間逐漸衰減。低於門檻的項目會被遺忘，不再注入。承諾與待辦在完成前不會衰減。';
-
-  @override
-  String get memoryEmpty => '尚無記憶';
-
-  @override
-  String get memoryForgotten => '已遺忘';
-
-  @override
-  String get memoryDue => '即將到期';
-
-  @override
-  String get memoryNotNeeded => '不再需要';
-
-  @override
-  String get memoryRestore => '恢復';
-
-  @override
-  String get memoryClose => '關閉';
+  String get memoryFooter => '外部記憶與內心獨白會在對話間隙由背景自動整理並注入提示詞（零工具往返），隨時可點擊直接編輯。';
 
   @override
   String get toolPermTitle => '允許使用這個工具嗎？';
@@ -7031,9 +6152,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get toolPermAsk => '詢問';
 
   @override
-  String get toolsTitle => '工具與 MCP';
-
-  @override
   String get toolAddServer => '新增 MCP 伺服器';
 
   @override
@@ -7044,10 +6162,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get toolServersHeader => 'MCP 伺服器（Streamable HTTP）';
-
-  @override
-  String get toolServersFooter =>
-      '點按權限可在「允許 → 詢問 → 拒絕」之間循環。選擇「詢問」時每次呼叫前都會跳出確認，選擇「拒絕」則直接拒絕並告訴助理原因。MCP 工具預設為「詢問」。';
 
   @override
   String get toolConnecting => '連線中…';
@@ -7088,277 +6202,25 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get provName => '名稱';
 
   @override
-  String get provProtocol => '協定';
-
-  @override
-  String get provApiKey => 'API 金鑰';
-
-  @override
-  String get provBaseUrl => '基礎 URL';
-
-  @override
-  String get provBaseUrlEmpty => '空白，此服務商無法使用';
-
-  @override
-  String get provChatPath => '對話路徑';
-
-  @override
-  String get provModels => '模型';
-
-  @override
-  String get provFetchModels => '取得模型';
-
-  @override
-  String get provFetchBusy => '處理中...';
-
-  @override
-  String provFetchDone(int count, String source) {
-    return '來自$source的 $count 個模型';
-  }
-
-  @override
-  String get provFetchNever => '需要時再向服務商拉取實際清單';
-
-  @override
-  String get provSourceApi => 'API';
-
-  @override
-  String get provSourceCatalog => '內建表';
-
-  @override
   String get provTest => '測試連線';
-
-  @override
-  String provTestFailed(String reason) {
-    return '失敗：$reason';
-  }
-
-  @override
-  String provTestOk(String reply) {
-    return '正常：$reply';
-  }
-
-  @override
-  String get provTestNever => '發送一次最小請求';
 
   @override
   String get provAddManual => '手動新增模型';
 
   @override
-  String get provAddManualSub => '用於清單介面無法使用時';
-
-  @override
-  String provCountModels(int count) {
-    return '$count 個模型';
-  }
-
-  @override
-  String get provOnChain => '在兜底鏈中';
-
-  @override
   String get provDelete => '刪除此服務商';
-
-  @override
-  String get provFootnote => '能力資訊取自服務商 API 與內建表。標記為未知視窗的模型在長對話中會略過壓縮檢查。';
-
-  @override
-  String get provPasteKey => '貼上你的 API 金鑰';
-
-  @override
-  String get provModelIdHint => '模型 ID';
-
-  @override
-  String get provProtocolSub => '適用於多數轉接與自建伺服器';
-
-  @override
-  String provFetchedBulletin(int count) {
-    return '已取得 $count 個模型';
-  }
-
-  @override
-  String get provUsingCatalog => '正在使用內建模型表';
-
-  @override
-  String get provFetchFailed => '無法取得模型';
-
-  @override
-  String get provAdded => '已新增';
 
   @override
   String get provNoKeyFirst => '請先新增 API 金鑰';
 
   @override
-  String get provConnectionWorks => '連線正常';
-
-  @override
-  String get aiWizOpenAiChat => 'OpenAI 相容（Chat Completions）';
-
-  @override
-  String get aiWizPreset => '供應商預設';
-
-  @override
-  String get aiWizCustom => '自訂';
-
-  @override
-  String get aiWizDetect => '偵測並新增';
-
-  @override
-  String get aiWizInvalidAddress => '請輸入有效的 HTTP 或 HTTPS 網址。';
-
-  @override
-  String get aiWizConnection => '連線狀態';
-
-  @override
-  String get aiWizReply => '回覆測試';
-
-  @override
-  String get aiWizChecking => '正在偵測…';
-
-  @override
-  String get aiWizWaiting => '等待偵測';
-
-  @override
-  String aiWizLatency(int latencyMs) {
-    return '收到回覆，耗時 $latencyMs 毫秒';
-  }
-
-  @override
-  String get aiWizMissingV1 => '網址可能缺少 /v1。';
-
-  @override
-  String get aiWizAddAnyway => '仍然新增';
-
-  @override
-  String get aiWizSeedChain => '建立模型鏈？';
-
-  @override
-  String aiWizSeedModel(String model) {
-    return '要將 $model 新增為鏈中的第一個模型嗎？';
-  }
-
-  @override
-  String get aiKeyPool => '金鑰池';
-
-  @override
-  String get aiKeyEmpty => '尚無 API 金鑰';
-
-  @override
-  String aiKeyCount(int count) {
-    return '$count 個金鑰';
-  }
-
-  @override
-  String get aiKeyAdd => '新增 API 金鑰';
-
-  @override
-  String get aiKeyEdit => '編輯 API 金鑰';
-
-  @override
-  String get aiKeyLabel => '標籤';
-
-  @override
-  String get aiKeyDefault => '預設';
-
-  @override
-  String get aiKeyKeepSecret => '留空以保留目前的金鑰';
-
-  @override
-  String get aiKeyDeleteTitle => '刪除此 API 金鑰？';
-
-  @override
   String get aiKeyTest => '測試此金鑰';
-
-  @override
-  String get aiKeyRunTest => '開始測試';
-
-  @override
-  String get aiKeyAutomatic => '自動選擇';
-
-  @override
-  String get aiKeyDisabled => '已停用';
-
-  @override
-  String get aiKeyUnknown => '未測試';
-
-  @override
-  String get aiKeyHealthy => '正常';
-
-  @override
-  String get aiKeyInvalid => '金鑰無效';
-
-  @override
-  String get aiKeyQuota => '額度不足';
-
-  @override
-  String aiKeyCooling(int seconds) {
-    return '冷卻中：$seconds 秒';
-  }
 
   @override
   String get provEnabledTitle => '啟用';
 
   @override
   String get provEnabledDuplicate => '複製此供應商';
-
-  @override
-  String provEnabledCopyName(String name) {
-    return '$name（副本）';
-  }
-
-  @override
-  String get provEnabledExport => '匯出設定（不含金鑰）';
-
-  @override
-  String get provEnabledModelsPath => '模型清單路徑';
-
-  @override
-  String get provEnabledImagesPath => '圖片路徑';
-
-  @override
-  String get provEnabledSpeechPath => '語音路徑';
-
-  @override
-  String get provEnabledExtraBody => '額外請求內容';
-
-  @override
-  String provDeleteTitle(String name) {
-    return '刪除$name？';
-  }
-
-  @override
-  String get provDeleteMessage => '它的 API 金鑰與鏈上的節點也會一併刪除，對話記錄不受影響。';
-
-  @override
-  String get provDeleted => '已刪除';
-
-  @override
-  String get provSaved => '已儲存';
-
-  @override
-  String provWindow(String tokens) {
-    return '視窗 $tokens';
-  }
-
-  @override
-  String provOut(String tokens) {
-    return '輸出 $tokens';
-  }
-
-  @override
-  String get provTagImage => '影像輸出';
-
-  @override
-  String get provTagUnknownWindow => '未知視窗';
-
-  @override
-  String provChainNodeMeta(int retries) {
-    return '$retries 次重試 · 關閉';
-  }
-
-  @override
-  String provChainNodeMetaOn(int retries) {
-    return '$retries 次重試';
-  }
 
   @override
   String get attachCaptionHint => '新增說明…';
@@ -7412,34 +6274,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get personaClingyMax => '最多連續主動';
 
   @override
-  String get personaClingyQuietTitle => '安靜時段';
-
-  @override
-  String get personaClingyQuietSub => '這個時段內不主動發消息，模擬睡覺';
-
-  @override
-  String get personaClingyQuietStart => '開始時間';
-
-  @override
-  String get personaClingyQuietEnd => '結束時間';
-
-  @override
-  String get personaClingyUrgentTitle => '允許緊急發話';
-
-  @override
-  String get personaClingyUrgentSub =>
-      '時段內真有睡不著的理由時仍可能發消息，由 AI 自行判斷；它選擇沉默時不會發送任何內容';
-
-  @override
-  String get personaClingyUrgentCap => '限制緊急次數';
-
-  @override
-  String get personaClingyUrgentCapSub => '每個安靜時段最多緊急發話的次數，防止刷 token';
-
-  @override
-  String get personaClingyUrgentMax => '每時段最多緊急';
-
-  @override
   String personaClingyMinutes(int min) {
     return '$min 分鐘';
   }
@@ -7450,16 +6284,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get personaClingyNeedsProactive => '全域主動訊息開關處於關閉狀態，打開前黏人設定不會生效。';
-
-  @override
   String whatsNewTitle(String version) {
     return '更新內容（v$version）';
   }
 
   @override
   String get whatsNewBody =>
-      '本次更新完成 Agent Loop 生產級升級、擬人化引擎結構級根治與全資料層快取閉環，舊設定與歷史備份自動相容：\n\n• 生產級 Agent Loop 與中途轉向（Steering）：支援工具執行中直接輸入新訊息原地糾偏（輸入框有文字時顯示傳送/插話，為空時顯示停止）；修復輪內壓縮遺失在途工具記錄的問題；新增 Stage-1 零成本輪內微壓縮、唯讀並發/寫入串行屏障、16K 工具輸出頭尾截斷、輪次觸頂優雅收尾、連續 3 次同報錯溫和提示，以及三協定 max_tokens 截斷感知。\n• 全應用單一回覆管線與模組歸位：標準串流與擬人表達徹底合流至唯一 reply_pipeline（ReplySink 驅動）；MCP 獨立為葉子模組，生圖/語音與時鐘工具收歸共用對話層，徹底退役歷史 AgentMode 包裝層。\n• 擬人化引擎根治與純換行拆氣泡：不再要求模型輸出 <i-br> 標籤，一律使用一般換行拆分並保護 Markdown 表格不被腰斬；停頓與打字時長全由引擎計算（支援依字數估算 / 固定間隔）；新增入站連發攢訊息防抖（預設 1.5 秒，連發短句合併為一次請求）。\n• 角色隔離記憶與統一喚醒引擎：長期記憶新增角色作用域（chatId 隔離 + 跨角色通用畫像）、近似去重與注入字元上限；合併雙套排程器為統一喚醒引擎，一般閒聊不再誤刪顯式提醒。\n• 去除殭屍數值與假餘額帳本：退役無極浮點情緒/評分/裝忙日程與假錢包帳本（轉帳/紅包保留輕量卡片互動與清晰提示詞，歷史氣泡與舊備份無損相容）；離散關係階段併入靜態 System 前綴，不再與角色卡打架。\n• 兩層漸進擬人設定與現代手感預設：第一屏精簡為「自然真人 / 乾脆俐落 / 慢熱克制 / 自訂」預設與直白核心開關，全部細粒度參數收納進「進階微調」，記憶庫支援依角色/全域篩選。\n• 世界書與技能 Prompt Cache 修復：常駐世界書留在靜態前綴，關鍵字動態觸發條目移至本輪使用者訊息尾部，避免打穿快取；修復非擬人模式下機率骰子恆定與可編輯條目工具名提示；技能清單改為依 ID 穩定排序，不再因呼叫計數重排前綴。\n\n完整更新說明和安裝包請見 GitHub Releases。';
+      '本次更新從第一性原則重構了 AI 閘道、擬人引擎與非工作區工具體系：\n\n• 現代 AI 閘道與黏性權重模型池：以帶權重的黏性模型池取代舊兜底鏈（單一對話固定模型保 Prompt Cache，失敗依權重自動切換）；新增多 Key 輪詢池與 HTTP 自動重試（支援輪次、間隔與 Retry-After），精簡聚焦 OpenAI Chat / OpenAI Responses / Anthropic Claude 三協定。\n• 單一回覆管線與純換行擬人引擎：標準串流與擬人表達徹底合流至唯一管線；移除 <i-br> 截斷標籤、無極心情/關係階段與假餘額帳本，改用純換行拆氣泡並保護程式碼區塊與 Markdown 表格。\n• 獨立工具中心與角色隔離記憶：將全域工具權限與 MCP 服務從擬人模組解耦至 ToolCenter；拆分獨立的 read_skill 與 update_world 工具；保留依角色隔離的長期記憶與統一主動喚醒排程。\n\n完整更新說明與安裝包見 GitHub Releases。';
 
   @override
   String get attachCamera => '相機';
@@ -7750,9 +6581,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get wsWriteNoChange => '沒有改動';
 
   @override
-  String get toolDescGetTime => '讀取目前日期、時間、時區，以及雙方最後一次說話的時間';
-
-  @override
   String get toolDescAsk => '向你提問並給出可點的選項，等你作答';
 
   @override
@@ -7940,9 +6768,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get aiNetworkHeader => '網路';
 
   @override
-  String get aiNetworkFooter => '作用於所有 AI 請求：聊天、工具、模型列表與一次性呼叫。留空保持預設。';
-
-  @override
   String get aiUserAgent => 'User-Agent';
 
   @override
@@ -7976,37 +6801,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get provAuthStyle => '認證方式';
 
   @override
-  String get provAuthBearerSub => '放在 Authorization 標頭裡傳送';
-
-  @override
-  String get provAuthQuerySub => '作為查詢參數拼到 URL 上';
-
-  @override
   String get provSessionHeader => '會話路由標頭';
 
   @override
-  String get provSessionHeaderEmpty => '關閉，閘道按它路由會話時再填';
-
-  @override
-  String get provSessionHeaderHint => '標頭名稱，值由應用自動填寫';
-
-  @override
-  String get provUserAgent => 'User-Agent';
-
-  @override
-  String get provUserAgentDefault => '跟隨全域設定';
-
-  @override
-  String get provUserAgentHint => '僅對這個服務商生效的 User-Agent';
-
-  @override
   String get provExtraHeaders => '自訂請求標頭';
-
-  @override
-  String get provHeadersNone => '無';
-
-  @override
-  String get provHeadersHint => '每行一個，格式：名稱: 值';
 
   @override
   String get onboardSkip => '跳過';
@@ -8590,9 +7388,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get voiceImageNotConfigured => '請先在 設定 > AI 回覆 裡設定預設的畫圖和語音介面。';
 
   @override
-  String get aiSettingsVoiceImage => '語音與畫圖';
-
-  @override
   String get aiSettingsVoiceImageSub => '需要這些能力的角色使用的預設介面';
 
   @override
@@ -8603,9 +7398,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get aiSettingsImageSize => '圖片尺寸';
-
-  @override
-  String get actionNone => '無';
 
   @override
   String get voiceImageFollowGlobal => '跟隨全域';
@@ -8762,9 +7554,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get storageClearDone => '快取已清除';
-
-  @override
-  String get humanChatCardMoved => '世界書裡的角色卡';
 
   @override
   String get worldBookTitle => '世界書';
@@ -9195,18 +7984,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsGroupGeneral => '通用與資料';
 
   @override
-  String get toolCoreHeader => '常駐工具';
-
-  @override
-  String get toolCoreFooter => '兩種模式始終可用：豐富內容卡片、提問、網頁與時間備援、技能讀取。';
-
-  @override
-  String get toolCompanionHeader => '伴侶專屬';
-
-  @override
-  String get toolCompanionFooter => '僅在伴侶模式出現，開關關閉時整個動作消失。';
-
-  @override
   String get toolWorkspaceHeader => '工作區外掛包';
 
   @override
@@ -9216,24 +7993,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get toolMcpFooter => '模型只看到一個漸進式 mcp 工具，按需列出、檢視並呼叫這些遠端工具。';
 
   @override
-  String toolsSummary(int resident, String workspace, int mcp) {
-    return '常駐 $resident · 工作區 $workspace · MCP $mcp';
-  }
-
-  @override
   String get toolDescSendCard => '傳送一張豐富內容卡片：html、svg、LaTeX、檔案、工作區圖片或虛擬轉帳';
-
-  @override
-  String get toolDescFetchUrl => '未綁定工作區時抓取網頁正文';
-
-  @override
-  String get toolDescMemory => '搜尋與儲存長期記憶、完成任務、微調自己的世界書';
-
-  @override
-  String get toolDescScheduleTool => '稍後主動傳訊，修改或取消已排隊的訊息';
-
-  @override
-  String get toolDescChatAction => '引用、傳表情、調整情緒與狀態、撤回或收藏表情';
 
   @override
   String get settingsGroupCapabilities => '能力模組';
@@ -9252,14 +8012,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get baseToolsFooter =>
-      '基礎包是輕量預設：豐富卡片、提問、時間與網頁備援。它與擬人引擎、工作區、MCP、技能完全平級。';
+      '基礎包只保留富卡片（send_card）與提問卡（ask）。目前時間已自動注入上下文，無需呼叫工具。';
 
   @override
   String get baseToolsEnabledSub => '即使其他套件都關閉，也能傳卡片、提問、讀取時間與抓取網頁。';
 
   @override
-  String get baseToolsPermissionFooter =>
-      '點擊一列循環允許 / 詢問 / 禁止。工作區就緒時由終端提供時間與網路，重複的備援工具會自動隱藏。';
+  String get baseToolsPermissionFooter => '點擊一列循環允許 / 詢問 / 禁止。';
 
   @override
   String get mcpTitle => 'MCP 擴充';
@@ -9295,8 +8054,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get humanToolsEnabled => '配套工具';
 
   @override
-  String get humanToolsEnabledSub =>
-      'memory、schedule、chat_action。關閉後擬人引擎繼續運作，但伴侶工具為零。';
+  String get humanToolsEnabledSub => 'remind（定時提醒與主動回訪）。記憶、表情與引用均已外置或內嵌，零工具往返。';
 
   @override
   String get humanToolsFooter =>
@@ -9403,18 +8161,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get humanInboundOff => '關閉';
 
   @override
-  String get humanStageMode => '關係階段';
-
-  @override
-  String get humanStageModeSub => '僅角色卡時由人設決定關係；里程碑只在跨階段時更新靜態前綴。';
-
-  @override
-  String get humanStagePersona => '遵從角色卡';
-
-  @override
-  String get humanStageMilestone => '按互動里程碑演進';
-
-  @override
   String get humanAdvancedRow => '進階微調';
 
   @override
@@ -9436,8 +8182,433 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get memoryFilter => '篩選範圍';
 
   @override
-  String get memoryAllRoles => '全部角色';
+  String get memoryGlobalProfile => '全域畫像';
 
   @override
-  String get memoryGlobalProfile => '全域畫像';
+  String get humanChatStatusReset => '重設為線上狀態';
+
+  @override
+  String get imageGenTitle => '圖片產生';
+
+  @override
+  String get imageGenDefaultHeader => '預設生圖管道';
+
+  @override
+  String get imageGenClear => '清除預設生圖設定';
+
+  @override
+  String get extendedToolsHeader => '擴充工具權限';
+
+  @override
+  String get extendedToolsFooter => '技能讀取、生圖與朗讀僅在對應模組或角色開啟時掛載，可在此統一控管呼叫權限。';
+
+  @override
+  String get toolDescGenerateImage => '根據提示詞產生圖片並傳送到對話';
+
+  @override
+  String get toolDescSpeak => '朗讀一段短句，並可選附帶可重播語音卡片';
+
+  @override
+  String get aiCompactionAutoFooter =>
+      '當歷史訊息接近模型上下文上限時，自動將早期對話壓縮為摘要檢查點，避免超長報錯。';
+
+  @override
+  String get aiCompactionFollowActive => '跟隨目前對話模型';
+
+  @override
+  String get aiCompactionFollowActiveSub => '使用目前回覆所選的模型產生摘要';
+
+  @override
+  String get aiCompactionThreshold => '觸發門檻';
+
+  @override
+  String get aiEditorPolish => '潤飾';
+
+  @override
+  String get aiEditorShorten => '精簡';
+
+  @override
+  String get aiEditorExpand => '豐富';
+
+  @override
+  String get aiEditorCasual => '口語';
+
+  @override
+  String get aiEditorFormal => '正式';
+
+  @override
+  String get aiEditorTranslate => '互譯';
+
+  @override
+  String get aiNoModelsAvailable => '沒有可用模型';
+
+  @override
+  String get aiTabPool => '模型池';
+
+  @override
+  String get aiDiagClear => '清除日誌';
+
+  @override
+  String get aiPoolSectionHeader => '模型池與黏性路由';
+
+  @override
+  String get aiPoolSectionFooter =>
+      '新對話依權重從模型池抽取模型；開啟黏性路由後，同一對話會固定使用上次成功的模型以複用快取，失敗時自動依權重切換。';
+
+  @override
+  String get aiStickyTitle => '黏性路由（保快取）';
+
+  @override
+  String get aiStickySub => '同一對話固定同一模型，僅在失敗時破黏重選';
+
+  @override
+  String get aiPoolEmptyTitle => '模型池為空';
+
+  @override
+  String get aiPoolEmptySub => '點擊下方新增模型，或先到「渠道」開啟免費中轉 / 設定 API Key';
+
+  @override
+  String get aiPoolAdd => '新增模型到池';
+
+  @override
+  String get aiPoolPickTitle => '選擇模型加入池';
+
+  @override
+  String get aiPoolAlreadyIn => '該模型已在模型池中';
+
+  @override
+  String get aiStickyReset => '重設所有對話黏性綁定';
+
+  @override
+  String get aiStickyResetDone => '已重設黏性路由快取';
+
+  @override
+  String get aiRetryHeader => 'HTTP 自動重試';
+
+  @override
+  String get aiRetryFooter =>
+      '多 Key 池內一個 Key 失敗立即切下一個；整輪全部失敗後等待間隔，再從第 1 個 Key 重新開始，最多執行設定重試輪次。';
+
+  @override
+  String get aiRetryRounds => '重試輪次';
+
+  @override
+  String get aiRetryRoundsTitle => 'HTTP 重試輪次';
+
+  @override
+  String get aiRetryOff => '不重試';
+
+  @override
+  String get aiRetryOffZero => '不重試 (0)';
+
+  @override
+  String aiRetryRoundsCount(int n) {
+    return '$n 輪';
+  }
+
+  @override
+  String get aiRetryInterval => '重試間隔';
+
+  @override
+  String get aiRetryRespectHeader => '尊重 Retry-After 回應標頭';
+
+  @override
+  String get aiPoolMissingProvider => '渠道不存在';
+
+  @override
+  String get aiPoolProviderOff => '渠道已停用';
+
+  @override
+  String get aiPoolNoKey => '無可用 Key';
+
+  @override
+  String aiPoolWeightShort(int weight, int pct) {
+    return '權重 $weight ($pct%)';
+  }
+
+  @override
+  String get aiPoolWeightTitle => '路由權重';
+
+  @override
+  String get aiPoolWeightInput => '路由權重 (1 - 1000)';
+
+  @override
+  String get aiPoolInherit => '跟隨全域';
+
+  @override
+  String get aiPoolRemove => '從模型池移除';
+
+  @override
+  String get aiNetTimeoutsHint => '連線秒, 首字秒, 閒置秒, 總逾時秒(0不限)';
+
+  @override
+  String get aiRelayEnabledBulletin => '免費中轉已開啟並加入模型池';
+
+  @override
+  String get aiProvidersConfigured => '已設定渠道';
+
+  @override
+  String get aiAddProviderSub => 'OpenAI / Claude / DeepSeek / 中轉站範本';
+
+  @override
+  String get aiProviderNoKey => '無 Key';
+
+  @override
+  String aiProviderModelCount(int n) {
+    return '$n 模型';
+  }
+
+  @override
+  String get aiProviderFreeBadge => '免費';
+
+  @override
+  String get aiProviderTemplateTitle => '選擇渠道範本';
+
+  @override
+  String provFetchedCount(int n) {
+    return '已拉取 $n 個模型';
+  }
+
+  @override
+  String provConnectedLatency(int ms) {
+    return '連線成功 · ${ms}ms';
+  }
+
+  @override
+  String get provDefaultProtocol => '預設協定';
+
+  @override
+  String get provBaseUrlTapHint => '點擊填寫，例如 https://api.openai.com/v1';
+
+  @override
+  String get provTesting => '測試中...';
+
+  @override
+  String provKeyPoolHeader(int n) {
+    return 'API Key 池 ($n)';
+  }
+
+  @override
+  String get provKeyPoolFooter =>
+      '依清單順序輪詢；一個 Key 失敗自動切下一個，全部失敗後等待重試間隔從第 1 個重來。';
+
+  @override
+  String get provAddSingleKey => '新增單一 Key';
+
+  @override
+  String get provBulkImportKeys => '批次匯入 Key（每行一個）';
+
+  @override
+  String get provBulkImportTitle => '批次匯入 API Key';
+
+  @override
+  String get provBulkImportHint => '每行貼上一個 Key，自動去重';
+
+  @override
+  String provBulkImported(int n) {
+    return '已匯入 $n 個 Key';
+  }
+
+  @override
+  String provModelsHeader(int n) {
+    return '模型清單 ($n)';
+  }
+
+  @override
+  String get provFetchFromEndpoint => '從 /models 拉取模型清單';
+
+  @override
+  String get provFetching => '拉取中...';
+
+  @override
+  String get provCompatHeader => '閘道相容與進階覆寫';
+
+  @override
+  String get provShowAdvanced => '展開進階設定';
+
+  @override
+  String get provInstructionRole => '指令角色 (Instruction Role)';
+
+  @override
+  String get provMaxTokensField => '輸出上限欄位';
+
+  @override
+  String get provReasoningDialect => '思考參數方言';
+
+  @override
+  String get provStreamUsage => '串流回傳 Token 用量';
+
+  @override
+  String get provPromptCache => '啟用 Prompt Cache 標記';
+
+  @override
+  String get provNotSet => '未設定';
+
+  @override
+  String get provEndpointPaths => '端點路徑覆寫';
+
+  @override
+  String get provTimeoutOverride => '渠道逾時覆寫';
+
+  @override
+  String get provTimeoutOverrideTitle => '渠道逾時覆寫（留空跟隨全域）';
+
+  @override
+  String get provTimeoutOverrideHint => '連線秒, 首字秒, 閒置秒, 總逾時秒 (0=繼承)';
+
+  @override
+  String get provExtraBodyJson => '額外請求體 (JSON)';
+
+  @override
+  String get provExtraBodyJsonTitle => '額外請求體 JSON（深度合併）';
+
+  @override
+  String provInvalidJson(String error) {
+    return 'JSON 格式無效：$error';
+  }
+
+  @override
+  String get provCloned => '已複製渠道';
+
+  @override
+  String get provDeleteConfirmTitle => '刪除渠道？';
+
+  @override
+  String get provDeleteConfirmMsg => '將同時移除該渠道下的所有 Key 與模型池項目。';
+
+  @override
+  String get provKeyEdit => '修改備註 / 金鑰';
+
+  @override
+  String get provKeyMoveUp => '上移優先順序';
+
+  @override
+  String get provKeyMoveDown => '下移優先順序';
+
+  @override
+  String get provKeyDelete => '刪除此 Key';
+
+  @override
+  String get provKeyLabelTitle => 'Key 備註';
+
+  @override
+  String get provInPool => '已在池中';
+
+  @override
+  String get provAddToPoolShort => '+ 入池';
+
+  @override
+  String get provModelIdInput => '輸入模型 ID';
+
+  @override
+  String get provAuthCustom => '自訂驗證標頭';
+
+  @override
+  String get provAuthHeaderName => '驗證標頭名稱';
+
+  @override
+  String get provAuthPrefix => '值前綴（可留空）';
+
+  @override
+  String get provChatPathTitle => 'Chat 路徑（留空依協定預設）';
+
+  @override
+  String get provModelsPathTitle => 'Models 路徑';
+
+  @override
+  String get provImagesPathTitle => 'Images 路徑';
+
+  @override
+  String get provModelDisplayName => '顯示別名';
+
+  @override
+  String get provModelProtocolOverride => '單模型協定覆寫';
+
+  @override
+  String get provModelInheritProvider => '跟隨渠道';
+
+  @override
+  String get provModelContextWindow => '上下文視窗 (tokens)';
+
+  @override
+  String get provModelMaxOutput => '最大輸出 (tokens)';
+
+  @override
+  String get provModelVision => '視覺輸入 (Vision)';
+
+  @override
+  String get provModelVideo => '影片輸入 (Video)';
+
+  @override
+  String get provModelReasoning => '思考/推理模型';
+
+  @override
+  String get provModelTools => '工具呼叫 (Tools)';
+
+  @override
+  String get provModelStreaming => '串流輸出 (Streaming)';
+
+  @override
+  String get provModelTextToImage => '支援生圖 (Text to Image)';
+
+  @override
+  String get provModelDelete => '刪除模型';
+
+  @override
+  String get toolDescRemind => '依本地時間或分鐘數設定或取消定時提醒';
+
+  @override
+  String get memoryGlobalFooter =>
+      '所有角色共享的使用者核心畫像（稱呼、作息、偏好、雷區），由背景自動維護，也可手動修改。';
+
+  @override
+  String get memoryGlobalHint => '例如：稱呼我小白；習慣熬夜；喜歡簡潔直接的溝通方式。';
+
+  @override
+  String get memoryEmptyDoc => '（空白，點擊可手動填寫）';
+
+  @override
+  String get memoryTapToEdit => '點擊檢視或編輯';
+
+  @override
+  String get memoryMonologueHeader => '目前內心獨白';
+
+  @override
+  String get memoryMonologueFooter =>
+      '角色在最近對話後當下最真實的一兩句心理獨白，隨對話在背景自然更新，取代生硬的好感度數值。';
+
+  @override
+  String get memoryMonologueEmpty => '還沒有獨白，聊幾句或點下方立即整理即可產生。';
+
+  @override
+  String get memoryMonologueHint => '以該角色第一人稱寫一兩句當下的心裡話……';
+
+  @override
+  String get memoryRoleHeader => '角色專屬記憶';
+
+  @override
+  String get memoryRoleHint => '記錄你和這個角色的共同經歷、約定與相處梗……';
+
+  @override
+  String get memoryDistillNow => '立即整理記憶與獨白';
+
+  @override
+  String get memoryDistilling => '整理中...';
+
+  @override
+  String memoryPendingCount(int n) {
+    return '距上次整理新增 $n 則訊息';
+  }
+
+  @override
+  String get memoryDistillDone => '已更新外部記憶與內心獨白';
+
+  @override
+  String get memoryDistillNothing => '暫無需要整理的新對話';
+
+  @override
+  String get memoryDistillFailed => '整理記憶失敗';
+
+  @override
+  String get memoryClearChat => '清除該角色的記憶與獨白';
 }

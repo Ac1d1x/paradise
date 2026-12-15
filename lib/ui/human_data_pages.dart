@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -7,20 +5,16 @@ import '../core/anim.dart';
 import '../core/overlays.dart';
 import '../core/theme.dart';
 import '../core/ui_kit.dart';
-import '../data/human/hub.dart';
-import '../data/human/human_models.dart';
-import '../data/mcp/mcp_client.dart';
-import '../data/human/memory.dart';
 import '../data/human/sticker_lib.dart';
+import '../data/models.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
 import 'human_widgets.dart';
 import 'sticker_widgets.dart';
 import 'tg_cells.dart';
-import 'tool_descriptions.dart';
 
 export 'human_widgets.dart'
-    show kBuiltinTools, kCompanionTools, kCoreTools, kWorkspaceTools;
+    show kBaseTools, kBuiltinTools, kCompanionTools, kExtendedTools, kWorkspaceTools;
 
 // ---------------------------------------------------------------- stickers
 
@@ -68,7 +62,7 @@ Future<void> editStickerFlow(BuildContext c, UserSticker s) async {
   for (final x in [name, emo, tags, cat]) {
     x.dispose();
   }
-  if (r != null) h.changed();
+  if (r != null) h.changed(stickers: true);
 }
 
 class StickerSettingsPage extends StatefulWidget {
@@ -162,7 +156,7 @@ class _StickerSettingsState extends State<StickerSettingsPage> {
     }
     if (!mounted) return;
     setState(_sel.clear);
-    Store.read(context).human!.changed();
+    Store.read(context).human!.changed(stickers: true);
   }
 
   /// Picks everything the current filter shows, so a whole category can be
@@ -462,13 +456,54 @@ class _StickerSettingsState extends State<StickerSettingsPage> {
 // ------------------------------------------------------------------ memory
 
 class MemoryPage extends StatefulWidget {
-  const MemoryPage({super.key});
+  const MemoryPage({super.key, this.initialChatId});
+
+  final String? initialChatId;
+
   @override
   State<MemoryPage> createState() => _MemoryState();
 }
 
 class _MemoryState extends State<MemoryPage> {
-  String? _scope;
+  late String? _chatId = widget.initialChatId;
+  bool _distilling = false;
+
+  Future<void> _editText(
+    BuildContext c, {
+    required String title,
+    required String initial,
+    required String hint,
+    required void Function(String value) save,
+    int maxLines = 10,
+  }) async {
+    final l = c.l;
+    final edited = await showTgInput(
+      c,
+      title: title,
+      initial: initial,
+      hint: hint,
+      maxLines: maxLines,
+      confirmLabel: l.actionSave,
+    );
+    if (edited == null || !mounted) return;
+    save(edited);
+  }
+
+  Future<void> _distillNow(BuildContext c, Store store, Chat chat) async {
+    if (_distilling) return;
+    setState(() => _distilling = true);
+    final res = await store.distillMemory(chat, force: true);
+    if (!mounted) return;
+    setState(() => _distilling = false);
+    final l = context.l;
+    if (!res.ok) {
+      showBulletin(context, res.error ?? l.memoryDistillFailed);
+    } else if (res.updated) {
+      showBulletin(context, l.memoryDistillDone);
+    } else {
+      showBulletin(context, l.memoryDistillNothing);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -476,283 +511,141 @@ class _MemoryState extends State<MemoryPage> {
     final store = Store.of(context);
     return HPage(
       title: l.memoryTitle,
-      actions: [
-        Tap(
-          scale: .88,
-          onTap: () async {
-            final h = Store.read(context).human!;
-            final text = await showTgInput(context,
-                title: l.memoryNew, initial: '', hint: l.memoryNewWhat, maxLines: 3);
-            if (text == null || text.trim().isEmpty || !context.mounted) return;
-            final t = await showTgDialog<String>(context,
-                title: l.memoryNewType,
-                actions: [
-                  DialogAction(l.actionCancel, null),
-                  for (final k in MemType.values) DialogAction(k.name, k.name),
-                ]);
-            if (t == null) return;
-            h.memory.write(
-              memTypeOf(t),
-              text,
-              weight: 2,
-              chatId: _scope == null || _scope == 'global' ? null : _scope,
-            );
-            h.changed();
-          },
-          child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: TgIcon(Ic.plus, color: context.p.title, size: 24)),
-        ),
-      ],
       body: (c, h, p) {
-        final scopes = <String?>[null, 'global', ...store.sorted.map((e) => e.id)];
-        final at = scopes.indexOf(_scope);
+        final chats = store.sorted;
+        final scopes = <String?>[null, ...chats.map((e) => e.id)];
+        final current =
+            _chatId != null && chats.any((e) => e.id == _chatId) ? _chatId : null;
+        final at = scopes.indexOf(current);
+        final selectedChat = current == null
+            ? null
+            : chats.where((e) => e.id == current).firstOrNull;
         String scopeLabel(String? id) {
-          if (id == null) return l.memoryAllRoles;
-          if (id == 'global') return l.memoryGlobalProfile;
-          return store.chats.where((e) => e.id == id).firstOrNull?.persona.name ??
-              id;
-        }
-        String itemScope(String? id) {
           if (id == null) return l.memoryGlobalProfile;
-          return store.chats.where((e) => e.id == id).firstOrNull?.persona.name ??
-              id;
+          return chats.where((e) => e.id == id).firstOrNull?.persona.name ?? id;
         }
-        final items = [
-          for (final m in h.memory.items)
-            if (_scope == null ||
-                (_scope == 'global' ? m.chatId == null : m.chatId == _scope))
-              m
-        ]
-          ..sort((a, b) => b.weight.compareTo(a.weight));
-        final now = DateTime.now().millisecondsSinceEpoch;
+
+        final globalText = h.memory.globalProfile.trim();
+        final roleText =
+            selectedChat == null ? '' : h.memory.roleNoteOf(selectedChat.id).trim();
+        final monologue = selectedChat == null
+            ? ''
+            : h.memory.monologueOf(selectedChat.id).trim();
+        final pending = selectedChat == null
+            ? 0
+            : store.memoryDistiller.pendingMessages(selectedChat, h.memory).length;
+
         return [
           TgSection(children: [
             TgTextCell(
               title: l.memoryFilter,
-              value: scopeLabel(_scope),
+              value: scopeLabel(current),
               icon: Ic.list,
               divider: false,
               onTap: () {
-                setState(() => _scope = scopes[(at + 1) % scopes.length]);
+                setState(() => _chatId = scopes[(at + 1) % scopes.length]);
               },
             ),
           ]),
-          TgSection(footer: l.memoryFooter, children: [
-            if (items.isEmpty) TgTextCell(title: l.memoryEmpty, divider: false),
-            for (final m in items)
-              TgTextCell(
-                title: m.content,
-                subtitle:
-                    '${m.type.name} · ${itemScope(m.chatId)} · w ${m.weight.toStringAsFixed(2)}${m.done ? ' · done' : ''}${m.forgotten ? ' · ${l.memoryForgotten}' : ''}${m.dueAt > 0 ? ' · ${l.memoryDue} ${DateTime.fromMillisecondsSinceEpoch(m.dueAt).toIso8601String().substring(0, 16)}' : ''}',
-                subtitleColor: m.forgotten || m.done ? p.hint : null,
-                onTap: () async {
-                  final r = await showTgDialog<String>(c,
-                      title: m.type.name,
-                      message: m.content,
-                      actions: [
-                        DialogAction(l.actionDelete, 'del', danger: true),
-                        if (m.sticky) DialogAction(l.memoryNotNeeded, 'done'),
-                        if (m.forgotten)
-                          DialogAction(l.memoryRestore, 'restore'),
-                        DialogAction(l.memoryClose, null),
-                      ]);
-                  if (r == 'del') h.memory.remove(m.id);
-                  if (r == 'done') h.memory.complete(m.id);
-                  if (r == 'restore') {
-                    m.forgotten = false;
-                    m.weight = 1;
-                    m.lastAccess = now;
-                    m.decayedAt = now;
-                  }
-                  if (r != null) h.changed();
-                },
-              ),
-          ]),
-        ];
-      },
-    );
-  }
-}
-
-// ------------------------------------------------------------------- tools
-
-class ToolsPage extends StatefulWidget {
-  const ToolsPage({super.key});
-  @override
-  State<ToolsPage> createState() => _ToolsState();
-}
-
-class _ToolsState extends State<ToolsPage> {
-  var _busy = false;
-
-  String _label(ToolPerm p) {
-    final l = context.l;
-    return switch (p) {
-      ToolPerm.allow => l.toolPermAllow,
-      ToolPerm.ask => l.toolPermAsk,
-      ToolPerm.deny => l.toolPermDeny
-    };
-  }
-
-  Future<void> _refresh(HumanHub hub) async {
-    setState(() => _busy = true);
-    await hub.mcp.refresh(hub.mcpServers);
-    hub.changed();
-    if (mounted) setState(() => _busy = false);
-  }
-
-  Future<void> _edit(BuildContext c, HumanHub hub, McpServerConfig? s) async {
-    final l = c.l;
-    final name = TextEditingController(text: s?.name ?? '');
-    final url = TextEditingController(text: s?.url ?? '');
-    final hdr = TextEditingController(
-        text: s == null || s.headers.isEmpty ? '' : jsonEncode(s.headers));
-    final r = await showTgDialog<String>(
-      c,
-      title: s == null ? l.toolAddServer : s.name,
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        TgField(controller: name, hint: l.stickerFieldName),
-        const SizedBox(height: 6),
-        TgField(controller: url, hint: l.toolUrlHint),
-        const SizedBox(height: 6),
-        TgField(controller: hdr, hint: l.toolHeadersJson),
-      ]),
-      actions: [
-        if (s != null) DialogAction(l.actionDelete, 'del', danger: true),
-        DialogAction(l.actionCancel, null),
-        DialogAction(l.actionSave, 'save')
-      ],
-    );
-    final nameT = name.text.trim(),
-        urlT = url.text.trim(),
-        hdrT = hdr.text.trim();
-    for (final x in [name, url, hdr]) {
-      x.dispose();
-    }
-    if (r == null) return;
-    final list = hub.settings.mcp;
-    if (r == 'del' && s != null) {
-      list.removeWhere((e) => e['id'] == s.id);
-    } else if (r == 'save' && urlT.isNotEmpty) {
-      Map<String, String> headers = {};
-      try {
-        if (hdrT.isNotEmpty)
-          headers = {
-            for (final e in (jsonDecode(hdrT) as Map).entries)
-              '${e.key}': '${e.value}'
-          };
-      } catch (_) {}
-      final cfg = McpServerConfig(
-          id: s?.id ??
-              's${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}',
-          name: nameT.isEmpty ? Uri.tryParse(urlT)?.host ?? 'MCP' : nameT,
-          url: urlT,
-          headers: headers,
-          enabled: s?.enabled ?? true);
-      list.removeWhere((e) => e['id'] == cfg.id);
-      list.add(cfg.toJson());
-    }
-    hub.changed();
-    await _refresh(hub);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l;
-    return HPage(
-      title: l.toolsTitle,
-      actions: [
-        Tap(
-            scale: .88,
-            onTap: () => _edit(context, Store.read(context).human!, null),
-            child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: TgIcon(Ic.plus, color: context.p.title, size: 24)))
-      ],
-      body: (c, h, p) {
-        final on = Store.read(c).workspace.toolsEnabled;
-        // a tool with no description falls back to its own name rather than to an
-        // empty subtitle, which rendered as a blank line under the row
-        Widget permCell(String name, String? sub,
-            {required bool external, bool last = false}) {
-          final perm = h.permFor(name, external: external);
-          return TgTextCell(
-            title: name,
-            subtitle: (sub == null || sub.isEmpty) ? name : sub,
-            value: _label(perm),
-            divider: !last,
-            color: perm == ToolPerm.deny ? p.danger : null,
-            onTap: () => h.setPerm(name, ToolPerm.values[(perm.index + 1) % 3]),
-          );
-        }
-
-        return [
-          TgSection(
-              header: l.toolCoreHeader,
-              footer: l.toolCoreFooter,
-              children: [
-                for (var i = 0; i < kCoreTools.length; i++)
-                  permCell(kCoreTools[i], toolDescription(l, kCoreTools[i]),
-                      external: false, last: i == kCoreTools.length - 1),
-              ]),
-          TgSection(
-              header: l.toolCompanionHeader,
-              footer: l.toolCompanionFooter,
-              children: [
-                for (var i = 0; i < kCompanionTools.length; i++)
-                  permCell(
-                      kCompanionTools[i], toolDescription(l, kCompanionTools[i]),
-                      external: false, last: i == kCompanionTools.length - 1),
-              ]),
-          if (on)
+          if (selectedChat == null)
             TgSection(
-                header: l.toolWorkspaceHeader,
-                footer: l.toolWorkspaceFooter,
-                children: [
-                  for (var i = 0; i < kWorkspaceTools.length; i++)
-                    permCell(kWorkspaceTools.elementAt(i),
-                        toolDescription(l, kWorkspaceTools.elementAt(i)),
-                        external: false,
-                        last: i == kWorkspaceTools.length - 1),
-                ]),
-          TgSection(
-              header: l.toolServersHeader,
-              footer: l.toolServersFooter,
+              header: l.memoryGlobalProfile,
+              footer: l.memoryGlobalFooter,
               children: [
-                for (final s in h.mcpServers)
-                  TgTextCell(
-                    title: s.name,
-                    subtitle: h.mcp.errors[s.id] ??
-                        mcpServerDescription(
-                            s.url,
-                            h.mcp.tools.where((t) => t.serverId == s.id).length,
-                            l),
-                    subtitleColor: h.mcp.errors[s.id] != null ? p.danger : null,
-                    trailing: TgSwitch(
-                        value: s.enabled,
-                        onChanged: (v) {
-                          final i =
-                              h.settings.mcp.indexWhere((e) => e['id'] == s.id);
-                          if (i >= 0) h.settings.mcp[i]['enabled'] = v;
-                          h.changed();
-                          _refresh(h);
-                        }),
-                    onTap: () => _edit(c, h, s),
-                  ),
                 TgTextCell(
-                    title: _busy ? l.toolConnecting : l.toolRefresh,
-                    icon: Ic.regen,
+                  title: globalText.isEmpty ? l.memoryEmptyDoc : globalText,
+                  subtitle: l.memoryTapToEdit,
+                  divider: globalText.isNotEmpty,
+                  onTap: () => _editText(
+                    c,
+                    title: l.memoryGlobalProfile,
+                    initial: h.memory.globalProfile,
+                    hint: l.memoryGlobalHint,
+                    save: (v) {
+                      h.memory.setGlobalProfile(v);
+                      h.changed(memory: true);
+                    },
+                  ),
+                ),
+                if (globalText.isNotEmpty)
+                  TgTextCell(
+                    title: l.actionClear,
+                    icon: Ic.trash,
+                    color: p.danger,
                     divider: false,
-                    onTap: _busy ? null : () => _refresh(h)),
-              ]),
-          if (h.mcp.tools.isNotEmpty)
-            TgSection(header: l.toolMcpHeader, footer: l.toolMcpFooter, children: [
-              for (var i = 0; i < h.mcp.tools.length; i++)
-                permCell(h.mcp.tools[i].key,
-                    '${h.mcp.tools[i].serverName} · ${mcpToolDescription(h.mcp.tools[i].name, h.mcp.tools[i].description)}',
-                    external: true, last: i == h.mcp.tools.length - 1),
-            ]),
+                    onTap: () {
+                      h.memory.setGlobalProfile('');
+                      h.changed(memory: true);
+                    },
+                  ),
+              ],
+            )
+          else ...[
+            TgSection(
+              header: l.memoryMonologueHeader,
+              footer: l.memoryMonologueFooter,
+              children: [
+                TgTextCell(
+                  title: monologue.isEmpty ? l.memoryMonologueEmpty : monologue,
+                  subtitle: l.memoryTapToEdit,
+                  divider: false,
+                  onTap: () => _editText(
+                    c,
+                    title: l.memoryMonologueHeader,
+                    initial: h.memory.monologueOf(selectedChat.id),
+                    hint: l.memoryMonologueHint,
+                    maxLines: 4,
+                    save: (v) {
+                      h.memory.setMonologue(selectedChat.id, v);
+                      h.changed(memory: true);
+                    },
+                  ),
+                ),
+              ],
+            ),
+            TgSection(
+              header: l.memoryRoleHeader,
+              footer: l.memoryFooter,
+              children: [
+                TgTextCell(
+                  title: roleText.isEmpty ? l.memoryEmptyDoc : roleText,
+                  subtitle: l.memoryTapToEdit,
+                  divider: true,
+                  onTap: () => _editText(
+                    c,
+                    title: '${selectedChat.persona.name} · ${l.memoryRoleHeader}',
+                    initial: h.memory.roleNoteOf(selectedChat.id),
+                    hint: l.memoryRoleHint,
+                    save: (v) {
+                      h.memory.setRoleNote(selectedChat.id, v);
+                      h.changed(memory: true);
+                    },
+                  ),
+                ),
+                TgTextCell(
+                  title: _distilling ? l.memoryDistilling : l.memoryDistillNow,
+                  subtitle: l.memoryPendingCount(pending),
+                  icon: Ic.regen,
+                  color: p.accent,
+                  divider: roleText.isNotEmpty || monologue.isNotEmpty,
+                  onTap: _distilling
+                      ? null
+                      : () => _distillNow(c, store, selectedChat),
+                ),
+                if (roleText.isNotEmpty || monologue.isNotEmpty)
+                  TgTextCell(
+                    title: l.memoryClearChat,
+                    icon: Ic.trash,
+                    color: p.danger,
+                    divider: false,
+                    onTap: () {
+                      h.memory.clearChat(selectedChat.id);
+                      h.changed(memory: true);
+                    },
+                  ),
+              ],
+            ),
+          ],
         ];
       },
     );

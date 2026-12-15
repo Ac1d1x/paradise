@@ -1,13 +1,8 @@
-import 'package:http/http.dart' as http;
-
 import 'conversation/ask_tool.dart';
 import 'conversation/capability_assembler.dart';
-import 'conversation/clock_tool.dart';
-import 'conversation/fetch_tool.dart';
 import 'conversation/mcp_tool.dart';
 import 'conversation/reply_tool.dart';
-import 'human/hub.dart';
-import 'models.dart';
+import 'tool_center.dart';
 
 typedef CapabilityAsk = Future<String> Function(
   String question,
@@ -15,30 +10,21 @@ typedef CapabilityAsk = Future<String> Function(
   required bool multi,
 });
 
-/// The one place both reply modes turn runtime pieces into the model's tool
-/// surface and static prompt blocks.
-///
-/// The standard pipeline and the companion engine still differ in how they
-/// send a card or ask a poll, so those two callbacks come from the caller.
-/// Everything else — MCP discovery, clock, fetch, the fixed paragraph order —
-/// is written once here.
+/// The single place in the app that turns runtime modules into the model's
+/// tool list and cache-stable prompt blocks.
 class CapabilityComposer {
-  const CapabilityComposer({required this.hub, required this.nowMs});
+  const CapabilityComposer({required this.tools});
 
-  final HumanHub? hub;
-  final int Function() nowMs;
+  final ToolCenter tools;
 
   AssembledCapabilities assemble({
-    required Chat chat,
     required CapabilitySwitches switches,
     required CapabilityAsk ask,
     required HTool? sendCard,
     List<HTool> humanTools = const [],
     String Function(bool hasTools)? humanEnginePrompt,
-    List<String> humanToolsPromptBlocks = const [],
     List<HTool> workspaceTools = const [],
     required String? workspacePrompt,
-    required String? worldEditablePrompt,
     required String? genPrompt,
     required HTool? skillTool,
     required String? skillsPrompt,
@@ -46,19 +32,8 @@ class CapabilityComposer {
   }) {
     final baseTools = <HTool>[
       if (sendCard != null) sendCard,
-      clockTool(() => (
-            nowMs: nowMs(),
-            lastUserAt: chat.human.lastUserAt,
-            lastAiAt: chat.human.lastAiAt,
-          )),
       askQuestionTool((question, options, {required multi}) =>
           ask(question, options, multi: multi)),
-      fetchUrlTool(
-        fetchPage: (url, {required headers}) async {
-          final response = await http.get(url, headers: headers);
-          return (statusCode: response.statusCode, body: response.body);
-        },
-      ),
     ];
     return const CapabilityAssembler().assemble(
       switches: switches,
@@ -70,8 +45,6 @@ class CapabilityComposer {
         skillTool: skillTool,
         generationTools: generationTools,
         humanEnginePrompt: humanEnginePrompt,
-        humanToolsPromptBlocks: humanToolsPromptBlocks,
-        worldEditablePrompt: worldEditablePrompt,
         genPrompt: genPrompt,
         workspacePrompt: workspacePrompt,
         skillsPrompt: skillsPrompt,
@@ -80,19 +53,17 @@ class CapabilityComposer {
   }
 
   HTool? _mcpTool() {
-    final h = hub;
-    if (h == null) return null;
     final servers = [
-      for (final server in h.mcpServers)
+      for (final server in tools.mcpServers)
         McpServerSummary(
           id: server.id,
           name: server.name,
           enabled: server.enabled,
-          error: h.mcp.errors[server.id],
+          error: tools.mcp.errors[server.id],
         ),
     ];
     final entries = [
-      for (final tool in h.mcp.tools)
+      for (final tool in tools.mcp.tools)
         McpToolEntry(
           key: tool.key,
           serverId: tool.serverId,
@@ -106,16 +77,16 @@ class CapabilityComposer {
       servers: () => servers,
       tools: () => entries,
       call: (entry, args) {
-        final tool = h.mcp.tools
+        final tool = tools.mcp.tools
             .where((candidate) => candidate.key == entry.key)
             .firstOrNull;
         if (tool == null) {
           return Future.value('Error: that MCP tool is gone.');
         }
-        return h.mcp.call(tool, args);
+        return tools.mcp.call(tool, args);
       },
-      permFor: h.permFor,
-      askHandler: h.askHandler,
+      permFor: tools.permFor,
+      askHandler: tools.askHandler,
     );
   }
 }

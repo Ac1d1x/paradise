@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ai_config.dart';
 import '../human/hub.dart';
+import '../image_gen_config.dart';
 import '../models.dart';
 import '../speech_config.dart';
 
@@ -20,6 +21,7 @@ abstract class BackupHost {
   HumanHub? get human;
   AiConfig? get ai;
   SpeechConfig? get speech;
+  ImageGenConfig? get imageGen;
   bool get loadReliable;
   bool get onboarded;
 

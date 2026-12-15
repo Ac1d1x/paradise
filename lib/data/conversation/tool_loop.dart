@@ -39,7 +39,7 @@ Future<ToolLoopResult> runToolLoop({
   required Future<void> Function(String delta) onText,
   void Function(String delta)? onReasoning,
   required Future<void> Function() endReasoning,
-  required Future<List<ChatTurn>?> Function(ChainNode?) compact,
+  required Future<List<ChatTurn>?> Function(ModelRef?) compact,
   required Future<ToolResultPart> Function(
           ToolCallPart call, Map<String, HTool> table)
       executeTool,
@@ -178,7 +178,6 @@ Future<ToolLoopResult> runToolLoop({
     final current = ToolLoopPass(
       outcome: outcome,
       failure: passFailure,
-      table: table,
       isWrapUp: isWrapUp,
     );
     await emit(LoopPassEnd(current));

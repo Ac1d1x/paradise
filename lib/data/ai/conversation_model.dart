@@ -1,22 +1,25 @@
-import 'adapter.dart' show ChatTurn;
-import 'chain.dart' show ChainEventKind, ChainOptions;
 import 'content.dart' show ReasoningPart, ToolCallPart;
-import 'errors.dart' show AiCancel, AiError, AiErrorKind;
+import 'errors.dart' show AiCancel, AiError;
 import 'gateway.dart' show AiGateway;
-import 'provider_model.dart' show ChainNode, ModelParams;
-import 'tool_wire.dart' show ToolSpec;
+import 'wire.dart' show ChatTurn, ToolSpec;
 
-export 'adapter.dart' show ChatTurn;
 export 'content.dart' show ReasoningPart, ToolCallPart;
 export 'errors.dart' show AiCancel, AiError, AiErrorKind;
-export 'provider_model.dart' show ChainNode;
-export 'tool_wire.dart' show ToolSpec;
+export 'wire.dart' show ChatTurn, ToolSpec;
+
+/// Lightweight reference to the model that executed or is executing a pass.
+class ModelRef {
+  const ModelRef({required this.providerId, required this.modelId});
+
+  final String providerId;
+  final String modelId;
+}
 
 abstract interface class ConversationModel {
-  /// Returns the current route failure, or null if a route is available.
+  /// Returns a localized failure reason if no model is runnable, else null.
   String? unavailableReason();
 
-  /// The caller may update [messages] in place during [onCompact].
+  /// Runs one model pass; caller may compact [messages] in place inside [onCompact].
   Future<ConversationPass> runPass({
     required String system,
     required List<ChatTurn> messages,
@@ -24,7 +27,7 @@ abstract interface class ConversationModel {
     required AiCancel cancel,
     required void Function(String) onText,
     void Function(String)? onReasoning,
-    Future<void> Function(ChainNode?)? onCompact,
+    Future<void> Function(ModelRef?)? onCompact,
   });
 }
 
@@ -42,11 +45,7 @@ class ConversationPass {
   final List<ToolCallPart> toolCalls;
   final List<ReasoningPart> reasoningParts;
   final AiError? error;
-
-  /// The routing failure reported by this pass, not a new availability check.
   final String? unavailableReason;
-
-  /// Provider-normalized stop reason for this pass.
   final String? finishReason;
 
   bool get truncated => finishReason == 'length';
@@ -55,24 +54,29 @@ class ConversationPass {
 class GatewayConversationModel implements ConversationModel {
   const GatewayConversationModel({
     required AiGateway gateway,
-    required List<ChainNode> Function() nodes,
     required String sessionId,
+    this.overrideProviderId = '',
+    this.overrideModelId = '',
+    this.allowFallback = true,
     void Function(String)? onServing,
   })  : _gateway = gateway,
-        _nodes = nodes,
         _sessionId = sessionId,
         _onServing = onServing;
 
   final AiGateway _gateway;
-  final List<ChainNode> Function() _nodes;
   final String _sessionId;
+  final String overrideProviderId;
+  final String overrideModelId;
+  final bool allowFallback;
   final void Function(String)? _onServing;
 
   @override
-  String? unavailableReason() {
-    final plan = _gateway.plan(nodes: _nodes());
-    return plan.runnable ? null : _gateway.unavailableMessage(plan);
-  }
+  String? unavailableReason() => _gateway.unavailableReason(
+        sessionId: _sessionId,
+        overrideProviderId: overrideProviderId,
+        overrideModelId: overrideModelId,
+        allowFallback: allowFallback,
+      );
 
   @override
   Future<ConversationPass> runPass({
@@ -82,74 +86,42 @@ class GatewayConversationModel implements ConversationModel {
     required AiCancel cancel,
     required void Function(String) onText,
     void Function(String)? onReasoning,
-    Future<void> Function(ChainNode?)? onCompact,
+    Future<void> Function(ModelRef?)? onCompact,
   }) async {
-    final plan = _gateway.plan(nodes: _nodes());
-    var attemptNode = plan.targets.firstOrNull?.node;
-    final outcome = await _gateway.run(
-      plan: plan,
+    final preReason = unavailableReason();
+    final res = await _gateway.runPooled(
       system: system,
       messages: messages,
       tools: tools,
-      options: ChainOptions(
-        cancel: cancel,
-        sessionId: _sessionId,
-        onChunk: (chunk) {
-          if (chunk.isText) {
-            onText(chunk.delta);
-          } else if (chunk.isReasoning && chunk.delta.isNotEmpty) {
-            onReasoning?.call(chunk.delta);
-          }
-        },
-        onEvent: (event) {
-          final node = event.node;
-          if (event.kind != ChainEventKind.node || node == null) return;
-          attemptNode = node;
-          _onServing?.call(node.modelId);
-        },
-        onCompact: onCompact == null ? null : () => onCompact(attemptNode),
-      ),
-    );
-    final error = outcome.error;
-    return ConversationPass(
-      text: outcome.text,
-      toolCalls: outcome.toolCalls,
-      reasoningParts: outcome.reasoningParts,
-      error: error,
-      finishReason: outcome.finishReason,
-      unavailableReason: plan.runnable || error?.kind == AiErrorKind.aborted
+      cancel: cancel,
+      sessionId: _sessionId,
+      overrideProviderId: overrideProviderId,
+      overrideModelId: overrideModelId,
+      allowFallback: allowFallback,
+      onTarget: (target) => _onServing?.call(target.modelId),
+      onChunk: (chunk) {
+        if (chunk.isText) {
+          onText(chunk.delta);
+        } else if (chunk.isReasoning && chunk.delta.isNotEmpty) {
+          onReasoning?.call(chunk.delta);
+        }
+      },
+      onCompact: onCompact == null
           ? null
-          : error?.message,
+          : (target) => onCompact(
+                ModelRef(providerId: target.provider.id, modelId: target.modelId),
+              ),
+    );
+    final err = res.error;
+    return ConversationPass(
+      text: res.text,
+      toolCalls: res.toolCalls,
+      reasoningParts: res.reasoningParts,
+      error: err,
+      finishReason: res.finishReason,
+      unavailableReason: preReason != null && err?.isAborted != true
+          ? (err?.message ?? preReason)
+          : null,
     );
   }
-}
-
-List<ChainNode> conversationChain(
-  List<ChainNode> chain, {
-  required String conversationId,
-  required String providerId,
-  required String modelId,
-  required bool allowFallback,
-}) {
-  final enabled = chain.where((node) => node.enabled);
-  final overrideProviderId = providerId.trim();
-  final overrideModelId = modelId.trim();
-  if (overrideProviderId.isEmpty || overrideModelId.isEmpty) {
-    return enabled.toList();
-  }
-
-  bool matchesOverride(ChainNode node) =>
-      node.providerId == overrideProviderId && node.modelId == overrideModelId;
-  final defaults = enabled.where(matchesOverride).firstOrNull;
-  return [
-    ChainNode(
-      id: 'persona_$conversationId',
-      providerId: overrideProviderId,
-      modelId: overrideModelId,
-      retries: 1,
-      params: defaults?.params ?? ModelParams.none,
-      net: defaults?.net,
-    ),
-    if (allowFallback) ...enabled.where((node) => !matchesOverride(node)),
-  ];
 }

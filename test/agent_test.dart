@@ -16,17 +16,17 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final st = await Store.load();
       expect(st.showThinking, false);
-      expect(st.agentMode, false);
+      expect(st.showToolCalls, false);
     });
 
     test('they persist across a reload', () async {
       SharedPreferences.setMockInitialValues({});
       final st = await Store.load();
       st.setShowThinking(true);
-      st.setAgentMode(true);
+      st.setShowToolCalls(true);
       final again = await Store.load();
       expect(again.showThinking, true);
-      expect(again.agentMode, true);
+      expect(again.showToolCalls, true);
     });
 
     test('the pass cap defaults to eight and persists, zero is a decision', () async {

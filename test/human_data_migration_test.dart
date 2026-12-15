@@ -5,40 +5,35 @@ import 'package:paradise/data/human/human_models.dart';
 import 'package:paradise/data/human/memory.dart';
 
 void main() {
-  test('old human settings load silently and drop retired fields', () {
+  test('human settings ignore unknown retired fields and serialize cleanly', () {
     final settings = HumanSettings.fromJson({
       'enabled': false,
-      'wallet': false,
+      'transferCards': false,
       'typoProb': 0.9,
-      'particleProb': 0.9,
-      'splitProb': 0.9,
-      'humanScore': 1,
-      'annoyScore': 5,
-      'satisfaction': 1,
-      'autoRate': false,
-      'serverUrl': 'https://old.example',
-      'deviceId': 'device',
+      'stageMode': 'milestone',
+      'seed': 42,
+      'mcp': [
+        {'id': 'old'}
+      ],
+      'perms': {'memory': 'deny'},
       'brDefaultMs': 777,
     });
     expect(settings.enabled, isFalse);
-    expect(settings.transferCards, isFalse,
-        reason: 'the old wallet switch only controls transfer-card exposure');
-    expect(settings.brDefaultMs, 777);
+    expect(settings.transferCards, isFalse);
+    expect(settings.pauseBaseMs, 777);
     expect(settings.inboundDebounceMs, 1500);
-    expect(settings.stageMode, StageMode.personaOnly);
 
     final json = settings.toJson();
     for (final retired in const [
       'wallet',
       'typoProb',
-      'particleProb',
-      'splitProb',
-      'humanScore',
-      'annoyScore',
-      'satisfaction',
-      'autoRate',
-      'serverUrl',
-      'deviceId',
+      'stageMode',
+      'seed',
+      'mcp',
+      'perms',
+      'br',
+      'brDefaultMs',
+      'randomRange',
     ]) {
       expect(json.containsKey(retired), isFalse, reason: retired);
     }
@@ -52,73 +47,78 @@ void main() {
   });
 
   test('modern presets write only live feel fields', () {
-    final s = HumanSettings()
-      ..toolsEnabled = false
-      ..mcp = [
-        {'id': 'server', 'name': 'keep me'}
-      ];
+    final s = HumanSettings()..toolsEnabled = false;
     expect(presetOf(s), HumanPreset.natural);
     applyPreset(s, HumanPreset.crisp);
     expect(s.inboundDebounceMs, 0);
-    expect(s.brDefaultMs, 320);
+    expect(s.pauseBaseMs, 320);
     expect(s.toolsEnabled, isFalse);
-    expect(s.mcp.single['name'], 'keep me');
     expect(presetOf(s), HumanPreset.crisp);
     s.replyDelayMs++;
     expect(presetOf(s), HumanPreset.custom);
   });
 
-  test('old memory rows without a chat id stay global', () {
-    final bank = MemoryBank();
-    bank.importJson([
+  test('legacy memory list migrates seamlessly into external Markdown docs', () {
+    final mem = ExternalMemory();
+    final imported = mem.importAny([
       {
-        'id': 'old',
+        'id': 'old1',
         'type': 'preference',
         'content': 'likes tea',
         'createdAt': 1,
         'lastAccess': 1,
-      }
+      },
+      {
+        'id': 'old2',
+        'type': 'event',
+        'content': 'watched rain together',
+        'chatId': 'c1',
+      },
+      {
+        'id': 'old3',
+        'type': 'event',
+        'content': 'forgotten detail',
+        'forgotten': true,
+      },
     ], overwrite: true);
-    expect(bank.items.single.chatId, isNull);
-    expect(bank.forContext('tea', chatId: 'c1'), hasLength(1));
-    expect(bank.toJson().single.containsKey('chatId'), isFalse);
+    expect(imported, 2);
+    expect(mem.globalProfile, '- likes tea');
+    expect(mem.roleNoteOf('c1'), '- watched rain together');
+    expect(mem.roleNoteOf('c2'), isEmpty);
+    final prompt = mem.buildStaticPrompt('c1');
+    expect(prompt, contains('likes tea'));
+    expect(prompt, contains('watched rain together'));
+    expect(prompt, isNot(contains('forgotten detail')));
   });
 
-  test('memory is isolated per role and near-duplicates strengthen in scope',
+  test('external memory isolates roles, keeps monologues visible, and caps size',
       () {
-    final bank = MemoryBank();
-    bank.write(MemType.preference, 'likes green tea', chatId: 'c1', now: 1);
-    bank.write(MemType.preference, 'likes green tea', chatId: 'c2', now: 2);
-    expect(bank.items, hasLength(2));
+    final mem = ExternalMemory();
+    mem.setGlobalProfile('Calls themselves Alex.');
+    mem.setRoleNote('c1', 'Shared late-night coding session.');
+    mem.setMonologue('c1', 'Feels warm and a bit sleepy.');
+    mem.setRoleNote('c2', 'Met at a bookshop.');
 
-    final before = bank.items.first.weight;
-    bank.write(MemType.preference, 'likes green tea!', chatId: 'c1', now: 3);
-    expect(bank.items, hasLength(2));
-    expect(bank.items.first.weight, greaterThan(before));
-    expect(bank.read(query: 'tea', chatId: 'c1'), hasLength(1));
-    expect(bank.read(query: 'tea', chatId: 'c2'), hasLength(1));
-    expect(bank.read(query: 'tea'), isEmpty);
+    expect(mem.buildStaticPrompt('c1'), contains('Shared late-night coding'));
+    expect(mem.buildStaticPrompt('c1'), contains('Feels warm and a bit sleepy.'));
+    expect(mem.buildStaticPrompt('c1'), isNot(contains('bookshop')));
+
+    mem.setGlobalProfile('x' * 5000);
+    expect(mem.globalProfile.length, ExternalMemory.maxGlobalChars);
   });
 
-  test('the injected memory block obeys one character budget', () {
-    final bank = MemoryBank();
-    for (var i = 0; i < 30; i++) {
-      bank.write(MemType.event, 'memory number $i ' * 4, now: i);
-    }
-    final picked = bank.forContext('memory', maxChars: 300);
-    expect(picked, isNotEmpty);
-    final used = picked.fold<int>(
-        0, (sum, item) => sum + item.content.length + 24);
-    expect(used, lessThanOrEqualTo(300));
-  });
-
-  test('backup memory import accepts the old shape and keeps its ids', () {
-    final raw = jsonDecode('''
-      [{"id":"m1","type":"event","content":"old fact","createdAt":1,"lastAccess":2}]
-    ''') as List;
-    final bank = MemoryBank();
-    bank.importJson(raw, overwrite: true);
-    expect(bank.byId('m1')!.content, 'old fact');
-    expect(bank.byId('m1')!.chatId, isNull);
+  test('v2 external memory round-trips through JSON backup cleanly', () {
+    final mem = ExternalMemory()
+      ..setGlobalProfile('- Night owl')
+      ..setRoleNote('c1', '- Promised to watch Dune')
+      ..setMonologue('c1', 'Looking forward to movie night.')
+      ..setCursor('c1', 'm42', now: 12345);
+    final encoded = jsonDecode(jsonEncode(mem.toJson()));
+    final restored = ExternalMemory();
+    expect(restored.importAny(encoded, overwrite: true), 3);
+    expect(restored.globalProfile, '- Night owl');
+    expect(restored.roleNoteOf('c1'), '- Promised to watch Dune');
+    expect(restored.monologueOf('c1'), 'Looking forward to movie night.');
+    expect(restored.cursorOf('c1'), 'm42');
   });
 }

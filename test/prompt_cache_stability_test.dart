@@ -3,22 +3,19 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paradise/data/ai/adapter.dart';
-import 'package:paradise/data/ai/adapters.dart';
-import 'package:paradise/data/ai/chain.dart';
 import 'package:paradise/data/ai/content.dart';
 import 'package:paradise/data/ai/conversation_model.dart';
+import 'package:paradise/data/ai/executor.dart';
 import 'package:paradise/data/ai/prompt.dart';
-import 'package:paradise/data/ai/provider_model.dart';
+import 'package:paradise/data/ai/protocols.dart';
 import 'package:paradise/data/ai/request_log.dart';
-import 'package:paradise/data/ai/router.dart';
-import 'package:paradise/data/ai/tool_wire.dart';
+import 'package:paradise/data/ai/schema.dart';
+import 'package:paradise/data/ai/wire.dart';
 import 'package:paradise/data/conversation/capability_assembler.dart';
 import 'package:paradise/data/conversation/tool_loop.dart';
 import 'package:paradise/data/human/engine/human_engine_prompt.dart';
 import 'package:paradise/data/human/hub.dart';
 import 'package:paradise/data/human/sticker_lib.dart';
-import 'package:paradise/data/human/tools/human_tools_prompt.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/skills/skill.dart';
 import 'package:paradise/data/skills/skill_prompt.dart';
@@ -47,7 +44,7 @@ String _toolsBytes(List<HTool> tools) =>
     jsonEncode(openAiTools([for (final tool in tools) tool.spec]));
 
 Future<List<StreamChunk>> _wireChunks(
-  ProviderKind kind,
+  ApiProtocol protocol,
   List<Map<String, dynamic>> events,
 ) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -61,17 +58,17 @@ Future<List<StreamChunk>> _wireChunks(
     }
     await request.response.close();
   });
-  final provider = Provider.defaults(
+  final provider = Provider(
     id: 'fixture',
     name: 'Fixture',
-    kind: kind,
+    protocol: protocol,
     baseUrl: 'http://127.0.0.1:${server.port}/v1',
   );
-  return adapterFor(kind)
-      .stream(StreamRequest(
+  return protocolClientFor(protocol)
+      .stream(ModelRequest(
         provider: provider,
-        key: const ResolvedKey(id: 'key', label: 'Key', secret: 'test-key'),
-        model: 'demo',
+        key: const ApiKeyEntry(id: 'key', label: 'Key', secret: 'test-key'),
+        modelId: 'demo',
         system: 'system',
         messages: const [ChatTurn('user', [TextPart('hello')])],
         temperature: 0,
@@ -98,7 +95,7 @@ class _RecordingModel implements ConversationModel {
     required AiCancel cancel,
     required void Function(String) onText,
     void Function(String)? onReasoning,
-    Future<void> Function(ChainNode?)? onCompact,
+    Future<void> Function(ModelRef?)? onCompact,
   }) async {
     systems.add(system);
     toolLists.add(tools);
@@ -112,9 +109,9 @@ class _RecordingModel implements ConversationModel {
   }
 }
 
-class _UsageAdapter implements ProviderAdapter {
+class _UsageAdapter implements ProtocolClient {
   @override
-  Stream<StreamChunk> stream(StreamRequest req) async* {
+  Stream<StreamChunk> stream(ModelRequest req) async* {
     yield const StreamChunk.text('ok');
     yield const StreamChunk.usage(TokenUsage(
       inputTokens: 100,
@@ -155,7 +152,6 @@ void main() {
           emotion: 'happy',
           uses: 1),
     ]);
-    final chat = Chat(id: 'c', persona: Persona(name: 'P', prompt: '', color: 0));
     final skills = [for (var i = 0; i < 25; i++) _skill(i)];
     final base = buildSystemPrompt(const PromptInput(
       personaName: 'P',
@@ -177,21 +173,14 @@ void main() {
             skillsEnabled: true,
           ),
           inputs: CapabilityInputs(
-            baseTools: [_tool('send_card'), _tool('ask'), _tool('get_time')],
-            humanTools: [
-              _tool('memory'),
-              _tool('chat_action'),
-              _tool('schedule'),
-            ],
+            baseTools: [_tool('send_card'), _tool('ask')],
+            humanTools: [_tool('remind')],
             workspaceTools: [_tool('exec_command'), _tool('view_image')],
             mcpTool: _tool('mcp'),
             skillTool: _tool('read_skill'),
             generationTools: [_tool('generate_image')],
             humanEnginePrompt: (hasTools) =>
-                humanEngineStaticPrompt(hub, chat, hasTools: hasTools),
-            humanToolsPromptBlocks: [
-              humanToolsStaticPrompt(hub, chat, editableWorld: false),
-            ],
+                humanEngineStaticPrompt(hub, chatId: 'c1', hasTools: hasTools),
             workspacePrompt: '<workspace>static mounts</workspace>',
             skillsPrompt: buildAvailableSkillsFragment(skills),
           ),
@@ -372,20 +361,19 @@ void main() {
     final message = Msg(id: 'abcdef123456', out: false, text: 'hi', time: 0);
 
     expect(store.humanHasAnyTool(chat), isFalse);
-    expect(store.humanDescribeFor(chat, message), isNot(contains('[m:')));
-    expect(
-        humanEngineStaticPrompt(store.human!, chat, hasTools: false),
-        isNot(contains('[m:')));
+    expect(store.humanDescribeFor(chat, message), contains('[m:'));
+    expect(humanEngineStaticPrompt(store.human!, chatId: chat.id, hasTools: false),
+        contains('[reply:'));
 
     store.setBaseToolsEnabled(true);
     expect(store.humanHasAnyTool(chat), isTrue);
     expect(store.humanDescribeFor(chat, message), contains('[m:'));
-    expect(humanEngineStaticPrompt(store.human!, chat, hasTools: true),
+    expect(humanEngineStaticPrompt(store.human!, chatId: chat.id, hasTools: true),
         contains('[m:'));
   });
 
   test('all three protocols parse usage into StreamChunk.usage', () async {
-    final chat = await _wireChunks(ProviderKind.openaiChat, [
+    final chat = await _wireChunks(ApiProtocol.openaiChat, [
       {
         'choices': [
           {
@@ -408,7 +396,7 @@ void main() {
     expect(chatUsage.outputTokens, 2);
     expect(chatUsage.cacheReadTokens, 7);
 
-    final responses = await _wireChunks(ProviderKind.openaiResponses, [
+    final responses = await _wireChunks(ApiProtocol.openaiResponses, [
       {
         'type': 'response.output_text.delta',
         'delta': 'ok'
@@ -430,7 +418,7 @@ void main() {
     expect(responsesUsage.outputTokens, 3);
     expect(responsesUsage.cacheReadTokens, 8);
 
-    final anthropic = await _wireChunks(ProviderKind.anthropic, [
+    final anthropic = await _wireChunks(ApiProtocol.anthropic, [
       {
         'type': 'message_start',
         'message': {
@@ -458,37 +446,26 @@ void main() {
     expect(anthropicUsage.cacheWriteTokens, 4);
   });
 
-  test('chain writes merged usage into RequestLogEntry', () async {
-    adapterOverride = (_) => _UsageAdapter();
-    addTearDown(() => adapterOverride = null);
-    final settings = AiSettings(
-      providers: [Provider.defaults(id: 'p1', name: 'P1')],
-      chain: const [ChainNode(id: 'a', providerId: 'p1', modelId: 'm')],
-      temperature: 1,
-      maxOutput: 0,
-      firstBubbleDelayMs: 0,
-      bubbleGapScale: 1,
-      pacingJitter: 0,
-      stripMarkdownInCharacterMode: false,
-      compaction: const CompactionSettings(),
+  test('executor writes merged usage into RequestLogEntry', () async {
+    protocolOverride = (_) => _UsageAdapter();
+    addTearDown(() => protocolOverride = null);
+    const provider = Provider(id: 'p1', name: 'P1', baseUrl: 'https://p1.test/v1');
+    const settings = AiGatewaySettings(
+      providers: [provider],
+      pool: [PoolEntry(id: 'a', providerId: 'p1', modelId: 'm')],
     );
     final log = RequestLog();
-    final outcome = await runChain(
+    final outcome = await executeTarget(
+      target: const ExecutionTarget(
+        provider: provider,
+        modelId: 'm',
+        keys: [ApiKeyEntry(id: 'k', label: 'Key', secret: 'secret')],
+      ),
       settings: settings,
+      retry: const RetryPolicy(maxRetries: 0, retryIntervalMs: 0),
       system: 'sys',
       messages: const [ChatTurn('user', [TextPart('go')])],
-      targets: [
-        ResolvedTarget(
-          node: const ChainNode(id: 'a', providerId: 'p1', modelId: 'm'),
-          provider: settings.providers.single,
-          keys: const [
-            ResolvedKey(id: 'k', label: 'Key', secret: 'secret')
-          ],
-          params: const ModelParams(),
-          net: const NetPolicy(),
-        ),
-      ],
-      options: ChainOptions(onChunk: (_) {}),
+      onChunk: (_) {},
       log: log,
     );
     expect(outcome.error, isNull);

@@ -159,26 +159,6 @@ void main() {
         reason: 'the seed must move as the conversation advances');
   });
 
-  test('the editable world prompt names the memory update action', () async {
-    SharedPreferences.setMockInitialValues({});
-    final store = await Store.load();
-    final book = await store.worldBooks.create(
-      name: 'Editable',
-      entries: [
-        WorldEntry(
-          id: 'sheet',
-          content: 'Old sheet.',
-          constant: true,
-          aiEditable: true,
-        ),
-      ],
-    );
-    final chat = store.createChat('A', 'p', worldBookIds: [book.id]);
-    final block = store.worldEditableBlock(chat);
-    expect(block, contains('memory with action "update_world"'));
-    expect(block, isNot(contains('update_world_entry')));
-  });
-
   test('an explicit atDepth entry stays out of the dynamic tail', () {
     final book = WorldBook(
       id: 'depth',

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/ai/content.dart';
 import 'package:paradise/data/ai/conversation_model.dart';
-import 'package:paradise/data/ai/provider_types.dart' show ProviderKind;
+import 'package:paradise/data/ai/schema.dart' show ApiProtocol;
 import 'package:paradise/data/conversation/reply_pipeline.dart';
 import 'package:paradise/data/conversation/reply_run.dart';
 import 'package:paradise/data/conversation/reply_sink.dart';
@@ -68,7 +68,7 @@ void main() {
         return const ConversationPass(
           reasoningParts: [
             ReasoningPart('I should look it up',
-                providerKind: ProviderKind.openaiChat)
+                protocol: ApiProtocol.openaiChat)
           ],
           toolCalls: [ToolCallPart(id: 'lookup-1', name: 'lookup', args: {})],
         );
@@ -130,7 +130,7 @@ class _ScriptedModel implements ConversationModel {
     required AiCancel cancel,
     required void Function(String) onText,
     void Function(String)? onReasoning,
-    Future<void> Function(ChainNode?)? onCompact,
+    Future<void> Function(ModelRef?)? onCompact,
   }) async =>
       script(messages, tools, onText);
 }

@@ -4,20 +4,19 @@ import '../core/anim.dart';
 import '../core/overlays.dart';
 import '../core/theme.dart';
 import '../core/ui_kit.dart';
-import '../data/ai/adapter.dart';
 import '../data/ai/content.dart';
 import '../data/ai/errors.dart';
+import '../data/ai/wire.dart';
 import '../data/store.dart';
 import '../l10n/errors.dart';
 import '../l10n/x.dart';
 
-const _langs = ['English', '中文', '日本語', 'Español', 'Français', 'Deutsch', 'Русский', '한국어'];
-const _styles = ['Formal', 'Friendly', 'Short', 'Casual', 'Playful', 'Poetic'];
-const _tabs = ['Translate', 'Style', 'Fix'];
+enum _EditAction { polish, shorten, expand, casual, formal, translate }
 
-// AIEditorAlert with translate style and fix tabs
+/// Quick inline AI rewrite helper launched from the composer bar.
 class AiEditorSheet extends StatefulWidget {
   const AiEditorSheet({super.key, required this.text});
+
   final String text;
 
   @override
@@ -25,33 +24,16 @@ class AiEditorSheet extends StatefulWidget {
 }
 
 class _AiEditorSheetState extends State<AiEditorSheet> {
-  int _tab = 0;
-  int _lang = 0;
-  int _style = 0;
-  bool _loading = false;
+  _EditAction _action = _EditAction.polish;
+  String _result = '';
   String? _error;
-  final Map<String, String> _cache = {};
-  int _gen = 0;
+  bool _busy = false;
   AiCancel? _cancel;
-
-  String get _key => '$_tab:${_tab == 0 ? _lang : _style}';
-  String? get _result => _cache[_key];
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _run());
-  }
-
-  String _system() {
-    switch (_tab) {
-      case 0:
-        return 'You are a translation engine. Translate the user text to ${_langs[_lang]}. Output only the translation.';
-      case 1:
-        return 'Rewrite the user text in a ${_styles[_style].toLowerCase()} tone. Keep the meaning and the language. Output only the rewritten text.';
-      default:
-        return 'Fix spelling grammar and punctuation of the user text. Keep the language and meaning. Output only the corrected text.';
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _run(_action));
   }
 
   @override
@@ -60,214 +42,216 @@ class _AiEditorSheetState extends State<AiEditorSheet> {
     super.dispose();
   }
 
-  Future<void> _run() async {
-    if (!mounted) return;
-    _cancel?.cancel();
-    final gen = ++_gen;
-    final key = _key;
-    if (_cache.containsKey(key)) {
-      setState(() {
-        _loading = false;
-        _error = null;
-      });
-      return;
-    }
-    final gateway = Store.read(context).aiConfig.gateway;
-    final plan = gateway.planForEditor();
-    if (!plan.runnable) {
-      setState(() {
-        _loading = false;
-        _error = plan.skipped.isEmpty ? L10n.current.aiEditorNoKey : gateway.unavailableMessage(plan);
-      });
-      return;
-    }
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    final cancel = _cancel = AiCancel();
-    try {
-      final result = await gateway.complete(plan: plan, system: _system(), cancel: cancel,
-        messages: [ChatTurn('user', [TextPart(widget.text)])]);
-      if (!mounted || gen != _gen) return;
-      setState(() {
-        _cache[key] = result;
-        _loading = false;
-      });
-    } on AiError catch (e) {
-      if (mounted && gen == _gen) {
-        setState(() {
-          _loading = false;
-          _error = describeErrorL10n(e);
-        });
-      }
-    }
+  String _systemFor(_EditAction action) => switch (action) {
+        _EditAction.polish =>
+          'Polish the user message to read naturally and clearly. Keep the same language and intent. Output only the rewritten message.',
+        _EditAction.shorten =>
+          'Make the user message shorter and more concise without losing key meaning. Keep the same language. Output only the rewritten message.',
+        _EditAction.expand =>
+          'Expand the user message with slightly more clarity and warmth without changing intent. Keep the same language. Output only the rewritten message.',
+        _EditAction.casual =>
+          'Rewrite the user message in a relaxed, natural everyday tone. Keep the same language. Output only the rewritten message.',
+        _EditAction.formal =>
+          'Rewrite the user message in a polite, formal tone. Keep the same language. Output only the rewritten message.',
+        _EditAction.translate =>
+          'If the message is primarily Chinese, translate it to natural English; otherwise translate it to natural Simplified Chinese. Output only the translation.',
+      };
+
+  String _labelFor(_EditAction action) {
+    final l = L10n.current;
+    return switch (action) {
+      _EditAction.polish => l.aiEditorPolish,
+      _EditAction.shorten => l.aiEditorShorten,
+      _EditAction.expand => l.aiEditorExpand,
+      _EditAction.casual => l.aiEditorCasual,
+      _EditAction.formal => l.aiEditorFormal,
+      _EditAction.translate => l.aiEditorTranslate,
+    };
   }
 
-  void _pickTab(int i) {
-    if (i == _tab) return;
-    setState(() => _tab = i);
-    _run();
+  Future<void> _run(_EditAction action) async {
+    _cancel?.cancel();
+    final cancel = AiCancel();
+    _cancel = cancel;
+    setState(() {
+      _action = action;
+      _busy = true;
+      _error = null;
+      _result = '';
+    });
+
+    final gateway = Store.read(context).aiConfig.gateway;
+    try {
+      final out = await gateway.complete(
+        system: _systemFor(action),
+        messages: [ChatTurn('user', [TextPart(widget.text)])],
+        cancel: cancel,
+      );
+      if (!mounted || _cancel != cancel) return;
+      setState(() {
+        _result = out;
+        _busy = false;
+      });
+    } catch (e) {
+      if (!mounted || _cancel != cancel) return;
+      final err = toAiError(e);
+      if (err.isAborted) return;
+      setState(() {
+        _error = err.kind == AiErrorKind.auth
+            ? L10n.current.aiEditorNoKey
+            : describeErrorL10n(err);
+        _busy = false;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final p = context.p;
     final l = context.l;
-    final label = TextStyle(color: p.subtitle, fontSize: 13, fontWeight: FontWeight.w500, decoration: TextDecoration.none);
-    final body = TextStyle(color: p.title, fontSize: 16, height: 1.3, decoration: TextDecoration.none, fontWeight: FontWeight.w400);
-    final res = _result;
     return TgSheet(
-      color: p.gray,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            TgIcon(Ic.ai, color: p.accent, size: 22),
-            const SizedBox(width: 8),
-            Text(l.aiEditorTitle, style: TextStyle(color: p.title, fontSize: 19, fontWeight: FontWeight.w500, decoration: TextDecoration.none)),
-          ]),
-          const SizedBox(height: 14),
-          _tabsBar(p),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 320),
-            curve: TgCurves.easeOutQuint,
-            alignment: Alignment.topCenter,
-            child: _tab == 2 ? const SizedBox(width: double.infinity) : _chips(p),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-            decoration: BoxDecoration(color: p.bg, borderRadius: BorderRadius.circular(18)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Original', style: label),
-              const SizedBox(height: 4),
-              Text(widget.text, maxLines: 3, overflow: TextOverflow.ellipsis, style: body.copyWith(color: p.msg)),
-              Container(margin: const EdgeInsets.symmetric(vertical: 12), height: 1, color: p.divider),
-              Text('Result', style: label.copyWith(color: p.accent)),
-              const SizedBox(height: 6),
-              AnimatedSize(
-                duration: const Duration(milliseconds: 250),
-                curve: TgCurves.easeOutQuint,
-                alignment: Alignment.topCenter,
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 250),
-                  child: _loading
-                      ? const _Shimmer(key: ValueKey('load'))
-                      : _error != null
-                          ? Text(_error!, key: const ValueKey('err'), style: body.copyWith(color: p.danger, fontSize: 15))
-                          : Text(res ?? '', key: ValueKey(_key), style: body),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [
+              Expanded(
+                child: Text(
+                  l.aiEditorTitle,
+                  style: TextStyle(
+                    color: p.title,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    decoration: TextDecoration.none,
+                  ),
                 ),
               ),
+              Tap(
+                onTap: () => Navigator.of(context).pop(),
+                child: TgIcon(Ic.close, color: p.subtitle, size: 20),
+              ),
             ]),
-          ),
-          const SizedBox(height: 12),
-          TgButton(label: l.aiEditorApply, enabled: res != null && !_loading, onTap: () => Navigator.of(context).pop(res)),
-        ]),
-      ),
-    );
-  }
-
-  Widget _tabsBar(Pal p) {
-    return Container(
-      height: 48,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: p.bg, borderRadius: BorderRadius.circular(28)),
-      child: LayoutBuilder(builder: (context, box) {
-        final w = box.maxWidth / 3;
-        return Stack(children: [
-          AnimatedPositioned(
-            duration: const Duration(milliseconds: 320),
-            curve: TgCurves.easeOutQuint,
-            left: w * _tab,
-            width: w,
-            top: 0,
-            bottom: 0,
-            child: Container(decoration: BoxDecoration(color: p.accent.withAlpha(36), borderRadius: BorderRadius.circular(24))),
-          ),
-          Row(children: [
-            for (var i = 0; i < 3; i++)
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final action in _EditAction.values)
+                  Tap(
+                    scale: .96,
+                    onTap: () => _run(action),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _action == action ? p.accent : p.gray,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Text(
+                        _labelFor(action),
+                        style: TextStyle(
+                          color: _action == action
+                              ? const Color(0xFFFFFFFF)
+                              : p.title,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          decoration: TextDecoration.none,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Container(
+              constraints: const BoxConstraints(minHeight: 84, maxHeight: 220),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: p.gray,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: SingleChildScrollView(
+                child: _busy
+                    ? Text(
+                        '...',
+                        style: TextStyle(
+                          color: p.subtitle,
+                          fontSize: 15,
+                          decoration: TextDecoration.none,
+                        ),
+                      )
+                    : _error != null
+                        ? Text(
+                            _error!,
+                            style: TextStyle(
+                              color: p.danger,
+                              fontSize: 14,
+                              decoration: TextDecoration.none,
+                            ),
+                          )
+                        : Text(
+                            _result,
+                            style: TextStyle(
+                              color: p.title,
+                              fontSize: 15,
+                              height: 1.4,
+                              decoration: TextDecoration.none,
+                            ),
+                          ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(children: [
+              Tap(
+                scale: .96,
+                onTap: _busy ? null : () => _run(_action),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: p.gray,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: TgIcon(Ic.regen, color: p.title, size: 18),
+                ),
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Tap(
-                  onTap: () => _pickTab(i),
-                  child: Center(
-                    child: AnimatedDefaultTextStyle(
-                      duration: const Duration(milliseconds: 200),
-                      style: TextStyle(color: i == _tab ? p.tabSel : p.title, fontSize: 15, fontWeight: FontWeight.w500, decoration: TextDecoration.none),
-                      child: Text(_tabs[i]),
+                  scale: .98,
+                  onTap: (_busy || _result.isEmpty)
+                      ? null
+                      : () => Navigator.of(context).pop(_result),
+                  child: Container(
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    decoration: BoxDecoration(
+                      color: (_busy || _result.isEmpty)
+                          ? p.accent.withAlpha(90)
+                          : p.accent,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      l.aiEditorApply,
+                      style: const TextStyle(
+                        color: Color(0xFFFFFFFF),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        decoration: TextDecoration.none,
+                      ),
                     ),
                   ),
                 ),
               ),
-          ]),
-        ]);
-      }),
-    );
-  }
-
-  Widget _chips(Pal p) {
-    final items = _tab == 0 ? _langs : _styles;
-    final sel = _tab == 0 ? _lang : _style;
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: SizedBox(
-        height: 38,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: items.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 8),
-          itemBuilder: (_, i) => Tap(
-            scale: .95,
-            onTap: () {
-              setState(() => _tab == 0 ? _lang = i : _style = i);
-              _run();
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              curve: TgCurves.easeOut,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: i == sel ? p.accent : p.bg, borderRadius: BorderRadius.circular(19)),
-              child: Text(items[i], style: TextStyle(color: i == sel ? (p.dark ? const Color(0xFF0F1A24) : const Color(0xFFFFFFFF)) : p.title, fontSize: 15, fontWeight: FontWeight.w500, decoration: TextDecoration.none)),
-            ),
-          ),
+            ]),
+          ],
         ),
-      ),
-    );
-  }
-}
-
-// loading lines like LoadingSpan
-class _Shimmer extends StatefulWidget {
-  const _Shimmer({super.key});
-
-  @override
-  State<_Shimmer> createState() => _ShimmerState();
-}
-
-class _ShimmerState extends State<_Shimmer> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.p;
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (_, __) => Opacity(
-        opacity: .35 + .5 * Curves.easeInOut.transform(_c.value),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          for (final f in [1.0, .92, .55])
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5),
-              child: FractionallySizedBox(widthFactor: f, child: Container(height: 8, decoration: BoxDecoration(color: p.divider, borderRadius: BorderRadius.circular(4)))),
-            ),
-        ]),
       ),
     );
   }

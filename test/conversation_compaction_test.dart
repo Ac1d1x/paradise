@@ -1,13 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paradise/data/ai/adapter.dart';
-import 'package:paradise/data/ai/adapters.dart' show adapterOverride;
 import 'package:paradise/data/ai/compaction.dart';
 import 'package:paradise/data/ai/content.dart';
 import 'package:paradise/data/ai/conversation_compaction.dart';
+import 'package:paradise/data/ai/conversation_model.dart' show ModelRef;
 import 'package:paradise/data/ai/errors.dart';
-import 'package:paradise/data/ai/provider_model.dart';
+import 'package:paradise/data/ai/protocols.dart';
+import 'package:paradise/data/ai/schema.dart';
 import 'package:paradise/data/ai/tokenizer.dart'
     show estimateRequestTokens, estimateTokens;
+import 'package:paradise/data/ai/wire.dart';
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/l10n/x.dart' show L10n;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,39 +19,19 @@ const _personaSystem = 'persona instructions';
 const _summary = 'Earlier conversation summary.';
 const _targetChars = 300;
 const _summaryWindow = 32000;
-const _lead = ChainNode(id: 'lead', providerId: _providerId, modelId: 'lead');
-const _fallback = ChainNode(
-  id: 'fallback',
-  providerId: _providerId,
-  modelId: 'fallback',
-);
-const _summaryNode = ChainNode(
-  id: 'summary',
-  providerId: _providerId,
-  modelId: 'summary',
-);
-const _missing = ChainNode(
-  id: 'missing',
-  providerId: 'missing-provider',
-  modelId: 'missing',
-);
+const _lead = ModelRef(providerId: _providerId, modelId: 'lead');
+const _fallback = ModelRef(providerId: _providerId, modelId: 'fallback');
+const _summaryModel = 'summary';
+const _missing = ModelRef(providerId: 'missing-provider', modelId: 'missing');
 
-ModelMeta _model(ChainNode node, int contextWindow) => ModelMeta(
-      id: node.modelId,
-      name: node.modelId,
-      contextWindow: contextWindow,
-      maxOutput: 4096,
-      vision: false,
-      textToImage: false,
-      reasoning: false,
-      source: ModelSource.manual,
-    );
+ModelEntry _model(String id, int contextWindow) =>
+    ModelEntry(id: id, contextWindow: contextWindow, maxOutput: 4096);
 
-class _Summarizer implements ProviderAdapter {
-  final requests = <StreamRequest>[];
+class _Summarizer implements ProtocolClient {
+  final requests = <ModelRequest>[];
 
   @override
-  Stream<StreamChunk> stream(StreamRequest request) {
+  Stream<StreamChunk> stream(ModelRequest request) {
     requests.add(request);
     return Stream.value(const StreamChunk.text(_summary));
   }
@@ -61,32 +42,30 @@ void main() {
   late AiConfig config;
   late List<HistoryItem> items;
   late _Summarizer summarizer;
+  var settings = const CompactionSettings();
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     config = await AiConfig.load();
     addTearDown(config.dispose);
+    config.addProvider(Provider(
+      id: _providerId,
+      name: 'Test provider',
+      baseUrl: 'https://example.test/v1',
+      models: [
+        _model('lead', 256),
+        _model('fallback', 64000),
+        _model(_summaryModel, _summaryWindow),
+      ],
+    ));
     config.update(
-      (settings) => settings.copyWith(
-        providers: [
-          Provider.defaults(
-            id: _providerId,
-            name: 'Test provider',
-            models: [
-              _model(_lead, 256),
-              _model(_fallback, 64000),
-              _model(_summaryNode, _summaryWindow),
-            ],
-          ),
-        ],
-        chain: const [_fallback],
-        compaction: CompactionSettings(
-          providerId: _providerId,
-          modelId: _summaryNode.modelId,
-          targetChars: _targetChars,
-          triggerRatio: 0.5,
-        ),
-      ),
+      (s) => s.copyWith(retry: const RetryPolicy(maxRetries: 0, retryIntervalMs: 0)),
+    );
+    settings = const CompactionSettings(
+      providerId: _providerId,
+      modelId: _summaryModel,
+      targetChars: _targetChars,
+      triggerRatio: 0.5,
     );
     config.saveApiKey(_providerId, 'test-key');
     items = List.generate(
@@ -98,21 +77,22 @@ void main() {
       ),
     );
     summarizer = _Summarizer();
-    adapterOverride = (_) => summarizer;
-    addTearDown(() => adapterOverride = null);
+    protocolOverride = (_) => summarizer;
+    addTearDown(() => protocolOverride = null);
   });
 
   Future<List<ChatTurn>> rebuild() async =>
       assembleTurns(items, config.compactionOf(_chatId));
 
   ConversationCompaction session({
-    List<ChainNode> nodes = const [_missing, _lead],
+    ModelRef? lead = _lead,
     Future<List<ChatTurn>> Function()? history,
   }) =>
       ConversationCompaction(
         chatId: _chatId,
         config: () => config,
-        nodes: () => nodes,
+        settings: () => settings,
+        leadModel: () => lead,
         systemPrompt: () => _personaSystem,
         historyItems: () => items,
         history: history ?? rebuild,
@@ -124,21 +104,21 @@ void main() {
     final fullSystem = 'agent context ' * 100;
 
     await compaction.prepare(_personaSystem);
-    config.patchCompaction((settings) => settings.copyWith(enabled: false));
+    settings = settings.copyWith(enabled: false);
     await compaction.prepare(fullSystem);
     expect(summarizer.requests, isEmpty);
     expect(config.compactionOf(_chatId), isNull);
 
-    config.patchCompaction((settings) => settings.copyWith(enabled: true));
+    settings = settings.copyWith(enabled: true);
     final cancel = AiCancel();
     final turns = await compaction.prepare(fullSystem, cancel: cancel);
 
     final request = summarizer.requests.single;
-    expect(request.model, _summaryNode.modelId);
+    expect(request.modelId, _summaryModel);
     expect(request.system, contains('summarize chat transcripts'));
     expect(request.system, isNot(contains('persona')));
     expect(request.cancel, same(cancel));
-    expect(request.maxOutput, _targetChars);
+    expect(request.effectiveMaxOutput, _targetChars);
     expect(config.compactionOf(_chatId)?.upToMessageId, 'message-3');
     expect(partsToText(turns.first.content), contains(_summary));
     expect(turns.last.sourceId, items.last.id);
@@ -146,9 +126,7 @@ void main() {
   });
 
   test('overflow uses the given fallback and respects cancellation', () async {
-    config.patchCompaction(
-      (settings) => settings.copyWith(enabled: false, modelId: 'missing-model'),
-    );
+    settings = settings.copyWith(enabled: false, modelId: 'missing-model');
     const checkpoint = Compaction(
       summary: 'previous summary',
       upToMessageId: 'message-1',
@@ -165,7 +143,7 @@ void main() {
     final rebuilt = await compaction.compact(_fallback);
     final request = summarizer.requests.single;
     final prompt = partsToText(request.messages.single.content);
-    expect(request.model, _fallback.modelId);
+    expect(request.modelId, _fallback.modelId);
     expect(prompt, isNot(contains('User: message 0')));
     expect(prompt, contains('Assistant: message 1'));
     expect(config.compactionOf(_chatId)?.summary, _summary);
@@ -189,7 +167,7 @@ void main() {
 
     expect(report.ok, isTrue);
     expect(report.chatId, _chatId);
-    expect(report.model, _summaryNode.modelId);
+    expect(report.model, _summaryModel);
     expect(report.contextWindow, _summaryWindow);
     expect(report.wouldFire, isFalse);
     expect(report.beforeTokens,
@@ -230,9 +208,8 @@ void main() {
 
   test('inspect reports a missing route without attempting a summary',
       () async {
-    config.patchCompaction(
-        (settings) => settings.copyWith(modelId: 'missing-model'));
-    final report = await session(nodes: const [_missing]).inspect();
+    settings = settings.copyWith(modelId: 'missing-model');
+    final report = await session(lead: _missing).inspect();
 
     expect(report.ok, isFalse);
     expect(

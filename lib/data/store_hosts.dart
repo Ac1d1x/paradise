@@ -2,24 +2,33 @@ import 'dart:async';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/speech.dart';
+import 'ai/compaction_types.dart';
 import 'ai/content.dart';
-import 'ai/conversation_model.dart' show AiCancel;
+import 'ai/conversation_model.dart' show ChatTurn;
+import 'ai/schema.dart' show TtsEngine;
 import 'ai_config.dart';
 import 'backup/backup_host.dart';
-import 'conversation/capability_assembler.dart';
-import 'conversation/chat_host.dart';
-import 'conversation/card_tool.dart' as cards;
 import 'capability_composer.dart';
+import 'conversation/capability_assembler.dart';
+import 'conversation/card_tool.dart' as cards;
+import 'conversation/chat_host.dart';
 import 'conversation/reply_run.dart';
+import 'conversation/reply_sink.dart';
+import 'conversation/reply_tool.dart';
 import 'conversation/reply_tool_executor.dart';
+import 'gen_prefs.dart';
+import 'human/engine/bubble_splitter.dart';
+import 'human/engine/human_run_state.dart';
+import 'human/engine/proactive_queue.dart';
 import 'human/hub.dart';
+import 'human/human_models.dart';
+import 'image_gen_config.dart';
 import 'models.dart';
 import 'speech_config.dart';
 import 'store.dart';
 
-/// Composition-side adapters. They are allowed to know Store; the domains they
-/// feed only see the narrow ports declared next to those domains.
-
+/// Composition-side adapters implementing narrow domain ports.
 class StoreBackupHost implements BackupHost {
   StoreBackupHost(this._s);
   final Store _s;
@@ -36,6 +45,8 @@ class StoreBackupHost implements BackupHost {
   AiConfig? get ai => _s.aiOrNull;
   @override
   SpeechConfig? get speech => _s.speechOrNull;
+  @override
+  ImageGenConfig? get imageGen => _s.imageGenOrNull;
   @override
   bool get loadReliable => _s.loadReliable;
   @override
@@ -54,8 +65,11 @@ class StoreBackupHost implements BackupHost {
         'baseToolsEnabled': _s.baseToolsEnabled,
         'mcpEnabled': _s.mcpEnabled,
         'skillsEnabled': _s.skillsEnabled,
-        'agentMode': _s.agentMode,
         'agentMaxPass': _s.agentMaxPass,
+        'stripMarkdownInCharacterMode': _s.stripMarkdownInCharacterMode,
+        'historyImages': _s.historyImages,
+        'compaction': _s.compaction.toJson(),
+        if (_s.imageGenOrNull != null) 'imageGen': _s.imageGenOrNull!.toJson(),
         'userBio': _s.userBio,
         'locale': _s.localeTag,
         'wallpaperPath': _s.wallpaperPath,
@@ -92,16 +106,36 @@ class StoreBackupHost implements BackupHost {
     put('mcpEnabled', _s.mcpEnabled, _s.setMcpEnabled, 'mcpEnabled');
     put('skillsEnabled', _s.skillsEnabled, _s.setSkillsEnabled,
         'skillsEnabled');
-    put('agentMode', _s.agentMode, _s.setAgentMode, 'agentMode');
     put('agentMaxPass', _s.agentMaxPass, _s.setAgentMaxPass, 'agentMaxPass');
+    put('stripMarkdownInCharacterMode', _s.stripMarkdownInCharacterMode,
+        _s.setStripMarkdownInCharacterMode, 'stripMarkdownInCharacterMode');
+    put('historyImages', _s.historyImages, _s.setHistoryImages,
+        'historyImages');
+    if (!keep('compaction.settings') && settings['compaction'] is Map) {
+      final incoming = CompactionSettings.fromJson(settings['compaction']);
+      final cur = _s.compaction;
+      final differs = incoming.enabled != cur.enabled ||
+          incoming.providerId != cur.providerId ||
+          incoming.modelId != cur.modelId ||
+          incoming.targetChars != cur.targetChars ||
+          incoming.triggerRatio != cur.triggerRatio;
+      if (!merge || differs) {
+        _s.setCompaction(incoming);
+        if (differs) n++;
+      }
+    }
+    if (settings['imageGen'] is Map && _s.imageGenOrNull != null) {
+      final changed = _s.imageGenOrNull!.applyJson(
+        (settings['imageGen'] as Map).cast<String, dynamic>(),
+        merge: merge,
+      );
+      if (changed) n++;
+    }
 
-    // Old backups only carried showThinking / agentMode. When the new keys
-    // are absent, derive the unified process model without touching the
-    // capability defaults.
     if (!settings.containsKey('showProcessDetails') &&
         !keep('showProcessDetails')) {
-      final legacy = settings['showThinking'] == true ||
-          settings['agentMode'] == true;
+      final legacy =
+          settings['showThinking'] == true || settings['agentMode'] == true;
       if (legacy != _s.showProcessDetails) {
         _s.setShowProcessDetails(legacy);
         n++;
@@ -185,70 +219,94 @@ class StoreChatHost implements ChatRuntimeHost {
   int get humanInboundDebounceMs =>
       _s.human?.settings.inboundDebounceMs ?? 0;
   @override
-  void humanInterrupt(Chat chat) => _s.humanInterrupt(chat);
-  @override
-  void humanOnUser(Chat chat, String text) => _s.humanOnUser(chat, text);
-  @override
-  Future<bool> humanReply(Chat chat) => _s.humanReply(chat);
+  void humanOnUser(Chat chat) => _s.humanOnUser(chat);
   @override
   String humanDescribeFor(Chat chat, Msg message) =>
       _s.humanDescribeFor(chat, message);
   @override
   String stickerMeaning(String id) => _s.stickerMeaning(id);
   @override
-  List<HTool> generationTools(Chat chat,
-          {required GenerationSend send, AiCancel? cancel}) =>
-      _s.generationToolsFor(chat, send: send, cancel: cancel);
+  List<String> splitEditedAssistantText(String text) => splitBubbleText(text);
+
   @override
-  Future<AssembledCapabilities> capabilitiesFor(
+  ReplySession beginReplySession(
     Chat chat,
     ConversationRun run, {
-    required GenerationSend send,
-  }) async {
-    final switches = _s.capabilitySwitches(chat);
-    final sendCard = cards.sendCardTool(
-      send: send,
-      readBytes: (path) => _s.wsReadBytes(chat, path),
-    );
-    final workspaceTools = switches.workspaceEnabled
-        ? await _s.wsTools(chat, run)
-        : const <HTool>[];
-    final generationTools = _s.generationToolsFor(chat, send: send);
-    return CapabilityComposer(hub: _s.human, nowMs: () => _s.nowMs).assemble(
+    Object? trigger,
+    required Msg Function(String text,
+            {required bool streaming, MsgKind kind, Map<String, dynamic>? data})
+        appendPlain,
+    required void Function(int from, int to) advance,
+    required void Function(String text) service,
+  }) {
+    final task = trigger is ScheduledTask ? trigger : null;
+    if (_s.humanOn) {
+      final built = _s.humanMode.createSink(
+        chat,
+        run,
+        proactive: task != null,
+      );
+      return _UnifiedReplySession(
+        store: _s,
+        chat: chat,
+        run: run,
+        sink: built.sink,
+        task: task,
+        humanEnv: built.env,
+        restoreStatus: built.restoreStatus,
+        sendCardMsg: (text, {kind = MsgKind.text, data}) => _s.humanMode
+            .sendPaced(chat, built.env, text, kind: kind, data: data),
+      );
+    }
+
+    final sink = StreamReplySink(
       chat: chat,
-      switches: switches,
-      sendCard: sendCard,
-      ask: (question, options, {required multi}) =>
-          _s.askQuestionPoll(chat, run, question, options, multi: multi),
-      workspaceTools: workspaceTools,
-      workspacePrompt:
-          switches.workspaceEnabled ? await _s.wsPrompt(chat) : null,
-      worldEditablePrompt: _s.worldEditableBlock(chat),
-      genPrompt: _s.genPromptFor(chat),
-      skillTool: _s.skillToolFor(chat),
-      skillsPrompt: _s.skillFragmentFor(chat),
-      generationTools: generationTools,
+      cancel: run.token,
+      append: (text, {required streaming}) =>
+          appendPlain(text, streaming: streaming),
+      advance: advance,
+      notice: service,
+    );
+    return _UnifiedReplySession(
+      store: _s,
+      chat: chat,
+      run: run,
+      sink: sink,
+      task: task,
+      humanEnv: null,
+      restoreStatus: null,
+      sendCardMsg: (text, {kind = MsgKind.text, data}) async =>
+          appendPlain(text, streaming: false, kind: kind, data: data),
     );
   }
+
+  @override
+  void noteTriggerFailure(Object? trigger, String reason) {
+    if (trigger is ScheduledTask) trigger.note = reason;
+  }
+
   @override
   void closeWorkspaceSessions(String chatId) =>
       _s.closeWorkspaceSessions(chatId);
 
   @override
-  Future<ToolResultPart> invokeTool(ToolCallPart call, Map<String, HTool> tools) {
-    final hub = _s.human;
-    return executeReplyTool(call, tools,
-        permFor: hub?.permFor, askHandler: hub?.askHandler);
+  Future<ToolResultPart> invokeTool(
+      ToolCallPart call, Map<String, HTool> tools) {
+    return executeReplyTool(
+      call,
+      tools,
+      permFor: _s.tools.permFor,
+      askHandler: _s.tools.askHandler,
+    );
   }
 
   @override
   String mcpServerFor(Chat chat, ToolCallPart call) {
-    final hub = _s.human;
     if (!_s.mcpEnabled) return '';
     if (call.name == 'mcp' &&
         '${call.args['action'] ?? ''}'.trim().toLowerCase() == 'call') {
       final key = '${call.args['tool'] ?? ''}';
-      return hub?.mcp.tools
+      return _s.tools.mcp.tools
               .where((tool) => tool.key == key)
               .firstOrNull
               ?.serverName ??
@@ -258,5 +316,182 @@ class StoreChatHost implements ChatRuntimeHost {
   }
 
   @override
-  void logTool(String line) => _s.human?.logTool(line);
+  void logTool(String line) => _s.tools.logTool(line);
+}
+
+class _UnifiedReplySession implements ReplySession {
+  _UnifiedReplySession({
+    required this.store,
+    required this.chat,
+    required this.run,
+    required this.sink,
+    required this.task,
+    required this.humanEnv,
+    required this.restoreStatus,
+    required this.sendCardMsg,
+  }) : _startMsgCount = chat.msgs.length;
+
+  final Store store;
+  final Chat chat;
+  final ConversationRun run;
+  @override
+  final ReplySink sink;
+  final ScheduledTask? task;
+  final HumanRunState? humanEnv;
+  final StatusKind? restoreStatus;
+  final GenerationSend sendCardMsg;
+  final int _startMsgCount;
+
+  @override
+  bool get isProactive => task != null;
+
+  @override
+  Future<AssembledCapabilities> assembleCapabilities() async {
+    final switches = store.capabilitySwitches(chat);
+    final workspaceTools = switches.workspaceEnabled
+        ? await store.wsTools(chat, run)
+        : const <HTool>[];
+    final canReadWorkspace =
+        switches.workspaceEnabled && store.wsFor(chat) != null;
+    final transferEnabled = store.human?.settings.transferCards ?? false;
+    final sendCard = cards.sendCardTool(
+      send: sendCardMsg,
+      readBytes:
+          canReadWorkspace ? (path) => store.wsReadBytes(chat, path) : null,
+      transfer: transferEnabled
+          ? ({required amount, required note, required kind}) async {
+              final id =
+                  'tx_${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+              return (id: id, amount: double.parse(amount.toStringAsFixed(2)));
+            }
+          : null,
+    );
+    final generationTools = store.generationToolsFor(
+      chat,
+      send: sendCardMsg,
+      cancel: run.token,
+    );
+    final humanTools = humanEnv != null && switches.humanToolsEnabled
+        ? store.humanMode.buildTools(chat)
+        : const <HTool>[];
+
+    return CapabilityComposer(tools: store.tools).assemble(
+      switches: switches,
+      sendCard: sendCard,
+      ask: (question, options, {required multi}) => store.askQuestionPoll(
+        chat,
+        run,
+        question,
+        options,
+        multi: multi,
+        send: sendCardMsg,
+      ),
+      humanTools: humanTools,
+      humanEnginePrompt: humanEnv != null
+          ? (hasTools) =>
+              store.humanMode.staticEnginePrompt(chat.id, hasTools: hasTools)
+          : null,
+      workspaceTools: workspaceTools,
+      workspacePrompt:
+          switches.workspaceEnabled ? await store.wsPrompt(chat) : null,
+      genPrompt: store.genPromptFor(chat),
+      skillTool: store.skillToolFor(chat),
+      skillsPrompt: store.skillFragmentFor(chat),
+      generationTools: generationTools,
+    );
+  }
+
+  @override
+  List<ChatTurn> decorateTurns(
+    List<ChatTurn> turns, {
+    required bool hasAnyTools,
+  }) {
+    if (humanEnv != null) {
+      return store.humanMode.decorateTurns(
+        chat,
+        turns,
+        task: task,
+        humanToolsEnabled: store.humanToolsOn(chat),
+        hasAnyTools: hasAnyTools,
+      );
+    }
+    return store.humanMode.decoratePlainTurns(turns, task: task);
+  }
+
+  @override
+  void finish({
+    required bool cancelled,
+    required String? failure,
+    required int delivered,
+    required int toolRuns,
+  }) {
+    if (humanEnv == null && !cancelled && delivered > 0) {
+      chat.human.noteAi(store.nowMs, proactive: task != null);
+    }
+    store.humanMode.settleAfterReply(
+      chat,
+      cancelled: cancelled,
+      restoreStatus: restoreStatus,
+      task: task,
+      failure: failure,
+      delivered: delivered,
+      toolRuns: toolRuns,
+    );
+    if (!cancelled && failure == null && delivered > 0 && task == null) {
+      _maybeAutoSpeak();
+      if (store.humanOn) {
+        unawaited(store.distillMemory(chat, minNewMessages: 6));
+      }
+    }
+  }
+
+  void _maybeAutoSpeak() {
+    final speech = store.speechOrNull;
+    if (speech == null) return;
+    final prefs = genPrefsFor(
+      chat,
+      store.aiConfig.settings,
+      speech,
+      imageGen: store.imageGenOrNull,
+    );
+    if (!prefs.ttsReady || !prefs.ttsAutoSpeak) return;
+    final fresh = chat.msgs
+        .skip(_startMsgCount)
+        .where((m) => !m.out && !m.service && !m.recalled)
+        .toList();
+    if (fresh.any((m) => m.kind == MsgKind.music && m.data['voice'] == true)) {
+      return;
+    }
+    final spoken = fresh
+        .where((m) => m.kind == MsgKind.text && m.text.trim().isNotEmpty)
+        .map((m) => m.text.trim())
+        .join('\n');
+    if (spoken.isEmpty) return;
+    unawaited(_speakQuietly(prefs, spoken, store.aiConfig));
+  }
+}
+
+Future<void> _speakQuietly(GenPrefs prefs, String text, AiConfig cfg) async {
+  try {
+    final useApi = prefs.ttsEngine == TtsEngine.api;
+    final endpoint = useApi && prefs.ttsBaseUrl.isNotEmpty
+        ? TtsEndpoint(
+            provider: prefs.ttsProvider,
+            apiKey: prefs.ttsApiKey,
+            settings: cfg.settings,
+            gateway: cfg.gateway,
+          )
+        : null;
+    await SpeechService.instance.speak(
+      text,
+      engine: prefs.ttsEngine,
+      endpoint: endpoint,
+      voice: prefs.ttsVoice,
+      model: prefs.ttsModel,
+      speed: prefs.ttsSpeed,
+      instructions: prefs.ttsInstructions,
+    );
+  } catch (_) {
+    // Auto-speak is best-effort and must never surface errors after a reply.
+  }
 }

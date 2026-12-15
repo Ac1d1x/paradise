@@ -2,17 +2,44 @@ import '../../ai/content.dart' show TextPart;
 import '../../ai/conversation_model.dart' show ChatTurn;
 import '../../models.dart';
 import '../hub.dart';
-import '../human_models.dart';
-import 'proactive_queue.dart';
 import 'human_pacing.dart';
+import 'proactive_queue.dart';
 
-/// The turn-local half of the companion prompt.
-///
-/// Everything here genuinely changes between two replies: the clock, the
-/// assistant's state, retrieved memory, scheduled tasks, the sticker
-/// memory, scheduled tasks and interruption notes. Attaching it to the user
-/// turn keeps the system prefix byte-identical across turns, which is what
-/// makes provider prompt caching useful.
+/// Formats a compact one-line current clock string shared by both plain and
+/// humanized modes (eliminating the need for a `get_time` tool round-trip).
+String formatCurrentClock(int nowMs) {
+  final d = DateTime.fromMillisecondsSinceEpoch(nowMs);
+  final off = d.timeZoneOffset;
+  final sign = off.isNegative ? '-' : '+';
+  final tz =
+      'UTC$sign${off.inHours.abs().toString().padLeft(2, '0')}:${(off.inMinutes.abs() % 60).toString().padLeft(2, '0')}';
+  final weekday = const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+      [d.weekday - 1];
+  return '${d.toIso8601String().substring(0, 16).replaceFirst('T', ' ')} ($weekday, $tz)';
+}
+
+/// Attaches a tiny ephemeral current-time note to the newest user turn in plain
+/// mode without mutating the cached system prompt.
+List<ChatTurn> attachPlainClock(List<ChatTurn> turns, int nowMs) {
+  final block = TextPart(
+    '\n\n[Current time: ${formatCurrentClock(nowMs)}]',
+    ephemeral: true,
+  );
+  if (turns.isNotEmpty && turns.last.role == 'user') {
+    final out = List<ChatTurn>.of(turns);
+    final last = out.last;
+    out[out.length - 1] = ChatTurn(
+      last.role,
+      [...last.content, block],
+      sourceId: last.sourceId,
+    );
+    return out;
+  }
+  return [...turns, ChatTurn('user', [block])];
+}
+
+/// Turn-local dynamic context attached to the newest user turn so the system
+/// prefix remains byte-identical across turns for prompt caching.
 class HumanLiveContext {
   HumanLiveContext({required this.hub, required this.nowMs});
 
@@ -22,20 +49,15 @@ class HumanLiveContext {
   String timeBlock(Chat c) {
     final st = c.human;
     final now = nowMs();
-    final d = DateTime.fromMillisecondsSinceEpoch(now);
-    final off = d.timeZoneOffset;
-    final sign = off.isNegative ? '-' : '+';
-    final tz =
-        'UTC$sign${off.inHours.abs().toString().padLeft(2, '0')}:${(off.inMinutes.abs() % 60).toString().padLeft(2, '0')} (${d.timeZoneName})';
     final hs = hub.settings;
     final userGap =
         st.lastUserAt == 0 ? 'never' : '${humanAgo(now - st.lastUserAt)} ago';
     final aiGap =
         st.lastAiAt == 0 ? 'never' : '${humanAgo(now - st.lastAiAt)} ago';
     return [
-      'Current time: ${d.toIso8601String().substring(0, 19).replaceFirst('T', ' ')} $tz, ${const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d.weekday - 1]}, timestamp ${now}ms.',
-      'Last message from the user: ${st.lastUserAt == 0 ? 'none' : hm(st.lastUserAt)} ($userGap). Last message from you: ${st.lastAiAt == 0 ? 'none' : hm(st.lastAiAt)} ($aiGap).',
-      'User quiet hours: ${hs.quiet ? '${_clock(hs.quietStart)}-${_clock(hs.quietEnd)}' : 'off'}${hs.inQuietHours(now) ? ' (it is quiet hours NOW, do not schedule or send anything non-urgent)' : ''}. Do-not-disturb: ${hs.dnd ? 'ON' : 'off'}. Proactive messages in a row so far: ${st.consecutiveProactive}/${hs.maxConsecutive}.',
+      'Current time: ${formatCurrentClock(now)}.',
+      'Last message from user: ${st.lastUserAt == 0 ? 'none' : hm(st.lastUserAt)} ($userGap). Last from you: ${st.lastAiAt == 0 ? 'none' : hm(st.lastAiAt)} ($aiGap).',
+      'Quiet hours: ${hs.quiet ? '${_clock(hs.quietStart)}-${_clock(hs.quietEnd)}' : 'off'}${hs.inQuietHours(now) ? ' (quiet hours NOW)' : ''}. Do-not-disturb: ${hs.dnd ? 'ON' : 'off'}.',
     ].join('\n');
   }
 
@@ -45,65 +67,37 @@ class HumanLiveContext {
   String build(
     Chat c, {
     ScheduledTask? task,
-    required String lastUserText,
-    required bool humanToolsEnabled,
-    required bool proactiveToolsEnabled,
+    required bool remindEnabled,
     required bool hasAnyTools,
   }) {
     final hs = hub.settings;
-    final st = c.human;
     final now = nowMs();
-    final b = <String>[];
-
-    b.add('# Live context (refreshed for this very turn)\n${timeBlock(c)}');
-
-    b.add([
-      '# Your state',
-      'Status: ${statusWire(st.effective(now, dnd: hs.dnd))}.',
-      if (humanToolsEnabled)
-        'If your availability changes, call chat_action set_status. Do not invent numeric moods or energy levels.',
-    ].join('\n'));
-
-    final mem = hub.memory.forContext(
-      '$lastUserText ${task?.prompt ?? ''}',
-      chatId: c.id,
-    );
-    if (mem.isNotEmpty) {
-      b.add(
-          '# Long term memory${humanToolsEnabled ? ' (ids are for memory complete)' : ' (read only)'}\n${mem.map((m) => '- ${m.id} [${m.type.name}] ${m.content}${m.dueAt > 0 ? ' (due ${DateTime.fromMillisecondsSinceEpoch(m.dueAt).toIso8601String().substring(0, 16)})' : ''}').join('\n')}${humanToolsEnabled ? '\nUse memory action save for new preferences, events, promises, todos and conflicts. Open promises and todos stay until you complete them.' : ''}');
-    }
+    final b = <String>[
+      '# Live context\n${timeBlock(c)}',
+    ];
 
     final open = hub.scheduler.open(chatId: c.id);
-    if (open.isNotEmpty && humanToolsEnabled && proactiveToolsEnabled) {
+    if (open.isNotEmpty && remindEnabled) {
       b.add(
-          '# Scheduled messages you set up earlier\n${open.map((t) => '- ${t.id} in ${humanAgo(t.fireAt - now)} [${proactiveWire(t.type)}] condition=${t.condition} prompt="${t.prompt}"${t.status == TaskStatus.suspended ? ' (PARKED: the user just wrote, call schedule action update to keep it, otherwise it is cancelled after this reply)' : ''}').join('\n')}');
-    }
-
-    if (humanToolsEnabled) {
-      final recentStickerIds = {
-        for (final m in c.msgs.reversed.take(80))
-          if (m.kind == MsgKind.sticker && m.data['sid'] != null)
-            '${m.data['sid']}'
-      };
-      if (recentStickerIds.isNotEmpty) {
-        b.add('Recent sticker ids: ${recentStickerIds.join(', ')}');
-      }
+        '# Pending reminders\n${open.map((t) => '- ${t.id} at ${DateTime.fromMillisecondsSinceEpoch(t.fireAt).toIso8601String().substring(0, 16).replaceFirst('T', ' ')} (in ${humanAgo(t.fireAt - now)}): "${t.prompt}"').join('\n')}',
+      );
     }
 
     final note = hub.interruptNotes.remove(c.id);
     if (note != null && note.isNotEmpty) {
       b.add(
-          '# You were interrupted\nThe user sent a new message while you were still talking. These parts were NOT sent and are discarded: "$note". Read their new message and decide again whether to say any of it, say it differently, or drop it.');
+        '# Interrupted draft\nThe user wrote again while you were typing. These unsent parts were dropped: "$note". Respond naturally to their new message.',
+      );
     }
 
     if (task != null) {
       b.add([
-        '# This turn is a proactive message',
-        'Nobody wrote to you. You decided earlier to write first. ${templateFor(task.type)}',
-        'What you left for yourself: "${task.prompt}" (condition: ${task.condition}).',
-        'Check the time block: if it makes no sense to disturb the user now, send nothing (reply with an empty message). Do not write as if the user had just spoken.${hasAnyTools ? ' You may use tools.' : ''}',
-        if (humanToolsEnabled && proactiveToolsEnabled)
-          'You may schedule one follow-up with schedule only if it is really needed, remember a limit of ${hs.maxConsecutive} proactive messages in a row.',
+        '# Proactive wake',
+        'Nobody just wrote to you. ${templateFor(task.type)}',
+        'Note left earlier: "${task.prompt}".',
+        'If it makes no sense to disturb the user right now, reply with an empty message.${hasAnyTools ? ' You may use tools.' : ''}',
+        if (remindEnabled)
+          'Proactive limit: ${c.human.consecutiveProactive}/${hs.maxConsecutive} in a row.',
       ].join('\n'));
     }
 
@@ -111,7 +105,7 @@ class HumanLiveContext {
   }
 
   /// Attaches the live block to the last user turn, or to the proactive event
-  /// when there is one, without ever touching the system prompt.
+  /// when present, without ever mutating the cached system prompt.
   List<ChatTurn> attachLive(
       List<ChatTurn> turns, String live, ChatTurn? event) {
     final block = TextPart('\n\n[LIVE CONTEXT — refreshed this turn]\n$live',
@@ -123,15 +117,15 @@ class HumanLiveContext {
       ];
     }
     if (turns.isNotEmpty && turns.last.role == 'user') {
-      final last = turns.last;
-      turns[turns.length - 1] = ChatTurn(
+      final out = List<ChatTurn>.of(turns);
+      final last = out.last;
+      out[out.length - 1] = ChatTurn(
         last.role,
         [...last.content, block],
         sourceId: last.sourceId,
       );
-      return turns;
+      return out;
     }
     return [...turns, ChatTurn('user', [block])];
   }
-
 }

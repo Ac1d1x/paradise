@@ -2,8 +2,8 @@ import 'reply_tool.dart';
 
 /// The five peer capability module switches.
 ///
-/// None of these implies another: the base tools, the humanized engine (and
-/// its own tool sub-switch), workspace, MCP and skills can all be on or off
+/// None of these implies another: base tools, humanized engine (and its own
+/// tool sub-switch), workspace, MCP and skills can all be on or off
 /// independently.
 class CapabilitySwitches {
   const CapabilitySwitches({
@@ -24,10 +24,6 @@ class CapabilitySwitches {
 }
 
 /// Tool and prompt providers assembled by the composition layer.
-///
-/// Every provider is optional. A disabled module's provider is ignored, so a
-/// stray tool cannot leak into the model just because the composition layer
-/// passed it along.
 class CapabilityInputs {
   const CapabilityInputs({
     this.baseTools = const [],
@@ -36,10 +32,7 @@ class CapabilityInputs {
     this.mcpTool,
     this.skillTool,
     this.generationTools = const [],
-    this.humanEnginePromptBlocks = const [],
     this.humanEnginePrompt,
-    this.humanToolsPromptBlocks = const [],
-    this.worldEditablePrompt,
     this.genPrompt,
     this.workspacePrompt,
     this.skillsPrompt,
@@ -51,10 +44,7 @@ class CapabilityInputs {
   final HTool? mcpTool;
   final HTool? skillTool;
   final List<HTool> generationTools;
-  final List<String> humanEnginePromptBlocks;
   final String Function(bool hasTools)? humanEnginePrompt;
-  final List<String> humanToolsPromptBlocks;
-  final String? worldEditablePrompt;
   final String? genPrompt;
   final String? workspacePrompt;
   final String? skillsPrompt;
@@ -70,8 +60,8 @@ class AssembledCapabilities {
   final String staticPrompt;
 }
 
-/// Shares one deterministic tool and prompt table between the standard reply
-/// pipeline and the humanized engine.
+/// Single deterministic tool and static-prompt assembler shared across all
+/// reply configurations.
 class CapabilityAssembler {
   const CapabilityAssembler();
 
@@ -94,8 +84,6 @@ class CapabilityAssembler {
 
     if (switches.baseToolsEnabled) {
       for (final tool in inputs.baseTools) {
-        // The human engine already puts the clock in the live context.
-        if (switches.humanEngineEnabled && tool.name == 'get_time') continue;
         add(tool);
       }
     }
@@ -114,27 +102,16 @@ class CapabilityAssembler {
     for (final tool in inputs.generationTools) {
       add(tool);
     }
-    // A stable lexical order makes the serialized tool list independent of
-    // how the composition layer happened to collect its providers.
     tools.sort((a, b) => a.name.compareTo(b.name));
     final hasTools = tools.isNotEmpty;
 
     final blocks = <String>[];
-    if (switches.baseToolsEnabled && inputs.baseTools.isNotEmpty) {
+    if (hasTools) {
       blocks.add(baseToolPrompt);
     }
     if (switches.humanEngineEnabled) {
-      blocks.addAll(inputs.humanEnginePromptBlocks.where(_present));
       final prompt = inputs.humanEnginePrompt?.call(hasTools);
       if (_present(prompt)) blocks.add(prompt!.trim());
-    }
-    if (switches.humanEngineEnabled && switches.humanToolsEnabled) {
-      blocks.addAll(inputs.humanToolsPromptBlocks.where(_present));
-    }
-    if (switches.humanEngineEnabled &&
-        switches.humanToolsEnabled &&
-        _present(inputs.worldEditablePrompt)) {
-      blocks.add(inputs.worldEditablePrompt!.trim());
     }
     if (_present(inputs.genPrompt)) {
       blocks.add(inputs.genPrompt!.trim());

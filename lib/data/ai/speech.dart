@@ -1,9 +1,8 @@
 import 'dart:convert';
 
 import 'errors.dart';
-import 'fetcher.dart';
-import 'provider_model.dart';
-import 'sse.dart' show safeParse;
+import 'schema.dart';
+import 'transport.dart';
 
 /// Where a speech request goes for this provider.
 ///
@@ -29,9 +28,9 @@ Future<SpeechAudio> synthesize({
   String format = 'mp3',
   double speed = 1.0,
   String instructions = '',
-  AiSettings? settings,
+  AiGatewaySettings? settings,
   AiCancel? cancel,
-  NetPolicy? net,
+  TimeoutPolicy? timeoutPolicy,
   Iterable<String> secrets = const [],
 }) async {
   final payload = <String, dynamic>{
@@ -53,7 +52,7 @@ Future<SpeechAudio> synthesize({
     timeout: const Duration(seconds: 120),
     settings: settings,
     cancel: cancel,
-    net: net,
+    timeoutPolicy: timeoutPolicy,
     secrets: secrets,
   );
   if (bytes.isEmpty) {
@@ -98,13 +97,13 @@ bool _looksLikeJson(List<int> bytes) {
 }
 
 AiError _jsonError(List<int> bytes, Iterable<String> secrets) {
-  final decoded = safeParse(utf8.decode(bytes, allowMalformed: true));
+  final decoded = safeParseJson(utf8.decode(bytes, allowMalformed: true));
   if (decoded != null) {
-    final error = streamErrorOf(decoded, secrets: secrets);
+    final error = classifyStreamError(decoded, secrets: secrets);
     if (error != null) return error;
     final message = decoded['message'];
     if (message is String && message.trim().isNotEmpty) {
-      return streamErrorOf({'error': message}, secrets: secrets)!;
+      return classifyStreamError({'error': message}, secrets: secrets)!;
     }
   }
   return const AiError(AiErrorKind.badRequest, 'The speech endpoint answered with json instead of audio.');

@@ -1,10 +1,11 @@
 import '../ai/content.dart';
-import '../ai/conversation_model.dart' show AiCancel;
+import '../ai/conversation_model.dart' show ChatTurn;
 import '../ai_config.dart';
 import '../models.dart';
 import 'capability_assembler.dart';
-import 'reply_tool.dart';
 import 'reply_run.dart';
+import 'reply_sink.dart';
+import 'reply_tool.dart';
 
 typedef GenerationSend = Future<Msg?> Function(
   String text, {
@@ -12,11 +13,31 @@ typedef GenerationSend = Future<Msg?> Function(
   Map<String, dynamic>? data,
 });
 
-/// Cross-domain operations the conversation runtime needs but must not import.
+/// Per-reply presentation and context hooks supplied by the composition layer.
 ///
-/// Humanization, Agent prompt assembly, workspace execution and MCP all stay on
-/// the composition side of this port. The conversation module only sees the
-/// capability, never `Store`, `human/` or `agent/`.
+/// Keeps `ChatController` as the single reply pipeline while staying decoupled
+/// from `lib/data/human/`.
+abstract class ReplySession {
+  ReplySink get sink;
+  bool get isProactive;
+
+  Future<AssembledCapabilities> assembleCapabilities();
+
+  List<ChatTurn> decorateTurns(
+    List<ChatTurn> turns, {
+    required bool hasAnyTools,
+  });
+
+  void finish({
+    required bool cancelled,
+    required String? failure,
+    required int delivered,
+    required int toolRuns,
+  });
+}
+
+/// Cross-domain operations the conversation runtime needs without importing
+/// `Store`, `human/`, or `workspace/`.
 abstract class ChatRuntimeHost {
   void bump({bool dataChanged = true});
   void backupDirty();
@@ -26,23 +47,27 @@ abstract class ChatRuntimeHost {
 
   bool get humanOn;
   int get humanInboundDebounceMs;
-  void humanInterrupt(Chat chat);
-  void humanOnUser(Chat chat, String text);
-  Future<bool> humanReply(Chat chat);
+  void humanOnUser(Chat chat);
   String humanDescribeFor(Chat chat, Msg message);
   String stickerMeaning(String id);
 
-  List<HTool> generationTools(
-    Chat chat, {
-    required GenerationSend send,
-    AiCancel? cancel,
-  });
+  /// Splits edited assistant text into multiple bubbles when humanized mode is on.
+  List<String> splitEditedAssistantText(String text);
 
-  Future<AssembledCapabilities> capabilitiesFor(
+  /// Creates the active reply session (humanized or streaming) for one run.
+  ReplySession beginReplySession(
     Chat chat,
     ConversationRun run, {
-    required GenerationSend send,
+    Object? trigger,
+    required Msg Function(String text,
+            {required bool streaming, MsgKind kind, Map<String, dynamic>? data})
+        appendPlain,
+    required void Function(int from, int to) advance,
+    required void Function(String text) service,
   });
+
+  /// Records a pre-run unavailability reason on a proactive trigger, if any.
+  void noteTriggerFailure(Object? trigger, String reason);
 
   void closeWorkspaceSessions(String chatId);
 
@@ -50,5 +75,4 @@ abstract class ChatRuntimeHost {
       ToolCallPart call, Map<String, HTool> tools);
   String mcpServerFor(Chat chat, ToolCallPart call);
   void logTool(String line);
-
 }

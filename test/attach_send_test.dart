@@ -3,16 +3,18 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paradise/data/ai/adapter.dart';
-import 'package:paradise/data/ai/adapters.dart';
 import 'package:paradise/data/ai/content.dart';
-import 'package:paradise/data/ai/provider_model.dart';
+import 'package:paradise/data/ai/protocols.dart';
+import 'package:paradise/data/ai/wire.dart';
+import 'package:paradise/data/ai/compaction_types.dart' show defaultHistoryImages;
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/store.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'support/ai_fixture.dart';
 
 /// Reproduction: sending a photo together with a caption must reach the model
 /// as one request and finish the run. A timeout here is the "sends then the
@@ -29,19 +31,13 @@ void main() {
   setUp(() async {
     device = await Directory.systemTemp.createTemp('attach_send_test');
     SharedPreferences.resetStatic();
-    // the legacy triple migrates into one provider plus a one node chain, the
-    // same seam the app itself boots through
-    SharedPreferences.setMockInitialValues({
-      'base': 'https://example.test/v1',
-      'key': 'k1',
-      'model': 'vision-model',
-    });
+    SharedPreferences.setMockInitialValues({});
     rec = _RecorderAdapter();
-    adapterOverride = (kind) => rec;
+    protocolOverride = (_) => rec;
   });
 
   tearDown(() async {
-    adapterOverride = null;
+    protocolOverride = null;
     try {
       await device.delete(recursive: true);
     } catch (_) {}
@@ -55,23 +51,14 @@ void main() {
   Future<Store> boot({bool blind = false, int historyImages = defaultHistoryImages}) async {
     final s = await Store.load(dbPath: p.join(device.path, 'paradise.db'));
     final ai = await AiConfig.load();
-    // the chain model must advertise what it can take or the history rebuild
-    // now (correctly) strips the bytes for a blind chain
-    ai.update((s) {
-      final node = s.chain.isEmpty ? null : s.chain.firstWhere((n) => n.enabled, orElse: () => s.chain.first);
-      final target = node?.providerId ?? '';
-      final models = [
-        ModelMeta(id: 'vision-model', name: 'vision-model', contextWindow: 1000000, maxOutput: 8192, vision: !blind, textToImage: false, reasoning: false, source: ModelSource.manual, video: !blind),
-      ];
-      final providers = [
-        for (final p in s.providers)
-          if (p.id == target)
-            Provider.defaults(id: p.id, name: p.name, kind: p.kind, baseUrl: p.baseUrl, models: models)
-          else
-            p,
-      ];
-      return s.copyWith(providers: providers, historyImages: historyImages);
-    });
+    // the pool model must advertise what it can take or the history rebuild
+    // (correctly) strips the bytes for a blind model
+    seedTestAi(ai,
+        modelId: 'vision-model',
+        contextWindow: 1000000,
+        vision: !blind,
+        video: !blind);
+    s.setHistoryImages(historyImages);
     s.attachAi(ai);
     return s;
   }
@@ -295,7 +282,7 @@ void main() {
   });
 }
 
-class _RecorderAdapter implements ProviderAdapter {
+class _RecorderAdapter implements ProtocolClient {
   final done = Completer<void>();
   final seenText = <String>[];
   final log = <String>[];
@@ -310,13 +297,13 @@ class _RecorderAdapter implements ProviderAdapter {
   Object? error;
 
   @override
-  Stream<StreamChunk> stream(StreamRequest req) async* {
+  Stream<StreamChunk> stream(ModelRequest req) async* {
     streamRan = true;
     final texts = <String>[];
     final images = <({String data, int? width, int? height})>[];
     final videos = <String>[];
     try {
-      log.add('model=${req.model} turns=${req.messages.length} system=${req.system.length}');
+      log.add('model=${req.modelId} turns=${req.messages.length} system=${req.system.length}');
       for (final t in req.messages) {
         log.add('turn ${t.role}: ${t.content.map((p) => p.runtimeType.toString()).join(',')}');
         for (final part in t.content) {

@@ -3,10 +3,11 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paradise/data/ai/provider_types.dart' show TtsEngine;
+import 'package:paradise/data/ai/schema.dart' show TtsEngine;
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/backup/backup_module.dart';
 import 'package:paradise/data/human/sticker_lib.dart';
+import 'package:paradise/data/mcp/mcp_client.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/store.dart';
 import 'package:path/path.dart' as p;
@@ -96,7 +97,8 @@ void main() {
         'h_wallet', jsonEncode({'balance': 88.5, 'txs': <Object>[]}));
     a.human!.scheduler
         .schedule(chatId: 'c1', delayMs: 60000, prompt: 'check in');
-    a.human!.settings.mcp.add({'name': 'source MCP', 'token': 'source token'});
+    a.tools.upsertServer(McpServerConfig(
+        id: 's1', name: 'source MCP', url: 'https://mcp.example'));
     a.speechConfig
       ..setEngine(TtsEngine.api)
       ..setBaseUrl('https://voice.example.com/v1')
@@ -124,7 +126,7 @@ void main() {
     expect(parsed.document.speech!['baseUrl'], 'https://voice.example.com/v1');
     expect(parsed.document.speech!.containsKey('apiKey'), isFalse);
     expect(parsed.document.secrets, isNull);
-    expect(parsed.document.human!['mcp'], isEmpty);
+    expect(parsed.document.human!.containsKey('mcp'), isFalse);
     expect(chat.msgs.first.data['path'], picPath,
         reason: 'export must not rewrite the live Store');
 
@@ -132,7 +134,8 @@ void main() {
     SharedPreferences.resetStatic();
     SharedPreferences.setMockInitialValues({'chats': '[]'});
     final b = await boot('b', 'docsB');
-    b.human!.settings.mcp.add({'name': 'local MCP'});
+    b.tools.upsertServer(McpServerConfig(
+        id: 'local', name: 'local MCP', url: 'https://local.mcp'));
     b.speechConfig.setApiKey('local speech key');
     final report = await b.importBackupArchive(bytes, overwrite: true);
     expect(report.warnings, isEmpty);
@@ -157,9 +160,7 @@ void main() {
         (await SharedPreferences.getInstance()).getString('h_wallet')!) as Map;
     expect(restoredWallet['balance'], 88.5);
     expect(b.human!.scheduler.tasks, hasLength(1));
-    expect(b.human!.settings.mcp, [
-      {'name': 'local MCP'}
-    ]);
+    expect(b.tools.mcpServers.single.name, 'local MCP');
     expect(b.speechConfig.engine, TtsEngine.api);
     expect(b.speechConfig.voice, 'coral');
     expect(b.speechConfig.speed, 1.4);

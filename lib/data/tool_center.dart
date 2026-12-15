@@ -1,0 +1,117 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'conversation/reply_tool.dart' show ToolPerm, permOf;
+import 'mcp/mcp_client.dart';
+
+/// Independent owner of global tool permissions, interactive approval,
+/// MCP servers/discovery, and the rolling tool call log.
+///
+/// Decoupled from `HumanHub` so Base tools, Companion tools, Workspace tools,
+/// Skills, Generation tools, and MCP are true peer capabilities.
+class ToolCenter extends ChangeNotifier {
+  ToolCenter._(this._sp);
+  final SharedPreferences _sp;
+
+  static const _permsKey = 'tools.perms.v1';
+  static const _mcpKey = 'tools.mcp.v1';
+
+  final Map<String, String> _perms = {};
+  final List<McpServerConfig> _servers = [];
+  final McpHub mcp = McpHub();
+  final List<String> toolLog = [];
+
+  /// Set by the UI. Called when a tool permission is `ask`.
+  Future<bool> Function(String tool, Map<String, dynamic> args)? askHandler;
+
+  List<McpServerConfig> get mcpServers => List.unmodifiable(_servers);
+  Map<String, String> get perms => Map.unmodifiable(_perms);
+
+  static ToolCenter load(SharedPreferences sp) {
+    final center = ToolCenter._(sp);
+    try {
+      final rawPerms = sp.getString(_permsKey);
+      if (rawPerms != null) {
+        final decoded = jsonDecode(rawPerms);
+        if (decoded is Map) {
+          for (final e in decoded.entries) {
+            center._perms['${e.key}'] = '${e.value}';
+          }
+        }
+      }
+      final rawMcp = sp.getString(_mcpKey);
+      if (rawMcp != null) {
+        final decoded = jsonDecode(rawMcp);
+        if (decoded is List) {
+          for (final item in decoded) {
+            if (item is Map) {
+              center._servers.add(
+                McpServerConfig.fromJson(Map<String, dynamic>.from(item)),
+              );
+            }
+          }
+        }
+      }
+    } catch (_) {
+      // Corrupted preferences must never prevent startup.
+    }
+    return center;
+  }
+
+  ToolPerm permFor(String tool, {required bool external}) {
+    final raw = _perms[tool];
+    if (raw != null) return permOf(raw);
+    return external ? ToolPerm.ask : ToolPerm.allow;
+  }
+
+  void setPerm(String tool, ToolPerm perm) {
+    _perms[tool] = perm.name;
+    _savePerms();
+    notifyListeners();
+  }
+
+  void upsertServer(McpServerConfig config) {
+    _servers.removeWhere((s) => s.id == config.id);
+    _servers.add(config);
+    _saveMcp();
+    notifyListeners();
+  }
+
+  void removeServer(String id) {
+    _servers.removeWhere((s) => s.id == id);
+    _saveMcp();
+    notifyListeners();
+  }
+
+  void toggleServer(String id, bool enabled) {
+    final hit = _servers.where((s) => s.id == id).firstOrNull;
+    if (hit == null) return;
+    hit.enabled = enabled;
+    _saveMcp();
+    notifyListeners();
+  }
+
+  Future<void> refreshMcp() async {
+    await mcp.refresh(_servers);
+    notifyListeners();
+  }
+
+  void logTool(String line) {
+    toolLog.add('${DateTime.now().toIso8601String().substring(11, 19)} $line');
+    if (toolLog.length > 120) toolLog.removeAt(0);
+    notifyListeners();
+  }
+
+  void _savePerms() {
+    _sp.setString(_permsKey, jsonEncode(_perms));
+  }
+
+  void _saveMcp() {
+    _sp.setString(
+      _mcpKey,
+      jsonEncode([for (final s in _servers) s.toJson()]),
+    );
+  }
+}

@@ -1,8 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paradise/data/ai/provider_model.dart' show Provider;
+import 'package:paradise/data/ai/schema.dart' show Provider;
 import 'package:paradise/data/ai_config.dart';
+import 'package:paradise/data/mcp/mcp_client.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -38,6 +39,14 @@ void main() {
     final ai = await AiConfig.load();
     store.attachAi(ai);
     return (store, ai);
+  }
+
+  void seedDefaultProviders(AiConfig ai) {
+    for (final id in ['openai', 'anthropic']) {
+      if (ai.providerOf(id) == null) {
+        ai.addProvider(Provider(id: id, name: id, baseUrl: 'https://api.$id.test/v1'));
+      }
+    }
   }
 
   Future<void> legacyWallet(Map<String, dynamic> wallet) async {
@@ -146,6 +155,7 @@ void main() {
     // travel is the v2 archive built for the remote targets, which strips
     // them and is what _uploadRemote sends.
     final (s, ai) = await boot();
+    seedDefaultProviders(ai);
     ai.saveApiKey(ai.settings.providers.first.id, 'sk-secret-value-1234');
     ai.addKey('anthropic', label: 'Active', secret: 'anthropic-primary');
     ai.addKey('anthropic', label: 'Paused', secret: 'anthropic-secondary', enabled: false);
@@ -165,7 +175,7 @@ void main() {
     expect(freshAi.keysOf('anthropic').last.enabled, isFalse);
     expect(freshAi.settings.providers.map((p) => p.id),
         ai.settings.providers.map((p) => p.id));
-    expect(freshAi.settings.chain.length, ai.settings.chain.length);
+    expect(freshAi.settings.pool.length, ai.settings.pool.length);
   });
 
   test('without overwrite an existing chat is not replaced', () async {
@@ -254,9 +264,10 @@ void main() {
 
   test('a merge keeps local config, providers, chain, keys and balance', () async {
     final (source, sourceAi) = await boot();
+    seedDefaultProviders(sourceAi);
     sourceAi.saveApiKey('openai', 'sk-source');
-    sourceAi.addChainNode('openai', 'gpt-source');
-    sourceAi.addProvider(Provider.defaults(
+    sourceAi.addPoolEntry('openai', 'gpt-source');
+    sourceAi.addProvider(Provider(
         id: 'custom', name: 'Custom', baseUrl: 'https://custom.example/v1'));
     sourceAi.saveApiKey('custom', 'sk-custom');
     source.setTextSize(22);
@@ -276,11 +287,12 @@ void main() {
     final raw = source.exportBackupString();
 
     final (local, localAi) = await boot();
+    seedDefaultProviders(localAi);
     localAi.saveApiKey('openai', 'sk-local');
-    localAi.addChainNode('openai', 'gpt-local');
+    localAi.addPoolEntry('openai', 'gpt-local');
     localAi.patchProvider(
-        'openai', (p) => p.baseUrl = 'https://local.example/v1');
-    localAi.addProvider(Provider.defaults(
+        'openai', (p) => p.copyWith(baseUrl: 'https://local.example/v1'));
+    localAi.addProvider(Provider(
         id: 'local_only',
         name: 'Local Only',
         baseUrl: 'https://local.example/v1'));
@@ -289,7 +301,8 @@ void main() {
     local.setLocale('zh');
     local.setDark(false);
     local.human!.settings.dnd = false;
-    local.human!.settings.mcp.add({'name': 'local mcp'});
+    local.tools.upsertServer(McpServerConfig(
+        id: 'local', name: 'local mcp', url: 'https://local.mcp'));
     await legacyWallet({
       'balance': 500,
       'txs': [
@@ -312,12 +325,12 @@ void main() {
     expect(local.textSize, 18);
     expect(local.localeTag, 'zh');
     expect(local.human!.settings.dnd, isFalse);
-    expect(local.human!.settings.mcp.single['name'], 'local mcp');
+    expect(local.tools.mcpServers.single.name, 'local mcp');
 
     final openai = localAi.providerOf('openai')!;
     expect(openai.baseUrl, 'https://local.example/v1');
     expect(localAi.keyOf('openai'), 'sk-local');
-    expect(localAi.settings.chain.map((node) => node.modelId), ['gpt-local'],
+    expect(localAi.settings.pool.map((node) => node.modelId), ['gpt-local'],
         reason: 'a merge does not change the active fallback chain');
     expect(localAi.providerOf('local_only'), isNotNull,
         reason: 'a local provider is never removed by a merge');
@@ -334,7 +347,7 @@ void main() {
         containsAll(['local task', 'source task']));
 
     final providers = localAi.settings.providers.length;
-    final nodes = localAi.settings.chain.length;
+    final nodes = localAi.settings.pool.length;
     final keys = localAi.keysOf('openai').length;
     final txs = (merged['txs'] as List).length;
     final tasks = local.human!.scheduler.tasks.length;
@@ -348,7 +361,7 @@ void main() {
     expect(second.ai, isFalse);
     expect(second.secrets, 0);
     expect(localAi.settings.providers.length, providers);
-    expect(localAi.settings.chain.length, nodes);
+    expect(localAi.settings.pool.length, nodes);
     expect(localAi.keysOf('openai').length, keys);
     expect((await legacyWalletOf())!['txs'], hasLength(txs));
     expect(local.human!.scheduler.tasks.length, tasks);
@@ -356,8 +369,9 @@ void main() {
 
   test('an explicit overwrite replaces the local configuration', () async {
     final (source, sourceAi) = await boot();
+    seedDefaultProviders(sourceAi);
     sourceAi.saveApiKey('openai', 'sk-source');
-    sourceAi.addChainNode('openai', 'gpt-source');
+    sourceAi.addPoolEntry('openai', 'gpt-source');
     source.setTextSize(22);
     source.setLocale('en');
     source.human!.settings.dnd = true;
@@ -373,9 +387,10 @@ void main() {
     final raw = source.exportBackupString();
 
     final (local, localAi) = await boot();
+    seedDefaultProviders(localAi);
     localAi.saveApiKey('openai', 'sk-local');
-    localAi.addChainNode('openai', 'gpt-local');
-    localAi.addProvider(Provider.defaults(
+    localAi.addPoolEntry('openai', 'gpt-local');
+    localAi.addProvider(Provider(
         id: 'local_only',
         name: 'Local Only',
         baseUrl: 'https://local.example/v1'));
@@ -383,7 +398,8 @@ void main() {
     local.setTextSize(18);
     local.setLocale('zh');
     local.human!.settings.dnd = false;
-    local.human!.settings.mcp.add({'name': 'local mcp'});
+    local.tools.upsertServer(McpServerConfig(
+        id: 'local', name: 'local mcp', url: 'https://local.mcp'));
     await legacyWallet({
       'balance': 500,
       'txs': [
@@ -399,14 +415,14 @@ void main() {
     expect(localAi.keyOf('openai'), 'sk-source');
     expect(localAi.providerOf('openai')!.baseUrl,
         sourceAi.providerOf('openai')!.baseUrl);
-    expect(localAi.settings.chain.map((n) => n.modelId),
-        sourceAi.settings.chain.map((n) => n.modelId));
+    expect(localAi.settings.pool.map((n) => n.modelId),
+        sourceAi.settings.pool.map((n) => n.modelId));
     expect(localAi.providerOf('local_only'), isNull);
     expect(localAi.keysOf('local_only'), isEmpty);
     expect(local.textSize, 22);
     expect(local.localeTag, 'en');
     expect(local.human!.settings.dnd, isTrue);
-    expect(local.human!.settings.mcp.single['name'], 'local mcp',
+    expect(local.tools.mcpServers.single.name, 'local mcp',
         reason: 'MCP credentials never come from a file');
     final overwritten = (await legacyWalletOf())!;
     expect(overwritten['balance'], 4321);
@@ -418,12 +434,13 @@ void main() {
 
   test('a merge on a blank install still restores the whole account', () async {
     final (source, sourceAi) = await boot();
+    seedDefaultProviders(sourceAi);
     final sourceChat = source.createChat('Her', 'p');
     sourceChat.msgs.add(Msg(id: 'm1', out: false, text: 'hello', time: 1));
     source.createPersonaCard(name: 'Ada', description: 'from backup');
     sourceAi.saveApiKey('openai', 'sk-source');
-    sourceAi.addChainNode('openai', 'gpt-source');
-    sourceAi.addProvider(Provider.defaults(
+    sourceAi.addPoolEntry('openai', 'gpt-source');
+    sourceAi.addProvider(Provider(
         id: 'custom', name: 'Custom', baseUrl: 'https://custom.example/v1'));
     sourceAi.saveApiKey('custom', 'sk-custom');
     source.setTextSize(21);
@@ -447,7 +464,7 @@ void main() {
     expect(blank.personas.single.name, 'Ada');
     expect(blankAi.keyOf('openai'), 'sk-source');
     expect(blankAi.keyOf('custom'), 'sk-custom');
-    expect(blankAi.settings.chain.any((n) => n.modelId == 'gpt-source'), isTrue);
+    expect(blankAi.settings.pool.any((n) => n.modelId == 'gpt-source'), isTrue);
     expect(blank.textSize, 21);
     expect(blank.dark, isTrue);
     final restoredWallet = (await legacyWalletOf())!;

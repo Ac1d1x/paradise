@@ -3,80 +3,108 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'human_models.dart';
-import '../mcp/mcp_client.dart';
-import 'memory.dart';
 import 'engine/proactive_queue.dart';
+import 'human_models.dart';
+import 'memory.dart';
 import 'sticker_lib.dart';
 
-/// Owner of everything the humanize layer persists. The engine itself lives in
-/// store_human.dart because it needs the store internals.
+/// Owner of human-domain state: settings, long-term memory, sticker library,
+/// and the proactive schedule queue.
+///
+/// Global tool permissions and MCP servers belong to `ToolCenter`.
+/// Each storage slice is persisted independently so a minor mutation never
+/// re-encodes unrelated blobs.
 class HumanHub extends ChangeNotifier {
   HumanHub._(this._sp);
   final SharedPreferences _sp;
 
+  static const _settingsKey = 'human.settings.v2';
+  static const _tasksKey = 'human.tasks.v2';
+  // Keep user memory & sticker library keys intact across upgrades.
+  static const _memoryKey = 'h_memory';
+  static const _stickersKey = 'h_stickers';
+
   HumanSettings settings = HumanSettings();
-  final MemoryBank memory = MemoryBank();
+  final ExternalMemory memory = ExternalMemory();
   final StickerLib stickers = StickerLib();
   final Scheduler scheduler = Scheduler();
-  final McpHub mcp = McpHub();
 
-  /// guards the heartbeat against overlapping runs
+  /// Guards the proactive heartbeat against overlapping ticks.
   bool ticking = false;
 
-  /// Rolling logs for the debug panel
-  final List<String> toolLog = [];
+  /// Rolling proactive gate log for diagnostics.
   final List<String> gateLog = [];
 
-  /// what was cut off when the user interrupted, per chat, consumed by the
-  /// next generation so the model can decide whether to say it again
+  /// Cut-off draft text per chat when the user interrupts a streaming turn.
   final Map<String, String> interruptNotes = {};
 
-  /// Set by the UI. Asked when a tool is on "ask", returns the user's answer.
-  Future<bool> Function(String tool, Map<String, dynamic> args)? askHandler;
-
-  /// Called for each assistant message that lands while the chat is not on
-  /// screen, and when one is recalled. The app wires notifications to this.
-  void Function(String chatId, String msgId, String title, String body)? onNotify;
+  /// Notification callbacks wired at startup.
+  void Function(String chatId, String msgId, String title, String body)?
+      onNotify;
   void Function(String msgId)? onCancelNotify;
-
-  List<McpServerConfig> get mcpServers => [for (final m in settings.mcp) McpServerConfig.fromJson(m)];
 
   static Future<HumanHub> load(SharedPreferences sp) async {
     final h = HumanHub._(sp);
     try {
-      final s = sp.getString('h_settings');
-      if (s != null) h.settings = HumanSettings.fromJson(jsonDecode(s) as Map<String, dynamic>);
-      final m = sp.getString('h_memory');
-      if (m != null) h.memory.importJson(jsonDecode(m) as List, overwrite: true);
-      final st = sp.getString('h_stickers');
-      if (st != null) h.stickers.importJson(jsonDecode(st) as List, overwrite: true);
-      final t = sp.getString('h_tasks');
-      if (t != null) h.scheduler.loadJson(jsonDecode(t) as List);
-      // Older builds may still have an `h_wallet` blob. It is deliberately not
-      // read into runtime state; backups can carry it through as opaque data.
+      final rawSettings = sp.getString(_settingsKey);
+      if (rawSettings != null) {
+        h.settings =
+            HumanSettings.fromJson(jsonDecode(rawSettings) as Map<String, dynamic>);
+      }
+      final rawMemory = sp.getString(_memoryKey);
+      if (rawMemory != null) {
+        h.memory.importAny(jsonDecode(rawMemory), overwrite: true);
+      }
+      final rawStickers = sp.getString(_stickersKey);
+      if (rawStickers != null) {
+        h.stickers.importJson(jsonDecode(rawStickers) as List, overwrite: true);
+      }
+      final rawTasks = sp.getString(_tasksKey);
+      if (rawTasks != null) {
+        h.scheduler.loadJson(jsonDecode(rawTasks) as List);
+      }
     } catch (_) {
-      // a damaged blob must never keep the app from starting
+      // A corrupted blob must never keep the app from starting.
     }
     return h;
   }
 
+  bool get hasStoredSettings => _sp.containsKey(_settingsKey);
+
+  void saveSettings() =>
+      _sp.setString(_settingsKey, jsonEncode(settings.toJson()));
+
+  void saveMemory() => _sp.setString(_memoryKey, jsonEncode(memory.toJson()));
+
+  void saveStickers() =>
+      _sp.setString(_stickersKey, jsonEncode(stickers.toJson()));
+
+  void saveTasks() => _sp.setString(_tasksKey, jsonEncode(scheduler.toJson()));
+
   void save() {
-    _sp.setString('h_settings', jsonEncode(settings.toJson()));
-    _sp.setString('h_memory', jsonEncode(memory.toJson()));
-    _sp.setString('h_stickers', jsonEncode(stickers.toJson()));
-    _sp.setString('h_tasks', jsonEncode(scheduler.toJson()));
+    saveSettings();
+    saveMemory();
+    saveStickers();
+    saveTasks();
   }
 
-  /// Persist and repaint.
-  void changed() {
-    save();
+  /// Persist only the requested slices (or all when none specified) and notify.
+  void changed({
+    bool settings = false,
+    bool memory = false,
+    bool stickers = false,
+    bool tasks = false,
+  }) {
+    final any = settings || memory || stickers || tasks;
+    if (!any) {
+      save();
+    } else {
+      if (settings) saveSettings();
+      if (memory) saveMemory();
+      if (stickers) saveStickers();
+      if (tasks) saveTasks();
+    }
     notifyListeners();
-  }
-
-  void logTool(String line) {
-    toolLog.add('${DateTime.now().toIso8601String().substring(11, 19)} $line');
-    if (toolLog.length > 120) toolLog.removeAt(0);
   }
 
   void logGate(String line) {
@@ -84,39 +112,32 @@ class HumanHub extends ChangeNotifier {
     if (gateLog.length > 120) gateLog.removeAt(0);
   }
 
-  ToolPerm permFor(String tool, {required bool external}) {
-    final raw = settings.perms[tool];
-    if (raw != null) return permOf(raw);
-    return external ? ToolPerm.ask : ToolPerm.allow;
-  }
-
-  void setPerm(String tool, ToolPerm p) {
-    settings.perms[tool] = p.name;
-    changed();
-  }
-
   // ----------------------------------------------------------------- backup
 
-  /// stickers, memory and settings leave as one readable JSON document
-  String exportStickers() => const JsonEncoder.withIndent('  ').convert({'kind': 'lib3.stickers', 'version': 1, 'items': stickers.toJson()});
-  String exportMemory() => const JsonEncoder.withIndent('  ').convert({'kind': 'lib3.memory', 'version': 1, 'items': memory.toJson()});
+  String exportStickers() => const JsonEncoder.withIndent('  ')
+      .convert({'kind': 'lib3.stickers', 'version': 1, 'items': stickers.toJson()});
 
-  /// Returns how many entries were read, throws FormatException for a foreign file.
+  String exportMemory() => const JsonEncoder.withIndent('  ')
+      .convert({'kind': 'lib3.memory', 'version': 2, ...memory.toJson()});
+
   int importStickers(String raw, {required bool overwrite}) {
     final j = jsonDecode(raw);
-    if (j is! Map || j['kind'] != 'lib3.stickers') throw const FormatException('not a sticker export');
+    if (j is! Map || j['kind'] != 'lib3.stickers') {
+      throw const FormatException('not a sticker export');
+    }
     final list = j['items'] as List;
     stickers.importJson(list, overwrite: overwrite);
-    changed();
+    changed(stickers: true);
     return list.length;
   }
 
   int importMemory(String raw, {required bool overwrite}) {
     final j = jsonDecode(raw);
-    if (j is! Map || j['kind'] != 'lib3.memory') throw const FormatException('not a memory export');
-    final list = j['items'] as List;
-    memory.importJson(list, overwrite: overwrite);
-    changed();
-    return list.length;
+    if (j is! Map || j['kind'] != 'lib3.memory') {
+      throw const FormatException('not a memory export');
+    }
+    final count = memory.importAny(j, overwrite: overwrite);
+    changed(memory: true);
+    return count;
   }
 }

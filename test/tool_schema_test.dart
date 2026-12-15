@@ -1,10 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paradise/data/ai/schema.dart' show Provider;
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/conversation/ask_tool.dart';
-import 'package:paradise/data/conversation/clock_tool.dart';
-import 'package:paradise/data/conversation/fetch_tool.dart';
-import 'package:paradise/data/conversation/reply_tool.dart';
 import 'package:paradise/data/conversation/generation_tools.dart';
+import 'package:paradise/data/conversation/reply_tool.dart';
+import 'package:paradise/data/human/hub.dart';
+import 'package:paradise/data/human/tools/companion_schedule_tools.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/speech_config.dart';
 import 'package:paradise/data/store.dart';
@@ -54,12 +55,16 @@ void main() {
     }
   });
 
-  test('shared base and generation tools all expose root schemas', () async {
+  test('shared base, remind, and generation tools all expose root schemas',
+      () async {
     SharedPreferences.setMockInitialValues({});
     final cfg = await AiConfig.load();
     addTearDown(cfg.dispose);
+    cfg.addProvider(const Provider(
+        id: 'openai', name: 'OpenAI', baseUrl: 'https://api.openai.com/v1'));
     final sp = await SharedPreferences.getInstance();
     final voice = SpeechConfig.fromPrefs(sp);
+    final hub = await HumanHub.load(sp);
     final chat = Chat(
       id: 'schema',
       persona: Persona(name: 'A', prompt: 'Be useful', color: 1)
@@ -69,21 +74,24 @@ void main() {
         ..ttsEnabled = true,
     );
     final tools = [
-      clockTool(() => (nowMs: 0, lastUserAt: 0, lastAiAt: 0)),
       askQuestionTool((_, __, {required multi}) async => ''),
-      fetchUrlTool(
-        fetchPage: (_, {required headers}) async =>
-            (statusCode: 200, body: ''),
+      ...companionRemindTools(
+        chat: chat,
+        hub: hub,
+        nowMs: () => DateTime(2026, 12, 15, 10).millisecondsSinceEpoch,
       ),
       ...generationTools(
         chat,
         cfg: cfg,
         voice: voice,
-        send: (_, {MsgKind kind = MsgKind.text, Map<String, dynamic>? data}) async =>
+        send: (_,
+                {MsgKind kind = MsgKind.text,
+                Map<String, dynamic>? data}) async =>
             null,
       ),
     ];
-    expect(tools.map((tool) => tool.name), containsAll(['ask', 'generate_image', 'speak']));
+    expect(tools.map((tool) => tool.name),
+        containsAll(['ask', 'remind', 'generate_image', 'speak']));
     for (final tool in tools) {
       _expectRootSchema(tool);
     }

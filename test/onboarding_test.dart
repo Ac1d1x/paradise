@@ -189,7 +189,7 @@ void main() {
     await t.runAsync(() => cfg.enableRelay());
     await _settle(t);
     expect(cfg.keyOf('relay'), 'public');
-    expect(cfg.settings.chain.where((n) => n.providerId == 'relay'), isNotEmpty);
-    expect(cfg.settings.chain.first.modelId, 'auto');
+    expect(cfg.settings.pool.where((n) => n.providerId == 'relay'), isNotEmpty);
+    expect(cfg.settings.pool.first.modelId, 'auto');
   });
 }

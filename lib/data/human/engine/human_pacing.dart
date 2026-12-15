@@ -2,18 +2,13 @@ import 'dart:async';
 import 'dart:math';
 
 import '../../conversation/reply_run.dart';
-import 'br_parser.dart';
 
-// a cjk char is one keystroke worth, a latin letter about half, so an english
-// bubble does not read as ten times the typing of a chinese one
 bool _wide(int r) =>
     (r >= 0x3000 && r <= 0x9FFF) ||
     (r >= 0xF900 && r <= 0xFAFF) ||
     (r >= 0xFF00 && r <= 0xFFEF);
 
-// typing a bubble out costs time proportional to its length at a phone
-// keyboard pace, the cap keeps one enormous bubble from stalling the whole
-// timeline and the floor keeps a two char bubble from flashing by
+/// Estimates typing duration proportional to bubble length.
 int typingMs(String text, {Random? random, double spread = 0.2}) {
   var w = 0.0;
   for (final r in text.runes) {
@@ -64,9 +59,7 @@ double humanDice(String a, String b) {
   return 2 * x.intersection(y).length / (x.length + y.length);
 }
 
-/// Pause before the next bubble. The model no longer supplies timing: the
-/// engine estimates from the bubble's length, or uses the configured fixed
-/// gap. The result is still subject to the caller's pace scale and jitter.
+/// Pause before the next bubble (fixed or proportional to length).
 int humanBubblePause(
   String text, {
   required bool fixed,
@@ -77,11 +70,13 @@ int humanBubblePause(
   return base.clamp(0, maxMs);
 }
 
-/// What a bubble may never contain, before any style is applied: a break tag
-/// the parser let through, and the `[m:abc123 14:02]` ids the model keeps
-/// copying out of its own history into the answer, usually as a speaker label.
+final _strayBreakTag =
+    RegExp(r'<i-br(?:[_\s/-]*(?:ms|\d{1,12}))*\s*/?>', caseSensitive: false);
+
+/// Cleans stray history id prefixes or hallucinated break tags before display.
 String cleanBubble(String text) {
-  final lines = stripBrTags(text)
+  final lines = text
+      .replaceAll(_strayBreakTag, '')
       .replaceAllMapped(
           RegExp(r'[<\[]m:[^\n<>[\]]{0,40}[>\]][ \t]?'), (_) => '')
       .replaceAllMapped(
@@ -97,7 +92,6 @@ String cleanBubble(String text) {
       out.add(line.trim());
       continue;
     }
-    // prose gets the tidying, code keeps its own spacing
     out.add(inCode ? line : line.replaceAll(RegExp(r'[ \t]{2,}'), ' '));
   }
   return out
@@ -105,4 +99,3 @@ String cleanBubble(String text) {
       .replaceAll(RegExp(r'\n{3,}'), '\n\n')
       .trim();
 }
-

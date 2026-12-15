@@ -133,7 +133,10 @@ Uint8List buildJsonBackupArchive({
   if (document.memory case final memory?) addJson('memory.json', memory);
   final human = {
     if (document.human case final settings?)
-      'settings': {...settings, 'mcp': <Object>[]},
+      'settings': {
+        for (final entry in settings.entries)
+          if (entry.key != 'mcp') entry.key: entry.value,
+      },
     if (document.tasks case final tasks?) 'tasks': tasks,
     if (document.wallet case final wallet?) 'wallet': wallet,
     if (document.speech case final speech?) 'speech': speech,

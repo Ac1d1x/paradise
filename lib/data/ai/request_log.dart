@@ -16,7 +16,7 @@ class RequestLogEntry {
     this.message = '',
     this.ttftMs = 0,
     this.totalMs = 0,
-    this.attempts = 1,
+    this.round = 1,
     this.inputTokens = 0,
     this.outputTokens = 0,
     this.cacheReadTokens = 0,
@@ -35,7 +35,7 @@ class RequestLogEntry {
   final String message;
   final int ttftMs;
   final int totalMs;
-  final int attempts;
+  final int round;
   final int inputTokens;
   final int outputTokens;
   final int cacheReadTokens;
@@ -60,7 +60,7 @@ class RequestLogEntry {
           : detail,
       ttftMs: ttftMs,
       totalMs: totalMs,
-      attempts: attempts,
+      round: round,
       inputTokens: inputTokens,
       outputTokens: outputTokens,
       cacheReadTokens: cacheReadTokens,
@@ -91,26 +91,24 @@ class RequestLog extends ChangeNotifier {
   }
 
   String export() => _entries
-      .map((entry) => [
-            entry.at.toIso8601String(),
-            entry.kind,
-            entry.providerName,
-            entry.model,
-            entry.keyLabel,
-            entry.protocol,
-            entry.outcome,
-            if (entry.status != 0) 'HTTP ${entry.status}',
-            if (entry.errorKind != null) entry.errorKind!.name,
-            'TTFT=${entry.ttftMs}ms',
-            'total=${entry.totalMs}ms',
-            'attempts=${entry.attempts}',
-            if (entry.inputTokens > 0) 'in=${entry.inputTokens}',
-            if (entry.outputTokens > 0) 'out=${entry.outputTokens}',
-            if (entry.cacheReadTokens > 0)
-              'cache_read=${entry.cacheReadTokens}',
-            if (entry.cacheWriteTokens > 0)
-              'cache_write=${entry.cacheWriteTokens}',
-            if (entry.message.isNotEmpty) entry.message,
+      .map((e) => [
+            e.at.toIso8601String(),
+            e.kind,
+            e.providerName,
+            e.model,
+            e.keyLabel,
+            e.protocol,
+            e.outcome,
+            if (e.status != 0) 'HTTP ${e.status}',
+            if (e.errorKind != null) e.errorKind!.name,
+            'TTFT=${e.ttftMs}ms',
+            'total=${e.totalMs}ms',
+            'round=${e.round}',
+            if (e.inputTokens > 0) 'in=${e.inputTokens}',
+            if (e.outputTokens > 0) 'out=${e.outputTokens}',
+            if (e.cacheReadTokens > 0) 'cache_read=${e.cacheReadTokens}',
+            if (e.cacheWriteTokens > 0) 'cache_write=${e.cacheWriteTokens}',
+            if (e.message.isNotEmpty) e.message,
           ].join('\t'))
       .join('\n');
 }

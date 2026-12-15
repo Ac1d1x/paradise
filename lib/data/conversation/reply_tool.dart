@@ -1,5 +1,12 @@
 import '../ai/content.dart';
-import '../ai/tool_wire.dart';
+import '../ai/wire.dart';
+
+enum ToolPerm { allow, ask, deny }
+
+ToolPerm permOf(String? raw) => ToolPerm.values.firstWhere(
+      (permission) => permission.name == raw,
+      orElse: () => ToolPerm.allow,
+    );
 
 /// A tool result before it is attached to the transcript.
 ///

@@ -1,4 +1,4 @@
-import 'provider_types.dart';
+import 'schema.dart';
 
 // a turn carries text plus optionally a base64 image, so every adapter can pick
 // its own envelope instead of guessing from a magic string
@@ -66,7 +66,7 @@ class ReasoningPart extends ContentPart {
     this.encrypted,
     this.itemId,
     this.redacted,
-    this.providerKind,
+    this.protocol,
     this.sourceProvider,
     this.sourceModel,
   });
@@ -76,12 +76,12 @@ class ReasoningPart extends ContentPart {
   final String? encrypted;
   final String? itemId;
   final String? redacted;
-  final ProviderKind? providerKind;
+  final ApiProtocol? protocol;
   final String? sourceProvider;
   final String? sourceModel;
 
-  bool belongsTo(ProviderKind kind, String providerId, String modelId) =>
-      providerKind == kind &&
+  bool belongsTo(ApiProtocol targetProtocol, String providerId, String modelId) =>
+      protocol == targetProtocol &&
       (sourceProvider == null || sourceProvider == providerId) &&
       (sourceModel == null || sourceModel == modelId);
 }

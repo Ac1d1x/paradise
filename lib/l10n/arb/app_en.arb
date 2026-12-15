@@ -140,346 +140,40 @@
   "@actionEdit": {
     "description": "Generic edit button"
   },
-  "actionRemoveShort": "Remove",
-  "@actionRemoveShort": {
-    "description": "Menu entry that drops one row"
-  },
-  "actionEnable": "Enable",
-  "@actionEnable": {
-    "description": "Turn a chain node on"
-  },
-  "actionDisable": "Disable",
-  "@actionDisable": {
-    "description": "Turn a chain node off"
-  },
-  "actionMoveUp": "Move Up",
-  "@actionMoveUp": {
-    "description": "Reorder a chain node"
-  },
-  "actionMoveDown": "Move Down",
-  "@actionMoveDown": {
-    "description": "Reorder a chain node"
-  },
-  "actionCurrent": "Current",
-  "@actionCurrent": {
-    "description": "Marks the value already in use"
-  },
   "aiTabProviders": "Providers",
   "@aiTabProviders": {
-    "description": "Tab label on the AI screen"
-  },
-  "aiTabChain": "Chain",
-  "@aiTabChain": {
-    "description": "Tab label on the AI screen"
-  },
-  "aiTabAdvanced": "Advanced",
-  "@aiTabAdvanced": {
     "description": "Tab label on the AI screen"
   },
   "aiTitle": "AI Configuration",
   "@aiTitle": {
     "description": "Action bar title of the AI screen"
   },
-  "aiReadyTitle": "AI is ready",
-  "@aiReadyTitle": {
-    "description": "Header headline when the chain can run"
-  },
-  "aiNotReadyTitle": "AI is not set up",
-  "@aiNotReadyTitle": {
-    "description": "Header headline when nothing can run yet"
-  },
-  "aiNotReadyMessage": "Add an API key to a provider, then put one of its models on the chain.",
-  "@aiNotReadyMessage": {
-    "description": "Header body when nothing can run yet"
-  },
-  "aiOnChainCount": "{count, plural, =1{1 model} other{{count} models}} on the chain",
-  "@aiOnChainCount": {
-    "description": "Chip under the AI header showing how many models are live",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "aiProvidersHeader": "Providers",
-  "@aiProvidersHeader": {
-    "description": "Section header of the provider list"
-  },
-  "aiProvidersFooter": "Model capabilities come from the provider API and a built-in catalog. The context window decides when the history gets compacted.",
-  "@aiProvidersFooter": {
-    "description": "Section footer of the provider list"
-  },
-  "aiAddProvider": "Add Provider",
+  "aiAddProvider": "Add provider",
   "@aiAddProvider": {
     "description": "Row that creates a custom provider"
   },
-  "aiAddProviderTitle": "Add provider",
-  "@aiAddProviderTitle": {
-    "description": "Dialog title for naming a new custom provider"
-  },
-  "aiAddProviderHint": "Name, for example My Relay",
-  "@aiAddProviderHint": {
-    "description": "Field placeholder for naming a new custom provider"
-  },
-  "aiKeySet": "API key set",
-  "@aiKeySet": {
-    "description": "Provider row subtitle when a key is present"
-  },
-  "aiNoKey": "No API key",
-  "@aiNoKey": {
-    "description": "Provider row subtitle when no key is present"
-  },
-  "aiProviderOnChain": "{count, plural, =1{1 model} other{{count} models}} on the chain",
-  "@aiProviderOnChain": {
-    "description": "Provider row subtitle, how many of its models are on the chain",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "aiProviderModels": "{count, plural, =1{1 model} other{{count} models}}",
-  "@aiProviderModels": {
-    "description": "Provider row subtitle, how many models it knows",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "aiChainHeader": "Fallback chain",
-  "@aiChainHeader": {
-    "description": "Section header of the fallback chain"
-  },
-  "aiChainActiveCount": "{active} of {total} on",
-  "@aiChainActiveCount": {
-    "description": "Header trailing, how many chain nodes are enabled",
-    "placeholders": {
-      "active": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "aiChainEmpty": "No chain configured",
-  "@aiChainEmpty": {
-    "description": "Placeholder when nothing is on the chain"
-  },
-  "aiChainEmptyHint": "The chain is empty. Add a model and requests will go to it first.",
-  "@aiChainEmptyHint": {
-    "description": "Hint under an empty chain"
-  },
-  "aiChainFooter": "Cooling targets are tried after available targets.",
-  "@aiChainFooter": {
-    "description": "Note explaining how the chain is walked"
-  },
-  "aiHealthOk": "Healthy",
-  "aiHealthUnknown": "No recent result",
-  "aiHealthCoolingLabel": "Cooling down",
-  "aiHealthCooling": "Cooling down ({seconds} s)",
-  "@aiHealthCooling": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
-  "aiHealthNoKey": "Missing API key",
-  "aiHealthInvalid": "Invalid key",
-  "aiHealthQuota": "Quota exhausted",
-  "aiHealthDisabled": "Disabled",
-  "aiHealthTtft": "TTFT: {ms} ms",
-  "@aiHealthTtft": {
-    "placeholders": {
-      "ms": {
-        "type": "int"
-      }
-    }
-  },
-  "aiHealthReset": "Clear all cooldowns",
-  "aiNodeMore": "Node actions",
-  "aiNodeTest": "Test this node",
-  "aiNodeTesting": "Testing…",
-  "aiNodeTestOk": "Node responded in {ms} ms",
-  "@aiNodeTestOk": {
-    "placeholders": {
-      "ms": {
-        "type": "int"
-      }
-    }
-  },
-  "aiNodeEditParams": "Edit parameters",
-  "aiNodeDuplicate": "Duplicate node",
-  "aiNodeInherited": "Inherited: {value}",
-  "@aiNodeInherited": {
-    "placeholders": {
-      "value": {
-        "type": "String"
-      }
-    }
-  },
-  "aiNodeTopP": "Top-P",
-  "aiNodeTopPUnset": "Not sent",
   "aiNodeReasoning": "Reasoning effort",
-  "aiNodeReasoningAuto": "Automatic",
-  "aiNodeReasoningOff": "Off",
-  "aiNodeReasoningLow": "Low",
-  "aiNodeReasoningMedium": "Medium",
-  "aiNodeReasoningHigh": "High",
-  "aiRouteTitle": "Route preview",
-  "aiRouteNext": "Next message will try: {route}",
-  "@aiRouteNext": {
-    "placeholders": {
-      "route": {
-        "type": "String"
-      }
-    }
-  },
-  "aiRouteNone": "No runnable targets",
-  "aiRouteCoolingTarget": "{target} (cooling down: {seconds} s)",
-  "@aiRouteCoolingTarget": {
-    "placeholders": {
-      "target": {
-        "type": "String"
-      },
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
-  "aiRouteSkipped": "Skipped: {target} · {reason}",
-  "@aiRouteSkipped": {
-    "placeholders": {
-      "target": {
-        "type": "String"
-      },
-      "reason": {
-        "type": "String"
-      }
-    }
-  },
-  "aiRouteProviderDisabled": "Provider disabled",
-  "aiRouteProviderMissing": "Provider missing",
   "aiNetTimeouts": "Timeouts (ms)",
-  "aiNetConnect": "Connection",
-  "aiNetFirstEvent": "First event",
-  "aiNetIdle": "Idle",
-  "aiNetTotal": "Total",
-  "aiNetCooldownEnabled": "Enable failure cooldowns",
-  "aiNetUnlimited": "Unlimited",
-  "aiNetUnlimitedHint": "Total timeout: 0 = unlimited",
-  "aiNetRange": "{field}: enter a value from {min} to {max}.",
-  "@aiNetRange": {
-    "placeholders": {
-      "field": {
-        "type": "String"
-      },
-      "min": {
-        "type": "String"
-      },
-      "max": {
-        "type": "String"
-      }
-    }
-  },
   "aiDiagTitle": "Request log",
   "aiDiagRecord": "Record requests",
-  "aiDiagMemoryOnly": "Last {count} requests · In memory only",
-  "@aiDiagMemoryOnly": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "aiDiagEmpty": "No requests recorded",
   "aiDiagCopyAll": "Copy all",
   "aiDiagCopied": "Request log copied",
-  "aiDiagKindChat": "Chat",
-  "aiDiagKindCompact": "Compaction",
-  "aiDiagKindProbe": "Probe",
-  "aiDiagKindImage": "Image",
-  "aiDiagKindSpeech": "Speech",
-  "aiDiagOutcomeOk": "Succeeded",
-  "aiDiagOutcomeError": "Failed",
-  "aiDiagOutcomeStopped": "Stopped",
-  "aiDiagKey": "Key: {label}",
-  "@aiDiagKey": {
-    "placeholders": {
-      "label": {
-        "type": "String"
-      }
-    }
-  },
-  "aiDiagTotal": "Total: {ms} ms",
-  "@aiDiagTotal": {
-    "placeholders": {
-      "ms": {
-        "type": "int"
-      }
-    }
-  },
-  "aiDiagAttempts": "Attempts: {count}",
-  "@aiDiagAttempts": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "aiDiagErrorType": "Error: {kind}",
-  "@aiDiagErrorType": {
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      }
-    }
-  },
-  "aiDiagHttpStatus": "HTTP {status}",
-  "@aiDiagHttpStatus": {
-    "placeholders": {
-      "status": {
-        "type": "int"
-      }
-    }
-  },
-  "aiAddModel": "Add Model",
-  "@aiAddModel": {
-    "description": "Row that appends a model to the chain"
-  },
   "aiCompactionHeader": "Context compaction",
   "@aiCompactionHeader": {
     "description": "Section header of the compaction settings"
-  },
-  "aiCompactionFooter": "On a context overflow compaction is retried once, then the history is hard truncated.",
-  "@aiCompactionFooter": {
-    "description": "Section footer of the compaction settings"
   },
   "aiCompactionToggle": "Compact long conversations",
   "@aiCompactionToggle": {
     "description": "Checkbox row"
   },
-  "aiCompactionToggleSub": "Early turns become a summary",
-  "@aiCompactionToggleSub": {
-    "description": "Checkbox row subtitle"
-  },
   "aiSummaryModel": "Summary model",
   "@aiSummaryModel": {
     "description": "Row that picks the model used for summaries"
   },
-  "aiSummaryModelFollows": "Follows the first model on the chain",
-  "@aiSummaryModelFollows": {
-    "description": "Subtitle when the summary model follows the chain"
-  },
   "aiSummaryLength": "Summary length",
   "@aiSummaryLength": {
     "description": "Row that picks the summary budget"
-  },
-  "aiCompactTestRow": "Test compaction",
-  "@aiCompactTestRow": {
-    "description": "Row that opens the compaction test screen"
   },
   "aiCompactTestTitle": "Compaction test",
   "@aiCompactTestTitle": {
@@ -608,41 +302,9 @@
   "@aiHistoryImagesOffSub": {
     "description": "Subtitle of the off option for the history picture ceiling"
   },
-  "aiAddToChainTitle": "Add to chain",
-  "@aiAddToChainTitle": {
-    "description": "Model picker title when appending to the chain"
-  },
   "aiSummaryModelPickerTitle": "Model used for summaries",
   "@aiSummaryModelPickerTitle": {
     "description": "Model picker title for the summary model"
-  },
-  "aiSummaryLengthTitle": "Summary length",
-  "@aiSummaryLengthTitle": {
-    "description": "Selector sheet title for the summary budget"
-  },
-  "aiLengthTight": "Tight",
-  "@aiLengthTight": {
-    "description": "Descriptor for a short summary budget"
-  },
-  "aiLengthBalanced": "Balanced",
-  "@aiLengthBalanced": {
-    "description": "Descriptor for a medium summary budget"
-  },
-  "aiLengthDetailed": "Detailed",
-  "@aiLengthDetailed": {
-    "description": "Descriptor for a long summary budget"
-  },
-  "aiChainMenuRetries": "Retries",
-  "@aiChainMenuRetries": {
-    "description": "Menu entry that opens the retry count"
-  },
-  "aiRetriesTitle": "Retries before moving on",
-  "@aiRetriesTitle": {
-    "description": "Selector sheet title for the retry count"
-  },
-  "aiRetriesNone": "No retries",
-  "@aiRetriesNone": {
-    "description": "Option for zero retries"
   },
   "aiSamplingHeader": "Sampling",
   "@aiSamplingHeader": {
@@ -684,25 +346,13 @@
   "@aiUseCatalogDefault": {
     "description": "Subtitle of the model default option"
   },
-  "aiSummaryNoNodes": "The chain has no nodes yet",
+  "aiSummaryNoNodes": "The model pool is empty",
   "@aiSummaryNoNodes": {
     "description": "Chain summary when a key exists but nothing is on the chain"
   },
   "aiSummaryNoKey": "No API key configured",
   "@aiSummaryNoKey": {
     "description": "Chain summary when no key is configured at all"
-  },
-  "aiCapsReasoning": "reasoning",
-  "@aiCapsReasoning": {
-    "description": "Capability tag on a chain node"
-  },
-  "aiCapsVision": "vision",
-  "@aiCapsVision": {
-    "description": "Capability tag on a chain node"
-  },
-  "aiCapsVideo": "video",
-  "@aiCapsVideo": {
-    "description": "Capability tag on a chain node"
   },
   "aiTokensUnknown": "unknown",
   "@aiTokensUnknown": {
@@ -954,7 +604,7 @@
   "@settingsAi": {
     "description": "Settings row for the model chain"
   },
-  "settingsAiSubNone": "No model on the chain",
+  "settingsAiSubNone": "No model in the pool",
   "@settingsAiSubNone": {
     "description": "Settings row subtitle when no model is configured"
   },
@@ -1513,19 +1163,19 @@
   "@personaModelGlobal": {
     "description": "Follow chain row title from the persona editor"
   },
-  "personaModelGlobalSub": "Follow whatever the chain is set to",
+  "personaModelGlobalSub": "Follow the global model pool",
   "@personaModelGlobalSub": {
     "description": "Follow chain row subtitle from the persona editor"
   },
-  "personaModelFooterOverride": "Off means a failure on this model ends the reply instead of trying the global chain.",
+  "personaModelFooterOverride": "Off means a failure on this model ends the reply instead of falling back to the global model pool.",
   "@personaModelFooterOverride": {
     "description": "Model section footer when an override is set"
   },
-  "personaModelFooterGlobal": "Global follows the chain in Settings > AI. Pick a model to run this persona on its own.",
+  "personaModelFooterGlobal": "Global follows the weighted model pool in Settings > AI. Pick a model to pin this persona to it.",
   "@personaModelFooterGlobal": {
     "description": "Model section footer when no override is set"
   },
-  "personaModelGlobalChain": "Global chain",
+  "personaModelGlobalChain": "Global model pool",
   "@personaModelGlobalChain": {
     "description": "Model row title when no override is set"
   },
@@ -1541,11 +1191,11 @@
   "@personaModelChange": {
     "description": "Trailing value inviting the user to pick a model"
   },
-  "personaModelFallback": "Fall back to the global chain",
+  "personaModelFallback": "Fall back to the global model pool",
   "@personaModelFallback": {
     "description": "Checkbox row under a model override"
   },
-  "personaModelUseGlobal": "Use Global Chain",
+  "personaModelUseGlobal": "Use global model pool",
   "@personaModelUseGlobal": {
     "description": "Row that drops the model override"
   },
@@ -1568,43 +1218,6 @@
   "presetTutorBio": "Explains it like a friend",
   "@presetTutorBio": {
     "description": "One liner of the Tutor template"
-  },
-  "aiFollowChain": "Follow the first node on the chain",
-  "@aiFollowChain": {
-    "description": "Default title of the follow chain row in the model picker"
-  },
-  "aiFollowChainSub": "Use the current main model for summaries",
-  "@aiFollowChainSub": {
-    "description": "Default subtitle of the follow chain row in the model picker"
-  },
-  "aiModelTabChat": "Chat",
-  "@aiModelTabChat": {
-    "description": "Model picker tab limiting the list to chat models"
-  },
-  "aiModelTabImage": "Image",
-  "@aiModelTabImage": {
-    "description": "Model picker tab limiting the list to image models"
-  },
-  "aiModelTabAll": "All",
-  "@aiModelTabAll": {
-    "description": "Model picker tab showing every model"
-  },
-  "aiSearchModels": "Search models",
-  "@aiSearchModels": {
-    "description": "Search field placeholder in the model picker"
-  },
-  "aiNoModelsLoaded": "No models loaded yet.\nFetch a list from a provider first.",
-  "@aiNoModelsLoaded": {
-    "description": "Model picker empty state before any provider was queried"
-  },
-  "aiNoModelMatches": "Nothing matches \"{query}\"",
-  "@aiNoModelMatches": {
-    "description": "Model picker empty state for a query that hit nothing",
-    "placeholders": {
-      "query": {
-        "type": "String"
-      }
-    }
   },
   "codeGeneric": "code",
   "@codeGeneric": {
@@ -1946,14 +1559,6 @@
       }
     }
   },
-  "aiErrRouteCooling": "{target}: cooling down",
-  "@aiErrRouteCooling": {
-    "placeholders": {
-      "target": {
-        "type": "String"
-      }
-    }
-  },
   "errorUnknown": "Request failed",
   "@errorUnknown": {
     "description": "Fallback for an unclassified failure"
@@ -1978,15 +1583,6 @@
   "pluralVotes": "{count, plural, =0{No votes yet} =1{1 vote} other{{count} votes}}",
   "@pluralVotes": {
     "description": "Count of votes on a poll, also covers zero",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "pluralRetries": "{count, plural, =1{1 retry} other{{count} retries}}",
-  "@pluralRetries": {
-    "description": "Count of retries before the chain moves on",
     "placeholders": {
       "count": {
         "type": "int"
@@ -2157,7 +1753,7 @@
   "@aiReplyMarkdown": {
     "description": "Switch that renders Markdown in bubbles"
   },
-  "aiReplyMarkdownSub": "Render bold, code blocks and headings in bubbles; off strips them in character mode",
+  "aiReplyMarkdownSub": "Render bold, code blocks, math and links in bubbles; turn off to display plain text",
   "@aiReplyMarkdownSub": {
     "description": "Switch subtitle"
   },
@@ -2178,7 +1774,7 @@
       }
     }
   },
-  "aiReplyPersonaFooter": "A persona card can override either switch for its own conversations. On Follow global it keeps the setting above.",
+  "aiReplyPersonaFooter": "A persona card can override Process details, Thinking and Tool calls for its own chats. Choosing Follow global uses the settings above.",
   "@aiReplyPersonaFooter": {
     "description": "Note explaining the per persona override"
   },
@@ -2210,7 +1806,7 @@
   "@personaReplyFollowGlobal": {
     "description": "Tri state row value, the persona has no opinion and the global switch decides"
   },
-  "personaReplyFooter": "Overrides Settings > AI replies for this persona alone. It changes what the user sees in this chat and nothing about how the persona talks.",
+  "personaReplyFooter": "Overrides Settings > Dialogue & Reply for this persona alone. It only changes what you see in this chat, not how the persona speaks.",
   "@personaReplyFooter": {
     "description": "Section footer of the per persona reply section"
   },
@@ -2411,7 +2007,7 @@
   "@humanSubtitle": {
     "description": "Settings row subtitle of the humanize entry"
   },
-  "humanFooter": "Break tags, proactive messages, stickers, recall, mood and memory. Turn it off to get the plain assistant back.",
+  "humanFooter": "Split bubbles naturally, paced typing, inline stickers & quotes, external memory, inner monologue and proactive wake-ups. Turn off to return to plain streaming.",
   "@humanFooter": {
     "description": "Note at the top of the humanize page"
   },
@@ -2430,10 +2026,6 @@
   "humanMemoryRow": "Long term memory",
   "@humanMemoryRow": {
     "description": "Row that opens the memory page"
-  },
-  "humanChatsRow": "Conversations: mood, card, schedule",
-  "@humanChatsRow": {
-    "description": "Row that opens the per conversation pages"
   },
   "humanToolsHeader": "Tools",
   "@humanToolsHeader": {
@@ -2491,7 +2083,7 @@
   "@humanRandomHeader": {
     "description": "Section header of the randomness settings"
   },
-  "humanRandomFooter": "A fixed seed replays the same dice for the same chat and turn, handy for debugging. Empty means a new roll each time.",
+  "humanRandomFooter": "Scales inter-bubble pauses, typing jitter and punctuation style to make replies feel natural.",
   "@humanRandomFooter": {
     "description": "Section footer of the randomness settings"
   },
@@ -2515,37 +2107,9 @@
   "@humanPunctMinimal": {
     "description": "One of the three punctuation styles"
   },
-  "humanSeedHint": "Random seed (number, empty = random)",
-  "@humanSeedHint": {
-    "description": "Field placeholder of the random seed"
-  },
-  "humanRecallHeader": "Recall",
-  "@humanRecallHeader": {
-    "description": "Section header of the recall settings"
-  },
-  "humanRecallFooter": "Only bubbles that were already shown can be recalled.",
-  "@humanRecallFooter": {
-    "description": "Section footer of the recall settings"
-  },
-  "humanRecallToggle": "Allow recalling messages",
-  "@humanRecallToggle": {
-    "description": "Checkbox row"
-  },
-  "humanRecallPerHour": "Recalls per hour",
-  "@humanRecallPerHour": {
-    "description": "Slider row label"
-  },
-  "humanRecallWindow": "Recall window",
-  "@humanRecallWindow": {
-    "description": "Slider row label"
-  },
   "humanStickerFreq": "How often it sends stickers",
   "@humanStickerFreq": {
     "description": "Slider row label"
-  },
-  "humanAiSaveSticker": "Let the AI save stickers",
-  "@humanAiSaveSticker": {
-    "description": "Checkbox row"
   },
   "humanStickerOnly": "Allow sticker-only replies",
   "@humanStickerOnly": {
@@ -2555,7 +2119,7 @@
   "@humanStickerHeader": {
     "description": "Section header of the sticker behaviour settings"
   },
-  "proactiveFooter": "The assistant decides when to write first with schedule_message. These are the guard rails around it.",
+  "proactiveFooter": "Controls reminders set via remind, morning/evening greetings and icebreakers. Per-persona clingy check-ins and explicit reminders still run unless Do Not Disturb is on.",
   "@proactiveFooter": {
     "description": "Note at the top of the proactive page"
   },
@@ -2595,7 +2159,7 @@
   "@proactiveTriggers": {
     "description": "Section header"
   },
-  "proactiveTriggersFooter": "These only wake the assistant, it writes the words. Greetings are skipped at the stranger stage.",
+  "proactiveTriggersFooter": "These only wake the assistant; it decides what to say based on your persona and recent context.",
   "@proactiveTriggersFooter": {
     "description": "Section footer"
   },
@@ -2627,10 +2191,6 @@
         "type": "int"
       }
     }
-  },
-  "humanNotSet": "Not set",
-  "@humanNotSet": {
-    "description": "Value of an empty optional field"
   },
   "proactiveDebugPanel": "Debug panel",
   "@proactiveDebugPanel": {
@@ -2766,93 +2326,13 @@
   "@humanMemoryGroup": {
     "description": "Section header of the memory export group"
   },
-  "humanCardsGroup": "Character cards (SillyTavern chara_card_v2)",
-  "@humanCardsGroup": {
-    "description": "Section header of the character card group"
-  },
-  "humanCardsFooter": "Pick a conversation to export or import its card.",
-  "@humanCardsFooter": {
-    "description": "Section footer of the character card group"
-  },
-  "humanChatsTitle": "Conversations",
-  "@humanChatsTitle": {
-    "description": "Title of the conversation list"
-  },
-  "humanChatState": "State",
-  "@humanChatState": {
-    "description": "Section header of the per conversation state"
-  },
-  "humanChatStage": "Stage",
-  "@humanChatStage": {
-    "description": "Label of the relationship stage"
-  },
-  "humanChatMessages": "messages",
-  "@humanChatMessages": {
-    "description": "Label of the message count"
-  },
-  "humanChatMinutes": "minutes together",
-  "@humanChatMinutes": {
-    "description": "Label of how long the two have been talking"
-  },
-  "humanChatStatus": "Status",
-  "@humanChatStatus": {
-    "description": "Row that cycles the presence"
-  },
-  "humanChatClearTasks": "Clear pending proactive tasks",
-  "@humanChatClearTasks": {
-    "description": "Row that drops the open tasks of this conversation"
-  },
-  "humanChatCardHeader": "Character card",
-  "@humanChatCardHeader": {
-    "description": "Section header of the character card"
-  },
-  "humanChatCardFooter": "Your character sheet now lives in the world book: one book per role, fired by keywords, bound on the role's own card.",
-  "@humanChatCardFooter": {
-    "description": "Section footer that points at the world book"
-  },
   "memoryTitle": "Memory",
   "@memoryTitle": {
     "description": "Title of the memory page"
   },
-  "memoryNew": "New memory",
-  "@memoryNew": {
-    "description": "Prompt title for a new memory"
-  },
-  "memoryNewWhat": "What should be remembered?",
-  "@memoryNewWhat": {
-    "description": "Placeholder of the new memory prompt"
-  },
-  "memoryNewType": "Type",
-  "@memoryNewType": {
-    "description": "Dialog title of the memory type picker"
-  },
-  "memoryFooter": "Weight fades with time since last use. Under the threshold an entry is forgotten and no longer injected. Promises and todos never fade until completed.",
+  "memoryFooter": "External memory and inner monologue are distilled in the background between chats (zero tool calls). Tap any section to edit directly.",
   "@memoryFooter": {
     "description": "Note at the top of the memory page"
-  },
-  "memoryEmpty": "No memories yet",
-  "@memoryEmpty": {
-    "description": "Empty memory list"
-  },
-  "memoryForgotten": "forgotten",
-  "@memoryForgotten": {
-    "description": "Marker of a memory that decayed away"
-  },
-  "memoryDue": "due",
-  "@memoryDue": {
-    "description": "Marker of a memory that has a deadline"
-  },
-  "memoryNotNeeded": "Not needed any more",
-  "@memoryNotNeeded": {
-    "description": "Menu entry that completes a memory"
-  },
-  "memoryRestore": "Restore",
-  "@memoryRestore": {
-    "description": "Menu entry that brings a forgotten memory back"
-  },
-  "memoryClose": "Close",
-  "@memoryClose": {
-    "description": "Menu entry that just dismisses the dialog"
   },
   "toolPermTitle": "Allow this tool?",
   "@toolPermTitle": {
@@ -2870,10 +2350,6 @@
   "@toolPermAsk": {
     "description": "Permission state that confirms before every call"
   },
-  "toolsTitle": "Tools and MCP",
-  "@toolsTitle": {
-    "description": "Title of the tools page"
-  },
   "toolAddServer": "Add MCP server",
   "@toolAddServer": {
     "description": "Dialog title when adding a server"
@@ -2889,10 +2365,6 @@
   "toolServersHeader": "MCP servers (Streamable HTTP)",
   "@toolServersHeader": {
     "description": "Section header of the server list"
-  },
-  "toolServersFooter": "Tap a permission to cycle Allow → Ask → Deny. Ask raises a confirmation before every call, Deny refuses and tells the assistant why. MCP tools default to Ask.",
-  "@toolServersFooter": {
-    "description": "Section footer of the server list"
   },
   "toolConnecting": "Connecting…",
   "@toolConnecting": {
@@ -2947,298 +2419,25 @@
   "@provName": {
     "description": "Row that renames the provider"
   },
-  "provProtocol": "Protocol",
-  "@provProtocol": {
-    "description": "Row that picks the wire protocol"
-  },
-  "provApiKey": "API key",
-  "@provApiKey": {
-    "description": "Row and prompt title of the key"
-  },
-  "provBaseUrl": "Base URL",
-  "@provBaseUrl": {
-    "description": "Row and prompt title of the base url"
-  },
-  "provBaseUrlEmpty": "Empty, this provider will not work",
-  "@provBaseUrlEmpty": {
-    "description": "Subtitle when no base url is set"
-  },
-  "provChatPath": "Chat path",
-  "@provChatPath": {
-    "description": "Row that edits the request path"
-  },
-  "provModels": "Models",
-  "@provModels": {
-    "description": "Group header of the model rows"
-  },
-  "provFetchModels": "Fetch models",
-  "@provFetchModels": {
-    "description": "Row that pulls the list from the provider"
-  },
-  "provFetchBusy": "Working...",
-  "@provFetchBusy": {
-    "description": "Subtitle while the list is loading"
-  },
-  "provFetchDone": "{count} models, from {source}",
-  "@provFetchDone": {
-    "description": "Subtitle once the list is in",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "source": {
-        "type": "String"
-      }
-    }
-  },
-  "provFetchNever": "Pull the real list from the provider on demand",
-  "@provFetchNever": {
-    "description": "Subtitle before the list was ever fetched"
-  },
-  "provSourceApi": "the API",
-  "@provSourceApi": {
-    "description": "Source half of the fetch subtitle"
-  },
-  "provSourceCatalog": "the built in table",
-  "@provSourceCatalog": {
-    "description": "Source half of the fetch subtitle"
-  },
   "provTest": "Test connection",
   "@provTest": {
     "description": "Row that sends one probe request"
-  },
-  "provTestFailed": "Failed: {reason}",
-  "@provTestFailed": {
-    "description": "Subtitle after a failed probe",
-    "placeholders": {
-      "reason": {
-        "type": "String"
-      }
-    }
-  },
-  "provTestOk": "Working: {reply}",
-  "@provTestOk": {
-    "description": "Subtitle after a successful probe",
-    "placeholders": {
-      "reply": {
-        "type": "String"
-      }
-    }
-  },
-  "provTestNever": "Send one minimal request",
-  "@provTestNever": {
-    "description": "Subtitle before the probe ran"
   },
   "provAddManual": "Add a model by hand",
   "@provAddManual": {
     "description": "Row and prompt title of the manual model"
   },
-  "provAddManualSub": "For when the list endpoint does not work",
-  "@provAddManualSub": {
-    "description": "Row subtitle"
-  },
-  "provCountModels": "{count} models",
-  "@provCountModels": {
-    "description": "Header above the model list",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "provOnChain": "On the chain",
-  "@provOnChain": {
-    "description": "Header above the chain nodes of this provider"
-  },
   "provDelete": "Delete this provider",
   "@provDelete": {
     "description": "Danger row that removes the provider"
-  },
-  "provFootnote": "Capabilities are filled in from the provider API and the built in table. A model marked unknown window skips compaction checks in long chats.",
-  "@provFootnote": {
-    "description": "Note at the bottom of the page"
-  },
-  "provPasteKey": "Paste your API key",
-  "@provPasteKey": {
-    "description": "Placeholder of the key prompt"
-  },
-  "provModelIdHint": "Model id",
-  "@provModelIdHint": {
-    "description": "Placeholder of the manual model prompt"
-  },
-  "provProtocolSub": "Most relays and self hosted servers",
-  "@provProtocolSub": {
-    "description": "Subtitle of the openai compatible protocol"
-  },
-  "provFetchedBulletin": "Fetched {count} models",
-  "@provFetchedBulletin": {
-    "description": "Bulletin after a successful list fetch",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "provUsingCatalog": "Using the built in model table",
-  "@provUsingCatalog": {
-    "description": "Bulletin when the fetch fell back to the catalog"
-  },
-  "provFetchFailed": "Could not fetch models",
-  "@provFetchFailed": {
-    "description": "Bulletin when the list could not be fetched at all"
-  },
-  "provAdded": "Added",
-  "@provAdded": {
-    "description": "Bulletin after adding a model by hand"
   },
   "provNoKeyFirst": "Add an API key first",
   "@provNoKeyFirst": {
     "description": "Probe failure when no key is set"
   },
-  "provConnectionWorks": "Connection works",
-  "@provConnectionWorks": {
-    "description": "Probe success when the model answered nothing"
-  },
-  "aiWizOpenAiChat": "OpenAI compatible (Chat Completions)",
-  "aiWizPreset": "Provider preset",
-  "aiWizCustom": "Custom",
-  "aiWizDetect": "Detect and add",
-  "aiWizInvalidAddress": "Enter a valid HTTP or HTTPS address.",
-  "aiWizConnection": "Connectivity",
-  "aiWizReply": "Reply test",
-  "aiWizChecking": "Checking…",
-  "aiWizWaiting": "Waiting",
-  "aiWizLatency": "Reply received in {latencyMs} ms",
-  "@aiWizLatency": {
-    "placeholders": {
-      "latencyMs": {
-        "type": "int"
-      }
-    }
-  },
-  "aiWizMissingV1": "The base URL may be missing /v1.",
-  "aiWizAddAnyway": "Add anyway",
-  "aiWizSeedChain": "Start the model chain?",
-  "aiWizSeedModel": "Add {model} as the first model in the chain?",
-  "@aiWizSeedModel": {
-    "placeholders": {
-      "model": {
-        "type": "String"
-      }
-    }
-  },
-  "aiKeyPool": "Key pool",
-  "aiKeyEmpty": "No API keys yet",
-  "aiKeyCount": "{count, plural, one {1 key} other {{count} keys}}",
-  "@aiKeyCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "aiKeyAdd": "Add API key",
-  "aiKeyEdit": "Edit API key",
-  "aiKeyLabel": "Label",
-  "aiKeyDefault": "Default",
-  "aiKeyKeepSecret": "Leave blank to keep the current key",
-  "aiKeyDeleteTitle": "Delete this API key?",
   "aiKeyTest": "Test this key",
-  "aiKeyRunTest": "Run test",
-  "aiKeyAutomatic": "Automatic",
-  "aiKeyDisabled": "Disabled",
-  "aiKeyUnknown": "Not tested",
-  "aiKeyHealthy": "Healthy",
-  "aiKeyInvalid": "Invalid key",
-  "aiKeyQuota": "Out of quota",
-  "aiKeyCooling": "Cooling down: {seconds}s",
-  "@aiKeyCooling": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
   "provEnabledTitle": "Enabled",
   "provEnabledDuplicate": "Duplicate this provider",
-  "provEnabledCopyName": "{name} (copy)",
-  "@provEnabledCopyName": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "provEnabledExport": "Export config (no keys)",
-  "provEnabledModelsPath": "Model list path",
-  "provEnabledImagesPath": "Image path",
-  "provEnabledSpeechPath": "Speech path",
-  "provEnabledExtraBody": "Extra request body",
-  "provDeleteTitle": "Delete {name}?",
-  "@provDeleteTitle": {
-    "description": "Confirmation title",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "provDeleteMessage": "Its API key and its chain nodes are removed too. Chats are not touched.",
-  "@provDeleteMessage": {
-    "description": "Confirmation body"
-  },
-  "provDeleted": "Deleted",
-  "@provDeleted": {
-    "description": "Bulletin after removing the provider"
-  },
-  "provSaved": "Saved",
-  "@provSaved": {
-    "description": "Bulletin after storing the key"
-  },
-  "provWindow": "window {tokens}",
-  "@provWindow": {
-    "description": "Model row tag, the context window",
-    "placeholders": {
-      "tokens": {
-        "type": "String"
-      }
-    }
-  },
-  "provOut": "out {tokens}",
-  "@provOut": {
-    "description": "Model row tag, the output cap",
-    "placeholders": {
-      "tokens": {
-        "type": "String"
-      }
-    }
-  },
-  "provTagImage": "image out",
-  "@provTagImage": {
-    "description": "Model row tag for image output"
-  },
-  "provTagUnknownWindow": "unknown window",
-  "@provTagUnknownWindow": {
-    "description": "Model row tag for a context window the catalog does not know"
-  },
-  "provChainNodeMeta": "{retries} retries · off",
-  "@provChainNodeMeta": {
-    "description": "Chain row trailing, the node is disabled",
-    "placeholders": {
-      "retries": {
-        "type": "int"
-      }
-    }
-  },
-  "provChainNodeMetaOn": "{retries} retries",
-  "@provChainNodeMetaOn": {
-    "description": "Chain row trailing",
-    "placeholders": {
-      "retries": {
-        "type": "int"
-      }
-    }
-  },
   "attachCaptionHint": "Add a caption...",
   "@attachCaptionHint": {
     "description": "Placeholder of the caption field"
@@ -3307,42 +2506,6 @@
   "@personaClingyMax": {
     "description": "Row that picks the cap on consecutive proactive messages"
   },
-  "personaClingyQuietTitle": "Quiet hours",
-  "@personaClingyQuietTitle": {
-    "description": "Switch for the time window with no proactive messages"
-  },
-  "personaClingyQuietSub": "No proactive messages inside this window, simulating sleep",
-  "@personaClingyQuietSub": {
-    "description": "Subtitle of the quiet hours switch"
-  },
-  "personaClingyQuietStart": "Starts at",
-  "@personaClingyQuietStart": {
-    "description": "Row that picks when the quiet hours begin"
-  },
-  "personaClingyQuietEnd": "Ends at",
-  "@personaClingyQuietEnd": {
-    "description": "Row that picks when the quiet hours end"
-  },
-  "personaClingyUrgentTitle": "Allow urgent messages",
-  "@personaClingyUrgentTitle": {
-    "description": "Switch that lets the model speak up inside quiet hours when it truly has to"
-  },
-  "personaClingyUrgentSub": "Inside quiet hours the model may still speak up for a genuinely restless reason, deciding on its own; nothing is sent when it stays silent",
-  "@personaClingyUrgentSub": {
-    "description": "Subtitle of the urgent messages switch"
-  },
-  "personaClingyUrgentCap": "Limit urgent count",
-  "@personaClingyUrgentCap": {
-    "description": "Switch that caps urgent messages per quiet window"
-  },
-  "personaClingyUrgentCapSub": "Max urgent messages per quiet window, so tokens are not burned through",
-  "@personaClingyUrgentCapSub": {
-    "description": "Subtitle of the urgent count limit switch"
-  },
-  "personaClingyUrgentMax": "Max urgent per window",
-  "@personaClingyUrgentMax": {
-    "description": "Row that picks the cap on urgent messages in one quiet window"
-  },
   "personaClingyMinutes": "{min} min",
   "@personaClingyMinutes": {
     "description": "Minutes label for the clinginess interval picker",
@@ -3361,10 +2524,6 @@
       }
     }
   },
-  "personaClingyNeedsProactive": "The global proactive messages switch is off, so this stays quiet until it is turned on.",
-  "@personaClingyNeedsProactive": {
-    "description": "Warning under the clinginess section while the global proactive switch is off"
-  },
   "whatsNewTitle": "What's new in v{version}",
   "@whatsNewTitle": {
     "description": "Title of the one-time whats-new dialog",
@@ -3374,7 +2533,7 @@
       }
     }
   },
-  "whatsNewBody": "This release upgrades the Agent Loop, radically streamlines the Humanize Engine into a single reply pipeline, and closes the remaining Prompt Cache gaps across World Books and Skills while staying compatible with existing settings and backups:\n\n• Production-grade Agent Loop & mid-run Steering: send a new message while tools are running to steer the next pass immediately (Send appears when text is entered, Stop when empty); fixed in-flight compaction wiping active tool history; added zero-LLM Stage-1 micro-compaction, read-only parallel / write-serial execution barriers, 16K head-tail tool output truncation, graceful max-pass wrap-up, gentle 3-strike identical-error hints, and unified max_tokens truncation detection across all three protocols.\n• One unified reply pipeline & clean module ownership: standard streaming and humanized pacing now share a single reply_pipeline driven by ReplySink; extracted MCP to a standalone leaf module, moved generation and clock tools into the shared conversation layer, and retired the legacy AgentMode wrapper.\n• Radical Humanize Engine cleanup & plain-newline bubble splitting: dropped the <i-br> tag contract so models split bubbles with plain newlines while preserving Markdown tables; all pauses and typing cadence are computed by the engine (by-length or fixed); added inbound debounce (default 1.5s) to coalesce rapid consecutive user messages into one request.\n• Per-role memory isolation & unified proactive engine: long-term memory now isolates per chatId with optional global user profile entries, fuzzy deduplication, and context budgets; merged duplicate schedulers into one proactive engine that never silently cancels explicit reminders on casual replies.\n• Retired zombie metrics & fake wallet ledger: removed floating-point sentiment/rating/busy-schedule state and the pretend balance ledger while keeping lightweight transfer/red-packet cards and full legacy backup compatibility; discrete relationship stage prompts now live in the cache-stable system prefix.\n• Modern feel presets & two-layer Humanize Settings: first screen focuses on Natural / Crisp / Gentle / Custom presets and clear toggles, while Advanced Tuning keeps every real cadence, recall, and sticker knob intact; Memory screen adds All / Global / Per-role filters.\n• World Book & Skills Prompt Cache stability: constant lore stays in the static system prefix while keyword-triggered entries attach to the active user turn; fixed probability seeds when the Humanize Engine is off and fixed editable-world tool wording; sorted <available_skills> deterministically by skill id.\n\nSee GitHub Releases for the full notes and installers.",
+  "whatsNewBody": "This update rebuilds the AI gateway, human engine, and non-workspace tooling from first principles:\n\n• Modern AI Gateway & Sticky Model Pool: Replaced the legacy fallback chain with a weighted model pool and per-chat sticky routing (preserving prompt cache until failure), multi-key pools with automatic round-robin retry & Retry-After support, and clean 3-protocol support (OpenAI Chat, OpenAI Responses, Anthropic Claude).\n• Single Reply Pipeline & Pure-Newline Human Engine: Unified plain streaming and humanized replies into one pipeline; removed <i-br> tags, mood/stage meters and fake wallet balances; splits bubbles by plain newlines while protecting code blocks and Markdown tables.\n• Decoupled Tool Center & Scoped Memory: Separated global tool permissions and MCP servers from the human module into ToolCenter; added independent read_skill and update_world tools; kept persona-scoped memory and unified proactive scheduling.\n\nFull release notes and builds are on GitHub Releases.",
   "@whatsNewBody": {
     "description": "Body of the one-time whats-new dialog, one bullet per line"
   },
@@ -3763,7 +2922,6 @@
   "@wsWriteNoChange": {
     "description": "Write confirmation sheet"
   },
-  "toolDescGetTime": "Read the current date, time zone and when either of you last wrote",
   "toolDescAsk": "Ask you a question with tappable options and wait for the answer",
   "toolNoUrl": "(no address)",
   "wsSubOn": "Command, patch and image tools for every chat bound to a workspace",
@@ -4007,10 +3165,6 @@
   "@aiNetworkHeader": {
     "description": "Section header of the request wire settings"
   },
-  "aiNetworkFooter": "Applied to every AI request: chat, tools, model list and the one off calls. Leave empty for defaults.",
-  "@aiNetworkFooter": {
-    "description": "Section footer of the request wire settings"
-  },
   "aiUserAgent": "User-Agent",
   "@aiUserAgent": {
     "description": "Row and prompt title of the user agent override"
@@ -4055,49 +3209,13 @@
   "@provAuthStyle": {
     "description": "Row that picks how the API key is sent"
   },
-  "provAuthBearerSub": "Sent as the Authorization header",
-  "@provAuthBearerSub": {
-    "description": "Subtitle of the bearer option"
-  },
-  "provAuthQuerySub": "Appended to the url as a query parameter",
-  "@provAuthQuerySub": {
-    "description": "Subtitle of the query key option"
-  },
   "provSessionHeader": "Session header",
   "@provSessionHeader": {
     "description": "Row that names a per conversation routing header"
   },
-  "provSessionHeaderEmpty": "Off, add one if the gateway routes on it",
-  "@provSessionHeaderEmpty": {
-    "description": "Subtitle when no session header is set"
-  },
-  "provSessionHeaderHint": "Header name, the value is filled in",
-  "@provSessionHeaderHint": {
-    "description": "Placeholder of the session header prompt"
-  },
-  "provUserAgent": "User-Agent",
-  "@provUserAgent": {
-    "description": "Row that overrides the user agent for one provider"
-  },
-  "provUserAgentDefault": "Follows the global setting",
-  "@provUserAgentDefault": {
-    "description": "Subtitle when the provider has no user agent of its own"
-  },
-  "provUserAgentHint": "User-Agent for this provider only",
-  "@provUserAgentHint": {
-    "description": "Placeholder of the provider user agent prompt"
-  },
   "provExtraHeaders": "Custom request headers",
   "@provExtraHeaders": {
     "description": "Row and prompt title of the per provider headers"
-  },
-  "provHeadersNone": "None",
-  "@provHeadersNone": {
-    "description": "Subtitle when no extra headers are set"
-  },
-  "provHeadersHint": "One per line, Name: Value",
-  "@provHeadersHint": {
-    "description": "Placeholder of the headers prompt"
   },
   "onboardSkip": "Skip",
   "@onboardSkip": {
@@ -4750,10 +3868,6 @@
   "@voiceImageNotConfigured": {
     "description": "Hint shown when no default endpoint exists yet"
   },
-  "aiSettingsVoiceImage": "Voice and drawing",
-  "@aiSettingsVoiceImage": {
-    "description": "Settings row title for the default voice and drawing endpoints"
-  },
   "aiSettingsVoiceImageSub": "Default endpoints for the roles that ask for them",
   "@aiSettingsVoiceImageSub": {
     "description": "Settings row subtitle for the default voice and drawing endpoints"
@@ -4769,10 +3883,6 @@
   "aiSettingsImageSize": "Image size",
   "@aiSettingsImageSize": {
     "description": "Row title of the default image size"
-  },
-  "actionNone": "None",
-  "@actionNone": {
-    "description": "Menu action that clears a choice"
   },
   "voiceImageFollowGlobal": "Follow global",
   "@voiceImageFollowGlobal": {
@@ -4928,10 +4038,6 @@
   "storageClearTitle": "Clear cache?",
   "storageClearMessage": "Temporary files are removed. Chats, personas, stickers and settings are kept.",
   "storageClearDone": "Cache cleared",
-  "humanChatCardMoved": "Character card in the world book",
-  "@humanChatCardMoved": {
-    "description": "Row that opens the world book page"
-  },
   "worldBookTitle": "World book",
   "@worldBookTitle": {
     "description": "World book UI"
@@ -5513,41 +4619,18 @@
   },
   "settingsGroupCore": "Core and dialogue",
   "settingsGroupGeneral": "General and data",
-  "toolCoreHeader": "Resident tools",
-  "toolCoreFooter": "Always available in both modes: rich cards, questions, web and time fallbacks, and skill reading.",
-  "toolCompanionHeader": "Companion tools",
-  "toolCompanionFooter": "Only mounted in companion mode; each action disappears when its switch is off.",
   "toolWorkspaceHeader": "Workspace pack",
   "toolWorkspaceFooter": "Pluggable per conversation: a command session, its stdin, patches and image view.",
   "toolMcpFooter": "The model sees one progressive mcp tool that lists, inspects and calls these remote tools on demand.",
-  "toolsSummary": "Resident {resident} · workspace {workspace} · MCP {mcp}",
-  "@toolsSummary": {
-    "description": "One-line tool summary under the top-level Tools and MCP row",
-    "placeholders": {
-      "resident": {
-        "type": "int"
-      },
-      "workspace": {
-        "type": "String"
-      },
-      "mcp": {
-        "type": "int"
-      }
-    }
-  },
   "toolDescSendCard": "Send one rich card: html, svg, LaTeX, file, workspace image or a pretend transfer",
-  "toolDescFetchUrl": "Fetch a web page as readable text when no workspace is bound",
-  "toolDescMemory": "Search and save long-term memory, close todos and refine its own world notes",
-  "toolDescScheduleTool": "Write to you later, change or cancel a queued message",
-  "toolDescChatAction": "Quote, send a sticker, shift its mood and presence, recall or save a sticker",
   "settingsGroupCapabilities": "Capability modules",
   "baseToolsTitle": "Base tools",
   "baseToolsSubEnabled": "On · cards, questions, time and web fallbacks",
   "baseToolsSubDisabled": "Off · no base tools",
   "baseToolsHeader": "Base tool permissions",
-  "baseToolsFooter": "The base pack is the light default: rich cards, questions, time and webpage fallbacks. It is independent of the humanized engine, workspace, MCP and skills.",
+  "baseToolsFooter": "Lightweight defaults: rich cards (send_card) and interactive polls (ask). Current time is injected automatically.",
   "baseToolsEnabledSub": "Send cards, ask questions, read the clock and fetch pages even when no other pack is on.",
-  "baseToolsPermissionFooter": "Tap a row to cycle Allow / Ask / Deny. When a workspace is ready, its shell provides time and network access, so the duplicate fallbacks are hidden.",
+  "baseToolsPermissionFooter": "Tap a row to cycle Allow / Ask / Deny.",
   "mcpTitle": "MCP extensions",
   "mcpSubEnabled": "On",
   "mcpSubDisabled": "Off",
@@ -5559,7 +4642,7 @@
   "skillsEnabledSub": "List enabled skills and offer read_skill only when a role has skills bound.",
   "skillsFooter": "Skills are a peer module: turning this off removes both the catalogue and the read_skill tool.",
   "humanToolsEnabled": "Companion tools",
-  "humanToolsEnabledSub": "memory, schedule and chat_action. Off gives a zero-tool companion while the persona engine keeps running.",
+  "humanToolsEnabledSub": "remind (scheduled reminders & check-ins). Memory, stickers and quotes work inline with zero tool round-trips.",
   "humanToolsFooter": "This sub-switch is independent of the engine switch above. Off means no companion tools at all, not a menu of dead actions.",
   "processDetailsHeader": "Process details",
   "processDetailsFooter": "One master switch for everything the user sees of the work. Tool confirmations and polls still appear when details are hidden.",
@@ -5594,10 +4677,6 @@
   "humanInboundWait": "Message collection wait",
   "humanInboundWaitSub": "Rapid-fire messages become one request after this wait.",
   "humanInboundOff": "Off",
-  "humanStageMode": "Relationship stage",
-  "humanStageModeSub": "Persona-only keeps the character card in charge. Milestones only change the static prefix.",
-  "humanStagePersona": "Follow character card",
-  "humanStageMilestone": "Milestone progression",
   "humanAdvancedRow": "Advanced fine-tuning",
   "humanAdvancedSub": "Pacing, recall, stickers and tool permissions",
   "humanAdvancedTitle": "Advanced fine-tuning",
@@ -5605,6 +4684,212 @@
   "humanTransferCards": "Transfer and red-packet cards",
   "humanTransferCardsSub": "Offer the pretty card without any fake balance.",
   "memoryFilter": "Showing",
-  "memoryAllRoles": "All roles",
-  "memoryGlobalProfile": "Global profile"
+  "memoryGlobalProfile": "Global profile",
+  "humanChatStatusReset": "Reset status to online",
+  "imageGenTitle": "Image Generation",
+  "imageGenDefaultHeader": "Default Image Model",
+  "imageGenClear": "Clear default image config",
+  "extendedToolsHeader": "EXTENDED TOOLS",
+  "extendedToolsFooter": "Skill reading, image generation and speech mount when enabled; manage their call permissions here.",
+  "toolDescGenerateImage": "Generate an image from a prompt and send it to the chat",
+  "toolDescSpeak": "Speak a short line aloud with an optional voice card",
+  "aiCompactionAutoFooter": "Automatically summarizes older turns into a checkpoint when history nears the model context window.",
+  "aiCompactionFollowActive": "Follow active model",
+  "aiCompactionFollowActiveSub": "Use the active conversation model",
+  "aiCompactionThreshold": "Trigger threshold",
+  "aiEditorPolish": "Polish",
+  "aiEditorShorten": "Shorter",
+  "aiEditorExpand": "Expand",
+  "aiEditorCasual": "Casual",
+  "aiEditorFormal": "Formal",
+  "aiEditorTranslate": "Translate",
+  "aiNoModelsAvailable": "No models available",
+  "aiTabPool": "Model Pool",
+  "aiDiagClear": "Clear log",
+  "aiPoolSectionHeader": "Model Pool & Sticky Routing",
+  "aiPoolSectionFooter": "New chats pick a model by weight. Sticky routing keeps each chat pinned to its last working model for prompt caching and switches by weight on failure.",
+  "aiStickyTitle": "Sticky routing (prompt cache)",
+  "aiStickySub": "Pin each chat to one model until it fails",
+  "aiPoolEmptyTitle": "No models in pool",
+  "aiPoolEmptySub": "Add models below, or configure a provider first",
+  "aiPoolAdd": "Add model to pool",
+  "aiPoolPickTitle": "Add model to pool",
+  "aiPoolAlreadyIn": "Already in pool",
+  "aiStickyReset": "Reset sticky bindings",
+  "aiStickyResetDone": "Sticky routing bindings cleared",
+  "aiRetryHeader": "HTTP Auto Retry",
+  "aiRetryFooter": "Within a key pool, a failed key rotates immediately to the next. If all keys fail, waits the interval and restarts from key #1.",
+  "aiRetryRounds": "Retry rounds",
+  "aiRetryRoundsTitle": "HTTP Retry Rounds",
+  "aiRetryOff": "Off",
+  "aiRetryOffZero": "Off (0)",
+  "aiRetryRoundsCount": "{n} rounds",
+  "@aiRetryRoundsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "aiRetryInterval": "Retry interval",
+  "aiRetryRespectHeader": "Respect Retry-After header",
+  "aiPoolMissingProvider": "Missing provider",
+  "aiPoolProviderOff": "Provider off",
+  "aiPoolNoKey": "No key",
+  "aiPoolWeightShort": "W {weight} ({pct}%)",
+  "@aiPoolWeightShort": {
+    "placeholders": {
+      "weight": {
+        "type": "int"
+      },
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "aiPoolWeightTitle": "Routing weight",
+  "aiPoolWeightInput": "Weight (1 - 1000)",
+  "aiPoolInherit": "Inherit",
+  "aiPoolRemove": "Remove from pool",
+  "aiNetTimeoutsHint": "connect(s), firstEvent(s), idle(s), total(s, 0=none)",
+  "aiRelayEnabledBulletin": "Free relay enabled and added to pool",
+  "aiProvidersConfigured": "Providers",
+  "aiAddProviderSub": "OpenAI, Claude, DeepSeek, or custom gateway",
+  "aiProviderNoKey": "No key",
+  "aiProviderModelCount": "{n} models",
+  "@aiProviderModelCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "aiProviderFreeBadge": "FREE",
+  "aiProviderTemplateTitle": "Choose provider template",
+  "provFetchedCount": "Fetched {n} models",
+  "@provFetchedCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "provConnectedLatency": "Connected · {ms}ms",
+  "@provConnectedLatency": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "provDefaultProtocol": "Default protocol",
+  "provBaseUrlTapHint": "https://api.openai.com/v1",
+  "provTesting": "Testing...",
+  "provKeyPoolHeader": "API Key Pool ({n})",
+  "@provKeyPoolHeader": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "provKeyPoolFooter": "Rotated in list order. A failed key switches immediately to the next; after all keys fail, restarts from #1 after the retry interval.",
+  "provAddSingleKey": "Add API key",
+  "provBulkImportKeys": "Bulk import keys (one per line)",
+  "provBulkImportTitle": "Bulk import API keys",
+  "provBulkImportHint": "Paste one key per line",
+  "provBulkImported": "Imported {n} keys",
+  "@provBulkImported": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "provModelsHeader": "Models ({n})",
+  "@provModelsHeader": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "provFetchFromEndpoint": "Fetch models from /models",
+  "provFetching": "Fetching...",
+  "provCompatHeader": "Gateway Compatibility & Advanced",
+  "provShowAdvanced": "Show advanced options",
+  "provInstructionRole": "Instruction role",
+  "provMaxTokensField": "Max tokens field",
+  "provReasoningDialect": "Reasoning dialect",
+  "provStreamUsage": "Stream usage (stream_options)",
+  "provPromptCache": "Prompt cache hints",
+  "provNotSet": "None",
+  "provEndpointPaths": "Endpoint paths",
+  "provTimeoutOverride": "Timeout override",
+  "provTimeoutOverrideTitle": "Timeout override (blank = global)",
+  "provTimeoutOverrideHint": "connect(s), firstEvent(s), idle(s), total(s)",
+  "provExtraBodyJson": "Extra request body (JSON)",
+  "provExtraBodyJsonTitle": "Extra request body JSON",
+  "provInvalidJson": "Invalid JSON: {error}",
+  "@provInvalidJson": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "provCloned": "Provider cloned",
+  "provDeleteConfirmTitle": "Delete provider?",
+  "provDeleteConfirmMsg": "This removes its API keys and pool entries.",
+  "provKeyEdit": "Edit label / secret",
+  "provKeyMoveUp": "Move up",
+  "provKeyMoveDown": "Move down",
+  "provKeyDelete": "Delete key",
+  "provKeyLabelTitle": "Key label",
+  "provInPool": "In Pool",
+  "provAddToPoolShort": "+ Pool",
+  "provModelIdInput": "Model ID",
+  "provAuthCustom": "Custom header",
+  "provAuthHeaderName": "Auth header name",
+  "provAuthPrefix": "Value prefix (optional)",
+  "provChatPathTitle": "Chat path (blank = protocol default)",
+  "provModelsPathTitle": "Models path",
+  "provImagesPathTitle": "Images path",
+  "provModelDisplayName": "Display name",
+  "provModelProtocolOverride": "Protocol override",
+  "provModelInheritProvider": "Inherit",
+  "provModelContextWindow": "Context window",
+  "provModelMaxOutput": "Max output",
+  "provModelVision": "Vision input",
+  "provModelVideo": "Video input",
+  "provModelReasoning": "Reasoning model",
+  "provModelTools": "Tool calling",
+  "provModelStreaming": "Streaming (SSE)",
+  "provModelTextToImage": "Image generation",
+  "provModelDelete": "Delete model",
+  "toolDescRemind": "Schedule or cancel a future reminder using local clock time or minutes",
+  "memoryGlobalFooter": "Shared across every persona: your name, routine, preferences and boundaries. Automatically refined in the background.",
+  "memoryGlobalHint": "e.g. Call me Alex. Night owl. Prefers concise replies.",
+  "memoryEmptyDoc": "(Empty — tap to write)",
+  "memoryTapToEdit": "Tap to view or edit",
+  "memoryMonologueHeader": "Inner monologue",
+  "memoryMonologueFooter": "1-2 quiet first-person sentences reflecting how this persona currently feels after recent chats. Refreshed automatically in the background.",
+  "memoryMonologueEmpty": "No inner monologue yet — chat a little or tap Distill now.",
+  "memoryMonologueHint": "1-2 first-person sentences in this persona's voice...",
+  "memoryRoleHeader": "Role memory",
+  "memoryRoleHint": "Shared experiences, promises, and running jokes with this persona...",
+  "memoryDistillNow": "Distill memory & monologue now",
+  "memoryDistilling": "Distilling...",
+  "memoryPendingCount": "{n} new messages since last update",
+  "@memoryPendingCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "memoryDistillDone": "Memory & monologue updated",
+  "memoryDistillNothing": "No new messages to distill",
+  "memoryDistillFailed": "Could not distill memory",
+  "memoryClearChat": "Clear this role's memory & monologue"
 }

@@ -5,12 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import '../ai/provider_types.dart';
-import '../ai_config.dart';
+import '../ai/schema.dart';
 import '../../app_info.dart' show appVersion;
 import '../human/hub.dart';
 import '../human/human_models.dart';
-import '../human/memory.dart';
 import '../human/sticker_lib.dart';
 import '../models.dart';
 import 'auto_backup.dart';
@@ -129,8 +127,9 @@ class BackupCoordinator {
       stickers: hub == null
           ? null
           : _backupItems('lib3.stickers', hub.stickers.toJson()),
-      memory:
-          hub == null ? null : _backupItems('lib3.memory', hub.memory.toJson()),
+      memory: hub == null
+          ? null
+          : {'kind': 'lib3.memory', 'version': 2, ...hub.memory.toJson()},
     );
     return compute(_buildStoreBackupArchive, document);
   }
@@ -245,12 +244,13 @@ class BackupCoordinator {
             : _backupItems('lib3.stickers', _host.human!.stickers.toJson()),
         memory: _host.human == null
             ? null
-            : _backupItems('lib3.memory', _host.human!.memory.toJson()),
+            : {
+                'kind': 'lib3.memory',
+                'version': 2,
+                ..._host.human!.memory.toJson(),
+              },
         wallet: _legacyWalletJson(),
-        // MCP headers may contain bearer tokens. Keep those on this device.
-        humanSettings: _host.human == null
-            ? null
-            : {..._host.human!.settings.toJson(), 'mcp': <Object>[]},
+        humanSettings: _host.human?.settings.toJson(),
         tasks: _host.human?.scheduler.toJson(),
         settings: exportSettings(),
         ai: _host.ai?.settings.toJson(),
@@ -377,9 +377,14 @@ class BackupCoordinator {
       report.stickers = _restoreItems(doc.stickers, 'lib3.stickers',
           h.stickers.items, (item) => item.id, UserSticker.fromJson, report,
           overwrite: overwrite);
-      report.memories = _restoreItems(doc.memory, 'lib3.memory', h.memory.items,
-          (item) => item.id, MemoryItem.fromJson, report,
-          overwrite: overwrite);
+      if (doc.memory != null) {
+        if (doc.memory!['kind'] != 'lib3.memory') {
+          report.warnings.add('lib3.memory was not in the expected shape');
+        } else {
+          report.memories =
+              h.memory.importAny(doc.memory, overwrite: overwrite);
+        }
+      }
       // A merge only writes the human section when something actually joined
       // it. Overwrite still rewrites it even when the incoming list is empty,
       // because clearing the local set is the point of that mode.
@@ -398,8 +403,7 @@ class BackupCoordinator {
           // using; a first install still gets the backup's settings. MCP
           // entries never come from the file.
           if (overwrite || !_humanInitialized(h)) {
-            h.settings = HumanSettings.fromJson(
-                {...doc.human!, 'mcp': h.settings.toJson()['mcp']});
+            h.settings = HumanSettings.fromJson(doc.human!);
             report.human = true;
             humanTouched = true;
           }
@@ -436,14 +440,11 @@ class BackupCoordinator {
     final addedProviders = <String>{};
     if (ai != null && doc.ai != null) {
       try {
-        final restored = sanitizeAiSettings(doc.ai!);
+        final restored = AiGatewaySettings.fromJson(doc.ai!);
         if (!mergeAi) {
-          // Explicit overwrite, or a first install with no saved AI state:
-          // the backup is the configuration.
           ai.update((_) => restored);
           report.ai = true;
         } else {
-          // Restoring a provider must not enroll it in a working local chain.
           final providerIds = ai.settings.providers.map((p) => p.id).toSet();
           final providers = <Provider>[];
           for (final provider in restored.providers) {
@@ -526,7 +527,7 @@ class BackupCoordinator {
       if (speech['speed'] case final num value)
         voice.setSpeed(value.toDouble());
       if (speech['authStyle'] case final String value)
-        voice.setAuthStyle(authStyleOf(value));
+        voice.setAuthStyle(authModeOf(value));
     } catch (_) {
       report.warnings.add('voice settings could not be restored');
     }
@@ -538,10 +539,9 @@ class BackupCoordinator {
   /// anything, so the presence of the preference alone would misread a fresh
   /// install as configured.
   bool _humanInitialized(HumanHub h) {
+    if (h.hasStoredSettings) return true;
     final current = Map<String, dynamic>.from(h.settings.toJson());
     final fresh = HumanSettings().toJson();
-    current.remove('deviceId');
-    fresh.remove('deviceId');
     return jsonEncode(current) != jsonEncode(fresh);
   }
 

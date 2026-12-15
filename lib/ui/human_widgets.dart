@@ -5,7 +5,6 @@ import '../core/theme.dart';
 import '../core/ui_kit.dart';
 import '../data/human/hub.dart';
 import '../data/store.dart';
-import '../l10n/x.dart';
 import 'tg_cells.dart';
 
 void hOpen(BuildContext context, Widget page) =>
@@ -22,29 +21,25 @@ TextStyle hStyle(Pal palette,
         height: 1.25,
         decoration: TextDecoration.none);
 
-/// The base module's tools, injected when `baseToolsEnabled` is on.
+/// Base tools controlled by `baseToolsEnabled`.
 const kBaseTools = [
   'send_card',
   'ask',
-  'get_time',
-  'fetch_url',
 ];
 
-/// Base tools plus the skills reader. Kept as the aggregate the older tools
-/// summary and tests use; the settings page now exposes each peer module.
-const kCoreTools = [
-  ...kBaseTools,
-  'read_skill',
-];
-
-/// Mounted only in companion mode, trimmed by their own switches.
+/// Companion tools mounted when human mode + companion tools + proactive are on.
 const kCompanionTools = [
-  'memory',
-  'schedule',
-  'chat_action',
+  'remind',
 ];
 
-/// The four tools the workspace pack adds to a bound conversation.
+/// Feature-mounted non-workspace tools (skills, generation).
+const kExtendedTools = [
+  'read_skill',
+  'generate_image',
+  'speak',
+];
+
+/// Workspace sandbox tools.
 const kWorkspaceTools = {
   'exec_command',
   'write_stdin',
@@ -52,35 +47,12 @@ const kWorkspaceTools = {
   'view_image',
 };
 
-const kBuiltinTools = [...kCoreTools, ...kCompanionTools, ...kWorkspaceTools];
-
-Iterable<String> visibleBuiltinTools(BuildContext context) {
-  final on = Store.of(context).workspace.toolsEnabled;
-  return [
-    ...kCoreTools,
-    ...kCompanionTools,
-    if (on) ...kWorkspaceTools,
-  ];
-}
-
-String toolsValue(BuildContext context, HumanHub hub) {
-  final mcp = hub.mcp.tools.length;
-  final total = visibleBuiltinTools(context).length + mcp;
-  return mcp == 0 ? '$total' : '$total ($mcp MCP)';
-}
-
-/// The single line under the top-level "Tools and MCP" row: how many tools are
-/// resident, whether the workspace pack is plugged in, and how many remote MCP
-/// tools the progressive wrapper can reach.
-String toolsSettingsSummary(BuildContext context, HumanHub hub) {
-  final l = context.l;
-  final ws = Store.of(context).workspace.toolsEnabled;
-  return l.toolsSummary(
-    kCoreTools.length + kCompanionTools.length,
-    ws ? l.wsToolsOn : l.wsToolsOff,
-    hub.mcp.tools.length,
-  );
-}
+const kBuiltinTools = [
+  ...kBaseTools,
+  ...kExtendedTools,
+  ...kCompanionTools,
+  ...kWorkspaceTools,
+];
 
 class HLive extends StatelessWidget {
   const HLive({super.key, required this.builder});

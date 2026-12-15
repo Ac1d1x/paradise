@@ -4,22 +4,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/ai/content.dart';
 import 'package:paradise/data/conversation/ask_tool.dart' show askQuestionTool;
 import 'package:paradise/data/conversation/capability_assembler.dart';
-import 'package:paradise/data/conversation/clock_tool.dart';
-import 'package:paradise/data/conversation/fetch_tool.dart';
 import 'package:paradise/data/conversation/mcp_tool.dart';
 import 'package:paradise/data/conversation/reply_tool.dart';
 import 'package:paradise/data/conversation/reply_tool_executor.dart';
-import 'package:paradise/data/conversation/tool_permission.dart';
-import 'package:paradise/data/human/human_models.dart' as legacy;
-
-ClockSnapshot _clock({int nowMs = 0, int lastUserAt = 0, int lastAiAt = 0}) =>
-    () => (nowMs: nowMs, lastUserAt: lastUserAt, lastAiAt: lastAiAt);
-
-FetchPage _fetchPage(
-        Future<({int statusCode, String body})> Function(
-                Uri url, Map<String, String> headers)
-            fetch) =>
-    (url, {required headers}) => fetch(url, headers);
+import 'package:paradise/data/human/engine/human_live_context.dart';
+import 'package:paradise/data/human/hub.dart';
+import 'package:paradise/data/human/tools/companion_schedule_tools.dart';
+import 'package:paradise/data/models.dart';
+import 'package:paradise/data/tool_center.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 McpToolEntry _entry(String key,
         {String serverId = 'docs',
@@ -39,14 +32,18 @@ ToolCallPart _call(String name, [Map<String, dynamic> args = const {}]) =>
     ToolCallPart(id: 'call-1', name: name, args: args);
 
 void main() {
-  test('tool permission names, defaults and the legacy import stay compatible',
-      () {
-    final stored = {'local': 'allow', 'mcp_search': 'ask', 'mcp_read': 'deny'};
-    final settings = legacy.HumanSettings.fromJson({'perms': stored});
-    expect(settings.toJson()['perms'], stored);
-    expect(legacy.ToolPerm.values, same(ToolPerm.values));
-    expect(stored.values.map(legacy.permOf), ToolPerm.values);
-    expect(ToolPerm.values.map((permission) => permission.name), stored.values);
+  test('ToolCenter persists permissions independently of HumanHub', () async {
+    SharedPreferences.setMockInitialValues({});
+    final sp = await SharedPreferences.getInstance();
+    final center = ToolCenter.load(sp);
+    expect(center.permFor('send_card', external: false), ToolPerm.allow);
+    expect(center.permFor('mcp_search', external: true), ToolPerm.ask);
+    center.setPerm('send_card', ToolPerm.ask);
+    center.setPerm('mcp_search', ToolPerm.deny);
+
+    final reloaded = ToolCenter.load(sp);
+    expect(reloaded.permFor('send_card', external: false), ToolPerm.ask);
+    expect(reloaded.permFor('mcp_search', external: true), ToolPerm.deny);
     expect(permOf(null), ToolPerm.allow);
     expect(permOf('unknown'), ToolPerm.allow);
   });
@@ -77,11 +74,7 @@ void main() {
         permFor: (_, {required external}) => ToolPerm.allow,
       )!;
       final send = HTool('send_card', '', {}, (_) async => 'card');
-      final clock = clockTool(_clock());
       final ask = askQuestionTool((_, __, {required multi}) async => 'answer');
-      final fetch = fetchUrlTool(
-          fetchPage: _fetchPage((_, __) async =>
-              (statusCode: 200, body: 'page')));
       final workspace = HTool('exec_command', '', {}, (_) async => 'ok');
       final skill = HTool('read_skill', '', {}, (_) async => 'skill');
       final caps = const CapabilityAssembler().assemble(
@@ -90,7 +83,7 @@ void main() {
           skillsEnabled: true,
         ),
         inputs: CapabilityInputs(
-          baseTools: [send, clock, ask, fetch],
+          baseTools: [send, ask],
           workspaceTools: [workspace],
           mcpTool: mcp,
           skillTool: skill,
@@ -100,14 +93,11 @@ void main() {
       expect(caps.tools.map((tool) => tool.name), [
         'ask',
         'exec_command',
-        'fetch_url',
-        'get_time',
         'mcp',
         'read_skill',
         'send_card',
       ]);
       expect(ask.required, ['question', 'options']);
-      expect(fetch.required, ['url']);
       expect(mcp.description, contains('progressive'));
       final approved = await executeReplyTool(
         _call('mcp', {
@@ -126,18 +116,48 @@ void main() {
       expect(mcp.description, contains('Configured servers: Docs'));
     });
 
-    test('uses the injected clock and last message times', () async {
-      final nowMs = DateTime(2026, 12, 8, 12).millisecondsSinceEpoch;
-      final lastAiAt = DateTime(2026, 12, 8, 10, 9).millisecondsSinceEpoch;
-      final result = await clockTool(
-              _clock(nowMs: nowMs, lastAiAt: lastAiAt))
-          .run({});
-      expect(result, startsWith('Current time: 2026-12-08 12:00:00 UTC'));
-      expect(result, contains('Tue, timestamp ${nowMs}ms.'));
+    test('formatCurrentClock formats compact date, weekday, and offset', () {
+      final nowMs = DateTime(2026, 12, 8, 12, 30).millisecondsSinceEpoch;
+      final text = formatCurrentClock(nowMs);
+      expect(text, startsWith('2026-12-08 12:30 (Tue, UTC'));
+    });
+
+    test('remind tool accepts human-readable clock/ISO times and minutes',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final sp = await SharedPreferences.getInstance();
+      final hub = await HumanHub.load(sp);
+      final now = DateTime(2026, 12, 15, 20, 0).millisecondsSinceEpoch;
+      final chat =
+          Chat(id: 'c1', persona: Persona(name: 'Ada', prompt: 'p', color: 1));
+      final remind =
+          companionRemindTools(chat: chat, hub: hub, nowMs: () => now).single;
+
+      // Clock time earlier than 20:00 resolves to tomorrow 08:30.
+      final resAt = await remind.run({
+        'action': 'set',
+        'at': '08:30',
+        'note': 'Morning standup',
+      });
+      expect(resAt, contains('2026-12-16 08:30'));
+      expect(hub.scheduler.open(chatId: 'c1'), hasLength(1));
+
+      // Minutes from now.
+      final resMin = await remind.run({
+        'action': 'set',
+        'in_minutes': 45,
+        'note': 'Drink water',
+      });
+      expect(resMin, contains('2026-12-15 20:45'));
+      expect(hub.scheduler.open(chatId: 'c1'), hasLength(2));
+
+      // Cancel by id.
+      final id = hub.scheduler.open(chatId: 'c1').first.id;
       expect(
-          result,
-          endsWith(
-              'Last message from the user: none. Last message from you: 10:09.'));
+        await remind.run({'action': 'cancel', 'id': id}),
+        'Cancelled $id.',
+      );
+      expect(hub.scheduler.open(chatId: 'c1'), hasLength(1));
     });
 
     test('shared ask tool validates and normalizes arguments before polling',
@@ -210,69 +230,6 @@ void main() {
           contains('No MCP tool matches'));
       expect(await mcp.run({'action': 'inspect', 'tool': 'mcp_docs_search'}),
           contains('"tool": "mcp_docs_search"'));
-    });
-
-    test('fetch sends the original headers and returns readable, bounded text',
-        () async {
-      var html =
-          '<HEAD><title>hidden</title></HEAD><script>bad\ntext</script><!--comment--><p>Hello&nbsp;&amp; <b>world</b></p>';
-      var requests = 0;
-      final fetch = fetchUrlTool(
-        fetchPage: _fetchPage((url, headers) async {
-          requests++;
-          expect(url, Uri.parse('https://example.org/page'));
-          expect(headers, {'User-Agent': 'Mozilla/5.0 (Android)'});
-          return (statusCode: 200, body: html);
-        }),
-      ).run;
-      expect(await fetch({'url': 'file:///page'}),
-          'Error: only http and https urls can be fetched.');
-      expect(requests, 0);
-      expect(
-          await fetch({'url': ' https://example.org/page '}), 'Hello & world');
-      html = 'x' * 21000;
-      for (final (limit, expected) in [
-        (null, 6000),
-        ('20', 500),
-        (21001, 20000)
-      ]) {
-        expect(
-            await fetch(
-                {'url': 'https://example.org/page', 'max_chars': limit}),
-            '${'x' * expected}\n\n[truncated, 21000 characters in total]');
-      }
-    });
-
-    test('fetch returns the original status and transport errors', () async {
-      final fetch = fetchUrlTool(
-        fetchPage: _fetchPage(
-            (_, __) async => (statusCode: 404, body: 'unused')),
-      );
-      final result = await executeReplyTool(
-          _call(fetch.name, {'url': 'http://example.org'}),
-          {fetch.name: fetch});
-      expect(result.result, 'Error: the page answered 404.');
-      expect(result.isError, isFalse);
-      final broken = fetchUrlTool(
-        fetchPage: _fetchPage((_, __) async => throw StateError('offline')),
-      );
-      expect(
-          await broken.run({'url': 'https://example.org'}),
-          'Error: Bad state: offline');
-    });
-
-    testWidgets('fetch times out at 20 seconds', (tester) async {
-      final page = Completer<({int statusCode, String body})>();
-      final fetch = fetchUrlTool(
-        fetchPage: _fetchPage((_, __) => page.future),
-      );
-      String? text;
-      final pending = fetch
-          .run({'url': 'https://example.org'}).then((result) => text = result);
-      await tester.pump(const Duration(seconds: 19));
-      expect(text, isNull);
-      await tester.pump(const Duration(seconds: 1));
-      expect(await pending, startsWith('Error: TimeoutException'));
     });
   });
 

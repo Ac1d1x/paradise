@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/core/overlays.dart';
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/human/human_models.dart';
-import 'package:paradise/data/human/memory.dart';
 import 'package:paradise/data/store.dart';
 import 'package:paradise/main.dart';
 import 'package:paradise/ui/human_data_pages.dart';
@@ -43,15 +42,15 @@ void main() {
     expect(find.text('Slow and gentle'), findsOneWidget);
     expect(find.text('Custom'), findsOneWidget);
     expect(find.text('Message collection wait'), findsWidgets);
-    expect(find.text('Relationship stage'), findsOneWidget);
     expect(find.text('Advanced fine-tuning'), findsOneWidget);
+    expect(find.text('Relationship stage'), findsNothing);
     expect(find.text('Wallet'), findsNothing);
     expect(find.text('Server fallback'), findsNothing);
 
     await t.tap(find.text('Crisp'));
     await settle(t, 300);
     expect(store.human!.settings.inboundDebounceMs, 0);
-    expect(store.human!.settings.brDefaultMs, 320);
+    expect(store.human!.settings.pauseBaseMs, 320);
     expect(presetOf(store.human!.settings), HumanPreset.crisp);
   });
 
@@ -84,30 +83,27 @@ void main() {
     expect(store.human!.settings.inboundDebounceMs, 4000);
   });
 
-  testWidgets('the memory library filters by role and global profile',
+  testWidgets('external memory page shows global profile, role notes, and visible monologue',
       (t) async {
     final store = await boot(t);
     final a = store.createChat('Ada', 'a');
-    final b = store.createChat('Bea', 'b');
     store.human!.memory
-      ..write(MemType.preference, 'Ada likes tea', chatId: a.id, now: 1)
-      ..write(MemType.preference, 'Bea likes coffee', chatId: b.id, now: 2)
-      ..write(MemType.preference, 'The user is left handed', now: 3);
-    store.human!.changed();
+      ..setGlobalProfile('The user is left handed')
+      ..setRoleNote(a.id, 'Ada likes tea')
+      ..setMonologue(a.id, 'Glad they stopped by tonight.');
+    store.human!.changed(memory: true);
     await settle(t);
 
     final nav = t.state<NavigatorState>(find.byType(Navigator).first);
     nav.push(TgRoute(builder: (_) => const MemoryPage()));
     await settle(t);
-    expect(find.text('Ada likes tea'), findsOneWidget);
-    expect(find.text('Bea likes coffee'), findsOneWidget);
+    expect(find.text('Global profile'), findsWidgets);
     expect(find.text('The user is left handed'), findsOneWidget);
-    expect(find.text('All roles'), findsOneWidget);
 
     await t.tap(find.text('Showing'));
     await settle(t, 300);
-    expect(find.text('Global profile'), findsWidgets);
-    expect(find.text('Ada likes tea'), findsNothing);
-    expect(find.text('The user is left handed'), findsOneWidget);
+    expect(find.text('Inner monologue'), findsOneWidget);
+    expect(find.text('Glad they stopped by tonight.'), findsOneWidget);
+    expect(find.text('Ada likes tea'), findsOneWidget);
   });
 }

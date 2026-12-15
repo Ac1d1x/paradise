@@ -71,7 +71,7 @@ void main() {
     expect(parsed.document.chats.first['persona'],
         {'name': 'Her {x}', 'prompt': 'hi\nbye'});
     expect(parsed.document.settings, {'dark': true, 'textSize': 15.0});
-    expect(parsed.document.human!['mcp'], isEmpty);
+    expect(parsed.document.human!.containsKey('mcp'), isFalse);
     expect(parsed.assets[asset.path], [1, 2, 3, 4]);
     expect(parsed.missing, ['/gone/avatar.png']);
     expect(parsed.warnings, isEmpty);

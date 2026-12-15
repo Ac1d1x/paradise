@@ -27,7 +27,7 @@ Future<ToolLoopResult?> runReplyPipeline({
   required List<ChatTurn> turns,
   required List<HTool> tools,
   required ReplySink sink,
-  required Future<List<ChatTurn>?> Function(ChainNode?) compact,
+  required Future<List<ChatTurn>?> Function(ModelRef?) compact,
   required Future<ToolResultPart> Function(ToolCallPart, Map<String, HTool>)
       executeTool,
   void Function(String delta)? onReasoning,

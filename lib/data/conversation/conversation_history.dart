@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../../core/perf.dart';
-import '../ai/adapter.dart' show ChatTurn;
+import '../ai/wire.dart' show ChatTurn;
 import '../ai/compaction.dart';
 import '../ai/content.dart';
 import '../ai/media_probe.dart';
-import '../ai/provider_model.dart' show Compaction, ModelCaps;
+import '../ai/schema.dart' show ModelCaps;
 import '../ai/tokenizer.dart' show truncateHistory;
 import '../file_text.dart';
 import '../models.dart';

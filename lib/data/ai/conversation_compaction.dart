@@ -1,33 +1,36 @@
 import '../../l10n/x.dart' show L10n;
 import '../ai_config.dart' show AiConfig;
-import 'adapter.dart' show ChatTurn;
 import 'compaction.dart';
 import 'content.dart' show partsToText;
+import 'conversation_model.dart' show ModelRef;
 import 'errors.dart' show AiCancel, AiError, AiErrorKind;
-import 'provider_model.dart'
-    show ChainNode, Compaction, contextWindowOf, unknownContext;
+import 'schema.dart' show Provider, contextWindowOf, findModel, findProvider, unknownContext;
 import 'tokenizer.dart'
     show estimateRequestTokens, estimateTokens, needsCompaction;
+import 'wire.dart' show ChatTurn;
 
-/// Compaction policy and diagnostics for one conversation, using live inputs.
+/// Compaction policy and diagnostics for one conversation.
 class ConversationCompaction {
   const ConversationCompaction({
     required String chatId,
     required AiConfig? Function() config,
-    required List<ChainNode> Function() nodes,
+    required CompactionSettings Function() settings,
+    required ModelRef? Function() leadModel,
     required String Function() systemPrompt,
     required List<HistoryItem> Function() historyItems,
     required Future<List<ChatTurn>> Function() history,
   })  : _chatId = chatId,
         _config = config,
-        _nodes = nodes,
+        _settings = settings,
+        _leadModel = leadModel,
         _systemPrompt = systemPrompt,
         _historyItems = historyItems,
         _history = history;
 
   final String _chatId;
   final AiConfig? Function() _config;
-  final List<ChainNode> Function() _nodes;
+  final CompactionSettings Function() _settings;
+  final ModelRef? Function() _leadModel;
   final String Function() _systemPrompt;
   final List<HistoryItem> Function() _historyItems;
   final Future<List<ChatTurn>> Function() _history;
@@ -35,26 +38,29 @@ class ConversationCompaction {
   Future<List<ChatTurn>> prepare(String system, {AiCancel? cancel}) async {
     final turns = await _history();
     final config = _config();
-    if (config == null) return turns;
-    final lead = _leadNode(config);
-    if (lead == null ||
-        !config
-            .planFor(turns: turns, system: system, node: lead)
-            .needsCompaction) {
+    final cp = _settings();
+    if (config == null || !cp.enabled) return turns;
+    final lead = _leadModel();
+    if (lead == null) return turns;
+    final window =
+        contextWindowOf(config.settings, lead.providerId, lead.modelId);
+    if (window <= 0 ||
+        !needsCompaction(turns, window, cp.triggerRatio, system: system)) {
       return turns;
     }
     return await compact(lead, cancel: cancel) ?? turns;
   }
 
-  Future<List<ChatTurn>?> compact(ChainNode? fallback,
-      {AiCancel? cancel}) async {
+  Future<List<ChatTurn>?> compact(ModelRef? fallback, {AiCancel? cancel}) async {
     final config = _config();
-    final node = config?.summaryNode(fallback);
-    if (config == null || node == null) return null;
+    if (config == null) return null;
+    final resolved = _resolveSummaryTarget(config, fallback);
+    if (resolved == null) return null;
     try {
       final result = await _compactAndRebuild(
         config,
-        node,
+        resolved.provider,
+        resolved.modelId,
         _historyItems(),
         cancel: cancel,
       );
@@ -64,29 +70,27 @@ class ConversationCompaction {
     }
   }
 
-  /// Runs real compaction and reports how the saved checkpoint changes the request.
   Future<CompactionReport> inspect() async {
     final started = DateTime.now();
     final config = _config();
+    final cp = _settings();
     final system = _systemPrompt();
     final items = _historyItems();
     final before = await _history();
-    final node = config?.summaryNode(_leadNode(config));
-    final window = config == null || node == null
+    final resolved = config == null
+        ? null
+        : _resolveSummaryTarget(config, _leadModel());
+    final window = config == null || resolved == null
         ? unknownContext
-        : contextWindowOf(config.settings, node);
+        : contextWindowOf(config.settings, resolved.provider.id, resolved.modelId);
     final beforeTokens = estimateRequestTokens(before, system: system);
 
     int elapsedMs() => DateTime.now().difference(started).inMilliseconds;
     bool wouldFire() =>
         config != null &&
-        node != null &&
-        needsCompaction(
-          before,
-          window,
-          config.settings.compaction.triggerRatio,
-          system: system,
-        );
+        resolved != null &&
+        window > 0 &&
+        needsCompaction(before, window, cp.triggerRatio, system: system);
 
     CompactionReport fail(Object error) {
       final beforeChars = _transcriptChars(before);
@@ -100,25 +104,25 @@ class ConversationCompaction {
         afterChars: beforeChars,
         summaryChars: 0,
         summaryTokens: 0,
-        targetChars: config?.settings.compaction.targetChars ?? 0,
+        targetChars: cp.targetChars,
         folded: 0,
         kept: items.length,
-        model: node?.modelId ?? '',
+        model: resolved?.modelId ?? '',
         contextWindow: window,
         wouldFire: wouldFire(),
         ms: elapsedMs(),
       );
     }
 
-    if (config == null || node == null) {
-      return fail(
-          AiError(AiErrorKind.badRequest, L10n.current.aiSummaryNoNodes));
+    if (config == null || resolved == null) {
+      return fail(AiError(AiErrorKind.badRequest, L10n.current.aiSummaryNoNodes));
     }
 
     try {
       final (:checkpoint, turns: after) = await _compactAndRebuild(
         config,
-        node,
+        resolved.provider,
+        resolved.modelId,
         items,
       );
       final cut =
@@ -133,10 +137,10 @@ class ConversationCompaction {
         afterChars: _transcriptChars(after),
         summaryChars: checkpoint.summary.length,
         summaryTokens: estimateTokens(checkpoint.summary),
-        targetChars: config.settings.compaction.targetChars,
+        targetChars: cp.targetChars,
         folded: folded,
         kept: items.length - folded,
-        model: node.modelId,
+        model: resolved.modelId,
         contextWindow: window,
         wouldFire: wouldFire(),
         ms: elapsedMs(),
@@ -147,12 +151,31 @@ class ConversationCompaction {
     }
   }
 
-  ChainNode? _leadNode(AiConfig config) =>
-      config.gateway.plan(nodes: _nodes()).targets.firstOrNull?.node;
+  ({Provider provider, String modelId})? _resolveSummaryTarget(
+    AiConfig config,
+    ModelRef? fallback,
+  ) {
+    final cp = _settings();
+    if (cp.providerId.isNotEmpty && cp.modelId.isNotEmpty) {
+      final p = findProvider(config.settings, cp.providerId);
+      if (p != null &&
+          p.enabled &&
+          config.hasUsableKey(p.id) &&
+          findModel(config.settings, p.id, cp.modelId) != null) {
+        return (provider: p, modelId: cp.modelId);
+      }
+    }
+    final fb = fallback ?? _leadModel();
+    if (fb == null) return null;
+    final p = findProvider(config.settings, fb.providerId);
+    if (p == null || !p.enabled || !config.hasUsableKey(p.id)) return null;
+    return (provider: p, modelId: fb.modelId);
+  }
 
   Future<({Compaction checkpoint, List<ChatTurn> turns})> _compactAndRebuild(
     AiConfig config,
-    ChainNode node,
+    Provider provider,
+    String modelId,
     List<HistoryItem> items, {
     AiCancel? cancel,
   }) async {
@@ -160,8 +183,9 @@ class ConversationCompaction {
       gateway: config.gateway,
       history: items,
       previous: config.compactionOf(_chatId),
-      node: node,
-      targetChars: config.settings.compaction.targetChars,
+      provider: provider,
+      modelId: modelId,
+      targetChars: _settings().targetChars,
       cancel: cancel,
     );
     config.setCompaction(_chatId, checkpoint);

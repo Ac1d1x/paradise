@@ -4,8 +4,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'errors.dart';
-import 'fetcher.dart';
-import 'provider_model.dart';
+import 'schema.dart';
+import 'transport.dart';
 
 /// One picture back from an OpenAI compatible image endpoint.
 ///
@@ -53,9 +53,9 @@ Future<GeneratedImage> generateImage({
   String quality = '',
   String background = '',
   String outputFormat = '',
-  AiSettings? settings,
+  AiGatewaySettings? settings,
   AiCancel? cancel,
-  NetPolicy? net,
+  TimeoutPolicy? timeoutPolicy,
   Iterable<String> secrets = const [],
 }) async {
   final payload = <String, dynamic>{
@@ -78,7 +78,7 @@ Future<GeneratedImage> generateImage({
     timeout: const Duration(seconds: 180),
     settings: settings,
     cancel: cancel,
-    net: net,
+    timeoutPolicy: timeoutPolicy,
     secrets: secrets,
   );
   return _parse(bytes, [apiKey, ...secrets]);
@@ -94,7 +94,7 @@ GeneratedImage _parse(List<int> bytes, Iterable<String> secrets) {
   if (decoded is! Map<String, dynamic>) {
     throw AiError(AiErrorKind.server, 'The image endpoint did not answer with a json object.', 0);
   }
-  final error = streamErrorOf(decoded, secrets: secrets);
+  final error = classifyStreamError(decoded, secrets: secrets);
   if (error != null) throw error;
   final data = decoded['data'];
   if (data is! List || data.isEmpty) {

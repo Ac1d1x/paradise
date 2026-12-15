@@ -286,14 +286,22 @@ class _BubbleViewState extends State<BubbleView> {
       ]),
     );
     final hasText = (m.kind == MsgKind.text || m.text.isNotEmpty) && m.kind != MsgKind.transfer;
-    final textBlocks = widget.query.isNotEmpty && m.kind == MsgKind.text
+    final plainText = st.stripMarkdownInCharacterMode && m.kind == MsgKind.text;
+    final textBlocks = (widget.query.isNotEmpty && m.kind == MsgKind.text)
         ? <Widget>[
             Text.rich(TextSpan(children: [
               ...hlSpans(m.text, widget.query, base, p.accent, bg: p.accent.withAlpha(90)),
               WidgetSpan(alignment: PlaceholderAlignment.bottom, child: SizedBox(width: spacer, height: 14)),
             ]), textWidthBasis: TextWidthBasis.longestLine),
           ]
-        : mdBlocks(context, m.text, base, out ? p.codeOut : p.codeIn, p.accent, spacer, onFileLink: widget.onFileLink);
+        : plainText
+            ? <Widget>[
+                Text.rich(TextSpan(children: [
+                  TextSpan(text: m.text, style: base),
+                  WidgetSpan(alignment: PlaceholderAlignment.bottom, child: SizedBox(width: spacer, height: 14)),
+                ]), textWidthBasis: TextWidthBasis.longestLine),
+              ]
+            : mdBlocks(context, m.text, base, out ? p.codeOut : p.codeIn, p.accent, spacer, onFileLink: widget.onFileLink);
     final media = m.kind == MsgKind.text ? null : mediaBody(context, m: m, p: p, width: math.min(widget.maxWidth - 28, 280), out: out, timePill: overlay ? pill : null, onPhoto: widget.onPhoto, onVote: widget.onVote, onAction: widget.onAction, onAskVote: widget.onAskVote, onAskSubmit: widget.onAskSubmit, onAskSkip: widget.onAskSkip, onAskCustom: widget.onAskCustom);
     final content = Stack(children: [
       Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [

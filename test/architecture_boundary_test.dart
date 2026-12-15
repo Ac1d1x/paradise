@@ -146,21 +146,42 @@ void main() {
     }
   });
 
-  test('both reply paths share the one runToolLoop call point', () {
-    final callers = <String>[];
-    final call = RegExp(r'\brunToolLoop\s*\(');
-    for (final file in dartFiles(lib)) {
-      if (call.hasMatch(file.readAsStringSync())) callers.add(rel(file));
+  test('ToolCenter stays decoupled from human and UI domains', () {
+    final file = File(p.join(root.path, 'lib/data/tool_center.dart'));
+    expect(file.existsSync(), isTrue);
+    for (final edge in references(file)) {
+      expect(edge.startsWith('lib/data/human'), isFalse,
+          reason: 'tool_center.dart must not depend on human');
+      expect(edge.startsWith('lib/ui'), isFalse);
+      expect(edge.startsWith('lib/data/store.dart'), isFalse);
     }
-    callers.sort();
-    expect(callers, const [
+  });
+
+  test('only ChatController calls runReplyPipeline and only reply_pipeline calls runToolLoop', () {
+    final loopCallers = <String>[];
+    final loopCall = RegExp(r'\brunToolLoop\s*\(');
+    final pipeCallers = <String>[];
+    final pipeCall = RegExp(r'\brunReplyPipeline\s*\(');
+    for (final file in dartFiles(lib)) {
+      final src = file.readAsStringSync();
+      if (loopCall.hasMatch(src)) loopCallers.add(rel(file));
+      if (pipeCall.hasMatch(src)) pipeCallers.add(rel(file));
+    }
+    loopCallers.sort();
+    pipeCallers.sort();
+    expect(loopCallers, const [
       'lib/data/conversation/reply_pipeline.dart',
       'lib/data/conversation/tool_loop.dart',
     ]);
+    expect(pipeCallers, const [
+      'lib/data/conversation/chat_controller.dart',
+      'lib/data/conversation/reply_pipeline.dart',
+    ]);
     final humanDir = Directory(p.join(root.path, 'lib/data/human'));
     for (final file in dartFiles(humanDir)) {
-      expect(file.readAsStringSync().contains(call), isFalse,
-          reason: '${rel(file)} must go through reply_pipeline.dart');
+      final src = file.readAsStringSync();
+      expect(src.contains(loopCall), isFalse);
+      expect(src.contains(pipeCall), isFalse);
     }
   });
 
@@ -210,12 +231,18 @@ void main() {
         isFalse);
   });
 
-  test('the shared clock tool stays a zero-back-edge conversation leaf', () {
-    final file =
-        File(p.join(root.path, 'lib/data/conversation/clock_tool.dart'));
-    expect(file.existsSync(), isTrue);
-    for (final edge in references(file)) {
-      expect(edge, 'lib/data/conversation/reply_tool.dart');
+  test('retired non-workspace tools stay deleted', () {
+    for (final path in const [
+      'lib/data/conversation/clock_tool.dart',
+      'lib/data/conversation/fetch_tool.dart',
+      'lib/data/conversation/world_tool.dart',
+      'lib/data/human/tools/companion_memory_tools.dart',
+      'lib/data/human/tools/companion_chat_tools.dart',
+      'lib/data/human/tools/companion_tool_context.dart',
+      'lib/data/human/tools/human_tools_prompt.dart',
+    ]) {
+      expect(File(p.join(root.path, path)).existsSync(), isFalse,
+          reason: '$path is retired');
     }
   });
 
@@ -223,8 +250,8 @@ void main() {
     for (final name in const [
       'card_tool.dart',
       'mcp_tool.dart',
+      'skill_tool.dart',
       'schema_compactor.dart',
-      'tikz_guard.dart',
       'capability_assembler.dart',
       'tool_loop.dart',
       'loop_events.dart',

@@ -21,10 +21,8 @@ void main() {
     int lastUser = 0,
     int lastAi = 0,
     int consecutive = 0,
-    Stage stage = Stage.close,
   }) =>
       HumanState()
-        ..stage = stage
         ..lastUserAt = lastUser
         ..lastAiAt = lastAi
         ..consecutiveProactive = consecutive;
@@ -68,13 +66,11 @@ void main() {
     expect(tick(sched, s, p, t0), isEmpty);
   });
 
-  test('personaOnly does not impose a stage restriction', () {
+  test('clingy fires whenever user spoke before, never for empty chats', () {
     final sched = Scheduler();
     final p = clingy();
     expect(
-        tick(sched,
-            state(lastUser: t0 - 3 * 86400000, stage: Stage.stranger), p, t0),
-        hasLength(1));
+        tick(sched, state(lastUser: t0 - 3 * 86400000), p, t0), hasLength(1));
     final sched2 = Scheduler();
     expect(tick(sched2, state(), p, t0), isEmpty,
         reason: 'no user message yet, nothing to miss');
@@ -103,7 +99,7 @@ void main() {
 
   test('a user message refreshes the count and the silence', () {
     final s = state(lastUser: t0 - 3 * 86400000, consecutive: 5);
-    s.noteUser('hi', t0);
+    s.noteUser(t0);
     expect(s.consecutiveProactive, 0);
     expect(s.silence(t0), 0);
   });

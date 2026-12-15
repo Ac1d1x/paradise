@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/ai/content.dart'
     show ReasoningPart, TextPart, ToolResultPart, partsToText;
 import 'package:paradise/data/ai/conversation_model.dart';
-import 'package:paradise/data/ai/provider_model.dart' show ModelCaps;
+import 'package:paradise/data/ai/schema.dart' show ModelCaps;
 import 'package:paradise/data/conversation/conversation_history.dart';
 import 'package:paradise/data/conversation/reply_tool.dart';
 import 'package:paradise/data/conversation/tool_loop.dart';
@@ -25,7 +25,7 @@ class _Model implements ConversationModel {
     required AiCancel cancel,
     required void Function(String) onText,
     void Function(String)? onReasoning,
-    Future<void> Function(ChainNode?)? onCompact,
+    Future<void> Function(ModelRef?)? onCompact,
   }) async {
     final snapshot = [
       for (final turn in messages)

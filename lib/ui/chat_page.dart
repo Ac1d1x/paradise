@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -102,6 +103,9 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
   void dispose() {
     chat.removeListener(_onChat);
     if (_store.openId == chat.id) _store.openId = null;
+    if (_store.humanOn) {
+      unawaited(_store.distillMemory(chat, minNewMessages: 2));
+    }
     chat.draft = _ctl.text;
     _scroll.dispose();
     _ctl.dispose();
@@ -273,6 +277,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
 
   void _sendLibSticker(UserSticker s) {
     _store.human!.stickers.markUsed(s.id);
+    _store.human!.changed(stickers: true);
     _store.send(chat, '', kind: MsgKind.sticker, data: {'emoji': s.kind == StickerKind.emoji ? s.value : '', 'sid': s.id, 'path': s.kind == StickerKind.emoji ? '' : s.value, 'gif': s.kind == StickerKind.gif, 'thumb': s.thumb}, reply: _reply?.id);
     setState(() {
       _reply = null;
@@ -352,6 +357,18 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
       MenuItem(l.headerMenuViewProfile, Ic.user, _openProfile),
       MenuItem(l.headerMenuEditPersona, Ic.pencil, () => openPersonaCard(context, chat: chat)),
       MenuItem(chat.muted ? l.menuUnmute : l.menuMute, chat.muted ? Ic.unmute : Ic.mute, () => _store.toggleMute(chat), sub: chat.muted ? l.headerMenuMutedSub : null),
+      if (_store.humanOn &&
+          chat.human.status != StatusKind.online &&
+          chat.human.status != StatusKind.typing)
+        MenuItem(
+          l.humanChatStatusReset,
+          Ic.check,
+          () {
+            chat.human.status = StatusKind.online;
+            chat.touch();
+          },
+          sub: _statusText(context),
+        ),
       const MenuItem.gap(),
       // the chat lock, the per chat half of a SillyTavern persona connection
       MenuItem(l.headerMenuLockPersona, Ic.user, _openPersonaLock, sub: locked.name.trim().isEmpty ? locked.initial : locked.name.trim()),

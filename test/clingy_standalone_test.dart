@@ -2,15 +2,16 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paradise/data/ai/adapter.dart';
-import 'package:paradise/data/ai/adapters.dart';
-import 'package:paradise/data/ai/provider_model.dart';
+import 'package:paradise/data/ai/protocols.dart';
+import 'package:paradise/data/ai/wire.dart';
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/store.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'support/ai_fixture.dart';
 
 /// Standalone clingy: the check-in must fire for a normal (non-humanized)
 /// chat when the silence runs past the persona's interval, honour the cap,
@@ -26,17 +27,13 @@ void main() {
   setUp(() async {
     device = await Directory.systemTemp.createTemp('clingy_standalone_test');
     SharedPreferences.resetStatic();
-    SharedPreferences.setMockInitialValues({
-      'base': 'https://example.test/v1',
-      'key': 'k1',
-      'model': 'vision-model',
-    });
+    SharedPreferences.setMockInitialValues({});
     rec = _CountingAdapter();
-    adapterOverride = (kind) => rec;
+    protocolOverride = (_) => rec;
   });
 
   tearDown(() async {
-    adapterOverride = null;
+    protocolOverride = null;
     try {
       await device.delete(recursive: true);
     } catch (_) {}
@@ -45,20 +42,7 @@ void main() {
   Future<Store> boot() async {
     final s = await Store.load(dbPath: p.join(device.path, 'paradise.db'));
     final ai = await AiConfig.load();
-    ai.update((s) {
-      final node = s.chain.isEmpty ? null : s.chain.firstWhere((n) => n.enabled, orElse: () => s.chain.first);
-      final target = node?.providerId ?? '';
-      final models = [
-        ModelMeta(id: 'vision-model', name: 'vision-model', contextWindow: 1000000, maxOutput: 8192, vision: true, textToImage: false, reasoning: false, source: ModelSource.manual),
-      ];
-      return s.copyWith(providers: [
-        for (final p in s.providers)
-          if (p.id == target)
-            Provider.defaults(id: p.id, name: p.name, kind: p.kind, baseUrl: p.baseUrl, models: models)
-          else
-            p,
-      ]);
-    });
+    seedTestAi(ai, modelId: 'vision-model', contextWindow: 1000000, vision: true);
     s.attachAi(ai);
     return s;
   }
@@ -121,12 +105,12 @@ void main() {
   });
 }
 
-class _CountingAdapter implements ProviderAdapter {
+class _CountingAdapter implements ProtocolClient {
   final done = Completer<void>();
   var streams = 0;
 
   @override
-  Stream<StreamChunk> stream(StreamRequest req) async* {
+  Stream<StreamChunk> stream(ModelRequest req) async* {
     streams++;
     yield const StreamChunk.text('missed you');
     if (!done.isCompleted) done.complete();

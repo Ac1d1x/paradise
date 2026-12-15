@@ -6,6 +6,7 @@ import '../../core/theme.dart';
 import '../../core/ui_kit.dart';
 import '../../data/store.dart';
 import '../../l10n/x.dart';
+import '../ai_model_picker.dart';
 import '../ai_settings_page.dart';
 import 'common.dart';
 
@@ -45,7 +46,7 @@ class _ModelCardsState extends State<_ModelCards> {
   Widget build(BuildContext context) {
     final l = context.l;
     final p = context.p;
-    final cfg = context.store.aiConfig;
+    final cfg = AiScope.of(context);
     final on = cfg.relayEnabled;
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 4, 18, 8),

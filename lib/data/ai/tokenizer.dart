@@ -1,7 +1,7 @@
 import 'dart:math' show max;
 
 import '../../l10n/x.dart';
-import 'adapter.dart';
+import 'wire.dart';
 import 'content.dart';
 
 // rough token estimate for mixed cjk and latin

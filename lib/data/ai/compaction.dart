@@ -1,11 +1,13 @@
 import 'dart:math';
 
-import 'chain.dart';
+import 'compaction_types.dart';
 import 'content.dart';
 import 'errors.dart';
 import 'gateway.dart';
-import 'provider_model.dart';
-import 'adapter.dart';
+import 'schema.dart';
+import 'wire.dart';
+
+export 'compaction_types.dart';
 
 class HistoryItem {
   const HistoryItem({required this.id, required this.role, required this.content});
@@ -135,19 +137,21 @@ String _transcript(List<HistoryItem> items) => items
 Future<String> _summarizeOnce({
   required AiGateway gateway,
   required String system,
-  required ChainNode node,
+  required Provider provider,
+  required String modelId,
+  required ModelParams params,
   required String prompt,
   AiCancel? cancel,
 }) async {
-  final outcome = await gateway.run(
-    plan: gateway.plan(nodes: [node]),
+  final outcome = await gateway.runDirect(
+    provider: provider,
+    modelId: modelId,
+    params: params,
     kind: 'compact',
     system: system,
     messages: [ChatTurn('user', [textPart(prompt)])],
-    // the same node keeps one session id so a gateway that routes on it
-    // keeps every summary for this model on one warm backend
-    options: ChainOptions(sessionId: 'compact:${node.providerId}:${node.modelId}', cancel: cancel, onChunk: (_) {},
-      retryPolicy: const RetryPolicy(backoffMs: [800, 1600])),
+    sessionId: 'compact:${provider.id}:$modelId',
+    cancel: cancel,
   );
   if (outcome.error != null) throw outcome.error!;
   return outcome.text.trim();
@@ -217,8 +221,10 @@ Future<Compaction> compactHistory({
   required AiGateway gateway,
   required List<HistoryItem> history,
   required Compaction? previous,
-  required ChainNode node,
+  required Provider provider,
+  required String modelId,
   required int targetChars,
+  ModelParams params = ModelParams.none,
   AiCancel? cancel,
 }) async {
   final cutIndex = previous == null ? -1 : history.indexWhere((m) => m.id == previous.upToMessageId);
@@ -229,13 +235,13 @@ Future<Compaction> compactHistory({
   final target = history.sublist(start, end);
   if (target.isEmpty) throw StateError('There is no history worth compacting');
 
-  final parts = _chunk(target, summaryChunkChars(gateway.contextWindowFor(node)));
+  final parts = _chunk(target, summaryChunkChars(gateway.contextWindowFor(provider.id, modelId)));
 
   // the summary model answers inside its own budget, whatever the chat model
   // was configured for
-  final bounded = node.copyWith(params: node.params.copyWith(maxOutput: summaryTokenBudget(targetChars)));
-  Future<String> summarize(String text) => _summarizeOnce(gateway: gateway, system: _summarySystemPrompt, node: bounded, cancel: cancel, prompt: '${[..._mapPrompt, _budgetRule(targetChars)].join('\n')}\n\n$text');
-  Future<String> merge(String text) => _summarizeOnce(gateway: gateway, system: _summarySystemPrompt, node: bounded, cancel: cancel, prompt: '${[..._reducePrompt, _budgetRule(targetChars)].join('\n')}\n\n$text');
+  final bounded = params.copyWith(maxOutput: summaryTokenBudget(targetChars));
+  Future<String> summarize(String text) => _summarizeOnce(gateway: gateway, system: _summarySystemPrompt, provider: provider, modelId: modelId, params: bounded, cancel: cancel, prompt: '${[..._mapPrompt, _budgetRule(targetChars)].join('\n')}\n\n$text');
+  Future<String> merge(String text) => _summarizeOnce(gateway: gateway, system: _summarySystemPrompt, provider: provider, modelId: modelId, params: bounded, cancel: cancel, prompt: '${[..._reducePrompt, _budgetRule(targetChars)].join('\n')}\n\n$text');
 
   String summary;
   if (parts.length == 1) {

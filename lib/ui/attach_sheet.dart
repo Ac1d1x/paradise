@@ -11,7 +11,7 @@ import '../core/anim.dart';
 import '../core/overlays.dart';
 import '../core/theme.dart';
 import '../core/ui_kit.dart';
-import '../data/ai/provider_model.dart';
+import '../data/ai/schema.dart';
 import '../data/models.dart';
 import '../data/picked_files.dart';
 import '../data/store.dart';
@@ -95,10 +95,16 @@ class _AttachSheetState extends State<_AttachSheet> {
     super.dispose();
   }
 
-  ModelCaps get _caps => chainCaps(
-        AiScope.read(context).settings,
-        Store.read(context).chainFor(widget.chat),
-      );
+  ModelCaps get _caps {
+    final cfg = AiScope.read(context);
+    final p = widget.chat.persona;
+    var caps = const ModelCaps();
+    if (p.hasModelOverride) {
+      caps = caps | capsOf(cfg.settings, p.modelProvider, p.modelId);
+      if (!p.modelFallback) return caps;
+    }
+    return caps | poolCaps(cfg.settings, cfg.settings.pool);
+  }
 
   bool get _active => mounted && ModalRoute.of(context)?.isCurrent == true;
   int get _remaining => _maxSelection - _selection.length;

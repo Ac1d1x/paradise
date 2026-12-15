@@ -8,7 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../data/ai/errors.dart';
 import '../data/ai/gateway.dart';
-import '../data/ai/provider_model.dart';
+import '../data/ai/schema.dart';
 import '../data/ai/speech.dart';
 
 /// The one place the app speaks.
@@ -210,7 +210,7 @@ class TtsEndpoint {
 
   final Provider provider;
   final String apiKey;
-  final AiSettings? settings;
+  final AiGatewaySettings? settings;
   final AiGateway? gateway;
 
   Future<SpeechAudio> requestAudio({

@@ -1,6 +1,5 @@
 import '../ai/content.dart';
 import 'reply_tool.dart';
-import 'tool_permission.dart' show ToolPerm;
 
 typedef ReplyToolPermission = ToolPerm? Function(String tool,
     {required bool external});

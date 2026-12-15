@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paradise/data/ai/adapter.dart';
-import 'package:paradise/data/ai/adapters.dart';
+import 'package:paradise/data/ai/protocols.dart';
+import 'package:paradise/data/ai/schema.dart';
+import 'package:paradise/data/ai/wire.dart';
 import 'package:paradise/data/ai/compaction.dart';
 import 'package:paradise/data/ai/content.dart';
 import 'package:paradise/data/ai/errors.dart';
-import 'package:paradise/data/ai/provider_model.dart';
 import 'package:paradise/data/ai_config.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -18,7 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Answers with whatever the test hands it, which is where a summariser that
 /// refuses an oversized chunk is scripted.
-class _Summarizer implements ProviderAdapter {
+class _Summarizer implements ProtocolClient {
   _Summarizer(this.reply);
 
   final String Function(String prompt) reply;
@@ -27,52 +27,42 @@ class _Summarizer implements ProviderAdapter {
   final seenMaxOutput = <int>[];
 
   @override
-  Stream<StreamChunk> stream(StreamRequest req) async* {
+  Stream<StreamChunk> stream(ModelRequest req) async* {
     final prompt = (req.messages.first.content.first as TextPart).text;
     prompts.add(prompt);
-    seenMaxOutput.add(req.maxOutput);
+    seenMaxOutput.add(req.effectiveMaxOutput);
     yield StreamChunk.text(reply(prompt));
   }
 }
 
-AiSettings _settings({ChainNode? node, int maxOutput = 0, int contextWindow = 32000, CompactionSettings compaction = const CompactionSettings()}) => AiSettings(
-      providers: [
-        Provider.defaults(id: 'p1', name: 'P1', models: [ModelMeta(id: 'm1', name: 'm1', contextWindow: contextWindow, maxOutput: 4096, vision: false, textToImage: false, reasoning: false, source: ModelSource.manual, video: false)]),
-      ],
-      chain: [node ?? const ChainNode(id: 'n1', providerId: 'p1', modelId: 'm1', retries: 0, enabled: true)],
-      temperature: 1,
-      maxOutput: maxOutput,
-      firstBubbleDelayMs: 0,
-      bubbleGapScale: 1,
-      pacingJitter: 0.35,
-      stripMarkdownInCharacterMode: false,
-      compaction: compaction,
-    );
-
-const _node = ChainNode(id: 'n1', providerId: 'p1', modelId: 'm1', retries: 0, enabled: true);
-
 List<HistoryItem> _history(int n, {String body = 'a line of conversation that happened once'}) =>
     List.generate(n, (i) => HistoryItem(id: 'm$i', role: i.isEven ? 'user' : 'assistant', content: '$body $i'));
 
-Future<Compaction> _compact(_Summarizer fake, {List<HistoryItem>? history, Compaction? previous, int targetChars = 1200, CompactionSettings compaction = const CompactionSettings(), AiSettings? settings}) async {
-  adapterOverride = (kind) => fake;
+Future<Compaction> _compact(_Summarizer fake, {List<HistoryItem>? history, Compaction? previous, int targetChars = 1200, int contextWindow = 32000}) async {
+  protocolOverride = (_) => fake;
   SharedPreferences.setMockInitialValues({});
   final config = await AiConfig.load();
   addTearDown(config.dispose);
-  config.update((_) => settings ?? _settings(compaction: compaction));
+  config.addProvider(Provider(
+    id: 'p1',
+    name: 'P1',
+    baseUrl: 'https://example.test/v1',
+    models: [ModelEntry(id: 'm1', contextWindow: contextWindow, maxOutput: 4096)],
+  ));
   config.saveApiKey('p1', 'k1');
+  config.update((s) => s.copyWith(retry: const RetryPolicy(maxRetries: 0, retryIntervalMs: 0)));
   return compactHistory(
     gateway: config.gateway,
     history: history ?? _history(20),
     previous: previous,
-    node: _node,
+    provider: config.providerOf('p1')!,
+    modelId: 'm1',
     targetChars: targetChars,
   );
 }
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  tearDown(() => adapterOverride = null);
+  tearDown(() => protocolOverride = null);
 
   group('summary budget', () {
     test('a summary inside the budget is left alone', () {

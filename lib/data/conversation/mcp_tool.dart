@@ -3,7 +3,6 @@ import 'dart:math' show max;
 
 import 'reply_tool.dart';
 import 'schema_compactor.dart';
-import 'tool_permission.dart';
 
 /// One remotely discoverable MCP tool, stripped of the transport that owns it.
 class McpToolEntry {

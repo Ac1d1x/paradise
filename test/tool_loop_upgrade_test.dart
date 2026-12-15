@@ -16,7 +16,7 @@ class _ScriptedModel implements ConversationModel {
       Future<ConversationPass> Function(
         List<ChatTurn> turns,
         List<ToolSpec> tools,
-        Future<void> Function(ChainNode?)? onCompact,
+        Future<void> Function(ModelRef?)? onCompact,
       )> steps;
   final requests = <List<ChatTurn>>[];
   final toolLists = <List<ToolSpec>>[];
@@ -32,7 +32,7 @@ class _ScriptedModel implements ConversationModel {
     required AiCancel cancel,
     required void Function(String) onText,
     void Function(String)? onReasoning,
-    Future<void> Function(ChainNode?)? onCompact,
+    Future<void> Function(ModelRef?)? onCompact,
   }) async {
     final snapshot = [
       for (final turn in messages)
@@ -56,7 +56,7 @@ Future<ToolLoopResult> _run(
   bool enableWrapUp = true,
   bool Function(ToolCallPart, HTool?)? canRunInParallel,
   Future<String?> Function()? pollSteering,
-  Future<List<ChatTurn>?> Function(ChainNode?)? compact,
+  Future<List<ChatTurn>?> Function(ModelRef?)? compact,
   Future<void> Function(AgentLoopEvent)? onEvent,
   int? contextWindowTokens,
 }) {

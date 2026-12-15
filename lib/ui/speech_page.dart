@@ -5,7 +5,7 @@ import '../core/speech.dart';
 import '../core/anim.dart';
 import '../core/theme.dart';
 import '../core/ui_kit.dart';
-import '../data/ai/provider_model.dart';
+import '../data/ai/schema.dart';
 import '../data/speech_config.dart';
 import '../l10n/x.dart';
 import 'ai_model_picker.dart' show AiScope;
@@ -173,10 +173,11 @@ class SpeechPage extends StatelessWidget {
     return '${key.substring(0, 4)}••••${key.substring(key.length - 4)}';
   }
 
-  static String _authLabel(AuthStyle a, AppLocalizations l) => switch (a) {
-        AuthStyle.bearer => l.speechAuthBearer,
-        AuthStyle.xApiKey => l.speechAuthXApiKey,
-        AuthStyle.queryKey => l.speechAuthQuery,
+  static String _authLabel(AuthMode a, AppLocalizations l) => switch (a) {
+        AuthMode.bearer => l.speechAuthBearer,
+        AuthMode.xApiKey => l.speechAuthXApiKey,
+        AuthMode.queryKey => l.speechAuthQuery,
+        AuthMode.customHeader => l.speechAuthBearer,
       };
 
   Future<void> _edit(
@@ -198,7 +199,7 @@ class SpeechPage extends StatelessWidget {
     final v = await showAiSelect<String>(
       context,
       title: l.speechAuthStyle,
-      value: authWire(cfg.authStyle),
+      value: authModeWire(cfg.authStyle),
       options: [
         (value: 'bearer', label: l.speechAuthBearer, sub: null),
         (value: 'x-api-key', label: l.speechAuthXApiKey, sub: null),
@@ -206,7 +207,7 @@ class SpeechPage extends StatelessWidget {
       ],
     );
     if (v == null) return;
-    cfg.setAuthStyle(authStyleOf(v));
+    cfg.setAuthStyle(authModeOf(v));
   }
 
   Future<void> _pickModel(BuildContext context, SpeechConfig cfg) async {

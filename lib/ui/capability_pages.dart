@@ -6,12 +6,12 @@ import '../core/anim.dart';
 import '../core/overlays.dart';
 import '../core/theme.dart';
 import '../core/ui_kit.dart';
-import '../data/human/hub.dart';
-import '../data/human/human_models.dart' show ToolPerm;
+import '../data/conversation/reply_tool.dart' show ToolPerm;
 import '../data/mcp/mcp_client.dart';
 import '../data/store.dart';
+import '../data/tool_center.dart';
 import '../l10n/x.dart';
-import 'human_widgets.dart' show HPage, hOpen, kBaseTools;
+import 'human_widgets.dart' show hOpen, kBaseTools, kExtendedTools;
 import 'tg_cells.dart';
 import 'tool_descriptions.dart';
 
@@ -27,7 +27,7 @@ String baseToolsSummary(BuildContext c) {
 String mcpSettingsSummary(BuildContext c) {
   final st = Store.read(c);
   final l = c.l;
-  final available = st.human?.mcp.tools.length ?? 0;
+  final available = st.tools.mcp.tools.length;
   return st.mcpEnabled
       ? '${l.mcpSubEnabled} · $available'
       : l.mcpSubDisabled;
@@ -44,67 +44,92 @@ String _permLabel(BuildContext c, ToolPerm p) {
 
 Widget _permCell(
   BuildContext c,
-  HumanHub h,
+  ToolCenter tools,
   String name, {
+  String? subtitle,
   required bool external,
   bool last = false,
 }) {
   final p = c.p;
-  final perm = h.permFor(name, external: external);
+  final perm = tools.permFor(name, external: external);
   return TgTextCell(
     title: name,
-    subtitle: toolDescription(c.l, name) ?? name,
+    subtitle: subtitle ?? toolDescription(c.l, name) ?? name,
     value: _permLabel(c, perm),
     divider: !last,
     color: perm == ToolPerm.deny ? p.danger : null,
-    onTap: () => h.setPerm(name, ToolPerm.values[(perm.index + 1) % 3]),
+    onTap: () => tools.setPerm(name, ToolPerm.values[(perm.index + 1) % 3]),
   );
 }
 
-/// The base module's own panel: send_card, ask, and the two fallbacks.
+/// Base tools & shared non-workspace tool permissions, backed by `ToolCenter`.
 class BaseToolsPage extends StatelessWidget {
   const BaseToolsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     final l = context.l;
-    return HPage(
+    return TgSettingsPage(
       title: l.baseToolsTitle,
-      body: (c, h, p) {
-        final st = Store.read(c);
-        return [
-          TgSection(
-            footer: l.baseToolsFooter,
+      builder: (c, _) {
+        final st = Store.of(c);
+        return ListenableBuilder(
+          listenable: st.tools,
+          builder: (c, _) => ListView(
+            physics: const ClampingScrollPhysics(),
+            padding: const EdgeInsets.only(bottom: 40),
             children: [
-              TgCheckCell(
-                title: l.baseToolsTitle,
-                subtitle: l.baseToolsEnabledSub,
-                icon: Ic.list,
-                value: st.baseToolsEnabled,
-                divider: false,
-                onChanged: st.setBaseToolsEnabled,
+              TgSection(
+                footer: l.baseToolsFooter,
+                children: [
+                  TgCheckCell(
+                    title: l.baseToolsTitle,
+                    subtitle: l.baseToolsEnabledSub,
+                    icon: Ic.list,
+                    value: st.baseToolsEnabled,
+                    divider: false,
+                    onChanged: st.setBaseToolsEnabled,
+                  ),
+                ],
+              ),
+              if (st.baseToolsEnabled)
+                TgSection(
+                  header: l.baseToolsHeader,
+                  footer: l.baseToolsPermissionFooter,
+                  children: [
+                    for (var i = 0; i < kBaseTools.length; i++)
+                      _permCell(
+                        c,
+                        st.tools,
+                        kBaseTools[i],
+                        external: false,
+                        last: i == kBaseTools.length - 1,
+                      ),
+                  ],
+                ),
+              TgSection(
+                header: l.extendedToolsHeader,
+                footer: l.extendedToolsFooter,
+                children: [
+                  for (var i = 0; i < kExtendedTools.length; i++)
+                    _permCell(
+                      c,
+                      st.tools,
+                      kExtendedTools[i],
+                      external: false,
+                      last: i == kExtendedTools.length - 1,
+                    ),
+                ],
               ),
             ],
           ),
-          if (st.baseToolsEnabled)
-            TgSection(
-              header: l.baseToolsHeader,
-              footer: l.baseToolsPermissionFooter,
-              children: [
-                for (var i = 0; i < kBaseTools.length; i++)
-                  _permCell(c, h, kBaseTools[i],
-                      external: false, last: i == kBaseTools.length - 1),
-              ],
-            ),
-        ];
+        );
       },
     );
   }
 }
 
-/// MCP as a peer module: one progressive tool, its servers and per-tool
-/// permissions. The old shared tool page mixed this with base, companion and
-/// workspace rows; this page owns only MCP.
+/// Independent MCP settings page backed by `ToolCenter`.
 class McpSettingsPage extends StatefulWidget {
   const McpSettingsPage({super.key});
 
@@ -115,14 +140,14 @@ class McpSettingsPage extends StatefulWidget {
 class _McpSettingsPageState extends State<McpSettingsPage> {
   var _busy = false;
 
-  Future<void> _refresh(HumanHub hub) async {
+  Future<void> _refresh(ToolCenter tools) async {
     setState(() => _busy = true);
-    await hub.mcp.refresh(hub.mcpServers);
-    hub.changed();
+    await tools.refreshMcp();
     if (mounted) setState(() => _busy = false);
   }
 
-  Future<void> _edit(BuildContext c, HumanHub hub, McpServerConfig? s) async {
+  Future<void> _edit(
+      BuildContext c, ToolCenter tools, McpServerConfig? s) async {
     final l = c.l;
     final name = TextEditingController(text: s?.name ?? '');
     final url = TextEditingController(text: s?.url ?? '');
@@ -151,9 +176,8 @@ class _McpSettingsPageState extends State<McpSettingsPage> {
       x.dispose();
     }
     if (r == null) return;
-    final list = hub.settings.mcp;
     if (r == 'del' && s != null) {
-      list.removeWhere((e) => e['id'] == s.id);
+      tools.removeServer(s.id);
     } else if (r == 'save' && urlT.isNotEmpty) {
       Map<String, String> headers = {};
       try {
@@ -172,94 +196,103 @@ class _McpSettingsPageState extends State<McpSettingsPage> {
         headers: headers,
         enabled: s?.enabled ?? true,
       );
-      list.removeWhere((e) => e['id'] == cfg.id);
-      list.add(cfg.toJson());
+      tools.upsertServer(cfg);
     }
-    hub.changed();
-    await _refresh(hub);
+    await _refresh(tools);
   }
 
   @override
   Widget build(BuildContext context) {
     final l = context.l;
-    return HPage(
+    return TgSettingsPage(
       title: l.mcpTitle,
       actions: [
         Tap(
           scale: .88,
-          onTap: () => _edit(context, Store.read(context).human!, null),
+          onTap: () => _edit(context, Store.read(context).tools, null),
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: TgIcon(Ic.plus, color: context.p.title, size: 24),
           ),
         ),
       ],
-      body: (c, h, p) {
-        final st = Store.read(c);
-        return [
-          TgSection(
-            footer: l.mcpFooter,
+      builder: (c, _) {
+        final st = Store.of(c);
+        final tools = st.tools;
+        final p = c.p;
+        return ListenableBuilder(
+          listenable: tools,
+          builder: (c, _) => ListView(
+            physics: const ClampingScrollPhysics(),
+            padding: const EdgeInsets.only(bottom: 40),
             children: [
-              TgCheckCell(
-                title: l.mcpEnabled,
-                subtitle: l.mcpEnabledSub,
-                icon: Ic.globe,
-                value: st.mcpEnabled,
-                divider: false,
-                onChanged: st.setMcpEnabled,
+              TgSection(
+                footer: l.mcpFooter,
+                children: [
+                  TgCheckCell(
+                    title: l.mcpEnabled,
+                    subtitle: l.mcpEnabledSub,
+                    icon: Ic.globe,
+                    value: st.mcpEnabled,
+                    divider: false,
+                    onChanged: st.setMcpEnabled,
+                  ),
+                ],
               ),
-            ],
-          ),
-          TgSection(
-            header: l.toolServersHeader,
-            footer: l.mcpProgressiveNote,
-            children: [
-              for (final s in h.mcpServers)
-                TgTextCell(
-                  title: s.name,
-                  subtitle: h.mcp.errors[s.id] ??
-                      mcpServerDescription(
-                        s.url,
-                        h.mcp.tools.where((t) => t.serverId == s.id).length,
-                        l,
+              TgSection(
+                header: l.toolServersHeader,
+                footer: l.mcpProgressiveNote,
+                children: [
+                  for (final s in tools.mcpServers)
+                    TgTextCell(
+                      title: s.name,
+                      subtitle: tools.mcp.errors[s.id] ??
+                          mcpServerDescription(
+                            s.url,
+                            tools.mcp.tools
+                                .where((t) => t.serverId == s.id)
+                                .length,
+                            l,
+                          ),
+                      subtitleColor:
+                          tools.mcp.errors[s.id] != null ? p.danger : null,
+                      trailing: TgSwitch(
+                        value: s.enabled,
+                        onChanged: (v) {
+                          tools.toggleServer(s.id, v);
+                          _refresh(tools);
+                        },
                       ),
-                  subtitleColor: h.mcp.errors[s.id] != null ? p.danger : null,
-                  trailing: TgSwitch(
-                    value: s.enabled,
-                    onChanged: (v) {
-                      final i =
-                          h.settings.mcp.indexWhere((e) => e['id'] == s.id);
-                      if (i >= 0) h.settings.mcp[i]['enabled'] = v;
-                      h.changed();
-                      _refresh(h);
-                    },
+                      onTap: () => _edit(c, tools, s),
+                    ),
+                  TgTextCell(
+                    title: _busy ? l.toolConnecting : l.toolRefresh,
+                    icon: Ic.regen,
+                    divider: false,
+                    onTap: _busy ? null : () => _refresh(tools),
                   ),
-                  onTap: () => _edit(c, h, s),
-                ),
-              TgTextCell(
-                title: _busy ? l.toolConnecting : l.toolRefresh,
-                icon: Ic.regen,
-                divider: false,
-                onTap: _busy ? null : () => _refresh(h),
+                ],
               ),
+              if (tools.mcp.tools.isNotEmpty)
+                TgSection(
+                  header: l.toolMcpHeader,
+                  footer: l.toolMcpFooter,
+                  children: [
+                    for (var i = 0; i < tools.mcp.tools.length; i++)
+                      _permCell(
+                        c,
+                        tools,
+                        tools.mcp.tools[i].key,
+                        subtitle:
+                            '${tools.mcp.tools[i].serverName} · ${mcpToolDescription(tools.mcp.tools[i].name, tools.mcp.tools[i].description)}',
+                        external: true,
+                        last: i == tools.mcp.tools.length - 1,
+                      ),
+                  ],
+                ),
             ],
           ),
-          if (h.mcp.tools.isNotEmpty)
-            TgSection(
-              header: l.toolMcpHeader,
-              footer: l.toolMcpFooter,
-              children: [
-                for (var i = 0; i < h.mcp.tools.length; i++)
-                  _permCell(
-                    c,
-                    h,
-                    h.mcp.tools[i].key,
-                    external: true,
-                    last: i == h.mcp.tools.length - 1,
-                  ),
-              ],
-            ),
-        ];
+        );
       },
     );
   }

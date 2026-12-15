@@ -27,7 +27,7 @@ Future<(Store, AiConfig)> loadAppState() async {
 /// Wires the runtime services onto a freshly loaded store.
 Future<void> bootStore(Store store) async {
   await Notifier.instance.init();
-  store.human!.askHandler = askToolPermission;
+  store.tools.askHandler = askToolPermission;
   final workspaceStack = await bootstrapWorkspace();
   store.workspaceStack = workspaceStack;
   watchExtractEvents(workspaceStack.channel);

@@ -7,9 +7,11 @@ import '../hub.dart';
 import '../notifications.dart';
 import 'proactive_queue.dart';
 
-/// The one proactive heartbeat. It creates only reminders, greetings and
-/// check-ins, applies the same gate to all three, and delegates the words to
-/// the shared reply pipeline.
+/// The single proactive heartbeat for the whole app.
+///
+/// Handles reminders, greetings, icebreakers, and persona clingy check-ins
+/// through one queue, one gate (DND / quiet hours / consecutive cap), and the
+/// single reply pipeline.
 class ProactiveEngine {
   ProactiveEngine({
     required this.hub,
@@ -25,53 +27,42 @@ class ProactiveEngine {
   final Chat? Function() latestChat;
   final Map<String, ConversationRun> activeRuns;
   final int Function() nowMs;
-  final Future<bool> Function(Chat,
-      {ScheduledTask? task, String? clingyNote}) reply;
+  final Future<bool> Function(Chat chat, ScheduledTask task) reply;
 
-  Future<void> humanTick() async {
+  Future<void> tick() async {
     final hh = hub();
-    if (hh == null) return;
-    if (hh.ticking) return;
-    if (!hh.settings.enabled) {
-      await runClingyHeadless();
-      return;
-    }
+    if (hh == null || hh.ticking) return;
     hh.ticking = true;
     try {
       var now = nowMs();
-      hh.memory.decay(now: now);
+      var tasksChanged = false;
+
       for (final c in chats()) {
-        c.human.tick(now, mode: hh.settings.stageMode);
-        hh.scheduler.autoTasks(
+        if (c.muted) continue;
+        _syncFromMsgs(c);
+        final added = hh.scheduler.autoTasks(
           chatId: c.id,
           s: c.human,
           cfg: hh.settings,
           now: now,
           persona: c.persona,
         );
+        if (added.isNotEmpty) tasksChanged = true;
       }
-      for (final m in hh.memory.dueReminders(now)) {
-        final target = (m.chatId == null
-                ? latestChat()
-                : chats().where((c) => c.id == m.chatId).firstOrNull) ??
-            latestChat();
-        if (target == null) continue;
-        m.reminded = true;
-        hh.scheduler.schedule(
-          chatId: target.id,
-          delayMs: 0,
-          prompt: 'Reminder due: ${m.content}',
-          type: ProactiveType.reminder,
-          urgent: true,
-          now: now,
-        );
-      }
+
       for (final task in hh.scheduler.due(now)) {
         if (activeRuns.containsKey(task.chatId)) continue;
         final c = chats().where((e) => e.id == task.chatId).firstOrNull;
         if (c == null) {
           task.status = TaskStatus.cancelled;
           task.note = 'chat is gone';
+          tasksChanged = true;
+          continue;
+        }
+        if (c.muted) {
+          task.status = TaskStatus.skipped;
+          task.note = 'chat is muted';
+          tasksChanged = true;
           continue;
         }
         now = nowMs();
@@ -80,26 +71,58 @@ class ProactiveEngine {
           c.human,
           hh.settings,
           now,
-          maxConsecutive:
-              c.persona.clingyCap ? c.persona.clingyMax : null,
+          maxConsecutive: c.persona.clingyCap ? c.persona.clingyMax : null,
         );
         hh.logGate(
             '${c.persona.name} ${task.id} [${proactiveWire(task.type)}] -> ${gate.verdict.name}: ${gate.reason}');
         if (gate.verdict == Verdict.skip) {
           task.status = TaskStatus.skipped;
           task.note = gate.reason;
+          tasksChanged = true;
         } else if (gate.verdict == Verdict.defer) {
           task.fireAt = max(gate.until, now + 60000);
           task.note = 'deferred: ${gate.reason}';
+          tasksChanged = true;
         } else {
           await _fire(task, c);
+          tasksChanged = true;
         }
       }
+
       hh.scheduler.trim();
-      hh.changed();
+      if (tasksChanged) {
+        hh.changed(tasks: true);
+      }
       unawaited(syncNudges());
     } finally {
       hh.ticking = false;
+    }
+  }
+
+  /// Keeps silence & consecutive-proactive markers grounded in the real
+  /// transcript so a chat whose messages were added in plain mode or reloaded
+  /// without counters still obeys clingy intervals and caps.
+  void _syncFromMsgs(Chat c) {
+    if (c.msgs.isEmpty) return;
+    final st = c.human;
+    var lastUser = st.lastUserAt;
+    var lastAi = st.lastAiAt;
+    var trailingAi = 0;
+    var countingTrailing = true;
+    for (final m in c.msgs.reversed) {
+      if (m.service) continue;
+      if (m.out) {
+        if (m.time > lastUser) lastUser = m.time;
+        countingTrailing = false;
+        break;
+      }
+      if (m.time > lastAi) lastAi = m.time;
+      if (countingTrailing) trailingAi++;
+    }
+    st.lastUserAt = lastUser;
+    st.lastAiAt = lastAi;
+    if (trailingAi > st.consecutiveProactive) {
+      st.consecutiveProactive = trailingAi;
     }
   }
 
@@ -107,7 +130,7 @@ class ProactiveEngine {
     final hh = hub()!;
     task.status = TaskStatus.firing;
     unawaited(Notifier.instance.cancel('task_${task.id}'));
-    final ok = await reply(c, task: task);
+    final ok = await reply(c, task);
     task.firedAt = nowMs();
     if (ok) {
       task.status = TaskStatus.done;
@@ -120,48 +143,7 @@ class ProactiveEngine {
         task.fireAt = nowMs() + task.failures * 2 * 60000;
       }
     }
-    hh.changed();
-  }
-
-  bool _clingyDue(Chat c, Persona p, int now) {
-    if (!p.clingy || p.clingySilentMin <= 0 || c.muted) return false;
-    if (activeRuns.containsKey(c.id) || c.msgs.isEmpty) return false;
-    final newest = c.msgs.last.time;
-    final silentFor =
-        now - (newest > c.human.lastAiAt ? newest : c.human.lastAiAt);
-    if (silentFor < p.clingySilentMin * 60000) return false;
-    if (p.clingyCap) {
-      var proactive = 0;
-      for (final m in c.msgs.reversed) {
-        if (m.service) continue;
-        if (m.out) break;
-        proactive++;
-      }
-      if (proactive >= p.clingyMax) return false;
-    }
-    return true;
-  }
-
-  Future<void> runClingyHeadless() async {
-    final now = nowMs();
-    for (final c in chats()) {
-      if (_clingyDue(c, c.persona, now)) {
-        await _clingyFire(c, c.persona, notify: true);
-      }
-    }
-  }
-
-  Future<void> _clingyFire(Chat c, Persona p, {bool notify = false}) async {
-    // The nudge rides the same pipeline as a normal reply: one system
-    // prefix, one capability set, one prepared history. Only this turn-local
-    // note tells the model why nobody just spoke.
-    await reply(
-      c,
-      clingyNote:
-          '[The user has been quiet for about ${p.clingySilentMin} minutes. '
-          'You miss them. Send one short, natural check-in in your own tone. '
-          'Do not mention this note.]',
-    );
+    hh.changed(tasks: true);
   }
 
   Future<void> triggerTaskNow(String id) async {
@@ -181,7 +163,7 @@ class ProactiveEngine {
     hh.onNotify = (chatId, msgId, title, body) =>
         unawaited(Notifier.instance.show(msgId, title, body));
     hh.onCancelNotify = (msgId) => unawaited(Notifier.instance.cancel(msgId));
-    await humanTick();
+    await tick();
     await syncNudges();
   }
 

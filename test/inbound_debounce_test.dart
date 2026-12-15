@@ -2,15 +2,16 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paradise/data/ai/adapter.dart';
-import 'package:paradise/data/ai/adapters.dart';
 import 'package:paradise/data/ai/content.dart' show TextPart;
-import 'package:paradise/data/ai/provider_model.dart';
+import 'package:paradise/data/ai/protocols.dart';
+import 'package:paradise/data/ai/wire.dart';
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/store.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'support/ai_fixture.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -23,17 +24,13 @@ void main() {
   setUp(() async {
     device = await Directory.systemTemp.createTemp('inbound_debounce_test');
     SharedPreferences.resetStatic();
-    SharedPreferences.setMockInitialValues({
-      'base': 'https://example.test/v1',
-      'key': 'k1',
-      'model': 'vision-model',
-    });
+    SharedPreferences.setMockInitialValues({});
     adapter = _CountingAdapter();
-    adapterOverride = (kind) => adapter;
+    protocolOverride = (_) => adapter;
   });
 
   tearDown(() async {
-    adapterOverride = null;
+    protocolOverride = null;
     try {
       await device.delete(recursive: true);
     } catch (_) {}
@@ -43,35 +40,7 @@ void main() {
     final store =
         await Store.load(dbPath: p.join(device.path, 'paradise.db'));
     final ai = await AiConfig.load();
-    ai.update((s) {
-      final target = s.chain.isEmpty
-          ? ''
-          : (s.chain.firstWhere((n) => n.enabled, orElse: () => s.chain.first)
-                  .providerId);
-      return s.copyWith(providers: [
-        for (final provider in s.providers)
-          if (provider.id == target)
-            Provider.defaults(
-              id: provider.id,
-              name: provider.name,
-              kind: provider.kind,
-              baseUrl: provider.baseUrl,
-              models: const [
-                ModelMeta(
-                    id: 'vision-model',
-                    name: 'vision-model',
-                    contextWindow: 1000000,
-                    maxOutput: 8192,
-                    vision: true,
-                    textToImage: false,
-                    reasoning: false,
-                    source: ModelSource.manual)
-              ],
-            )
-          else
-            provider,
-      ]);
-    });
+    seedTestAi(ai, modelId: 'vision-model', contextWindow: 1000000, vision: true);
     store.attachAi(ai);
     return store;
   }
@@ -111,13 +80,13 @@ void main() {
   });
 }
 
-class _CountingAdapter implements ProviderAdapter {
+class _CountingAdapter implements ProtocolClient {
   final done = Completer<void>();
   var streams = 0;
   final lastUserTexts = <String>[];
 
   @override
-  Stream<StreamChunk> stream(StreamRequest req) async* {
+  Stream<StreamChunk> stream(ModelRequest req) async* {
     streams++;
     lastUserTexts
       ..clear()

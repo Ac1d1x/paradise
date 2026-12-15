@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'app_bootstrap.dart';
 import 'core/theme.dart';
 import 'data/ai_config.dart';
+import 'data/image_gen_config.dart';
 import 'data/speech_config.dart';
 import 'data/store.dart';
 import 'l10n/x.dart';
@@ -72,12 +73,10 @@ class TgApp extends StatelessWidget {
       child: AiScope(
         config: ai,
         child: SpeechScope(
-          // The voice module hangs off the store, which attached it during
-          // load. Mounted here for the same reason AiScope is: the settings
-          // list, the persona card and the speech page all read it by scope,
-          // and an unmounted scope takes the whole settings tab down with it.
           config: store.speechConfig,
-          child: ThemeScope(
+          child: ImageGenScope(
+            config: store.imageGenConfig,
+            child: ThemeScope(
             controller: themeCtl,
             child: Builder(builder: (context) {
               // Both dependencies have to be taken here, and neither of them is
@@ -119,6 +118,7 @@ class TgApp extends StatelessWidget {
               );
             }),
           ),
+        ),
         ),
       ),
     );

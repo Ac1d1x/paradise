@@ -44,7 +44,7 @@ class _HumanBody extends StatelessWidget {
                   value: h.settings.enabled,
                   onChanged: (v) {
                     h.settings.enabled = v;
-                    h.changed();
+                    h.changed(settings: true);
                   },
                 ),
                 TgCheckCell(
@@ -55,7 +55,7 @@ class _HumanBody extends StatelessWidget {
                   divider: false,
                   onChanged: (v) {
                     h.settings.toolsEnabled = v;
-                    h.changed();
+                    h.changed(settings: true);
                   },
                 ),
               ],
@@ -68,7 +68,7 @@ class _HumanBody extends StatelessWidget {
                 live: presetOf(h.settings) == preset,
                 onTap: () {
                   applyPreset(h.settings, preset);
-                  h.changed();
+                  h.changed(settings: true);
                 },
               ),
           ],

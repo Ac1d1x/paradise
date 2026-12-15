@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:paradise/core/ui_kit.dart';
-import 'package:paradise/data/ai/provider_model.dart';
+import 'package:paradise/data/ai/schema.dart';
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/store.dart';
@@ -184,15 +184,16 @@ Future<_AttachmentStore> _openAttachSheet(WidgetTester tester,
 
 class _AttachmentConfig extends ChangeNotifier implements AiConfig {
   _AttachmentConfig(ModelCaps caps)
-      : settings = defaultAiSettings().copyWith(providers: [
-          Provider.defaults(id: 'fixture', name: 'Fixture', models: [
-            emptyModel('fixture-model')
-                .copyWith(vision: caps.vision, video: caps.video),
+      : settings = AiGatewaySettings(providers: [
+          Provider(id: 'fixture', name: 'Fixture', models: [
+            ModelEntry(id: 'fixture-model', vision: caps.vision, video: caps.video),
           ]),
+        ], pool: const [
+          PoolEntry(id: 'fixture-node', providerId: 'fixture', modelId: 'fixture-model'),
         ]);
 
   @override
-  final AiSettings settings;
+  final AiGatewaySettings settings;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -201,14 +202,6 @@ class _AttachmentConfig extends ChangeNotifier implements AiConfig {
 class _AttachmentStore extends ChangeNotifier implements Store {
   String? replyId;
   List<({MsgKind kind, Map<String, dynamic> data, String text})> items = [];
-
-  @override
-  List<ChainNode> chainFor(Chat chat) => const [
-        ChainNode(
-            id: 'fixture-node',
-            providerId: 'fixture',
-            modelId: 'fixture-model'),
-      ];
 
   @override
   void sendBatch(Chat chat,

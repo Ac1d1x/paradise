@@ -2,19 +2,19 @@ import 'package:flutter/widgets.dart';
 
 import '../core/overlays.dart';
 import '../core/ui_kit.dart';
+import '../data/ai/schema.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
-import 'ai_model_picker.dart' show AiScope;
+import 'ai_model_picker.dart';
 import 'ai_widgets.dart';
+import 'compaction_page.dart';
 import 'tg_cells.dart';
-
-// Settings > Dialogue and process details. Tool availability belongs to the
-// five peer capability modules; this page only decides what the user sees of
-// the work and how much of a tool loop one reply may run.
 
 void openAiReplySettings(BuildContext c) =>
     Navigator.of(c).push(TgRoute(builder: (_) => const AiReplyPage()));
 
+/// Settings > Dialogue & Reply:
+/// Process details, tool-loop budget, Markdown, history images, and context compaction.
 class AiReplyPage extends StatelessWidget {
   const AiReplyPage({super.key});
 
@@ -23,6 +23,14 @@ class AiReplyPage extends StatelessWidget {
     final st = context.store;
     final ai = AiScope.of(context);
     final l = context.l;
+    final cp = st.compaction;
+    final sumProvider = cp.providerId.isEmpty
+        ? null
+        : findProvider(ai.settings, cp.providerId);
+    final sumLabel = (cp.providerId.isEmpty || cp.modelId.isEmpty)
+        ? l.aiCompactionFollowActive
+        : '${sumProvider?.name ?? cp.providerId} · ${cp.modelId}';
+
     return TgSettingsPage(
       title: l.aiReplyTitle,
       builder: (c, _) => ListView(
@@ -78,11 +86,104 @@ class AiReplyPage extends StatelessWidget {
                 icon: Ic.palette,
                 title: l.aiReplyMarkdown,
                 subtitle: l.aiReplyMarkdownSub,
-                value: !ai.settings.stripMarkdownInCharacterMode,
+                value: !st.stripMarkdownInCharacterMode,
                 divider: false,
-                onChanged: (v) => ai.update(
-                    (x) => x.copyWith(stripMarkdownInCharacterMode: !v)),
+                onChanged: (v) => st.setStripMarkdownInCharacterMode(!v),
               ),
+            ],
+          ),
+          TgSection(
+            header: l.aiHistoryImagesHeader,
+            footer: l.aiHistoryImagesFooter,
+            children: [
+              TgTextCell(
+                icon: Ic.image,
+                title: l.aiHistoryImages,
+                value: st.historyImages == 0
+                    ? l.aiHistoryImagesOff
+                    : l.pluralImages(st.historyImages),
+                divider: false,
+                onTap: () => _pickHistoryImages(context, st),
+              ),
+            ],
+          ),
+          TgSection(
+            header: l.aiCompactionHeader,
+            footer: l.aiCompactionAutoFooter,
+            children: [
+              TgCheckCell(
+                icon: Ic.list,
+                title: l.aiCompactionToggle,
+                value: cp.enabled,
+                divider: cp.enabled,
+                onChanged: (v) => st.setCompaction(cp.copyWith(enabled: v)),
+              ),
+              if (cp.enabled) ...[
+                TgTextCell(
+                  icon: Ic.ai,
+                  title: l.aiSummaryModel,
+                  subtitle: sumLabel,
+                  onTap: () async {
+                    final picked = await showAiModelPicker(
+                      context,
+                      cfg: ai,
+                      title: l.aiSummaryModelPickerTitle,
+                      allowFollowChain: true,
+                      followTitle: l.aiCompactionFollowActive,
+                      followSubtitle: l.aiCompactionFollowActiveSub,
+                    );
+                    if (picked == null) return;
+                    st.setCompaction(cp.copyWith(
+                      providerId: picked.providerId,
+                      modelId: picked.modelId,
+                    ));
+                  },
+                ),
+                TgTextCell(
+                  icon: Ic.up,
+                  title: l.aiCompactionThreshold,
+                  value: '${(cp.triggerRatio * 100).round()}%',
+                  onTap: () async {
+                    final v = await showAiSelect<double>(
+                      context,
+                      title: l.aiCompactionThreshold,
+                      value: cp.triggerRatio,
+                      options: [
+                        for (final r in const [0.55, 0.65, 0.75, 0.85, 0.90])
+                          (value: r, label: '${(r * 100).round()}%', sub: null),
+                      ],
+                    );
+                    if (v != null) {
+                      st.setCompaction(cp.copyWith(triggerRatio: v));
+                    }
+                  },
+                ),
+                TgTextCell(
+                  icon: Ic.textSize,
+                  title: l.aiSummaryLength,
+                  value: l.pluralChars(cp.targetChars),
+                  onTap: () async {
+                    final v = await showAiSelect<int>(
+                      context,
+                      title: l.aiSummaryLength,
+                      value: cp.targetChars,
+                      options: [
+                        for (final n in const [600, 1200, 2000, 3200])
+                          (value: n, label: l.pluralChars(n), sub: null),
+                      ],
+                    );
+                    if (v != null) {
+                      st.setCompaction(cp.copyWith(targetChars: v));
+                    }
+                  },
+                ),
+                TgTextCell(
+                  icon: Ic.check,
+                  title: l.aiCompactTestTitle,
+                  divider: false,
+                  onTap: () => openCompactionTest(context),
+                ),
+              ],
             ],
           ),
           TgInfoCell(l.aiReplyPersonaFooter),
@@ -104,16 +205,33 @@ class AiReplyPage extends StatelessWidget {
         (
           value: 0,
           label: l.aiReplyAgentPassUnlimited,
-          sub: l.aiReplyAgentPassUnlimitedSub
+          sub: l.aiReplyAgentPassUnlimitedSub,
         ),
       ],
     );
     if (v == null || v == st.agentMaxPass) return;
     st.setAgentMaxPass(v);
   }
+
+  Future<void> _pickHistoryImages(BuildContext context, Store st) async {
+    final l = context.l;
+    final v = await showAiSelect<int>(
+      context,
+      title: l.aiHistoryImagesTitle,
+      value: st.historyImages,
+      options: [
+        for (final n in const [0, 1, 3, 6, 12])
+          (
+            value: n,
+            label: n == 0 ? l.aiHistoryImagesOff : l.pluralImages(n),
+            sub: n == 0 ? l.aiHistoryImagesOffSub : null,
+          ),
+      ],
+    );
+    if (v != null) st.setHistoryImages(v);
+  }
 }
 
-/// One line for the settings entry row, naming what process details shows.
 String aiReplySummary(Store st) {
   final l = L10n.current;
   if (!st.showProcessDetails) return l.aiReplySummaryNone;
