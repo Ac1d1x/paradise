@@ -119,7 +119,7 @@ void main() {
     protocolOverride = (_) => adapter;
 
     expect(await store.humanReply(chat), isTrue);
-    expect(seenTools.first, ['ask', 'remind', 'send_card']);
+    expect(seenTools.first, ['ask', 'remind', 'send_card', 'web_fetch', 'web_search']);
     expect(store.human!.scheduler.open(chatId: chat.id), hasLength(1));
 
     final aiMsgs = chat.msgs.where((m) => !m.out && !m.service).toList();

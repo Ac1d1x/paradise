@@ -13,6 +13,7 @@ class CapabilitySwitches {
     this.workspaceEnabled = false,
     this.mcpEnabled = true,
     this.skillsEnabled = true,
+    this.webEnabled = false,
   });
 
   final bool baseToolsEnabled;
@@ -21,6 +22,7 @@ class CapabilitySwitches {
   final bool workspaceEnabled;
   final bool mcpEnabled;
   final bool skillsEnabled;
+  final bool webEnabled;
 }
 
 /// Tool and prompt providers assembled by the composition layer.
@@ -31,6 +33,7 @@ class CapabilityInputs {
     this.workspaceTools = const [],
     this.mcpTool,
     this.skillTool,
+    this.webTools = const [],
     this.generationTools = const [],
     this.humanEnginePrompt,
     this.genPrompt,
@@ -43,6 +46,7 @@ class CapabilityInputs {
   final List<HTool> workspaceTools;
   final HTool? mcpTool;
   final HTool? skillTool;
+  final List<HTool> webTools;
   final List<HTool> generationTools;
   final String Function(bool hasTools)? humanEnginePrompt;
   final String? genPrompt;
@@ -99,6 +103,11 @@ class CapabilityAssembler {
     }
     if (switches.mcpEnabled) add(inputs.mcpTool);
     if (switches.skillsEnabled) add(inputs.skillTool);
+    if (switches.webEnabled) {
+      for (final tool in inputs.webTools) {
+        add(tool);
+      }
+    }
     for (final tool in inputs.generationTools) {
       add(tool);
     }

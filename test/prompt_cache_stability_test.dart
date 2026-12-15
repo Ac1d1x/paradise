@@ -354,6 +354,7 @@ void main() {
       ..setMcpEnabled(false)
       ..setSkillsEnabled(false);
     store.workspace.setToolsEnabled(false);
+    store.webConfig.setEnabled(false);
     store.human!.settings
       ..enabled = true
       ..toolsEnabled = false;

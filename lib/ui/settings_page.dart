@@ -34,6 +34,7 @@ import 'ai_settings_page.dart';
 import 'capability_pages.dart';
 import 'image_gen_page.dart';
 import 'speech_page.dart';
+import 'web_search_page.dart';
 import 'human_pages.dart' show HumanBackupPage, openHumanSettings;
 import 'tg_cells.dart';
 
@@ -82,7 +83,8 @@ class SettingsTab extends StatelessWidget {
             physics: const ClampingScrollPhysics(),
             padding: EdgeInsets.only(top: top + 56 + 12, bottom: mq.padding.bottom + 56 + 8 + 24),
             children: [
-              // Three top-level groups: the conversation core, the five peer
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              // Three top-level groups: the conversation core, the peer
               // capability modules, and the rest of the system.
               TgGroup(header: l.settingsGroupCore, children: [
                 TgSettingsCell(
@@ -100,6 +102,10 @@ class SettingsTab extends StatelessWidget {
               ]),
               TgGroup(header: l.settingsGroupCapabilities, children: [
                 TgSettingsCell(icon: Ic.list, colors: _blue, title: l.baseToolsTitle, sub: baseToolsSummary(context), onTap: () => openBaseTools(context)),
+                ListenableBuilder(
+                  listenable: st.webConfig,
+                  builder: (_, __) => TgSettingsCell(icon: Ic.search, colors: _blueDeep, title: l.webSearchTitle, sub: webSearchSummary(st, l), onTap: () => openWebSearchSettings(context)),
+                ),
                 ListenableBuilder(
                   listenable: st.human ?? st,
                   builder: (_, __) => TgSettingsCell(icon: Ic.smile, colors: _cyan, title: l.humanTitle, sub: humanSettingsSummary(st, l), onTap: () => openHumanSettings(context)),
@@ -156,6 +162,7 @@ class SettingsTab extends StatelessWidget {
                 ),
               ]),
               Padding(padding: const EdgeInsets.fromLTRB(20, 16, 20, 0), child: Center(child: Tap(scale: .96, onTap: () => openContributorsPage(context), child: Text(l.settingsContributorsThanks, style: TextStyle(color: p.subtitle, fontSize: 13, decoration: TextDecoration.none, fontWeight: FontWeight.w400))))),
+              ]),
             ],
           ),
         ),

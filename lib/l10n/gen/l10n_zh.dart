@@ -4231,6 +4231,54 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get personaProactiveFrequentSub => '沉默 40–90 分钟没回就轻轻来戳你';
+
+  @override
+  String get webSearchTitle => '联网搜索';
+
+  @override
+  String get webSearchKeylessTag => '免 Key';
+
+  @override
+  String get webSearchEnabled => '启用联网搜索与网页抓取';
+
+  @override
+  String get webSearchEnabledSub => '独立挂载 web_search 与 web_fetch 两个工具';
+
+  @override
+  String get webSearchFooter => '完全免费且无需 API Key，标准模式与拟人模式通用。';
+
+  @override
+  String get webSearchEngineHeader => '搜索引擎';
+
+  @override
+  String get webSearchExaDesc => 'Exa（免费免 Key）：语义搜索质量高、直接返回干净摘要，适合新闻、文档与技术资料。';
+
+  @override
+  String get webSearchBingDesc => 'Bing（免费免 Key）：国内免代理直连、自动解码真实链接，适合日常中文搜索。';
+
+  @override
+  String get webSearchJsFallback => 'JS 网页自动兜底读取';
+
+  @override
+  String get webSearchJsFallbackSub => '本地直连遇到空壳前端页或 403 时，自动改用 Exa 读取正文';
+
+  @override
+  String get webSearchToolsHeader => '工具权限';
+
+  @override
+  String get webSearchTestBtn => '测试搜索';
+
+  @override
+  String get webSearchTesting => '正在测试…';
+
+  @override
+  String get webSearchTestResultHeader => '测试结果';
+
+  @override
+  String get toolDescWebSearch => '搜索实时网页信息、新闻与链接';
+
+  @override
+  String get toolDescWebFetch => '抓取网页并抽取干净的 Markdown 正文';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -8461,4 +8509,52 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get personaProactiveFrequentSub => '沉默 40–90 分鐘沒回就輕輕來戳你';
+
+  @override
+  String get webSearchTitle => '聯網搜尋';
+
+  @override
+  String get webSearchKeylessTag => '免 Key';
+
+  @override
+  String get webSearchEnabled => '啟用聯網搜尋與網頁抓取';
+
+  @override
+  String get webSearchEnabledSub => '獨立掛載 web_search 與 web_fetch 兩個工具';
+
+  @override
+  String get webSearchFooter => '完全免費且無需 API Key，標準模式與擬人模式通用。';
+
+  @override
+  String get webSearchEngineHeader => '搜尋引擎';
+
+  @override
+  String get webSearchExaDesc => 'Exa（免費免 Key）：語意搜尋品質高、直接回傳乾淨摘要，適合新聞、文件與技術資料。';
+
+  @override
+  String get webSearchBingDesc => 'Bing（免費免 Key）：免代理直連、自動解碼真實連結，適合日常中文搜尋。';
+
+  @override
+  String get webSearchJsFallback => 'JS 網頁自動備援讀取';
+
+  @override
+  String get webSearchJsFallbackSub => '本地直連遇到空殼前端頁或 403 時，自動改用 Exa 讀取正文';
+
+  @override
+  String get webSearchToolsHeader => '工具權限';
+
+  @override
+  String get webSearchTestBtn => '測試搜尋';
+
+  @override
+  String get webSearchTesting => '正在測試…';
+
+  @override
+  String get webSearchTestResultHeader => '測試結果';
+
+  @override
+  String get toolDescWebSearch => '搜尋即時網頁資訊、新聞與連結';
+
+  @override
+  String get toolDescWebFetch => '抓取網頁並擷取乾淨的 Markdown 正文';
 }

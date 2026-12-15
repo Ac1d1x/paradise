@@ -32,8 +32,10 @@ const kCompanionTools = [
   'remind',
 ];
 
-/// Feature-mounted non-workspace tools (skills, generation).
+/// Feature-mounted non-workspace tools (web, skills, generation).
 const kExtendedTools = [
+  'web_search',
+  'web_fetch',
   'read_skill',
   'generate_image',
   'speak',

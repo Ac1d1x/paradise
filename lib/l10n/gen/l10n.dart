@@ -8084,6 +8084,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Checks in gently after 40–90 minutes of silence'**
   String get personaProactiveFrequentSub;
+
+  /// No description provided for @webSearchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Web search'**
+  String get webSearchTitle;
+
+  /// No description provided for @webSearchKeylessTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyless'**
+  String get webSearchKeylessTag;
+
+  /// No description provided for @webSearchEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable web search & fetch'**
+  String get webSearchEnabled;
+
+  /// No description provided for @webSearchEnabledSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Mount standalone web_search and web_fetch tools'**
+  String get webSearchEnabledSub;
+
+  /// No description provided for @webSearchFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Completely free with no API key required. Works across both plain and humanized chats.'**
+  String get webSearchFooter;
+
+  /// No description provided for @webSearchEngineHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Search engine'**
+  String get webSearchEngineHeader;
+
+  /// No description provided for @webSearchExaDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Exa (keyless): high-precision semantic search with clean highlights. Best for news, docs, and technical queries.'**
+  String get webSearchExaDesc;
+
+  /// No description provided for @webSearchBingDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Bing (keyless): direct China-friendly web search with real URL decoding. Best for Chinese queries without a proxy.'**
+  String get webSearchBingDesc;
+
+  /// No description provided for @webSearchJsFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'JS page fallback via Exa'**
+  String get webSearchJsFallback;
+
+  /// No description provided for @webSearchJsFallbackSub.
+  ///
+  /// In en, this message translates to:
+  /// **'When direct fetch hits an empty SPA or 403, automatically read via Exa'**
+  String get webSearchJsFallbackSub;
+
+  /// No description provided for @webSearchToolsHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool permissions'**
+  String get webSearchToolsHeader;
+
+  /// No description provided for @webSearchTestBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Test search'**
+  String get webSearchTestBtn;
+
+  /// No description provided for @webSearchTesting.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching…'**
+  String get webSearchTesting;
+
+  /// No description provided for @webSearchTestResultHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Test result'**
+  String get webSearchTestResultHeader;
+
+  /// No description provided for @toolDescWebSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search the live web for facts, news, and links'**
+  String get toolDescWebSearch;
+
+  /// No description provided for @toolDescWebFetch.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetch and extract clean Markdown from a web page URL'**
+  String get toolDescWebFetch;
 }
 
 class _AppLocalizationsDelegate

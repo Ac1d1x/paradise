@@ -4753,5 +4753,21 @@
   "personaProactiveOccasional": "Occasional",
   "personaProactiveOccasionalSub": "Naturally reaches out after 8–20 hours of silence",
   "personaProactiveFrequent": "Frequent",
-  "personaProactiveFrequentSub": "Checks in gently after 40–90 minutes of silence"
+  "personaProactiveFrequentSub": "Checks in gently after 40–90 minutes of silence",
+  "webSearchTitle": "Web search",
+  "webSearchKeylessTag": "Keyless",
+  "webSearchEnabled": "Enable web search & fetch",
+  "webSearchEnabledSub": "Mount standalone web_search and web_fetch tools",
+  "webSearchFooter": "Completely free with no API key required. Works across both plain and humanized chats.",
+  "webSearchEngineHeader": "Search engine",
+  "webSearchExaDesc": "Exa (keyless): high-precision semantic search with clean highlights. Best for news, docs, and technical queries.",
+  "webSearchBingDesc": "Bing (keyless): direct China-friendly web search with real URL decoding. Best for Chinese queries without a proxy.",
+  "webSearchJsFallback": "JS page fallback via Exa",
+  "webSearchJsFallbackSub": "When direct fetch hits an empty SPA or 403, automatically read via Exa",
+  "webSearchToolsHeader": "Tool permissions",
+  "webSearchTestBtn": "Test search",
+  "webSearchTesting": "Searching…",
+  "webSearchTestResultHeader": "Test result",
+  "toolDescWebSearch": "Search the live web for facts, news, and links",
+  "toolDescWebFetch": "Fetch and extract clean Markdown from a web page URL"
 }

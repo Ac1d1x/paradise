@@ -37,6 +37,7 @@ import 'skills/skill_store.dart';
 import 'speech_config.dart';
 import 'store_hosts.dart';
 import 'tool_center.dart';
+import 'web/web_config.dart';
 import 'world_book/world_book.dart';
 import 'world_book/world_store.dart';
 import 'workspace/conversation_workspace.dart';
@@ -103,6 +104,7 @@ class Store extends ChangeNotifier {
 
   late final SkillStore skills;
   late final WorldStore worldBooks;
+  late final WebConfig webConfig = WebConfig.fromPrefs(_sp);
   WorkspaceStack? workspaceStack;
   Future<bool?> Function(WsPendingWrite write, Chat chat)? wsReviewHandler;
 
@@ -223,11 +225,12 @@ class Store extends ChangeNotifier {
         workspaceEnabled: workspace.toolsEnabled,
         mcpEnabled: _settings.mcpEnabled,
         skillsEnabled: _settings.skillsEnabled,
+        webEnabled: webConfig.enabled,
       );
 
   bool humanHasAnyTool(Chat chat) {
     final switches = capabilitySwitches(chat);
-    if (switches.baseToolsEnabled) return true;
+    if (switches.baseToolsEnabled || switches.webEnabled) return true;
     if (switches.humanEngineEnabled && switches.humanToolsEnabled && (human?.settings.proactive ?? false)) return true;
     if (switches.workspaceEnabled && _conversationWorkspace.forChat(chat) != null) return true;
     if (switches.mcpEnabled && tools.mcpServers.any((s) => s.enabled)) return true;

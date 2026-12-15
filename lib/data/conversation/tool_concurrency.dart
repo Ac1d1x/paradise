@@ -14,8 +14,7 @@ bool isReadOnlyParallelSafe(
   if (tool == null || needsApproval) return false;
   final action = '${call.args['action'] ?? ''}'.trim().toLowerCase();
   return switch (call.name) {
-    'view_image' || 'fetch_url' || 'get_time' || 'read_skill' => true,
-    'memory' => action == 'search',
+    'view_image' || 'web_search' || 'web_fetch' || 'read_skill' => true,
     'mcp' => action == 'list' || action == 'inspect',
     _ => false,
   };

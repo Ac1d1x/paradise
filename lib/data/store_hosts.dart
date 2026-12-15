@@ -27,6 +27,7 @@ import 'image_gen_config.dart';
 import 'models.dart';
 import 'speech_config.dart';
 import 'store.dart';
+import 'web/web_tools.dart';
 
 /// Composition-side adapters implementing narrow domain ports.
 class StoreBackupHost implements BackupHost {
@@ -70,6 +71,7 @@ class StoreBackupHost implements BackupHost {
         'historyImages': _s.historyImages,
         'compaction': _s.compaction.toJson(),
         if (_s.imageGenOrNull != null) 'imageGen': _s.imageGenOrNull!.toJson(),
+        'web': _s.webConfig.toJson(),
         'userBio': _s.userBio,
         'locale': _s.localeTag,
         'wallpaperPath': _s.wallpaperPath,
@@ -128,6 +130,13 @@ class StoreBackupHost implements BackupHost {
       final changed = _s.imageGenOrNull!.applyJson(
         (settings['imageGen'] as Map).cast<String, dynamic>(),
         merge: merge,
+      );
+      if (changed) n++;
+    }
+    if (settings['web'] is Map) {
+      final changed = _s.webConfig.importJson(
+        (settings['web'] as Map).cast<String, dynamic>(),
+        overwrite: !merge,
       );
       if (changed) n++;
     }
@@ -397,6 +406,9 @@ class _UnifiedReplySession implements ReplySession {
       genPrompt: store.genPromptFor(chat),
       skillTool: store.skillToolFor(chat),
       skillsPrompt: store.skillFragmentFor(chat),
+      webTools: switches.webEnabled
+          ? buildWebTools(config: store.webConfig)
+          : const [],
       generationTools: generationTools,
     );
   }

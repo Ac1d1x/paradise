@@ -5,6 +5,8 @@ String? toolDescription(AppLocalizations l, String tool) {
   return switch (tool) {
     'send_card' => l.toolDescSendCard,
     'ask' => l.toolDescAsk,
+    'web_search' => l.toolDescWebSearch,
+    'web_fetch' => l.toolDescWebFetch,
     'read_skill' => l.toolDescReadSkill,
     'generate_image' => l.toolDescGenerateImage,
     'speak' => l.toolDescSpeak,

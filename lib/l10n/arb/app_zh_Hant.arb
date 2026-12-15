@@ -3872,5 +3872,21 @@
   "personaProactiveOccasional": "偶爾",
   "personaProactiveOccasionalSub": "沉默 8–20 小時後自然想起你一次",
   "personaProactiveFrequent": "黏人",
-  "personaProactiveFrequentSub": "沉默 40–90 分鐘沒回就輕輕來戳你"
+  "personaProactiveFrequentSub": "沉默 40–90 分鐘沒回就輕輕來戳你",
+  "webSearchTitle": "聯網搜尋",
+  "webSearchKeylessTag": "免 Key",
+  "webSearchEnabled": "啟用聯網搜尋與網頁抓取",
+  "webSearchEnabledSub": "獨立掛載 web_search 與 web_fetch 兩個工具",
+  "webSearchFooter": "完全免費且無需 API Key，標準模式與擬人模式通用。",
+  "webSearchEngineHeader": "搜尋引擎",
+  "webSearchExaDesc": "Exa（免費免 Key）：語意搜尋品質高、直接回傳乾淨摘要，適合新聞、文件與技術資料。",
+  "webSearchBingDesc": "Bing（免費免 Key）：免代理直連、自動解碼真實連結，適合日常中文搜尋。",
+  "webSearchJsFallback": "JS 網頁自動備援讀取",
+  "webSearchJsFallbackSub": "本地直連遇到空殼前端頁或 403 時，自動改用 Exa 讀取正文",
+  "webSearchToolsHeader": "工具權限",
+  "webSearchTestBtn": "測試搜尋",
+  "webSearchTesting": "正在測試…",
+  "webSearchTestResultHeader": "測試結果",
+  "toolDescWebSearch": "搜尋即時網頁資訊、新聞與連結",
+  "toolDescWebFetch": "抓取網頁並擷取乾淨的 Markdown 正文"
 }

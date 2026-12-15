@@ -189,11 +189,11 @@ void main() {
     final bothStarted = Completer<void>();
     final model = _ScriptedModel([
       (_, __, ___) async => const ConversationPass(toolCalls: [
-            ToolCallPart(id: 'a', name: 'get_time', args: <String, dynamic>{}),
+            ToolCallPart(id: 'a', name: 'web_search', args: <String, dynamic>{}),
             ToolCallPart(id: 'b', name: 'view_image', args: <String, dynamic>{}),
             ToolCallPart(
                 id: 'c', name: 'exec_command', args: <String, dynamic>{}),
-            ToolCallPart(id: 'd', name: 'get_time', args: <String, dynamic>{}),
+            ToolCallPart(id: 'd', name: 'web_search', args: <String, dynamic>{}),
           ]),
       (turns, _, __) async {
         final results = turns
@@ -207,7 +207,7 @@ void main() {
       },
     ]);
     final tools = [
-      HTool('get_time', '', {}, (_) async => 'time'),
+      HTool('web_search', '', {}, (_) async => 'results'),
       HTool('view_image', '', {}, (_) async => 'image'),
       HTool('exec_command', '', {}, (_) async => 'command'),
     ];
@@ -230,7 +230,7 @@ void main() {
         if (call.id == 'a' || call.id == 'b') {
           await gate.future;
         } else if (call.id == 'c') {
-          expect(started, containsAll(['get_time', 'view_image']));
+          expect(started, containsAll(['web_search', 'view_image']));
         }
         return ToolResultPart(callId: call.id, name: call.name, result: 'ok:${call.id}');
       },
@@ -240,10 +240,10 @@ void main() {
       const Duration(seconds: 2),
       onTimeout: () => fail('tools did not start: $started'),
     );
-    expect(started, ['get_time', 'view_image']);
+    expect(started, ['web_search', 'view_image']);
     gate.complete();
     final result = await loop;
-    expect(started, ['get_time', 'view_image', 'exec_command', 'get_time']);
+    expect(started, ['web_search', 'view_image', 'exec_command', 'web_search']);
     expect(result.toolRuns, 4);
   });
 

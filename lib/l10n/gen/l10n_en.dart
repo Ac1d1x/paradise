@@ -4449,4 +4449,59 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get personaProactiveFrequentSub =>
       'Checks in gently after 40–90 minutes of silence';
+
+  @override
+  String get webSearchTitle => 'Web search';
+
+  @override
+  String get webSearchKeylessTag => 'Keyless';
+
+  @override
+  String get webSearchEnabled => 'Enable web search & fetch';
+
+  @override
+  String get webSearchEnabledSub =>
+      'Mount standalone web_search and web_fetch tools';
+
+  @override
+  String get webSearchFooter =>
+      'Completely free with no API key required. Works across both plain and humanized chats.';
+
+  @override
+  String get webSearchEngineHeader => 'Search engine';
+
+  @override
+  String get webSearchExaDesc =>
+      'Exa (keyless): high-precision semantic search with clean highlights. Best for news, docs, and technical queries.';
+
+  @override
+  String get webSearchBingDesc =>
+      'Bing (keyless): direct China-friendly web search with real URL decoding. Best for Chinese queries without a proxy.';
+
+  @override
+  String get webSearchJsFallback => 'JS page fallback via Exa';
+
+  @override
+  String get webSearchJsFallbackSub =>
+      'When direct fetch hits an empty SPA or 403, automatically read via Exa';
+
+  @override
+  String get webSearchToolsHeader => 'Tool permissions';
+
+  @override
+  String get webSearchTestBtn => 'Test search';
+
+  @override
+  String get webSearchTesting => 'Searching…';
+
+  @override
+  String get webSearchTestResultHeader => 'Test result';
+
+  @override
+  String get toolDescWebSearch =>
+      'Search the live web for facts, news, and links';
+
+  @override
+  String get toolDescWebFetch =>
+      'Fetch and extract clean Markdown from a web page URL';
 }
