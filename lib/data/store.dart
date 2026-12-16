@@ -638,6 +638,7 @@ class Store extends ChangeNotifier {
     return res;
   }
 
+  Future<void>? pendingConsolidation(Chat c) => _daily.pending(c.id);
   Future<DailyConsolidationReport> runDailyConsolidation({bool force = false, int? nowMs}) => _daily.runIfDue(force: force, nowMsOverride: nowMs);
   Future<CompactionReport> compactForTest(Chat chat) => _chat.context.compactForTest(chat);
 

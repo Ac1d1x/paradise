@@ -76,12 +76,6 @@ const _cacheVersion = 2;
 
 void _writeCache(Map<String, dynamic> feed) => AiRegistryCache.write(jsonEncode({'v': _cacheVersion, 'at': DateTime.now().millisecondsSinceEpoch, 'data': feed}));
 
-// models.dev lags the providers on video input: the deepseek v4.1 flash
-// family takes native video (verified against the official API) while the
-// feed lists text+image only. Trust the provider, not the feed.
-bool _feedOmitsVideo(String id) =>
-    id == 'deepseek-flash' || id.endsWith('/deepseek-flash') || id.endsWith('deepseek-v4.1-flash') || id.endsWith('deepseek-v4p1-flash');
-
 Catalog _normalize(Map raw) {
   final out = <String, CatalogProvider>{};
   raw.forEach((key, value) {
@@ -102,7 +96,6 @@ Catalog _normalize(Map raw) {
           m['attachment'] == true || input.contains('image'),
           output.contains('image'),
           m['reasoning'] == true,
-          input.contains('video') || _feedOmitsVideo(id),
         );
       });
     }
@@ -234,6 +227,13 @@ CatalogModel? _lookupAnywhere(String providerId, String modelId, [String? modelN
 }
 
 /// Pulls the remote feed into memory once. Later synchronous lookups see it.
+void restoreCatalog() {
+  final cached = _readCache();
+  _remote = cached != null && cached.data.isNotEmpty &&
+      DateTime.now().millisecondsSinceEpoch - cached.at < _cacheTtl.inMilliseconds
+      ? cached.data : null;
+}
+
 Future<void> warmCatalog() => _loadRemote().then((_) {});
 
 /// Drops the memoised feed so the next lookup refetches. Tests swap the cache
@@ -252,7 +252,6 @@ ModelEntry _toEntry(CatalogModel m, String id, String? name, ModelSource source)
       textToImage: m.t2i,
       reasoning: m.r,
       source: source,
-      video: m.video,
     );
 
 // fill missing capability fields from the catalog without overwriting api data
@@ -267,7 +266,6 @@ ModelEntry enrich(ModelEntry model, String providerId, {bool crossProvider = tru
       vision: model.vision || (g.vision ?? false),
       reasoning: model.reasoning || (g.reasoning ?? false),
       textToImage: model.textToImage || (g.textToImage ?? false),
-      video: model.video || (g.video ?? false),
     );
   }
   final fromCatalog = _toEntry(hit, model.id, model.name, model.source == ModelSource.manual ? ModelSource.catalog : model.source);
@@ -278,7 +276,6 @@ ModelEntry enrich(ModelEntry model, String providerId, {bool crossProvider = tru
     vision: model.vision || fromCatalog.vision,
     textToImage: model.textToImage || fromCatalog.textToImage,
     reasoning: model.reasoning || fromCatalog.reasoning,
-    video: model.video || fromCatalog.video,
   );
 }
 

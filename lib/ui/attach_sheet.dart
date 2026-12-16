@@ -98,12 +98,21 @@ class _AttachSheetState extends State<_AttachSheet> {
   ModelCaps get _caps {
     final cfg = AiScope.read(context);
     final p = widget.chat.persona;
+    // The saved video preference controls local picking only. History sends
+    // the caption and file description regardless of the selected protocol.
+    ModelCaps picker(String provider, String id) => ModelCaps(
+      vision: capsOf(cfg.settings, provider, id).vision,
+      video: findModel(cfg.settings, provider, id)?.video ?? false,
+    );
     var caps = const ModelCaps();
     if (p.hasModelOverride) {
-      caps = caps | capsOf(cfg.settings, p.modelProvider, p.modelId);
+      caps = caps | picker(p.modelProvider, p.modelId);
       if (!p.modelFallback) return caps;
     }
-    return caps | poolCaps(cfg.settings, cfg.settings.pool);
+    for (final entry in activePool(cfg.settings)) {
+      caps = caps | picker(entry.providerId, entry.modelId);
+    }
+    return caps;
   }
 
   bool get _active => mounted && ModalRoute.of(context)?.isCurrent == true;

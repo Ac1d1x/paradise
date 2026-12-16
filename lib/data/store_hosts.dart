@@ -130,6 +130,8 @@ class StoreChatHost implements ChatRuntimeHost {
   @override
   void noteServing(String model) => _s.lastServedBy = model;
   @override
+  Future<void>? pendingConsolidation(Chat chat) => _s.pendingConsolidation(chat);
+  @override
   bool get humanOn => _s.humanOn;
   @override
   int get humanInboundDebounceMs =>
@@ -326,7 +328,7 @@ class _UnifiedReplySession implements ReplySession {
       skillTool: store.skillToolFor(chat),
       skillsPrompt: store.skillFragmentFor(chat),
       webTools: switches.webEnabled
-          ? buildWebTools(config: store.webConfig)
+          ? buildWebTools(config: store.webConfig, cancel: run.token)
           : const [],
       generationTools: generationTools,
     );
@@ -404,7 +406,7 @@ Future<void> _speakQuietly(GenPrefs prefs, String text, AiConfig cfg) async {
     final useApi = prefs.ttsEngine == TtsEngine.api;
     final endpoint = useApi && prefs.ttsBaseUrl.isNotEmpty
         ? TtsEndpoint(
-            provider: prefs.ttsProvider,
+            provider: prefs.ttsEndpoint,
             apiKey: prefs.ttsApiKey,
             settings: cfg.settings,
             gateway: cfg.gateway,

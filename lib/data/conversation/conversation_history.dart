@@ -62,7 +62,6 @@ const _maxImageBytes = 5 * 1024 * 1024;
 
 /// Same ceiling for a clip, which Gemini caps far higher than a picture but
 /// not without limit.
-const _maxVideoBytes = 15 * 1024 * 1024;
 
 String describeConversationMessage(Msg message,
         {required String Function(String) stickerMeaning}) =>
@@ -161,31 +160,11 @@ String _describe(Msg m, String Function(String) stickerMeaning,
   }
 }
 
-/// The mime types named by extension. A picture that is not one of the three
-/// still rides as a jpeg, which is what a phone camera and every gallery
-/// picker hand over; a video has no such fallback, so an unknown container is
-/// dropped rather than announced as something the provider cannot read.
-///
-/// Gemini takes inline video but caps the whole request near 20 MB, and
-/// base64 inflates by 4/3, so phone clips above 15 MB stay text-only rather
-/// than failing the request.
 const _imageMimes = {
   'png': 'image/png',
   'webp': 'image/webp',
   'gif': 'image/gif'
 };
-const _videoMimes = {
-  'mp4': 'video/mp4',
-  'webm': 'video/webm',
-  'mov': 'video/quicktime',
-  'mkv': 'video/x-matroska',
-  'avi': 'video/x-msvideo',
-  '3gp': 'video/3gpp',
-  'm4v': 'video/mp4',
-  'mpeg': 'video/mpeg',
-  'mpg': 'video/mpeg',
-};
-
 /// Reads a media file, encodes it once, and hands back everything the request
 /// needs from it.
 ///
@@ -193,15 +172,14 @@ const _videoMimes = {
 /// disk and base64 encoded again for every single reply: once per turn the
 /// user typed anything at all. [_mediaCache] keeps the encoding, so the second
 /// and later replies over a picture cost nothing but the bytes on the wire.
-Future<_Encoded?> _encoded(String? path, {required bool video}) async {
+Future<_Encoded?> _encoded(String? path) async {
   if (path == null) return null;
   try {
     final f = File(path);
     final length = await f.length();
-    if (length > (video ? _maxVideoBytes : _maxImageBytes)) return null;
+    if (length > _maxImageBytes) return null;
     final ext = path.split('.').last.toLowerCase();
-    final mime = video ? _videoMimes[ext] : (_imageMimes[ext] ?? 'image/jpeg');
-    if (mime == null) return null;
+    final mime = (_imageMimes[ext] ?? 'image/jpeg');
     // the key carries size and mtime, so a path the system later hands out
     // for a different file cannot serve the previous file's bytes
     final key =
@@ -209,7 +187,7 @@ Future<_Encoded?> _encoded(String? path, {required bool video}) async {
     final cached = _mediaCache.get(key);
     if (cached != null) return cached;
     final bytes = await f.readAsBytes();
-    final size = video ? null : imagePixelSize(bytes);
+    final size = imagePixelSize(bytes);
     final hit = _Encoded(
       payload: base64Encode(bytes),
       mime: mime,
@@ -280,11 +258,9 @@ Future<List<ChatTurn>> buildConversationTurns({
 
   // sticker images ride the same path as photos but only into a chain that
   // can see: handing an image part to a text model fails the whole request,
-  // and the same gate covers photos and videos or a fallback that answers
   // blind brings the whole run down with a 400
   final media = await _loadMedia(turns, byMsg,
       vision: capabilities.vision,
-      video: capabilities.video,
       limit: historyImages);
 
   // rebuild the tail with the media that made the cut, the summary head stays
@@ -300,10 +276,7 @@ Future<List<ChatTurn>> buildConversationTurns({
       rebuilt.add(turn);
       continue;
     }
-    final part = msg.kind == MsgKind.video
-        ? VideoPart(encoded.payload, encoded.mime,
-            seconds: (msg.data['duration'] as num?)?.toInt())
-        : ImagePart(encoded.payload, encoded.mime,
+    final part = ImagePart(encoded.payload, encoded.mime,
             pixelWidth: encoded.width, pixelHeight: encoded.height);
     rebuilt.add(ChatTurn(turn.role, [TextPart(source.content), part],
         sourceId: turn.sourceId));
@@ -329,11 +302,10 @@ Future<Map<String, _Encoded>> _loadMedia(
   List<ChatTurn> turns,
   Map<String, Msg> byMsg, {
   required bool vision,
-  required bool video,
   required int limit,
 }) async {
   final out = <String, _Encoded>{};
-  if (limit <= 0 || (!vision && !video)) return out;
+  if (limit <= 0 || !vision) return out;
   // everything after the last thing the assistant said is still the pending
   // turn, whatever the ceiling says
   var lastAnswer = -1;
@@ -346,16 +318,13 @@ Future<Map<String, _Encoded>> _loadMedia(
     if (!pending && carried >= limit) break;
     final msg = turns[i].sourceId == null ? null : byMsg[turns[i].sourceId];
     if (msg == null || !msg.out) continue;
-    final isVideo = msg.kind == MsgKind.video;
-    if (msg.kind != MsgKind.photo && !isVideo && msg.kind != MsgKind.sticker)
+    if (msg.kind != MsgKind.photo && msg.kind != MsgKind.sticker)
       continue;
     // emoji stickers are already glyphs in the text, and nothing rides a
     // chain that cannot see it
-    if (!isVideo && !vision) continue;
-    if (isVideo && !video) continue;
     if (msg.kind == MsgKind.sticker && '${msg.data['emoji'] ?? ''}'.isNotEmpty)
       continue;
-    final hit = await _encoded(msg.data['path'] as String?, video: isVideo);
+    final hit = await _encoded(msg.data['path'] as String?);
     if (hit == null) continue;
     if (!pending) carried++;
     out[msg.id] = hit;

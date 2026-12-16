@@ -146,21 +146,17 @@ Future<ToolLoopResult> runToolLoop({
       onText: (delta) => unawaited(onText(delta)),
       onReasoning: onReasoning,
       onCompact: (node) async {
-        if (cancel.cancelled) return;
+        if (cancel.cancelled) return null;
         final inFlight = turns.sublist(baseTurnCount);
         final report = microCompactInFlight(
           inFlight,
           contextWindowTokens: contextWindowTokens,
         );
         final rebuilt = await compact(node);
-        if (rebuilt == null || cancel.cancelled) return;
-        // Rebuilt storage history first, then the in-flight tail. Keeping that
-        // tail is what prevents the old "compaction makes the model forget the
-        // tool it just ran" bug.
-        turns
-          ..clear()
-          ..addAll([...rebuilt, ...report.turns]);
+        if (rebuilt == null || rebuilt.isEmpty || cancel.cancelled) return null;
         baseTurnCount = rebuilt.length;
+        turns = [...rebuilt, ...report.turns];
+        return turns;
       },
     );
     if (cancel.cancelled) return (outcome: outcome, handled: true);

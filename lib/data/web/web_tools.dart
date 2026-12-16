@@ -1,3 +1,4 @@
+import '../ai/errors.dart';
 import '../conversation/reply_tool.dart';
 import 'web_client.dart';
 import 'web_config.dart';
@@ -7,9 +8,10 @@ import 'web_html.dart';
 List<HTool> buildWebTools({
   required WebConfig config,
   WebClient? client,
+  AiCancel? cancel,
 }) {
   if (!config.enabled) return const [];
-  final http = client ?? WebClient();
+  final http = client ?? WebClient(cancel: cancel);
 
   return [
     HTool(

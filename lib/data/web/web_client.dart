@@ -1,3 +1,4 @@
+import '../ai/errors.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -50,6 +51,7 @@ typedef WebHttpPost = Future<WebHttpResponse> Function(
 /// (direct readable extraction + optional Exa JS-page fallback).
 class WebClient {
   WebClient({
+    this.cancel,
     WebHttpGet? get,
     WebHttpPost? post,
     Future<List<InternetAddress>> Function(String host)? lookup,
@@ -65,6 +67,10 @@ class WebClient {
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36';
 
+  final AiCancel? cancel;
+  void _checkCancelled() {
+    if (cancel?.cancelled == true) throw const AiError(AiErrorKind.aborted, 'Stopped');
+  }
   final WebHttpGet? _get;
   final WebHttpPost? _post;
   final Future<List<InternetAddress>> Function(String host)? _lookup;
@@ -170,6 +176,7 @@ class WebClient {
         directErr = 'HTTP ${res.status}';
       }
     } catch (e) {
+      _checkCancelled();
       if (e is WebSearchException) rethrow;
       directErr = '$e';
     }
@@ -194,6 +201,7 @@ class WebClient {
           );
         }
       } catch (_) {
+        _checkCancelled();
         // Fall back to whatever direct fetch returned if Exa is unreachable.
       }
     }
@@ -316,10 +324,12 @@ class WebClient {
     if (isBlockedHost(host)) {
       throw WebSearchException('Blocked local or private host: $host');
     }
-    if (_get != null) return; // Offline unit test transport.
+    _checkCancelled();
+    if (_get != null && _lookup == null) return;
     final resolve = _lookup ?? InternetAddress.lookup;
     try {
       final addrs = await resolve(host).timeout(const Duration(seconds: 5));
+      if (addrs.isEmpty) throw WebSearchException('No addresses for $host');
       for (final addr in addrs) {
         if (isBlockedAddress(addr)) {
           throw WebSearchException('Blocked private network address for $host');
@@ -328,7 +338,7 @@ class WebClient {
     } on WebSearchException {
       rethrow;
     } catch (_) {
-      // Let the actual HTTP connect report DNS failures clearly.
+      throw WebSearchException('Cannot resolve $host');
     }
   }
 
@@ -337,12 +347,16 @@ class WebClient {
     required Map<String, String> headers,
     bool guardSsrf = false,
   }) async {
+    _checkCancelled();
     if (_get != null) return _get(uri, headers: headers);
     final client = HttpClient()..connectionTimeout = _timeout;
+    void abort() => client.close(force:true);
+    cancel?.addListener(abort);
     try {
       var current = uri;
       for (var hop = 0; hop <= _maxRedirects; hop++) {
-        if (guardSsrf) await _assertPublicHost(current.host);
+        if (guardSsrf && hop > 0) await _assertPublicHost(current.host);
+        _checkCancelled();
         final req = await client.getUrl(current).timeout(_timeout);
         req.followRedirects = false;
         headers.forEach(req.headers.set);
@@ -367,8 +381,12 @@ class WebClient {
         );
       }
       throw const WebSearchException('Too many redirects.');
+    } catch (_) {
+      _checkCancelled();
+      rethrow;
     } finally {
-      client.close(force: true);
+      cancel?.removeListener(abort);
+      abort();
     }
   }
 
@@ -377,8 +395,11 @@ class WebClient {
     required Map<String, String> headers,
     required String body,
   }) async {
+    _checkCancelled();
     if (_post != null) return _post(uri, headers: headers, body: body);
     final client = HttpClient()..connectionTimeout = _timeout;
+    void abort() => client.close(force:true);
+    cancel?.addListener(abort);
     try {
       final req = await client.postUrl(uri).timeout(_timeout);
       headers.forEach(req.headers.set);
@@ -391,8 +412,12 @@ class WebClient {
         contentType: resp.headers.contentType?.mimeType ?? '',
         finalUrl: uri.toString(),
       );
+    } catch (_) {
+      _checkCancelled();
+      rethrow;
     } finally {
-      client.close(force: true);
+      cancel?.removeListener(abort);
+      abort();
     }
   }
 

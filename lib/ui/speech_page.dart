@@ -264,7 +264,7 @@ class SpeechPage extends StatelessWidget {
         v.trim(),
         engine: cfg.engine,
         endpoint: cfg.engine == TtsEngine.api && cfg.baseUrl.isNotEmpty
-            ? TtsEndpoint(provider: cfg.asProvider, apiKey: cfg.apiKey,
+            ? TtsEndpoint(provider: cfg.endpoint, apiKey: cfg.apiKey,
                 gateway: context.getInheritedWidgetOfExactType<AiScope>()?.notifier?.gateway)
             : null,
         voice: cfg.voice,

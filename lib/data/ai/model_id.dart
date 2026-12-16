@@ -8,7 +8,7 @@ final _visionRe = RegExp(
 );
 
 final _reasoningRe = RegExp(
-  r'\b(thinking|reasoner|reasoning|r1|r2|qwq|deepseek-r|o1|o3|o4|gpt-5|gpt-oss|kimi-k2|kimi-k3|max-thinking|seed-thinking|hunyuan-a13b)',
+  r'\b(thinking|reasoner|reasoning|r1|r2|qwq|deepseek-r|o1|o3|o4|gpt-[56]|gpt-oss|kimi-k2|kimi-k3|max-thinking|seed-thinking|hunyuan-a13b)',
 );
 
 final _t2iRe = RegExp(r'\b(t2i|image-gen|text-to-image|dall-e|imagen|flux|sdxl|stable-diffusion|kolors|qwen-image|seedream|wanx|hidream|ernie-image)');
@@ -30,17 +30,15 @@ final _versionNumber = RegExp(r'^\d{1,7}$');
 }
 
 class IdGuess {
-  const IdGuess({this.vision, this.reasoning, this.textToImage, this.video});
+  const IdGuess({this.vision, this.reasoning, this.textToImage});
   final bool? vision;
   final bool? reasoning;
   final bool? textToImage;
-  final bool? video;
 
   IdGuess merge(IdGuess other) => IdGuess(
         vision: vision == true || other.vision == true,
         reasoning: reasoning == true || other.reasoning == true,
         textToImage: textToImage == true || other.textToImage == true,
-        video: video == true || other.video == true,
       );
 }
 
@@ -59,12 +57,5 @@ IdGuess guessFromModelId(String id) {
     reasoning = major > floorMajor || (major == floorMajor && minor >= floorMinor);
   }
   if (_t2iRe.hasMatch(n)) t2i = true;
-  // gemini is the one family that reliably takes native video input; its
-  // image-generation variants are the exception, so require vision too
-  var video = family == 'gemini' && vision && !n.contains('image');
-  // qwen vl/omni generations understand video, and deepseek v4.1 takes
-  // native video input; the id arrives normalized (dashes, lowercased)
-  final videoRe = RegExp(r'qwen(-vl|2-5-vl|3-vl|3-omni)|deepseek-v4(-1|p1)\b');
-  if (videoRe.hasMatch(n)) video = true;
-  return IdGuess(vision: vision, reasoning: reasoning, textToImage: t2i, video: video);
+  return IdGuess(vision: vision, reasoning: reasoning, textToImage: t2i);
 }

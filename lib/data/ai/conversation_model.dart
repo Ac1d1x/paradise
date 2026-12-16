@@ -20,7 +20,7 @@ abstract interface class ConversationModel {
   /// Returns a localized failure reason if no model is runnable, else null.
   String? unavailableReason();
 
-  /// Runs one model pass; caller may compact [messages] in place inside [onCompact].
+  /// Runs one model pass; [onCompact] returns replacement history on success.
   Future<ConversationPass> runPass({
     required String system,
     required List<ChatTurn> messages,
@@ -28,7 +28,7 @@ abstract interface class ConversationModel {
     required AiCancel cancel,
     required void Function(String) onText,
     void Function(String)? onReasoning,
-    Future<void> Function(ModelRef?)? onCompact,
+    Future<List<ChatTurn>?> Function(ModelRef?)? onCompact,
   });
 }
 
@@ -89,7 +89,7 @@ class GatewayConversationModel implements ConversationModel {
     required AiCancel cancel,
     required void Function(String) onText,
     void Function(String)? onReasoning,
-    Future<void> Function(ModelRef?)? onCompact,
+    Future<List<ChatTurn>?> Function(ModelRef?)? onCompact,
   }) async {
     final preReason = unavailableReason();
     final res = await _gateway.runPooled(

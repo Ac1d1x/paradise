@@ -111,7 +111,7 @@ String joinUrl(String base, String path) {
       .toString();
 }
 
-String withQueryKey(Provider provider, String url, String apiKey) {
+String withQueryKey(HttpEndpoint provider, String url, String apiKey) {
   if (apiKey.isEmpty || provider.authMode != AuthMode.queryKey) return url;
   final uri = Uri.tryParse(url);
   if (uri == null) return url;
@@ -123,7 +123,7 @@ String withQueryKey(Provider provider, String url, String apiKey) {
 /// Builds request headers with deterministic precedence:
 /// protocol defaults < globalHeaders < provider.headers < auth < sessionHeader < User-Agent.
 Map<String, String> buildHeaders(
-  Provider provider,
+  HttpEndpoint provider,
   String apiKey, {
   ApiProtocol? protocol,
   AiGatewaySettings? settings,
@@ -295,7 +295,7 @@ Future<Object?> getJson(
 }
 
 Future<List<int>> postProviderBytes(
-  Provider provider,
+  HttpEndpoint provider,
   String path,
   String apiKey, {
   required Object body,

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 
 import '../../ai/compaction_types.dart';
 import '../../ai/content.dart';
@@ -34,6 +35,7 @@ class MemoryDistiller {
   MemoryDistiller({required this.nowMs});
 
   final int Function() nowMs;
+  Future<void> _profileWrites = Future.value();
   final Set<String> _inFlight = {};
 
   bool isRunning(String chatId) => _inFlight.contains(chatId);
@@ -104,13 +106,18 @@ class MemoryDistiller {
         }
       }
     }
-    final target = _resolveModel(aiConfig, compaction, fallbackModel);
+    final target = aiConfig.summaryTarget(compaction, fallbackModel);
     if (target == null) {
       return const DistillResult(ok: false, error: 'no model available');
     }
 
     _inFlight.add(chat.id);
+    final previous = _profileWrites;
+    final done = Completer<void>();
+    _profileWrites = done.future;
     try {
+      await previous;
+      if (cancel?.cancelled == true) return const DistillResult(ok:false);
       // Bound transcript size so small summary models stay fast and cheap.
       final recent = delta.length > 40 ? delta.sublist(delta.length - 40) : delta;
       final transcript = recent
@@ -141,6 +148,7 @@ class MemoryDistiller {
       if (outcome.error != null) {
         return DistillResult(ok: false, error: outcome.error!.message);
       }
+      if (cancel?.cancelled == true) return const DistillResult(ok:false);
       final parsed = _parseResponse(outcome.text);
       if (parsed == null) {
         return const DistillResult(ok: false, error: 'invalid distiller JSON');
@@ -159,38 +167,9 @@ class MemoryDistiller {
     } catch (e) {
       return DistillResult(ok: false, error: '$e');
     } finally {
+      done.complete();
       _inFlight.remove(chat.id);
     }
-  }
-
-  ({Provider provider, String modelId})? _resolveModel(
-    AiConfig config,
-    CompactionSettings cp,
-    ModelRef? fallback,
-  ) {
-    if (cp.providerId.isNotEmpty && cp.modelId.isNotEmpty) {
-      final p = findProvider(config.settings, cp.providerId);
-      if (p != null &&
-          p.enabled &&
-          config.hasUsableKey(p.id) &&
-          findModel(config.settings, p.id, cp.modelId) != null) {
-        return (provider: p, modelId: cp.modelId);
-      }
-    }
-    if (fallback != null) {
-      final p = findProvider(config.settings, fallback.providerId);
-      if (p != null && p.enabled && config.hasUsableKey(p.id)) {
-        return (provider: p, modelId: fallback.modelId);
-      }
-    }
-    final pool = activePool(config.settings);
-    for (final entry in pool) {
-      final p = findProvider(config.settings, entry.providerId);
-      if (p != null && p.enabled && config.hasUsableKey(p.id)) {
-        return (provider: p, modelId: entry.modelId);
-      }
-    }
-    return null;
   }
 
   static const _systemPrompt =

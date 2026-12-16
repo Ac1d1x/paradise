@@ -65,7 +65,7 @@ void main() {
   Future<ExecutionResult> run(
     _Scripted fake, {
     required RetryPolicy retry,
-    Future<void> Function()? onCompact,
+    Future<List<ChatTurn>?> Function()? onCompact,
     void Function(StreamChunk)? onChunk,
   }) {
     protocolOverride = (_) => fake;
@@ -203,12 +203,20 @@ void main() {
       expect(fake.order, ['m:k1', 'm:k2']);
     });
 
+    test('failed compaction does not replay the overflowing request', () async {
+      final fake = _Scripted((key, n) => _fail(AiErrorKind.contextOverflow, 400));
+      final res = await run(fake, retry: fast, onCompact: () async => null);
+      expect(res.error?.isOverflow, isTrue);
+      expect(fake.order, ['m:k1']);
+    });
+
     test('context overflow compacts once and reuses the same key', () async {
       var compacted = 0;
       final fake = _Scripted((key, n) =>
           n == 1 ? _fail(AiErrorKind.contextOverflow, 400) : _ok('fit'));
       final res = await run(fake, retry: fast, onCompact: () async {
         compacted++;
+        return const [ChatTurn('user', [TextPart('short')])];
       });
       expect(res.text, 'fit');
       expect(compacted, 1);

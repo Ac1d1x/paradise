@@ -54,6 +54,8 @@ void main() {
         baseUrl: 'https://my-proxy.example/v1',
         compat: ProviderCompat(
           instructionRole: InstructionRole.developer,
+          promptCacheKey: true,
+          suppressReasoningSampling: true,
           maxTokensField: MaxTokensField.maxCompletionTokens,
           reasoningStyle: ReasoningStyle.openaiEffort,
         ),
@@ -122,6 +124,8 @@ void main() {
         baseUrl: 'https://api.openai.com/v1',
         compat: ProviderCompat(
           instructionRole: InstructionRole.developer,
+          promptCacheKey: true,
+          suppressReasoningSampling: true,
           maxTokensField: MaxTokensField.maxCompletionTokens,
           reasoningStyle: ReasoningStyle.openaiEffort,
         ),

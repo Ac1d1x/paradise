@@ -145,12 +145,12 @@ void main() {
     final prompt = partsToText(request.messages.single.content);
     expect(request.modelId, _fallback.modelId);
     expect(prompt, isNot(contains('User: message 0')));
-    expect(prompt, contains('Assistant: message 1'));
+    expect(prompt, isNot(contains('Assistant: message 1')));
     expect(config.compactionOf(_chatId)?.summary, _summary);
     expect(partsToText(rebuilt!.first.content), contains(_summary));
   });
 
-  test('inspect reports saved checkpoint, summary window and real costs',
+  test('inspect reports saved checkpoint, lead window and real costs',
       () async {
     Future<List<ChatTurn>> historyWithMedia() async => [
           ...await rebuild(),
@@ -168,8 +168,8 @@ void main() {
     expect(report.ok, isTrue);
     expect(report.chatId, _chatId);
     expect(report.model, _summaryModel);
-    expect(report.contextWindow, _summaryWindow);
-    expect(report.wouldFire, isFalse);
+    expect(report.contextWindow, 256);
+    expect(report.wouldFire, isTrue);
     expect(report.beforeTokens,
         estimateRequestTokens(before, system: _personaSystem));
     expect(report.afterTokens,

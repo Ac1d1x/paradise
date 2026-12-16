@@ -180,17 +180,7 @@ class SpeechConfig extends ChangeNotifier with PreferenceLoad {
     notifyListeners();
   }
 
-  /// A provider shaped view of this module, so the speech client and the shared
-  /// auth header builder can be reused unchanged.
-  Provider get asProvider => Provider(
-        id: 'speech',
-        name: 'Speech',
-        protocol: ApiProtocol.openaiChat,
-        baseUrl: _baseUrl,
-        authMode: _authStyle,
-        speechPath: '/audio/speech',
-        builtIn: true,
-      );
+  HttpEndpoint get endpoint => HttpEndpoint(baseUrl: _baseUrl, authMode: _authStyle);
 
   /// Everything the voice module stores, for the backup and for a reset.
   Map<String, dynamic> toJson() => {

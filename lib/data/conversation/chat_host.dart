@@ -46,6 +46,7 @@ abstract class ChatRuntimeHost {
   AiConfig? get ai;
   void noteServing(String model);
 
+  Future<void>? pendingConsolidation(Chat chat);
   bool get humanOn;
   int get humanInboundDebounceMs;
   void humanOnUser(Chat chat);

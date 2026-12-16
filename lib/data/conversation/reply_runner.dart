@@ -146,6 +146,9 @@ class ReplyRunner {
     var toolRuns = 0;
     String? failure;
     try {
+      final pending = host.pendingConsolidation(chat);
+      if (pending != null) await pending;
+      if (run.cancelled) return false;
       var caps = await session.assembleCapabilities();
       if (run.cancelled) {
         await session.sink.abort();

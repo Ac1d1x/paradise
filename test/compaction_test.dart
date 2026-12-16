@@ -237,7 +237,8 @@ void main() {
       final result = await _compact(fake, history: _history(20), previous: prior);
       expect(fake.prompts, hasLength(1));
       expect(fake.prompts.single, contains(prior.summary));
-      expect(fake.prompts.single, contains('happened once 8'));
+      expect(fake.prompts.single, isNot(contains('happened once 8')));
+      expect(fake.prompts.single, contains('happened once 9'));
       expect(fake.prompts.single, isNot(contains('happened once 0')));
       expect(result.upToMessageId, 'm13');
     });

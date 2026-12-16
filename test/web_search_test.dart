@@ -12,6 +12,18 @@ import 'package:paradise/data/web/web_tools.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('unresolved hosts stop before transport or JS fallback', () async {
+    var sent = false;
+    final web = WebClient(
+      lookup: (_) async => throw const SocketException('offline'),
+      get: (uri, {headers = const {}}) async {
+        sent = true;
+        throw StateError('unexpected fetch');
+      },
+    );
+    await expectLater(web.fetch('https://example.com'), throwsA(isA<WebSearchException>()));
+    expect(sent, isFalse);
+  });
   test('decodeBingUrl decodes ck/a a1 base64url redirect targets', () {
     final encoded =
         base64Url.encode(utf8.encode('https://docs.flutter.dev/release')).replaceAll('=', '');

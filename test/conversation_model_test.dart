@@ -162,9 +162,7 @@ void main() {
       onText: (_) {},
       onCompact: (ref) async {
         compactedFor.add(ref);
-        messages
-          ..clear()
-          ..add(const ChatTurn('user', [TextPart('compact history')]));
+        return const [ChatTurn('user', [TextPart('compact history')])];
       },
     );
     expect(pass.text, 'answer');

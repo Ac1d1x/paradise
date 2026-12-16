@@ -113,7 +113,7 @@ class AiGateway {
     List<ToolSpec> tools = const [],
     required void Function(StreamChunk chunk) onChunk,
     void Function(ExecutionTarget target)? onTarget,
-    Future<void> Function(ExecutionTarget target)? onCompact,
+    Future<List<ChatTurn>?> Function(ExecutionTarget target)? onCompact,
     AiCancel? cancel,
     String? sessionId,
     String overrideProviderId = '',
@@ -169,7 +169,11 @@ class AiGateway {
         settings: settings,
         retry: settings.retry,
         onChunk: onChunk,
-        onCompact: onCompact == null ? null : () => onCompact(target),
+        onCompact: onCompact == null ? null : () async {
+          final rebuilt = await onCompact(target);
+          if (rebuilt != null && rebuilt.isNotEmpty) messages = rebuilt;
+          return rebuilt;
+        },
         cancel: cancel,
         sessionId: sessionId,
         log: settings.requestLogEnabled ? log : null,
@@ -430,7 +434,7 @@ class AiGateway {
   /// Tracks auxiliary media requests (image generation, TTS) in [RequestLog].
   Future<T> trackRequest<T>({
     required String kind,
-    required Provider provider,
+    required HttpEndpoint provider,
     required String model,
     String keyLabel = '',
     String secret = '',

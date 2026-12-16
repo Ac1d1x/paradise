@@ -164,7 +164,6 @@ List<ChatTurn> cleanTurns(List<ChatTurn> messages) => messages
     .where((m) => m.content.any((part) => switch (part) {
           TextPart(:final text) => text.trim().isNotEmpty,
           ImagePart(:final data) => data.isNotEmpty,
-          VideoPart(:final data) => data.isNotEmpty,
           ReasoningPart(
             :final text,
             :final signature,
@@ -376,10 +375,9 @@ List<Map<String, dynamic>> openAiMessages(
       continue;
     }
     final hasImage = turn.content.any((p) => p is ImagePart);
-    final hasVideo = turn.content.any((p) => p is VideoPart);
     final payload = hasImage
         ? _openAiContentParts(turn.content)
-        : (hasVideo ? _plainText(turn.content) : _plainText(turn.content));
+        : _plainText(turn.content);
     if (payload is String && payload.isEmpty) continue;
     if (payload is List && payload.isEmpty) continue;
     out.add({'role': turn.role, 'content': payload});

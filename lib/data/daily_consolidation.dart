@@ -2,7 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ai/compaction.dart';
 import 'ai/conversation_model.dart' show ModelRef;
-import 'ai/schema.dart' show findModel, findProvider;
+import 'dart:async';
 import 'ai_config.dart';
 import 'human/engine/memory_distiller.dart';
 import 'human/memory.dart';
@@ -70,6 +70,8 @@ class DailyConsolidator {
   final Future<bool> Function(Chat chat, ModelRef? fallback) distillChat;
 
   bool _running = false;
+  final _active = <String, Completer<void>>{};
+  Future<void>? pending(String id) => _active[id]?.future;
 
   static String localDayKey(int epochMs) {
     final d = DateTime.fromMillisecondsSinceEpoch(epochMs);
@@ -106,11 +108,11 @@ class DailyConsolidator {
     }
     final humanEnabled = humanOn();
     final mem = memory();
+    var completed = true;
     final snapshot = [...chats()];
 
     final work = <(Chat, bool, bool, ModelRef?)>[];
     for (final chat in snapshot) {
-      if (isBusy(chat)) continue;
       final doCompact =
           (cp.dailyEnabled || cp.enabled) && isWorthCompacting(uncompactedSlice(chat));
       final doDistill = humanEnabled &&
@@ -123,23 +125,30 @@ class DailyConsolidator {
           );
       if (!doCompact && !doDistill) continue;
       final lead = leadModelFor(chat);
-      if (!_hasRoute(cfg, cp, lead)) continue;
+      if (isBusy(chat) || cfg.summaryTarget(cp, lead) == null) {
+        completed = false;
+        continue;
+      }
       work.add((chat, doCompact, doDistill, lead));
     }
 
     // If there are chats needing consolidation but no usable model/key is
     // configured yet, do not stamp today so adding a key later still runs.
-    if (work.isEmpty && _anyEligibleIgnoringRoute(snapshot, cp, humanEnabled, mem)) {
+    if (work.isEmpty && !completed) {
       return DailyConsolidationReport.skipped;
     }
 
     _running = true;
-    await prefs.setString(prefKey, today);
     var compacted = 0;
     var distilled = 0;
     try {
       for (final (chat, doCompact, doDistill, lead) in work) {
-        if (isBusy(chat)) continue;
+        if (isBusy(chat) || !chats().contains(chat)) {
+          completed = false;
+          continue;
+        }
+        final done = _active[chat.id] = Completer<void>();
+        try {
         final results = await Future.wait<bool>([
           if (doCompact)
             compactChat(chat, lead).catchError((_) => false)
@@ -152,7 +161,13 @@ class DailyConsolidator {
         ]);
         if (results[0]) compacted++;
         if (results[1]) distilled++;
+        if ((doCompact && !results[0]) || (doDistill && !results[1])) completed = false;
+        } finally {
+          _active.remove(chat.id);
+          done.complete();
+        }
       }
+      if (completed) await prefs.setString(prefKey, today);
       return DailyConsolidationReport(
         ran: true,
         compactedChats: compacted,
@@ -161,47 +176,5 @@ class DailyConsolidator {
     } finally {
       _running = false;
     }
-  }
-
-  bool _anyEligibleIgnoringRoute(
-    List<Chat> snapshot,
-    CompactionSettings cp,
-    bool humanEnabled,
-    ExternalMemory? mem,
-  ) {
-    for (final chat in snapshot) {
-      if (isBusy(chat)) continue;
-      if ((cp.dailyEnabled || cp.enabled) && isWorthCompacting(uncompactedSlice(chat))) {
-        return true;
-      }
-      if (humanEnabled &&
-          mem != null &&
-          distiller.shouldRun(
-            chat,
-            mem,
-            minNewMessages: minDistillMessages,
-            minNewChars: minDistillChars,
-          )) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  static bool _hasRoute(AiConfig cfg, CompactionSettings cp, ModelRef? lead) {
-    if (cp.providerId.isNotEmpty && cp.modelId.isNotEmpty) {
-      final p = findProvider(cfg.settings, cp.providerId);
-      if (p != null &&
-          p.enabled &&
-          cfg.hasUsableKey(p.id) &&
-          findModel(cfg.settings, p.id, cp.modelId) != null) {
-        return true;
-      }
-    }
-    if (lead != null) {
-      final p = findProvider(cfg.settings, lead.providerId);
-      if (p != null && p.enabled && cfg.hasUsableKey(p.id)) return true;
-    }
-    return false;
   }
 }

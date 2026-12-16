@@ -170,7 +170,7 @@ List<HTool> generationTools(
             return 'Error: no speech endpoint is configured.';
           }
           endpoint = TtsEndpoint(
-            provider: prefs.ttsProvider,
+            provider: prefs.ttsEndpoint,
             apiKey: prefs.ttsApiKey,
             settings: cfg.settings,
             gateway: cfg.gateway,

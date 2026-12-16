@@ -95,7 +95,7 @@ class _RecordingModel implements ConversationModel {
     required AiCancel cancel,
     required void Function(String) onText,
     void Function(String)? onReasoning,
-    Future<void> Function(ModelRef?)? onCompact,
+    Future<List<ChatTurn>?> Function(ModelRef?)? onCompact,
   }) async {
     systems.add(system);
     toolLists.add(tools);

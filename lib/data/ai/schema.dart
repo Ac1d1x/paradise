@@ -92,6 +92,8 @@ class ProviderCompat {
     this.reasoningStyle = ReasoningStyle.auto,
     this.streamUsage = true,
     this.promptCache = true,
+    this.promptCacheKey = false,
+    this.suppressReasoningSampling = false,
     this.sessionHeader = '',
   });
 
@@ -102,6 +104,8 @@ class ProviderCompat {
   final ReasoningStyle reasoningStyle;
   final bool streamUsage;
   final bool promptCache;
+  final bool promptCacheKey;
+  final bool suppressReasoningSampling;
   final String sessionHeader;
 
   ProviderCompat copyWith({
@@ -110,6 +114,8 @@ class ProviderCompat {
     ReasoningStyle? reasoningStyle,
     bool? streamUsage,
     bool? promptCache,
+    bool? promptCacheKey,
+    bool? suppressReasoningSampling,
     String? sessionHeader,
   }) =>
       ProviderCompat(
@@ -118,6 +124,8 @@ class ProviderCompat {
         reasoningStyle: reasoningStyle ?? this.reasoningStyle,
         streamUsage: streamUsage ?? this.streamUsage,
         promptCache: promptCache ?? this.promptCache,
+        promptCacheKey: promptCacheKey ?? this.promptCacheKey,
+        suppressReasoningSampling: suppressReasoningSampling ?? this.suppressReasoningSampling,
         sessionHeader: sessionHeader ?? this.sessionHeader,
       );
 
@@ -127,6 +135,8 @@ class ProviderCompat {
         'reasoningStyle': reasoningStyle.name,
         'streamUsage': streamUsage,
         'promptCache': promptCache,
+        'promptCacheKey': promptCacheKey,
+        'suppressReasoningSampling': suppressReasoningSampling,
         if (sessionHeader.isNotEmpty) 'sessionHeader': sessionHeader,
       };
 
@@ -146,6 +156,8 @@ class ProviderCompat {
               .firstOrNull ??
           ReasoningStyle.auto,
       streamUsage: raw['streamUsage'] is bool ? raw['streamUsage'] as bool : true,
+      promptCacheKey: raw['promptCacheKey'] as bool? ?? raw['reasoningStyle'] == 'openaiEffort',
+      suppressReasoningSampling: raw['suppressReasoningSampling'] as bool? ?? raw['reasoningStyle'] == 'openaiEffort',
       promptCache: raw['promptCache'] is bool ? raw['promptCache'] as bool : true,
       sessionHeader: raw['sessionHeader'] as String? ?? '',
     );
@@ -469,25 +481,52 @@ class ApiKeyEntry {
   }
 }
 
-/// Modern AI gateway provider configuration.
-class Provider {
-  const Provider({
-    required this.id,
-    required this.name,
+class HttpEndpoint {
+  const HttpEndpoint({
+    this.name = 'Speech',
     this.protocol = ApiProtocol.openaiChat,
     this.baseUrl = '',
-    this.chatPath = '',
-    this.modelsPath = '/models',
-    this.imagesPath = '/images/generations',
     this.speechPath = '/audio/speech',
     this.authMode = AuthMode.bearer,
     this.authHeader = '',
     this.authPrefix = '',
     this.userAgent = '',
     this.headers = const {},
-    this.extraBody = const {},
     this.compat = ProviderCompat.defaults,
     this.timeout,
+  });
+  final String name;
+  final ApiProtocol protocol;
+  final String baseUrl;
+  final String speechPath;
+  final AuthMode authMode;
+  final String authHeader;
+  final String authPrefix;
+  final String userAgent;
+  final Map<String, String> headers;
+  final ProviderCompat compat;
+  final TimeoutPolicy? timeout;
+}
+
+/// Modern AI gateway provider configuration.
+class Provider extends HttpEndpoint {
+  const Provider({
+    required this.id,
+    super.name,
+    super.protocol,
+    super.baseUrl,
+    this.chatPath = '',
+    this.modelsPath = '/models',
+    this.imagesPath = '/images/generations',
+    super.speechPath,
+    super.authMode,
+    super.authHeader,
+    super.authPrefix,
+    super.userAgent,
+    super.headers,
+    this.extraBody = const {},
+    super.compat,
+    super.timeout,
     this.models = const [],
     this.modelsFetchedAt = 0,
     this.modelsSource = ModelSource.none,
@@ -499,21 +538,10 @@ class Provider {
   static const _keep = Object();
 
   final String id;
-  final String name;
-  final ApiProtocol protocol;
-  final String baseUrl;
   final String chatPath;
   final String modelsPath;
   final String imagesPath;
-  final String speechPath;
-  final AuthMode authMode;
-  final String authHeader;
-  final String authPrefix;
-  final String userAgent;
-  final Map<String, String> headers;
   final Map<String, dynamic> extraBody;
-  final ProviderCompat compat;
-  final TimeoutPolicy? timeout;
   final List<ModelEntry> models;
   final int modelsFetchedAt;
   final ModelSource modelsSource;
@@ -849,6 +877,8 @@ const providerTemplates = <ProviderTemplate>[
     baseUrl: 'https://api.openai.com/v1',
     compat: ProviderCompat(
       instructionRole: InstructionRole.developer,
+      suppressReasoningSampling: true,
+      promptCacheKey: true,
       maxTokensField: MaxTokensField.maxCompletionTokens,
       reasoningStyle: ReasoningStyle.openaiEffort,
       streamUsage: true,
@@ -863,6 +893,8 @@ const providerTemplates = <ProviderTemplate>[
     baseUrl: 'https://api.openai.com/v1',
     compat: ProviderCompat(
       instructionRole: InstructionRole.developer,
+      suppressReasoningSampling: true,
+      promptCacheKey: true,
       maxTokensField: MaxTokensField.maxCompletionTokens,
       reasoningStyle: ReasoningStyle.openaiEffort,
       streamUsage: true,
@@ -877,7 +909,7 @@ const providerTemplates = <ProviderTemplate>[
     baseUrl: 'https://api.anthropic.com/v1',
     authMode: AuthMode.xApiKey,
     compat: ProviderCompat(
-      reasoningStyle: ReasoningStyle.anthropicBudget,
+      reasoningStyle: ReasoningStyle.auto,
       promptCache: true,
     ),
   ),
@@ -990,7 +1022,7 @@ ModelCaps capsOf(
     providerId,
     crossProvider: !(provider?.relay ?? false),
   );
-  return ModelCaps(vision: enriched.vision, video: enriched.video);
+  return ModelCaps(vision: enriched.vision);
 }
 
 List<PoolEntry> activePool(AiGatewaySettings settings) => [

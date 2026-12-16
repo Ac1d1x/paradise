@@ -30,20 +30,6 @@ class ImagePart extends ContentPart {
   final int? pixelHeight;
 }
 
-// base64 video with its mime, same on-demand loading as ImagePart. The three
-// wire protocols do not send it today; it is kept as attachment/history data
-// and every adapter drops it rather than sending an invalid text lead.
-class VideoPart extends ContentPart {
-  const VideoPart(this.data, this.mime, {this.seconds});
-  final String data;
-  final String mime;
-
-  /// Length in whole seconds when the message recorded one. Video endpoints
-  /// bill by sampled frame, so this is what the estimate needs; the byte
-  /// length stands in when the clip came from somewhere that did not time it.
-  final int? seconds;
-}
-
 /// A tool invocation the model asked for. Kept in the turn history so the next
 /// request can replay it next to its result.
 class ToolCallPart extends ContentPart {

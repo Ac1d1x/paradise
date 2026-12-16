@@ -34,8 +34,6 @@ int estimateTokens(String text) {
 const _tileEdge = 512;
 const _tokensPerTile = 85;
 const _mediaBaseTokens = 85;
-const _videoFrameTokens = 258;
-const _videoCapSeconds = 900;
 
 /// An unreadable size is not a free picture. Compressed bytes say nothing
 /// about pixels (a twelve megapixel shot and a sticker can share a file size),
@@ -49,22 +47,12 @@ int imageTokens({int? width, int? height}) {
   return _mediaBaseTokens + tiles * _tokensPerTile;
 }
 
-int videoTokens({int? seconds, required int base64Chars}) {
-  // the video endpoints sample about one frame a second, and a phone clip is
-  // roughly a megabyte a second when nobody timed it
-  final fromBytes = (base64Chars * 3 ~/ 4) ~/ (1024 * 1024);
-  final s = seconds ?? fromBytes;
-  final frames = s <= 0 ? 1 : (s > _videoCapSeconds ? _videoCapSeconds : s);
-  return _mediaBaseTokens + frames * _videoFrameTokens;
-}
-
 /// What one content part adds to the window. A tool call and its result are
 /// replayed with the next request, so they belong here too even though the
 /// user never sees them.
 int estimatePartTokens(ContentPart part) => switch (part) {
       TextPart(:final text) => estimateTokens(text),
       ImagePart(:final pixelWidth, :final pixelHeight) => imageTokens(width: pixelWidth, height: pixelHeight),
-      VideoPart(:final seconds, :final data) => videoTokens(seconds: seconds, base64Chars: data.length),
       ReasoningPart(:final text, :final signature, :final encrypted, :final redacted) =>
         16 + estimateTokens(text) + estimateTokens(signature ?? '') + estimateTokens(encrypted ?? '') + estimateTokens(redacted ?? ''),
       ToolCallPart(:final name, :final args) => 48 + estimateTokens(name) + estimateTokens(args.toString()),

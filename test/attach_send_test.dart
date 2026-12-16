@@ -94,7 +94,7 @@ void main() {
     expect(r.chat.msgs.any((m) => !m.out && !m.service && m.text.isNotEmpty), isTrue, reason: 'an answer landed');
   });
 
-  test('video with caption reaches the model and the run finishes', () async {
+  test('only video metadata and caption reach the model and the run finishes', () async {
     final s = await boot();
     final r = rig(s);
     final clip = File(p.join(device.path, 'clip.mp4'))..writeAsBytesSync(List<int>.filled(64 * 1024, 7));
@@ -111,7 +111,8 @@ void main() {
     }
     expect(rec.error, isNull, reason: 'run failed: ${rec.error} ${rec.log.join(' | ')}');
     expect(rec.seenText.join(), contains('watch this'));
-    expect(rec.videoParts, 1, reason: 'the model must receive the video');
+    expect(rec.seenText.join(), contains('clip.mp4'));
+    expect(rec.imageParts, 0);
     expect(r.chat.msgs.any((m) => !m.out && !m.service && m.text.isNotEmpty), isTrue, reason: 'an answer landed');
   });
 
@@ -292,7 +293,6 @@ class _RecorderAdapter implements ProtocolClient {
   /// less than an earlier one.
   final requests = <({List<String> texts, List<({String data, int? width, int? height})> images, List<String> videos})>[];
   var imageParts = 0;
-  var videoParts = 0;
   var streamRan = false;
   Object? error;
 
@@ -314,9 +314,6 @@ class _RecorderAdapter implements ProtocolClient {
             case ImagePart(:final data, :final pixelWidth, :final pixelHeight):
               images.add((data: data, width: pixelWidth, height: pixelHeight));
               imageParts++;
-            case VideoPart(:final data):
-              videos.add(data);
-              videoParts++;
             default:
               break;
           }

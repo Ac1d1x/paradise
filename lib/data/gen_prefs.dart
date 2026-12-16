@@ -47,15 +47,7 @@ class GenPrefs {
   Provider? imageProvider(AiGatewaySettings settings) =>
       imageProviderId.isEmpty ? null : findProvider(settings, imageProviderId);
 
-  Provider get ttsProvider => Provider(
-        id: 'speech',
-        name: 'Speech',
-        protocol: ApiProtocol.openaiChat,
-        baseUrl: ttsBaseUrl,
-        authMode: ttsAuthStyle,
-        speechPath: '/audio/speech',
-        builtIn: true,
-      );
+  HttpEndpoint get ttsEndpoint => HttpEndpoint(baseUrl: ttsBaseUrl, authMode: ttsAuthStyle);
 }
 
 GenPrefs genPrefsFor(

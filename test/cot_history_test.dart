@@ -25,7 +25,7 @@ class _Model implements ConversationModel {
     required AiCancel cancel,
     required void Function(String) onText,
     void Function(String)? onReasoning,
-    Future<void> Function(ModelRef?)? onCompact,
+    Future<List<ChatTurn>?> Function(ModelRef?)? onCompact,
   }) async {
     final snapshot = [
       for (final turn in messages)

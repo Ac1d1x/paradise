@@ -8,7 +8,7 @@ import 'transport.dart';
 ///
 /// OpenAI's default is `/audio/speech`. A gateway that re-homes the path
 /// overrides it per provider, the same way the chat path is overridable.
-String speechPathFor(Provider provider) {
+String speechPathFor(HttpEndpoint provider) {
   final p = provider.speechPath.trim();
   return p.isEmpty ? '/audio/speech' : p;
 }
@@ -20,7 +20,7 @@ String speechPathFor(Provider provider) {
 /// them. Nothing is written to disk here: the caller decides whether the audio
 /// is a throwaway or a message that has to survive a restart.
 Future<SpeechAudio> synthesize({
-  required Provider provider,
+  required HttpEndpoint provider,
   required String apiKey,
   required String model,
   required String voice,

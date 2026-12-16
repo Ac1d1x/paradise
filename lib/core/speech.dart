@@ -208,7 +208,7 @@ class TtsEndpoint {
     this.gateway,
   });
 
-  final Provider provider;
+  final HttpEndpoint provider;
   final String apiKey;
   final AiGatewaySettings? settings;
   final AiGateway? gateway;

@@ -16,7 +16,7 @@ class _ScriptedModel implements ConversationModel {
       Future<ConversationPass> Function(
         List<ChatTurn> turns,
         List<ToolSpec> tools,
-        Future<void> Function(ModelRef?)? onCompact,
+        Future<List<ChatTurn>?> Function(ModelRef?)? onCompact,
       )> steps;
   final requests = <List<ChatTurn>>[];
   final toolLists = <List<ToolSpec>>[];
@@ -32,7 +32,7 @@ class _ScriptedModel implements ConversationModel {
     required AiCancel cancel,
     required void Function(String) onText,
     void Function(String)? onReasoning,
-    Future<void> Function(ModelRef?)? onCompact,
+    Future<List<ChatTurn>?> Function(ModelRef?)? onCompact,
   }) async {
     final snapshot = [
       for (final turn in messages)
@@ -89,8 +89,7 @@ void main() {
             ToolCallPart(id: '1', name: 'lookup', args: <String, dynamic>{}),
           ]),
       (turns, _, onCompact) async {
-        live = turns;
-        await onCompact?.call(null);
+        live = await onCompact?.call(null) ?? turns;
         return const ConversationPass(text: 'done');
       },
     ]);

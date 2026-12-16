@@ -69,17 +69,13 @@ ProtocolClient protocolClientFor(ApiProtocol protocol) {
 
 // ------------------------------------------------------------ compat helpers
 
-final _reasoningIdRe = RegExp(r'^(?:gpt-[56](?:[.-]|$)|o[134](?:-|$))');
 final _claudeAdaptiveRe = RegExp(
   r'^claude-(?:(?:opus|sonnet|haiku|fable|mythos)-)?(?:[5-9](?:-|$)|4-(?:[7-9]|\d{2})(?:-|$))',
 );
 
 bool _isReasoningModel(ModelRequest req) {
   if (req.modelEntry?.reasoning == true) return true;
-  final id = normalizeModelId(req.modelId);
-  return _reasoningIdRe.hasMatch(id) ||
-      id.contains('reasoner') ||
-      id.contains('thinking');
+  return guessFromModelId(req.modelId).reasoning == true;
 }
 
 String? _clampCacheKey(String? raw) {
@@ -120,7 +116,7 @@ Map<String, dynamic> buildOpenAiChatBody(
     MaxTokensField.maxCompletionTokens => 'max_completion_tokens',
     MaxTokensField.maxTokens => 'max_tokens',
     MaxTokensField.auto =>
-      useDeveloper && reasoningModel ? 'max_completion_tokens' : 'max_tokens',
+      'max_tokens',
   };
   final isDeepSeekStyle =
       compat.reasoningStyle == ReasoningStyle.deepseekThinking;
@@ -145,7 +141,7 @@ Map<String, dynamic> buildOpenAiChatBody(
   if (req.allowTools) body['tools'] = openAiTools(req.tools);
   if (compat.promptCache) {
     final key = _clampCacheKey(req.sessionId);
-    if (key != null && compat.instructionRole == InstructionRole.developer) {
+    if (key != null && compat.promptCacheKey) {
       body['prompt_cache_key'] = key;
     }
   }
@@ -175,7 +171,7 @@ Map<String, dynamic> buildOpenAiChatBody(
   }
 
   final suppressSampling = (effectiveStyle == ReasoningStyle.deepseekThinking ||
-          (compat.instructionRole == InstructionRole.developer &&
+          (compat.suppressReasoningSampling &&
               reasoningModel)) &&
       appliedEffort != 'none' &&
       !(effectiveStyle == ReasoningStyle.deepseekThinking &&

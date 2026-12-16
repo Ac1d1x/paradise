@@ -10,6 +10,13 @@ import 'schema.dart';
 import 'wire.dart';
 
 /// One resolved execution target (provider + model + key pool + params).
+ChatTurn _textOnly(ChatTurn turn) {
+  if (!turn.content.any((part) => part is ImagePart)) return turn;
+  final content = turn.content.where((part) => part is! ImagePart).toList();
+  if (content.isEmpty) content.add(const TextPart('[Image]'));
+  return ChatTurn(turn.role, content, sourceId: turn.sourceId);
+}
+
 class ExecutionTarget {
   const ExecutionTarget({
     required this.provider,
@@ -148,7 +155,7 @@ Future<ExecutionResult> executeTarget({
   required AiGatewaySettings settings,
   required RetryPolicy retry,
   required void Function(StreamChunk chunk) onChunk,
-  Future<void> Function()? onCompact,
+  Future<List<ChatTurn>?> Function()? onCompact,
   AiCancel? cancel,
   String? sessionId,
   RequestLog? log,
@@ -189,7 +196,7 @@ Future<ExecutionResult> executeTarget({
     var allKeyFatal = true;
     Duration? longestRetryAfter;
 
-    for (var keyIdx = 0; keyIdx < keys.length; keyIdx++) {
+    for (var keyIdx = 0; keyIdx < keys.length;) {
       if (cancel?.cancelled == true) {
         return ExecutionResult(error: _stopped, attempts: attempts);
       }
@@ -252,12 +259,14 @@ Future<ExecutionResult> executeTarget({
       if (err.isOverflow && onCompact != null && !compactedOnce) {
         compactedOnce = true;
         try {
-          await onCompact();
+          final rebuilt = await onCompact();
           if (cancel?.cancelled == true) {
             return ExecutionResult(error: _stopped, attempts: attempts);
           }
-          keyIdx--; // Re-run this exact key after messages were compacted in place.
-          continue;
+          if (rebuilt != null && rebuilt.isNotEmpty) {
+            messages = rebuilt;
+            continue;
+          }
         } catch (cause) {
           final compactErr = toAiError(cause).redacted(secrets);
           if (compactErr.isAborted) {
@@ -283,7 +292,7 @@ Future<ExecutionResult> executeTarget({
           longestRetryAfter = err.retryAfter;
         }
       }
-      // Continue immediately to the next key in the pool.
+      keyIdx++;
     }
 
     // All keys failed with auth/quota in this round: waiting and re-running won't help.
@@ -363,7 +372,7 @@ Future<({ExecutionResult result, AttemptLog attempt})> _tryOnce({
       modelId: target.modelId,
       modelEntry: target.modelEntry,
       system: system,
-      messages: messages,
+      messages: vision ? messages : [for (final turn in messages) _textOnly(turn)],
       tools: tools,
       temperature: settings.defaultTemperature,
       maxOutput: settings.defaultMaxOutput,

@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/x.dart';
 import 'ai/compaction_types.dart';
+import 'ai/conversation_model.dart' show ModelRef;
 import 'ai/gateway.dart';
 import 'ai/registry.dart';
 import 'ai/request_log.dart';
@@ -152,6 +153,7 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
 
     AiRegistryCache.reader = () => c.readPref<String>(sp, 'ai.catalog');
     AiRegistryCache.writer = (v) => sp.setString('ai.catalog', v);
+    restoreCatalog();
 
     final raw = c.readPref<String>(sp, _settingsKey);
     if (raw != null) {
@@ -509,6 +511,36 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
   }
 
   // ------------------------------------------------------- compaction checkpoints
+
+  ({Provider provider, String modelId})? summaryTarget(
+    CompactionSettings cp,
+    ModelRef? fallback,
+  ) {
+    if (cp.providerId.isNotEmpty && cp.modelId.isNotEmpty) {
+      final p = findProvider(settings, cp.providerId);
+      if (p != null &&
+          p.enabled &&
+          hasUsableKey(p.id) &&
+          findModel(settings, p.id, cp.modelId) != null) {
+        return (provider: p, modelId: cp.modelId);
+      }
+    }
+    if (fallback != null) {
+      final p = findProvider(settings, fallback.providerId);
+      if (p != null && p.enabled && hasUsableKey(p.id)) {
+        return (provider: p, modelId: fallback.modelId);
+      }
+    }
+    final pool = activePool(settings);
+    for (final entry in pool) {
+      final p = findProvider(settings, entry.providerId);
+      if (p != null && p.enabled && hasUsableKey(p.id)) {
+        return (provider: p, modelId: entry.modelId);
+      }
+    }
+    return null;
+  }
+
 
   Compaction? compactionOf(String chatId) => _compactions[chatId];
 

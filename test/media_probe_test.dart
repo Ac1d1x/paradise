@@ -72,8 +72,4 @@ void main() {
     expect(imageTokens(width: 0, height: 0), imageTokens(), reason: 'a zero sized header is an unreadable one');
   });
 
-  test('a clip is priced by the frames it will be sampled at', () {
-    expect(videoTokens(seconds: 30, base64Chars: 1000), greaterThan(videoTokens(seconds: 2, base64Chars: 1000)));
-    expect(videoTokens(base64Chars: 4 * 1024 * 1024), greaterThan(0), reason: 'an untimed clip still costs something');
-  });
 }

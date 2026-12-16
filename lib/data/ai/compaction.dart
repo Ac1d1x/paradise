@@ -106,7 +106,7 @@ String fitSummaryToBudget(String text, int targetChars) {
 int compactionCutIndex(List<HistoryItem> history, Compaction? checkpoint) {
   if (checkpoint == null) return -1;
   final byId = history.indexWhere((m) => m.id == checkpoint.upToMessageId);
-  if (byId >= 0) return byId;
+  if (byId >= 0) return byId + 1;
   if (checkpoint.upToTimestamp <= 0) return -1;
   final after = history.indexWhere((m) => m.time > checkpoint.upToTimestamp);
   if (after >= 0) return after;
