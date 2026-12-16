@@ -96,7 +96,7 @@ class Store extends ChangeNotifier {
   late final _conversationWorkspace = ConversationWorkspace(
     workspace: workspace,
     getStack: () => workspaceStack,
-    isCancelled: (chat) => _chat.runs[chat.id]?.cancelled ?? false,
+    isCancelled: (chat) => !chats.contains(chat) || (_chat.runs[chat.id]?.cancelled ?? false),
     confirmWrite: (chat, write) async => wsReviewHandler == null ? true : wsReviewHandler!(write, chat),
     scheduleSave: _chat.scheduleSave,
   );

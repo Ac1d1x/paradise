@@ -29,9 +29,11 @@ void main() {
   setUp(() {
     calls.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('app.workspace'), handler);
+        .setMockMethodCallHandler(
+            const MethodChannel('app.workspace'), handler);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('app.workspace/events'), (_) async => null);
+        .setMockMethodCallHandler(
+            const MethodChannel('app.workspace/events'), (_) async => null);
     channel = WorkspaceChannel();
   });
 
@@ -39,7 +41,8 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel('app.workspace'), null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('app.workspace/events'), null);
+        .setMockMethodCallHandler(
+            const MethodChannel('app.workspace/events'), null);
   });
 
   CommandRequest makeRequest() => CommandRequest(
@@ -50,6 +53,35 @@ void main() {
         cwd: '/workspace',
         timeout: const Duration(seconds: 5),
       );
+
+  for (final fails in [true, false]) {
+    test(
+        'exec releases the native listener on failure or cancellation ($fails)',
+        () async {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final lifecycle = <String>[];
+      messenger.setMockMethodCallHandler(
+          const MethodChannel('app.workspace/events'), (call) async {
+        lifecycle.add(call.method);
+        return null;
+      });
+      if (fails) {
+        messenger.setMockMethodCallHandler(const MethodChannel('app.workspace'),
+            (call) async => throw PlatformException(code: 'failed'));
+      }
+      final streams = channel.exec(makeRequest());
+      final output = streams.output.drain<void>();
+      if (fails) {
+        await expectLater(streams.events.drain<void>(), throwsA(anything));
+      } else {
+        await streams.events.listen((_) {}).cancel();
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(lifecycle, ['listen', 'cancel']);
+      await output.timeout(const Duration(seconds: 1));
+    });
+  }
 
   test('exec tolerates the map the native side answers with', () async {
     final stream = channel.exec(makeRequest());

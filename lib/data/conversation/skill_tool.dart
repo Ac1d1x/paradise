@@ -3,10 +3,10 @@ import 'reply_tool.dart';
 
 /// Reads an installed skill's full instructions on demand.
 HTool? readSkillTool({
-  required List<Skill> skills,
+  required List<Skill> Function() available,
   required Future<String?> Function(String id) readSkill,
 }) {
-  if (skills.isEmpty) return null;
+  if (available().isEmpty) return null;
   return HTool(
     'read_skill',
     'Read an installed skill by its id and follow the returned instructions. '
@@ -19,13 +19,16 @@ HTool? readSkillTool({
       },
     },
     (args) async {
+      final skills = available();
       final raw = args['skill'] ?? args['id'] ?? args['name'] ?? '';
       final id = '$raw'.trim();
       if (id.isEmpty) {
         final ids = skills.map((s) => s.id).join(', ');
         return 'Error: skill is required. Available: $ids.';
       }
-      final body = await readSkill(id);
+      final body = skills.any((s) => s.enabled && s.id == id)
+          ? await readSkill(id)
+          : null;
       if (body == null) {
         final ids = skills.map((s) => s.id).join(', ');
         return 'Error: no enabled skill named "$id". Available: $ids.';

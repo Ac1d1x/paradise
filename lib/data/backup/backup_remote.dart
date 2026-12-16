@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:isolate';
+import 'dart:io' show HttpClient;
+import 'package:http/io_client.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -17,7 +20,7 @@ import 'sig_v4.dart';
 /// This layer is deliberately ignorant of what a backup *is*: it moves opaque
 /// bytes under a name and lists names, nothing more. Keeping the archive format
 /// out of the transport means `backup.dart` can change shape without touching a
-/// single line here, and a new transport only has to answer four questions.
+/// single line here.
 
 /// Which protocol a [RemoteConfig] describes.
 enum RemoteKind { webdav, s3 }
@@ -42,8 +45,7 @@ class RemoteEntry {
   final DateTime? modified;
 }
 
-/// A place a backup can be pushed to. Deliberately small: a target that needs
-/// more than these four verbs to be useful is not a backup target.
+/// Object storage scoped to a configured backup directory.
 abstract class RemoteBackup {
   /// Shown in settings next to the target, so it names the endpoint rather than
   /// just the protocol.
@@ -58,11 +60,58 @@ abstract class RemoteBackup {
   Future<List<RemoteEntry>> list();
 
   Future<Uint8List> download(String name);
+  Future<void> delete(String name);
 }
 
-/// Every network call is bounded: an automatic backup that hangs on a dead
-/// server must fail the tick, not wedge the timer for the rest of the session.
-const _timeout = Duration(seconds: 30);
+String _digest(Uint8List data) => sha256.convert(data).toString();
+
+Future<RemoteResult> _probe(RemoteBackup remote) async {
+  final name = '.paradise-probe-${DateTime.now().microsecondsSinceEpoch}';
+  try {
+    await remote.upload(Uint8List.fromList([111, 107]), name);
+    await remote.delete(name);
+    return const RemoteResult(true, 'Writable.');
+  } catch (error) {
+    return RemoteResult(false, '$error');
+  }
+}
+
+Future<http.Response> _send(String method, Uri uri, Map<String, String> headers,
+    {Uint8List? data, bool archive = false}) async {
+  final client =
+      IOClient(HttpClient()..connectionTimeout = const Duration(seconds: 30));
+  const idle = Duration(seconds: 60);
+  final maxBytes = archive ? 256 * 1024 * 1024 : 8 * 1024 * 1024;
+  try {
+    final req = http.Request(method, uri)
+      ..headers.addAll(headers)
+      ..followRedirects = false;
+    if (data != null) req.bodyBytes = data;
+    final response = await client
+        .send(req)
+        .timeout(data == null ? idle : const Duration(minutes: 15));
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in response.stream.timeout(idle)) {
+      if (bytes.length + chunk.length > maxBytes) {
+        throw StateError('Remote response too large');
+      }
+      bytes.add(chunk);
+    }
+    return http.Response.bytes(bytes.takeBytes(), response.statusCode,
+        headers: response.headers);
+  } finally {
+    client.close();
+  }
+}
+
+void _checkName(String name) {
+  if (name
+          .split('/')
+          .any((part) => part.isEmpty || part == '.' || part == '..') ||
+      name.contains('\\')) {
+    throw ArgumentError('Invalid remote object name');
+  }
+}
 
 // ---------------------------------------------------------------- WebDAV
 
@@ -103,6 +152,7 @@ class WebDavBackup implements RemoteBackup {
   /// it must stay a path separator while every other reserved character has to
   /// be percent-encoded once, not twice.
   Uri _uriFor(String name) {
+    _checkName(name);
     final base = Uri.parse(_base);
     final segments = <String>[
       ...base.pathSegments.where((s) => s.isNotEmpty),
@@ -112,37 +162,20 @@ class WebDavBackup implements RemoteBackup {
   }
 
   @override
-  Future<RemoteResult> test() async {
-    final probe = _uriFor('.paradise_probe');
-    try {
-      final res = await http
-          .put(probe, headers: _auth, body: utf8.encode('ok'))
-          .timeout(_timeout);
-      if (res.statusCode < 200 || res.statusCode >= 300) {
-        return RemoteResult(false, 'The server answered ${res.statusCode}.');
-      }
-      // Best effort, never awaited and never fatal: a probe that stays behind
-      // would show up in the user's own folder, but a cleanup failure must not
-      // turn a working target into a "broken" one.
-      unawaited(_deleteProbe(probe));
-      return const RemoteResult(true, 'Writable.');
-    } catch (e) {
-      return RemoteResult(false, '$e');
-    }
-  }
+  Future<RemoteResult> test() => _probe(this);
 
-  Future<void> _deleteProbe(Uri probe) async {
-    try {
-      await http.delete(probe, headers: _auth).timeout(_timeout);
-    } catch (_) {
-      // ignored on purpose, see test()
+  @override
+  Future<void> delete(String name) async {
+    final res = await _send('DELETE', _uriFor(name), _auth);
+    if (res.statusCode != 404 &&
+        (res.statusCode < 200 || res.statusCode >= 300)) {
+      throw StateError('WebDAV deletion failed');
     }
   }
 
   @override
   Future<void> upload(Uint8List data, String name) async {
-    final res =
-        await http.put(_uriFor(name), headers: _auth, body: data).timeout(_timeout);
+    final res = await _send('PUT', _uriFor(name), _auth, data: data);
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw StateError('WebDAV upload failed (${res.statusCode}) for "$name".');
     }
@@ -150,20 +183,18 @@ class WebDavBackup implements RemoteBackup {
 
   @override
   Future<Uint8List> download(String name) async {
-    final res = await http.get(_uriFor(name), headers: _auth).timeout(_timeout);
+    final res = await _send('GET', _uriFor(name), _auth, archive: true);
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw StateError('WebDAV download failed (${res.statusCode}) for "$name".');
+      throw StateError(
+          'WebDAV download failed (${res.statusCode}) for "$name".');
     }
     return res.bodyBytes;
   }
 
   @override
   Future<List<RemoteEntry>> list() async {
-    final req = http.Request('PROPFIND', Uri.parse(_base))
-      ..headers.addAll(_auth)
-      ..headers['Depth'] = '1';
-    final streamed = await req.send().timeout(_timeout);
-    final res = await http.Response.fromStream(streamed);
+    final res =
+        await _send('PROPFIND', Uri.parse(_base), {..._auth, 'Depth': '1'});
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw StateError('WebDAV listing failed (${res.statusCode}).');
     }
@@ -273,6 +304,7 @@ class S3Backup implements RemoteBackup {
   /// The canonical URI, i.e. the percent-encoded path S3 will sign. Built once
   /// here so the URL that is sent and the string that is signed cannot drift.
   String _pathFor(String name) {
+    _checkName(name);
     final segments = <String>[
       if (forcePathStyle) bucket,
       if (prefix.isNotEmpty) ...prefix.split('/'),
@@ -288,22 +320,22 @@ class S3Backup implements RemoteBackup {
 
   // ---------------------------------------------------------- requests
 
-  Future<http.Response> _listResponse({int? maxKeys}) async {
+  Future<http.Response> _listResponse({String? token}) async {
     // `list-type=2` is ListObjectsV2; `prefix` is only sent when set so a
     // pristine bucket listing stays cheap.
     final query = <String, String>{
       'list-type': '2',
-      if (prefix.isNotEmpty) 'prefix': prefix,
-      if (maxKeys != null) 'max-keys': '$maxKeys',
+      if (prefix.isNotEmpty) 'prefix': '$prefix/',
+      if (token != null) 'continuation-token': token,
     };
-    final path = _pathFor('');
+    final path = forcePathStyle ? '/${awsUriEncode(bucket)}' : '/';
     final headers = _signedHeaders(
       method: 'GET',
       path: path,
       query: query,
       payloadHash: _emptyPayload,
     );
-    final res = await http.get(_uriFor(path, query), headers: headers).timeout(_timeout);
+    final res = await _send('GET', _uriFor(path, query), headers);
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw StateError('S3 listing failed (${res.statusCode}).');
     }
@@ -311,21 +343,39 @@ class S3Backup implements RemoteBackup {
   }
 
   @override
-  Future<RemoteResult> test() async {
-    try {
-      // One key is enough to prove the bucket exists, the region is right and
-      // the credential signs what the server expects.
-      await _listResponse(maxKeys: 1);
-      return const RemoteResult(true, 'Reachable.');
-    } catch (e) {
-      return RemoteResult(false, e is StateError ? e.message : '$e');
+  Future<RemoteResult> test() => _probe(this);
+
+  @override
+  Future<void> delete(String name) async {
+    final path = _pathFor(name);
+    final headers = _signedHeaders(
+        method: 'DELETE',
+        path: path,
+        query: const {},
+        payloadHash: _emptyPayload);
+    final res = await _send('DELETE', _uriFor(path, const {}), headers);
+    if (res.statusCode != 404 &&
+        (res.statusCode < 200 || res.statusCode >= 300)) {
+      throw StateError('S3 deletion failed');
     }
   }
 
   @override
   Future<List<RemoteEntry>> list() async {
-    final res = await _listResponse();
-    return _parseListXml(utf8.decode(res.bodyBytes, allowMalformed: true));
+    final seen = <String>{};
+    final entries = <RemoteEntry>[];
+    String? token;
+    do {
+      final res = await _listResponse(token: token);
+      final xml = utf8.decode(res.bodyBytes, allowMalformed: true);
+      entries.addAll(_parseListXml(xml));
+      token = _tag(xml, 'NextContinuationToken');
+      if (token == null && _tag(xml, 'IsTruncated') != 'true') return entries;
+      if (token == null || token.isEmpty || !seen.add(token)) {
+        throw StateError('Missing or repeated continuation token');
+      }
+    } while (seen.length < 1000);
+    throw StateError('Too many S3 pages');
   }
 
   @override
@@ -335,10 +385,10 @@ class S3Backup implements RemoteBackup {
       method: 'PUT',
       path: path,
       query: const {},
-      payloadHash: sha256.convert(data).toString(),
+      payloadHash: await Isolate.run(() => _digest(data)),
     );
     final res =
-        await http.put(_uriFor(path, const {}), headers: headers, body: data).timeout(_timeout);
+        await _send('PUT', _uriFor(path, const {}), headers, data: data);
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw StateError('S3 upload failed (${res.statusCode}) for "$name".');
     }
@@ -353,7 +403,8 @@ class S3Backup implements RemoteBackup {
       query: const {},
       payloadHash: _emptyPayload,
     );
-    final res = await http.get(_uriFor(path, const {}), headers: headers).timeout(_timeout);
+    final res =
+        await _send('GET', _uriFor(path, const {}), headers, archive: true);
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw StateError('S3 download failed (${res.statusCode}) for "$name".');
     }
@@ -373,12 +424,10 @@ class S3Backup implements RemoteBackup {
       final block = c.group(1)!;
       final key = _tag(block, 'Key');
       if (key == null || key.isEmpty) continue;
-      var name = key;
-      if (prefix.isNotEmpty && name.startsWith(prefix)) {
-        name = name.substring(prefix.length);
-      }
-      if (name.startsWith('/')) name = name.substring(1);
-      if (name.isEmpty) continue;
+      final folder = prefix.isEmpty ? '' : '$prefix/';
+      if (!key.startsWith(folder)) continue;
+      final name = key.substring(folder.length);
+      if (name.isEmpty || name.endsWith('/')) continue;
       final sizeRaw = _tag(block, 'Size');
       final lmRaw = _tag(block, 'LastModified');
       entries.add(RemoteEntry(
@@ -457,6 +506,7 @@ class RemoteConfig {
   RemoteConfig({
     this.kind = RemoteKind.webdav,
     this.enabled = false,
+    this.keepDaily = 30,
     this.url = '',
     this.user = '',
     this.pass = '',
@@ -471,6 +521,7 @@ class RemoteConfig {
 
   RemoteKind kind;
   bool enabled;
+  int keepDaily;
 
   // WebDAV
   String url;
@@ -489,6 +540,7 @@ class RemoteConfig {
   Map<String, dynamic> toJson() => {
         'kind': kind.name,
         'enabled': enabled,
+        'keepDaily': keepDaily,
         'url': url,
         'user': user,
         'pass': pass,
@@ -504,6 +556,7 @@ class RemoteConfig {
   factory RemoteConfig.fromJson(Map<String, dynamic> j) => RemoteConfig(
         kind: j['kind'] == 's3' ? RemoteKind.s3 : RemoteKind.webdav,
         enabled: j['enabled'] as bool? ?? false,
+        keepDaily: (j['keepDaily'] as num?)?.toInt() ?? 30,
         url: j['url'] as String? ?? '',
         user: j['user'] as String? ?? '',
         pass: j['pass'] as String? ?? '',
@@ -520,8 +573,7 @@ class RemoteConfig {
   /// when fields are missing, so the UI can hold one and let [isConfigured]
   /// decide whether an upload is allowed, instead of juggling nulls.
   RemoteBackup build() => switch (kind) {
-        RemoteKind.webdav =>
-          WebDavBackup(baseUrl: url, user: user, pass: pass),
+        RemoteKind.webdav => WebDavBackup(baseUrl: url, user: user, pass: pass),
         RemoteKind.s3 => S3Backup(
             endpoint: endpoint,
             region: region,
@@ -537,11 +589,10 @@ class RemoteConfig {
   /// gates the "back up now" button rather than a full reachability test.
   bool get isConfigured => switch (kind) {
         RemoteKind.webdav => url.isNotEmpty,
-        RemoteKind.s3 =>
-          endpoint.isNotEmpty &&
-              bucket.isNotEmpty &&
-              accessKey.isNotEmpty &&
-              secretKey.isNotEmpty,
+        RemoteKind.s3 => endpoint.isNotEmpty &&
+            bucket.isNotEmpty &&
+            accessKey.isNotEmpty &&
+            secretKey.isNotEmpty,
       };
 }
 

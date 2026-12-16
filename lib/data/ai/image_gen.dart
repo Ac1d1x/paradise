@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:http/http.dart' as http;
+import '../web/web_client.dart';
 
 import 'errors.dart';
 import 'schema.dart';
@@ -27,7 +27,8 @@ class GeneratedImage {
   /// the rewrite is usually a better caption than the one that was sent.
   final String? revisedPrompt;
 
-  bool get isEmpty => (bytes == null || bytes!.isEmpty) && (url == null || url!.isEmpty);
+  bool get isEmpty =>
+      (bytes == null || bytes!.isEmpty) && (url == null || url!.isEmpty);
 }
 
 /// Where an image request goes for this provider.
@@ -89,60 +90,68 @@ GeneratedImage _parse(List<int> bytes, Iterable<String> secrets) {
   try {
     decoded = jsonDecode(utf8.decode(bytes));
   } catch (_) {
-    throw AiError(AiErrorKind.server, 'The image endpoint did not answer with json.', 0);
+    throw AiError(
+        AiErrorKind.server, 'The image endpoint did not answer with json.', 0);
   }
   if (decoded is! Map<String, dynamic>) {
-    throw AiError(AiErrorKind.server, 'The image endpoint did not answer with a json object.', 0);
+    throw AiError(AiErrorKind.server,
+        'The image endpoint did not answer with a json object.', 0);
   }
   final error = classifyStreamError(decoded, secrets: secrets);
   if (error != null) throw error;
   final data = decoded['data'];
   if (data is! List || data.isEmpty) {
-    throw AiError(AiErrorKind.empty, 'The image endpoint returned no image.', 0);
+    throw AiError(
+        AiErrorKind.empty, 'The image endpoint returned no image.', 0);
   }
   final first = data.first;
   if (first is! Map) {
-    throw AiError(AiErrorKind.server, 'The image endpoint returned a malformed entry.', 0);
+    throw AiError(AiErrorKind.server,
+        'The image endpoint returned a malformed entry.', 0);
   }
   final revised = first['revised_prompt'];
   final revisedPrompt = revised is String ? revised : null;
   final b64 = first['b64_json'];
   if (b64 is String && b64.isNotEmpty) {
     try {
-      return GeneratedImage(bytes: base64Decode(b64), revisedPrompt: revisedPrompt);
+      return GeneratedImage(
+          bytes: base64Decode(b64), revisedPrompt: revisedPrompt);
     } on FormatException {
-      throw const AiError(AiErrorKind.server, 'The image endpoint returned invalid base64.');
+      throw const AiError(
+          AiErrorKind.server, 'The image endpoint returned invalid base64.');
     }
   }
   final url = first['url'];
   if (url is String && url.isNotEmpty) {
     return GeneratedImage(url: url, revisedPrompt: revisedPrompt);
   }
-  throw AiError(AiErrorKind.empty, 'The image endpoint returned neither b64_json nor url.', 0);
+  throw AiError(AiErrorKind.empty,
+      'The image endpoint returned neither b64_json nor url.', 0);
 }
 
 /// Downloads the bytes of a picture the endpoint handed out as a url.
-Future<List<int>> downloadImage(String url, {AiCancel? cancel, Iterable<String> secrets = const []}) async {
+Future<List<int>> downloadImage(String url,
+    {AiCancel? cancel, Iterable<String> secrets = const []}) async {
   const stopped = AiError(AiErrorKind.aborted, 'Stopped');
-  final client = http.Client();
+
   final uri = Uri.tryParse(url)?.removeFragment();
-  cancel?.addListener(client.close);
+
   try {
     if (cancel?.cancelled == true) throw stopped;
-    if (uri == null || !uri.hasAuthority) {
-      throw const AiError(AiErrorKind.network, 'The image endpoint returned an invalid download URL.');
+    if (uri == null ||
+        !uri.hasAuthority ||
+        !const {'http', 'https'}.contains(uri.scheme)) {
+      throw const AiError(AiErrorKind.network,
+          'The image endpoint returned an invalid download URL.');
     }
-    final res = await client.get(uri).timeout(const Duration(seconds: 60));
+    final bytes = await WebClient(cancel: cancel)
+        .download(uri, maxBytes: 20 * 1024 * 1024);
     if (cancel?.cancelled == true) throw stopped;
-    if (res.statusCode != 200 || res.bodyBytes.isEmpty) {
-      throw AiError(AiErrorKind.network, 'Could not download the picture (${res.statusCode}).', res.statusCode);
-    }
-    return res.bodyBytes;
+    if (bytes.isEmpty) throw const AiError(AiErrorKind.empty, 'Empty image');
+    return bytes;
   } catch (cause) {
     if (cancel?.cancelled == true) throw stopped;
-    throw toAiError(cause).redacted([url, if (uri != null) uri.toString(), ...secrets]);
-  } finally {
-    cancel?.removeListener(client.close);
-    client.close();
+    throw toAiError(cause)
+        .redacted([url, if (uri != null) uri.toString(), ...secrets]);
   }
 }

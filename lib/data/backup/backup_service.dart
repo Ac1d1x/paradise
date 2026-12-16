@@ -193,7 +193,7 @@ class BackupService {
           'Cannot upload a backup because not all chats were loaded.');
     }
     final at = DateTime.now();
-    await cfg.build().upload(await _exportArchive(), remoteBackupFileName(at));
+    await _upload(cfg, await _exportArchive(), at);
     await _prefs.setString('backup.remoteDate', _remoteDay(at));
   }
 
@@ -216,6 +216,29 @@ class BackupService {
     return cfg.build().download(name);
   }
 
+  Future<void> _upload(RemoteConfig cfg, Uint8List bytes, DateTime at) async {
+    final remote = cfg.build();
+    final today = remoteBackupFileName(at);
+    await remote.upload(bytes, today);
+    if (cfg.keepDaily <= 0) return;
+    // Retire only dated archives older than the successful upload. Ignore
+    // unrelated objects and nested folders in a shared remote.
+    try {
+      final dated = RegExp(r'^paradise-[0-9]{8}\.zip$');
+      final names = (await remote.list())
+          .map((entry) => entry.name)
+          .where((name) => dated.hasMatch(name) && name.compareTo(today) < 0)
+          .toSet()
+          .toList()
+        ..sort((a, b) => b.compareTo(a));
+      for (final name in names.skip(cfg.keepDaily - 1)) {
+        await remote.delete(name);
+      }
+    } catch (_) {
+      // The archive is durable. Retry cleanup after the next upload.
+    }
+  }
+
   /// The automatic remote copy: at most once a day, named by that day.
   Future<void> _uploadRemote(Uint8List bytes) async {
     final cfg = remoteBackup;
@@ -224,7 +247,7 @@ class BackupService {
     final day = _remoteDay(at);
     if ((_prefs.getString('backup.remoteDate') ?? '') == day) return;
     try {
-      await cfg.build().upload(bytes, remoteBackupFileName(at));
+      await _upload(cfg, bytes, at);
       await _prefs.setString('backup.remoteDate', day);
       _notify();
     } catch (_) {

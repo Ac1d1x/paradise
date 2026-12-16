@@ -219,7 +219,7 @@ class ConversationContext {
   HTool? skillToolFor(Chat c) {
     if (!settings.skillsEnabled) return null;
     return readSkillTool(
-      skills: skillsFor(c),
+      available: () => settings.skillsEnabled ? skillsFor(c) : const [],
       readSkill: skills.readSkill,
     );
   }

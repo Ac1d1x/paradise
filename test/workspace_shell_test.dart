@@ -172,6 +172,43 @@ void main() {
       expect(runtime.writes, isEmpty);
     });
 
+    test('command spools stop at the disk limit', () async {
+      final first = jsonOf((await manager.execCommand(
+        command: 'yes',
+        yieldMs: 250,
+        maxOutputTokens: 200,
+        launch: (runId) => runtime.request(runId, command: 'yes'),
+      ))
+          .text);
+      runtime.output.add(CommandOutput(
+          Uint8List.fromList(Uint8List(9 * 1024 * 1024)),
+          isStderr: false));
+      runtime.events.add(const CommandExited(
+        exitCode: 0,
+        timedOut: false,
+        cancelled: false,
+        duration: Duration(milliseconds: 10),
+      ));
+      final result = jsonOf((await manager.writeStdin(
+        sessionId: first['session_id'] as String,
+        yieldMs: 250,
+        maxOutputTokens: 200,
+      ))
+          .text);
+      expect(result['truncated'], isTrue);
+      expect(result['spool_truncated'], isTrue);
+      expect(
+          await File(p.join(
+                  tmp.path, 'outputs', p.basename(result['full_output'])))
+              .length(),
+          8 * 1024 * 1024);
+      final spool = result['full_output'] as String;
+      expect(spool, startsWith('/chat/outputs/'));
+      expect(
+          await File(p.join(tmp.path, 'outputs', p.basename(spool))).exists(),
+          isTrue);
+    });
+
     test('a long output keeps a head and tail and points at the spool file',
         () async {
       final first = jsonOf((await manager.execCommand(

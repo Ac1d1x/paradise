@@ -244,6 +244,10 @@ void main() {
       final tool =
           companionRemindTools(chat: chat, hub: hub, nowMs: () => now).single;
 
+      final foreign=hub.scheduler.schedule(chatId:'other',delayMs:60000,prompt:'test');
+      await tool.run({'action':'cancel','id':foreign.id});
+      expect(foreign.open,isTrue);
+      hub.scheduler.tasks.remove(foreign);
       final setOut = await tool.run({
         'action': 'set',
         'in_minutes': 30,

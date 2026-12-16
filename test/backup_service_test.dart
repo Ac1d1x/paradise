@@ -111,6 +111,22 @@ void main() {
     expect(exports, 2);
   });
 
+  test('retention prunes only older daily archives after upload', () async {
+    final service = build();
+    final remote = _RecordingRemote()
+      ..extra.addAll([
+        'paradise-20000101.zip',
+        'paradise-20000102.zip',
+        'other.zip',
+        'folder/paradise-20000101.zip'
+      ]);
+    await service.setRemoteBackup(_TestRemoteConfig(remote)..keepDaily = 2);
+    await service.backupToRemoteNow();
+    expect(remote.deleted, contains('paradise-20000101.zip'));
+    expect(remote.deleted.every((name) => name.startsWith('paradise-2000')),
+        isTrue);
+  });
+
   test('automatic remote upload reuses the written archive and lists .zip only',
       () async {
     final service = build();
@@ -180,6 +196,11 @@ class _TestRemoteConfig extends RemoteConfig {
 }
 
 class _RecordingRemote implements RemoteBackup {
+  @override
+  Future<void> delete(String name) async => deleted.add(name);
+  final deleted = <String>[];
+  final extra = <String>[];
+
   final uploads = <({String name, Uint8List bytes})>[];
   String? downloaded;
 
@@ -194,7 +215,8 @@ class _RecordingRemote implements RemoteBackup {
       uploads.add((name: name, bytes: data));
 
   @override
-  Future<List<RemoteEntry>> list() async => const [
+  Future<List<RemoteEntry>> list() async => [
+        for (final name in extra) RemoteEntry(name: name, size: 1),
         RemoteEntry(name: 'legacy.json', size: 1),
         RemoteEntry(name: 'z-not-a-backup.txt', size: 1),
         RemoteEntry(name: 'paradise-20260701.zip', size: 2),

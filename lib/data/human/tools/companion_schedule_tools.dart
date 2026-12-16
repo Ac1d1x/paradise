@@ -82,7 +82,7 @@ List<HTool> companionRemindTools({
         if (action == 'cancel') {
           final id = '${args['id'] ?? ''}'.trim();
           if (id.isEmpty) return 'Error: id is required to cancel.';
-          final ok = hub.scheduler.cancel(id);
+          final ok = hub.scheduler.byId(id)?.chatId == chat.id && hub.scheduler.cancel(id);
           if (ok) {
             hub.changed(tasks: true);
             await hub.flush();

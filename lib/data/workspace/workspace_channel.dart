@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:async/async.dart';
 import 'package:flutter/services.dart';
 
 import 'workspace_runtime.dart';
@@ -33,11 +32,14 @@ class WorkspaceChannel {
   /// Where the rootfs lives and whether proot can be exec'd at all.
   Future<RuntimeStatus> probe() async {
     try {
-      return RuntimeStatus.fromWire(await _method.invokeMapMethod<String, dynamic>('probe'));
+      return RuntimeStatus.fromWire(
+          await _method.invokeMapMethod<String, dynamic>('probe'));
     } on MissingPluginException {
       // a build without the native side, which is what flutter test and a
       // desktop run look like. Not an error, just no environment.
-      return const RuntimeStatus(ready: false, reason: 'the native workspace is not available on this build');
+      return const RuntimeStatus(
+          ready: false,
+          reason: 'the native workspace is not available on this build');
     } on PlatformException catch (e) {
       return RuntimeStatus(ready: false, reason: e.message ?? 'probe failed');
     }
@@ -46,21 +48,29 @@ class WorkspaceChannel {
   /// Refuses every exec and pty while the rootfs is being replaced. Without
   /// this a command that starts during an install runs against a tree that is
   /// half written and fails in a way nobody can read.
-  Future<void> setEnvironmentBusy(bool busy) async => _invoke<void>('setEnvironmentBusy', {'busy': busy});
+  Future<void> setEnvironmentBusy(bool busy) async =>
+      _invoke<void>('setEnvironmentBusy', {'busy': busy});
 
-  Future<void> keepScreenOn(bool enabled) async => _invoke<void>('keepScreenOn', {'enabled': enabled});
+  Future<void> keepScreenOn(bool enabled) async =>
+      _invoke<void>('keepScreenOn', {'enabled': enabled});
 
   Future<Map<String, dynamic>> inspectRootfs(String rootfsDir, String arch) =>
-      _invokeMap('inspectRootfs', {'rootfsDir': rootfsDir, 'arch': arch}, 'invalid_rootfs');
+      _invokeMap('inspectRootfs', {'rootfsDir': rootfsDir, 'arch': arch},
+          'invalid_rootfs');
 
   /// Fires extraction and returns at once.
   ///
   /// It takes minutes and reports progress on the event channel, so the caller
   /// watches `extract` events and awaits this only to catch a failure that
   /// happened before the native side got going.
-  Future<void> extractRootfs({required String archivePath, required String destDir, required String format}) async {
-    await _invoke<void>('extractRootfs', {'archivePath': archivePath, 'destDir': destDir, 'format': format});
+  Future<void> extractRootfs(
+      {required String archivePath,
+      required String destDir,
+      required String format}) async {
+    await _invoke<void>('extractRootfs',
+        {'archivePath': archivePath, 'destDir': destDir, 'format': format});
   }
+
   Future<void> patchRootfs({
     required String rootfsDir,
     required String arch,
@@ -77,12 +87,14 @@ class WorkspaceChannel {
         'codename': codename,
         'dnsServers': dnsServers,
         'hostname': hostname,
-        if (packageMirrorBaseUrl != null) 'packageMirrorBaseUrl': packageMirrorBaseUrl,
+        if (packageMirrorBaseUrl != null)
+          'packageMirrorBaseUrl': packageMirrorBaseUrl,
       });
 
   /// Deletes an extracted tree. Tarballs carry directories the app user cannot
   /// list or unlink from, and Dart has no chmod, so this has to be native.
-  Future<void> removeRootfs(String path) => _invoke('removeRootfs', {'path': path});
+  Future<void> removeRootfs(String path) =>
+      _invoke('removeRootfs', {'path': path});
 
   Future<String> sha256File(String path) async {
     final v = await _invoke('sha256File', {'path': path});
@@ -91,18 +103,33 @@ class WorkspaceChannel {
 
   Future<({int free, int total})> freeSpace(String path) async {
     final m = await _invokeMap('freeSpace', {'path': path});
-    return (free: (m['freeBytes'] as num?)?.toInt() ?? 0, total: (m['totalBytes'] as num?)?.toInt() ?? 0);
+    return (
+      free: (m['freeBytes'] as num?)?.toInt() ?? 0,
+      total: (m['totalBytes'] as num?)?.toInt() ?? 0
+    );
   }
 
   /// Starts a command. The events and the output come back as two streams
   /// because a caller wants them apart: an error line is not a log line.
-  ({Stream<CommandEvent> events, Stream<CommandOutput> output}) exec(CommandRequest r) {
+  ({Stream<CommandEvent> events, Stream<CommandOutput> output}) exec(
+      CommandRequest r) {
     final events = StreamController<CommandEvent>();
-    final stdout = StreamController<List<int>>.broadcast();
-    final stderr = StreamController<List<int>>.broadcast();
+    final output = StreamController<CommandOutput>();
     late StreamSubscription<dynamic> sub;
 
+    var closed = false;
+    Future<void> finish([Object? error]) async {
+      if (closed) return;
+      closed = true;
+      if (error != null) events.addError(error);
+      unawaited(events.close());
+      unawaited(output.close());
+      await sub.cancel();
+    }
+
+    events.onCancel = finish;
     sub = _eventStream().listen((e) {
+      if (closed) return;
       if (e is! Map) return;
       final id = '${e['runId'] ?? ''}';
       if (id != r.runId) return;
@@ -111,23 +138,21 @@ class WorkspaceChannel {
           events.add(CommandStarted((e['pid'] as num?)?.toInt() ?? -1));
         case 'stdout':
           final d = e['data'];
-          if (d is Uint8List && !stdout.isClosed) stdout.add(d);
+          if (d is Uint8List) output.add(CommandOutput(d, isStderr: false));
         case 'stderr':
           final d = e['data'];
-          if (d is Uint8List && !stderr.isClosed) stderr.add(d);
+          if (d is Uint8List) output.add(CommandOutput(d, isStderr: true));
         case 'exit':
           events.add(CommandExited(
             exitCode: (e['exitCode'] as num?)?.toInt() ?? -1,
             timedOut: _flag(e['timedOut']),
             cancelled: _flag(e['cancelled']),
-            duration: Duration(milliseconds: (e['durationMs'] as num?)?.toInt() ?? 0),
+            duration:
+                Duration(milliseconds: (e['durationMs'] as num?)?.toInt() ?? 0),
           ));
-          sub.cancel();
-          stdout.close();
-          stderr.close();
-          events.close();
+          unawaited(finish());
       }
-    });
+    }, onError: (Object error) => finish(error), onDone: finish);
 
     // The native side answers a map ("started" to true) rather than a bare
     // bool, and invokeMethod<bool> would cast that map to bool and throw on
@@ -142,34 +167,36 @@ class WorkspaceChannel {
       'env': r.env,
       'timeoutMs': r.timeout.inMilliseconds,
       'keepStdinOpen': r.keepStdinOpen,
-      'binds': [for (final m in r.mounts) if (m.host != null) m.toWire()],
+      'binds': [
+        for (final m in r.mounts)
+          if (m.host != null) m.toWire()
+      ],
       if (r.prootArguments.isNotEmpty) 'prootArguments': r.prootArguments,
       if (r.shell != null) 'shell': r.shell,
     }).catchError((Object e) {
       // the command never started, so there will be no exit event to close
       // this stream. without this the caller waits on a stream that never ends
-      if (!events.isClosed) {
-        events.addError(e);
-        events.close();
-      }
+      unawaited(finish(e));
       return false;
     }));
 
     return (
       events: events.stream,
-      output: _mergeTagged(stdout.stream, stderr.stream),
+      output: output.stream,
     );
   }
 
   Future<bool> cancel(String runId) async {
     try {
-      return await _method.invokeMethod<bool>('cancel', {'runId': runId}) ?? false;
+      return await _method.invokeMethod<bool>('cancel', {'runId': runId}) ??
+          false;
     } on PlatformException {
       return false;
     }
   }
 
-  Future<void> writeStdin(String runId, Uint8List data) async => _invoke<void>('stdinWrite', {'runId': runId, 'data': data});
+  Future<void> writeStdin(String runId, Uint8List data) async =>
+      _invoke<void>('stdinWrite', {'runId': runId, 'data': data});
 
   Future<int> ptyOpen({
     required String sessionId,
@@ -191,26 +218,35 @@ class WorkspaceChannel {
       'env': env,
       'cols': cols,
       'rows': rows,
-      'binds': [for (final m in mounts) if (m.host != null) m.toWire()],
+      'binds': [
+        for (final m in mounts)
+          if (m.host != null) m.toWire()
+      ],
       if (prootArguments.isNotEmpty) 'prootArguments': prootArguments,
       if (shell != null) 'shell': shell,
     });
     return (m['pid'] as num?)?.toInt() ?? -1;
   }
 
-  Future<void> ptyWrite(String sessionId, Uint8List data) async => _invoke<void>('ptyWrite', {'sessionId': sessionId, 'data': data});
+  Future<void> ptyWrite(String sessionId, Uint8List data) async =>
+      _invoke<void>('ptyWrite', {'sessionId': sessionId, 'data': data});
 
-  Future<void> ptyResize(String sessionId, int cols, int rows) async => _invoke<void>('ptyResize', {'sessionId': sessionId, 'cols': cols, 'rows': rows});
+  Future<void> ptyResize(String sessionId, int cols, int rows) async =>
+      _invoke<void>(
+          'ptyResize', {'sessionId': sessionId, 'cols': cols, 'rows': rows});
 
-  Future<void> ptyClose(String sessionId) async => _invoke<void>('ptyClose', {'sessionId': sessionId});
+  Future<void> ptyClose(String sessionId) async =>
+      _invoke<void>('ptyClose', {'sessionId': sessionId});
 
   /// Extraction progress, as it happens. Fires for every entry of a rootfs,
   /// which is a hundred thousand of them, so a caller throttles rather than
   /// repainting on each.
-  void onExtract(void Function(int entries, int bytes, String currentEntry) onEvent) {
+  void onExtract(
+      void Function(int entries, int bytes, String currentEntry) onEvent) {
     _extractSub ??= _eventStream().listen((e) {
       if (e is! Map || '${e['type']}' != 'extract') return;
-      onEvent((e['entries'] as num?)?.toInt() ?? 0, (e['bytes'] as num?)?.toInt() ?? 0, '${e['currentEntry'] ?? ''}');
+      onEvent((e['entries'] as num?)?.toInt() ?? 0,
+          (e['bytes'] as num?)?.toInt() ?? 0, '${e['currentEntry'] ?? ''}');
     });
   }
 
@@ -225,25 +261,18 @@ class WorkspaceChannel {
 
   Stream<Uint8List> ptyOutput(String sessionId) => ptyEvents(sessionId)
       .where((e) => '${e['type']}' == 'pty')
-      .map((e) => e['data'] is Uint8List ? e['data'] as Uint8List : Uint8List.fromList((e['data'] as List?)?.cast<int>() ?? const []));
+      .map((e) => e['data'] is Uint8List
+          ? e['data'] as Uint8List
+          : Uint8List.fromList((e['data'] as List?)?.cast<int>() ?? const []));
 
   Stream<dynamic> _eventStream() {
-    // one subscription for the whole app. re-listening per run would drop
-    // events that arrive between two runs
-    return _raw ??= _events.receiveBroadcastStream().asBroadcastStream();
+    return _raw ??= _events.receiveBroadcastStream();
   }
 
   /// NSNumber decodes as a number and a JS bridge would decode as a string, so
   /// every boolean flag is normalised in one place.
-  static bool _flag(dynamic v) => v == true || v == 1 || v == 'true' || v == '1';
-
-  static Stream<CommandOutput> _mergeTagged(Stream<List<int>> out, Stream<List<int>> err) async* {
-    final channels = <Stream<CommandOutput>>[
-      out.map((b) => CommandOutput(Uint8List.fromList(b), isStderr: false)),
-      err.map((b) => CommandOutput(Uint8List.fromList(b), isStderr: true)),
-    ];
-    yield* StreamGroup.merge(channels);
-  }
+  static bool _flag(dynamic v) =>
+      v == true || v == 1 || v == 'true' || v == '1';
 
   /// Calls a method whose return value nobody reads. [returnValue] is for the
   /// odd case where the native side answers with something worth keeping.
@@ -251,20 +280,25 @@ class WorkspaceChannel {
     try {
       return await _method.invokeMethod<T>(method, args);
     } on MissingPluginException {
-      throw WorkspaceChannelException('native_missing', 'the native workspace is not available on this build');
+      throw WorkspaceChannelException('native_missing',
+          'the native workspace is not available on this build');
     } on PlatformException catch (e) {
       throw WorkspaceChannelException(e.code, e.message ?? '$method failed');
     }
   }
 
-  Future<Map<String, dynamic>> _invokeMap(String method, Map<String, dynamic> args, [String code = 'workspace']) async {
+  Future<Map<String, dynamic>> _invokeMap(
+      String method, Map<String, dynamic> args,
+      [String code = 'workspace']) async {
     try {
       final m = await _method.invokeMapMethod<String, dynamic>(method, args);
       return m ?? const {};
     } on MissingPluginException {
-      throw WorkspaceChannelException('native_missing', 'the native workspace is not available on this build');
+      throw WorkspaceChannelException('native_missing',
+          'the native workspace is not available on this build');
     } on PlatformException catch (e) {
-      throw WorkspaceChannelException(e.code == 'workspace' ? code : e.code, e.message ?? '$method failed');
+      throw WorkspaceChannelException(
+          e.code == 'workspace' ? code : e.code, e.message ?? '$method failed');
     }
   }
 }

@@ -275,6 +275,7 @@ class ConversationWorkspace {
     final yieldMs = integerArg(args, 'yield_time_ms', 10000, 250, 30000);
     final maxTokens =
         clampMaxOutputTokens(_optionalInt(args['max_output_tokens']));
+    ctx.checkCancelled?.call();
     final manager = _sessionsFor(ctx);
     return manager.execCommand(
       command: command,
@@ -312,6 +313,7 @@ class ConversationWorkspace {
             tool: 'write_stdin', status: 'error', code: 'missing_session_id'),
       );
     }
+    ctx.checkCancelled?.call();
     final manager = _sessionsFor(ctx);
     return manager.writeStdin(
       sessionId: id,

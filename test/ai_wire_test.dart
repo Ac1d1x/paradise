@@ -494,9 +494,11 @@ void main() {
         final disconnected = Completer<void>();
         server.listen((socket) {
           addTearDown(socket.destroy);
+          var responded = false;
           socket.listen(
               (_) async {
-                if (started.isCompleted) return;
+                if (responded) return;
+                responded = true;
                 socket
                     .write('HTTP/1.1 200 OK\r\nContent-Length: 8192\r\n\r\n{');
                 await socket.flush();

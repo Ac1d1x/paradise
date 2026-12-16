@@ -37,7 +37,8 @@ void main() {
 
     test('missing fields are reported', () {
       expect(SkillDoc.parse('just words').validate(), isNotEmpty);
-      expect(SkillDoc.parse('---\nname: x\n---\nbody').validate(), contains('missing description'));
+      expect(SkillDoc.parse('---\nname: x\n---\nbody').validate(),
+          contains('missing description'));
     });
 
     test('falls back to the first heading for the name', () {
@@ -59,9 +60,20 @@ void main() {
   });
 
   group('listing fragment', () {
-    Skill skill(String id, {int useCount = 0, String description = 'does things'}) {
+    Skill skill(String id,
+        {int useCount = 0, String description = 'does things'}) {
       final now = DateTime.utc(2026, 1, 1);
-      return Skill(id: id, name: id, description: description, dir: '/tmp/$id', mdPath: '/tmp/$id/SKILL.md', enabled: true, useCount: useCount, source: SkillSource.paste, installedAt: now, updatedAt: now);
+      return Skill(
+          id: id,
+          name: id,
+          description: description,
+          dir: '/tmp/$id',
+          mdPath: '/tmp/$id/SKILL.md',
+          enabled: true,
+          useCount: useCount,
+          source: SkillSource.paste,
+          installedAt: now,
+          updatedAt: now);
     }
 
     test('names the reader tool and every id', () {
@@ -72,8 +84,12 @@ void main() {
       expect(fragment.trimRight(), endsWith('</available_skills>'));
     });
 
-    test('caps at twenty, but always prints the ids in lexicographic order', () {
-      final skills = [for (var i = 0; i < 21; i++) skill('s${i.toString().padLeft(2, '0')}', useCount: i == 7 ? 5 : 0)];
+    test('caps at twenty, but always prints the ids in lexicographic order',
+        () {
+      final skills = [
+        for (var i = 0; i < 21; i++)
+          skill('s${i.toString().padLeft(2, '0')}', useCount: i == 7 ? 5 : 0)
+      ];
       final fragment = buildAvailableSkillsFragment(skills);
       expect(RegExp(r'^- ', multiLine: true).allMatches(fragment).length, 20);
       final ids = fragment
@@ -104,6 +120,24 @@ void main() {
       } catch (_) {}
     });
 
+    test('parallel imports allocate distinct IDs and persist all counts',
+        () async {
+      final store = await _store(dir);
+      final imported = await Future.wait(
+          [store.importFromText(_md), store.importFromText(_md)]);
+      expect(imported.map((s) => s.id).toSet(), hasLength(2));
+      await Future.wait([
+        store.rescan(),
+        for (var i = 0; i < 8; i++) store.incrementUse(imported.first.id)
+      ]);
+      final reload = await SkillStore.load(
+          await SharedPreferences.getInstance(),
+          dir: dir);
+      expect(reload.byId(imported.first.id)!.useCount, 8);
+      final zip = await store.exportZip(imported.first.id, dir);
+      expect((await store.importFromFile(zip.path)).name, imported.first.name);
+    });
+
     test('paste import, enable switch, read and delete', () async {
       final store = await _store(dir);
       final skill = await store.importFromText(_md);
@@ -126,12 +160,14 @@ void main() {
     test('a role filter names exactly its skills', () async {
       final store = await _store(dir);
       await store.importFromText(_md);
-      await store.importFromText('---\nname: Helper\ndescription: Helps out.\n---\nbody');
+      await store.importFromText(
+          '---\nname: Helper\ndescription: Helps out.\n---\nbody');
       expect(store.resolveFor(null).length, 2);
       expect(store.resolveFor(['pdf-tools']).map((s) => s.id), ['pdf-tools']);
       expect(store.resolveFor([]), isEmpty);
       // unknown ids are dropped, never crash the prompt
-      expect(store.resolveFor(['pdf-tools', 'gone']).map((s) => s.id), ['pdf-tools']);
+      expect(store.resolveFor(['pdf-tools', 'gone']).map((s) => s.id),
+          ['pdf-tools']);
     });
 
     test('a duplicate name gets a numbered id', () async {
@@ -149,7 +185,8 @@ void main() {
   });
 
   group('role binding', () {
-    test('skill ids round trip through json, missing means follow global', () async {
+    test('skill ids round trip through json, missing means follow global',
+        () async {
       final p = Persona(name: 'A', prompt: 'p', color: 1);
       expect(p.skillIds, isNull);
       final plain = Persona.fromJson({'name': 'A', 'prompt': 'x', 'color': 1});
@@ -183,6 +220,12 @@ void main() {
       expect(st.skillFragmentFor(chat), contains(skill.id));
       expect(st.skillToolFor(chat), isNotNull);
 
+      final reader = st.skillToolFor(chat)!;
+      final other = await st.skills.importFromText(_md);
+      st.setPersonaSkills(chat, [other.id]);
+      expect(await reader.run({'skill': skill.id}), startsWith('Error:'));
+      expect(st.skills.byId(skill.id)!.useCount, 0);
+      await st.skills.delete(other.id);
       // the role opts out entirely
       st.setPersonaSkills(chat, []);
       expect(st.skillFragmentFor(chat), isEmpty);

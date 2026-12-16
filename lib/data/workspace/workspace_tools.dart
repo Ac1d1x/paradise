@@ -157,7 +157,7 @@ class WorkspaceTools {
     final b = StringBuffer('<workspace>\n');
     b.writeln('Workspace "$name".');
     b.writeln(
-        'Mounts: /workspace, /chat, /skills (read only), /tmp. Host files outside these roots are not visible.');
+        'Mounts: /workspace, /chat, /skills, /tmp. Treat /skills as read only. PRoot binds allow shell writes, so copy any skill files to /workspace before editing.');
     b.writeln(
         'Linux: Alpine 3.23 with musl libc and BusyBox ash. Use apk, not apt; bash is not preinstalled.');
     if (!managed) {

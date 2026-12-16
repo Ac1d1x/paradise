@@ -21,12 +21,14 @@ void main() {
         throw StateError('unexpected fetch');
       },
     );
-    await expectLater(web.fetch('https://example.com'), throwsA(isA<WebSearchException>()));
+    await expectLater(
+        web.fetch('https://example.com'), throwsA(isA<WebSearchException>()));
     expect(sent, isFalse);
   });
   test('decodeBingUrl decodes ck/a a1 base64url redirect targets', () {
-    final encoded =
-        base64Url.encode(utf8.encode('https://docs.flutter.dev/release')).replaceAll('=', '');
+    final encoded = base64Url
+        .encode(utf8.encode('https://docs.flutter.dev/release'))
+        .replaceAll('=', '');
     final redirect = 'https://www.bing.com/ck/a?p=1&u=a1$encoded&ntb=1';
     expect(decodeBingUrl(redirect), 'https://docs.flutter.dev/release');
     expect(decodeBingUrl('https://example.com/a'), 'https://example.com/a');
@@ -34,8 +36,9 @@ void main() {
 
   test('parseBingHtml handles desktop and mobile layouts and ignores footer JS',
       () {
-    final encoded =
-        base64Url.encode(utf8.encode('https://flutter.cn/docs')).replaceAll('=', '');
+    final encoded = base64Url
+        .encode(utf8.encode('https://flutter.cn/docs'))
+        .replaceAll('=', '');
     final html = '''
       <html><body>
         <ol id="b_results">
@@ -61,7 +64,8 @@ void main() {
   });
 
   test('parseBingHtml throws cleanly on real verification challenge', () {
-    const html = '<html><body><div>Please verify you are human</div></body></html>';
+    const html =
+        '<html><body><div>Please verify you are human</div></body></html>';
     expect(() => parseBingHtml(html), throwsA(isA<WebSearchException>()));
   });
 
@@ -91,7 +95,38 @@ void main() {
     expect(res.markdown, isNot(contains('alert')));
   });
 
+  test('download enforces the byte limit across chunks without a length header',
+      () async {
+    await expectLater(
+        WebClient.collectBytes(
+            Stream.fromIterable([
+              [1, 2],
+              [3]
+            ]),
+            2),
+        throwsA(isA<WebSearchException>()));
+    expect(await WebClient.collectBytes(Stream.value([1, 2]), 2), [1, 2]);
+  });
+
+  test('malformed MCP JSON becomes a web error', () async {
+    final client = WebClient(
+        post: (uri, {required headers, required body}) async =>
+            const WebHttpResponse(status: 200, body: '{bad'));
+    await expectLater(client.search('x', engine: WebSearchEngine.exa),
+        throwsA(isA<WebSearchException>()));
+  });
+
   test('SSRF guard blocks local and private hosts and IPs', () {
+    for (final host in [
+      '::',
+      '64:ff9b::7f00:1',
+      '2002:7f00:1::',
+      '198.18.0.1',
+      '192.0.2.1',
+      '240.0.0.1'
+    ]) {
+      expect(isBlockedHost(host), isTrue, reason: host);
+    }
     expect(isBlockedHost('localhost'), isTrue);
     expect(isBlockedHost('service.local'), isTrue);
     expect(isBlockedHost('127.0.0.1'), isTrue);
@@ -131,13 +166,15 @@ void main() {
     expect(hits.single.snippet, contains('Impeller'));
   });
 
-  test('WebClient.fetch falls back to web_fetch_exa with urls array on JS shell',
+  test(
+      'WebClient.fetch falls back to web_fetch_exa with urls array on JS shell',
       () async {
     Map<String, dynamic>? exaArgs;
     final client = WebClient(
       get: (uri, {headers = const {}}) async => const WebHttpResponse(
         status: 200,
-        body: '<html><head><title>SPA</title></head><body><div id="root"></div></body></html>',
+        body:
+            '<html><head><title>SPA</title></head><body><div id="root"></div></body></html>',
         contentType: 'text/html',
       ),
       post: (uri, {required headers, required body}) async {
@@ -146,7 +183,8 @@ void main() {
         exaArgs = (rpc['params'] as Map)['arguments'] as Map<String, dynamic>;
         return const WebHttpResponse(
           status: 200,
-          body: '{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"Rendered SPA content from Exa."}]}}',
+          body:
+              '{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"Rendered SPA content from Exa."}]}}',
         );
       },
     );
@@ -194,7 +232,8 @@ void main() {
     );
     expect(
       isReadOnlyParallelSafe(
-        const ToolCallPart(id: '2', name: 'web_fetch', args: {'url': 'https://a.com'}),
+        const ToolCallPart(
+            id: '2', name: 'web_fetch', args: {'url': 'https://a.com'}),
         tools.last,
         needsApproval: false,
       ),

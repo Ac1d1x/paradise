@@ -37,7 +37,8 @@ String decodeBingUrl(String rawUrl) {
     }
     final decoded = utf8.decode(base64Decode(payload)).trim();
     final target = Uri.tryParse(decoded);
-    if (target != null && (target.scheme == 'http' || target.scheme == 'https')) {
+    if (target != null &&
+        (target.scheme == 'http' || target.scheme == 'https')) {
       return decoded;
     }
   } catch (_) {}
@@ -89,7 +90,8 @@ List<WebSearchHit> parseBingHtml(String html, {int maxResults = 6}) {
   for (final match in blockRe.allMatches(html)) {
     if (out.length >= maxResults) break;
     final block = match.group(1) ?? '';
-    final link = desktopLinkRe.firstMatch(block) ?? mobileLinkRe.firstMatch(block);
+    final link =
+        desktopLinkRe.firstMatch(block) ?? mobileLinkRe.firstMatch(block);
     if (link == null) continue;
     final rawHref = decodeHtmlEntities(link.group(1) ?? '').trim();
     final url = decodeBingUrl(rawHref);
@@ -99,10 +101,10 @@ List<WebSearchHit> parseBingHtml(String html, {int maxResults = 6}) {
     final title = _collapseInline(stripTags(link.group(2) ?? ''));
     if (title.isEmpty) continue;
 
-    final pMatch = snippetRe.firstMatch(block) ?? altSnippetRe.firstMatch(block);
-    final snippet = pMatch == null
-        ? ''
-        : _collapseInline(stripTags(pMatch.group(1) ?? ''));
+    final pMatch =
+        snippetRe.firstMatch(block) ?? altSnippetRe.firstMatch(block);
+    final snippet =
+        pMatch == null ? '' : _collapseInline(stripTags(pMatch.group(1) ?? ''));
     out.add(WebSearchHit(title: title, url: url, snippet: snippet));
   }
   if (out.isEmpty && isBingChallenge(html)) {
@@ -126,9 +128,7 @@ List<WebSearchHit> parseBingHtml(String html, {int maxResults = 6}) {
       ? ''
       : _collapseInline(stripTags(titleMatch.group(1) ?? ''));
 
-  var cleaned = html
-      .replaceAll(RegExp(r'<!--[\s\S]*?-->'), ' ')
-      .replaceAll(
+  var cleaned = html.replaceAll(RegExp(r'<!--[\s\S]*?-->'), ' ').replaceAll(
         RegExp(
           r'<(script|style|noscript|svg|iframe|canvas|form|nav|footer|aside)\b[^>]*>[\s\S]*?</\1>',
           caseSensitive: false,
@@ -251,7 +251,7 @@ String decodeHtmlEntities(String input) {
 
 /// Blocks local/internal hostnames against SSRF.
 bool isBlockedHost(String host) {
-  final h = host.trim().toLowerCase();
+  final h = host.trim().toLowerCase().replaceFirst(RegExp(r'\.+$'), '');
   if (h.isEmpty) return true;
   if (h == 'localhost' ||
       h.endsWith('.localhost') ||
@@ -273,21 +273,32 @@ bool isBlockedAddress(InternetAddress addr) {
     if (a == 0 || a == 10 || a == 127) return true;
     if (a == 169 && c == 254) return true;
     if (a == 172 && c >= 16 && c <= 31) return true;
-    if (a == 192 && c == 168) return true;
+    if (a == 192 && (c == 168 || c == 0 || (c == 88 && b[2] == 99))) {
+      return true;
+    }
+    if (a == 198 && (c == 18 || c == 19 || (c == 51 && b[2] == 100))) {
+      return true;
+    }
+    if (a == 203 && c == 0 && b[2] == 113) return true;
+    if (a >= 224) return true;
     if (a == 100 && c >= 64 && c <= 127) return true;
     return false;
   }
   if (addr.type == InternetAddressType.IPv6 && b.length == 16) {
-    // Unique local fc00::/7 or IPv4-mapped ::ffff:0:0/96
-    if ((b[0] & 0xfe) == 0xfc) return true;
-    final isV4Mapped = b.sublist(0, 10).every((v) => v == 0) &&
-        b[10] == 0xff &&
-        b[11] == 0xff;
+    // Permit global unicast only, excluding documentation and transition
+    // networks. This also rejects unspecified, compatible and NAT64 addresses.
+    if (b[0] == 0x20 && b[1] == 2) return true;
+    if (b[0] == 0x20 && b[1] == 1 && (b[2] < 2 || (b[2] == 13 && b[3] == 184))) {
+      return true;
+    }
+    final isV4Mapped =
+        b.sublist(0, 10).every((v) => v == 0) && b[10] == 0xff && b[11] == 0xff;
     if (isV4Mapped) {
       return isBlockedAddress(
         InternetAddress('${b[12]}.${b[13]}.${b[14]}.${b[15]}'),
       );
     }
+    return (b[0] & 0xe0) != 0x20;
   }
   return false;
 }

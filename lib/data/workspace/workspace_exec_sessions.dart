@@ -58,6 +58,12 @@ class WorkspaceExecSessions {
     _sessions[runId] = session;
     try {
       final streams = await _runtime.execStream(request);
+      if (!_sessions.containsKey(runId)) {
+        await streams.events.listen((_) {}, onError: (Object _) {}).cancel();
+        await _runtime.cancel(runId);
+        return _error(
+            'exec_command', 'cancelled', 'Session closed during launch');
+      }
       session.outputSub = streams.output.listen(
         session.addOutput,
         onError: session.fail,
@@ -142,6 +148,7 @@ class WorkspaceExecSessions {
       session.keepOutputFile = true;
       await session.flush();
       fullPath = session.modelOutput;
+      if (session.spoolTruncated) text = '[Disk copy capped at 8 MiB]\n$text';
       text = truncateMiddle(
         text,
         maxOutputTokens,
@@ -153,6 +160,7 @@ class WorkspaceExecSessions {
       'ok': exit == null || exit.exitCode == 0 || exit.cancelled,
       'output': text,
       'truncated': excess,
+      if (session.spoolTruncated) 'spool_truncated': true,
       if (fullPath != null) 'full_output': fullPath,
       if (exit == null) 'session_id': session.runId,
       if (exit == null) 'running': true,
@@ -290,6 +298,8 @@ class _ExecSession {
   final String runId;
   final String hostOutput;
   final String modelOutput;
+  static const _maxSpool = 8 * 1024 * 1024;
+  bool get spoolTruncated => _end > _maxSpool;
   IOSink? _sink;
   final _pending = BytesBuilder();
   Completer<void>? _waiting;
@@ -309,13 +319,17 @@ class _ExecSession {
     final file = File(hostOutput);
     file.parent.createSync(recursive: true);
     final sink = file.openWrite();
-    sink.done.catchError((Object error) { fail(error); });
+    sink.done.catchError((Object error) {
+      fail(error);
+    });
     sink.add(_pending.takeBytes());
     return _sink = sink;
   }
+
   final int maxBufferBytes;
   final StringBuffer _decoded = StringBuffer();
-  late final ByteConversionSink _decoder = utf8.decoder
+  late final ByteConversionSink _decoder = const Utf8Decoder(
+          allowMalformed: true)
       .startChunkedConversion(StringConversionSink.fromStringSink(_decoded));
   bool _decoderClosed = false;
   final Completer<void> exit = Completer<void>();
@@ -337,14 +351,26 @@ class _ExecSession {
     if (_closed) return;
     final bytes = output.bytes;
     if (bytes.isEmpty) return;
-    if (_sink == null) {
-      _pending.add(bytes);
-      if (_pending.length > maxBufferBytes) _spool();
-    } else {
-      _sink!.add(bytes);
+    final remaining = _maxSpool - _end;
+    if (remaining > 0) {
+      final saved = bytes.length <= remaining
+          ? bytes
+          : Uint8List.sublistView(bytes, 0, remaining);
+      if (_sink == null) {
+        _pending.add(saved);
+        if (_pending.length > maxBufferBytes) _spool();
+      } else {
+        _sink!.add(saved);
+      }
     }
     _wake();
-    _chunks.add(_Chunk(_end, bytes));
+    if (bytes.length > maxBufferBytes) {
+      droppedOutput = true;
+      final start = bytes.length - maxBufferBytes;
+      _chunks.add(_Chunk(_end + start, bytes.sublist(start)));
+    } else {
+      _chunks.add(_Chunk(_end, bytes));
+    }
     _end += bytes.length;
     _trim();
   }

@@ -2,6 +2,7 @@ import '../ai/errors.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'web_config.dart';
 import 'web_html.dart';
@@ -69,8 +70,11 @@ class WebClient {
 
   final AiCancel? cancel;
   void _checkCancelled() {
-    if (cancel?.cancelled == true) throw const AiError(AiErrorKind.aborted, 'Stopped');
+    if (cancel?.cancelled == true) {
+      throw const AiError(AiErrorKind.aborted, 'Stopped');
+    }
   }
+
   final WebHttpGet? _get;
   final WebHttpPost? _post;
   final Future<List<InternetAddress>> Function(String host)? _lookup;
@@ -134,17 +138,18 @@ class WebClient {
         'Invalid URL: only http:// and https:// URLs are supported.',
       );
     }
-    await _assertPublicHost(uri.host);
 
     String? directErr;
     WebFetchResult? direct;
     try {
-      final res = await _httpGet(uri, headers: const {
-        'User-Agent': _browserUa,
-        'Accept':
-            'text/html,application/xhtml+xml,text/plain,text/markdown,application/json;q=0.9,*/*;q=0.5',
-        'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
-      }, guardSsrf: true);
+      final res = await _httpGet(uri,
+          headers: const {
+            'User-Agent': _browserUa,
+            'Accept':
+                'text/html,application/xhtml+xml,text/plain,text/markdown,application/json;q=0.9,*/*;q=0.5',
+            'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
+          },
+          guardSsrf: true);
       if (res.status >= 200 && res.status < 300) {
         final ct = res.contentType.toLowerCase();
         final finalUrl = res.finalUrl.isEmpty ? uri.toString() : res.finalUrl;
@@ -153,7 +158,8 @@ class WebClient {
             ct.contains('application/json')) {
           var body = res.body.trim();
           if (body.length > maxChars) {
-            body = '${body.substring(0, maxChars).trimRight()}\n\n...(truncated)';
+            body =
+                '${body.substring(0, maxChars).trimRight()}\n\n...(truncated)';
           }
           return WebFetchResult(
             url: finalUrl,
@@ -213,7 +219,8 @@ class WebClient {
   }
 
   /// Calls a tool on Exa's keyless Streamable HTTP MCP endpoint.
-  Future<String> _callExaTool(String toolName, Map<String, Object?> args) async {
+  Future<String> _callExaTool(
+      String toolName, Map<String, Object?> args) async {
     final payload = jsonEncode({
       'jsonrpc': '2.0',
       'id': 1,
@@ -257,8 +264,12 @@ class WebClient {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return null;
     if (trimmed.startsWith('{')) {
-      final decoded = jsonDecode(trimmed);
-      return decoded is Map<String, dynamic> ? decoded : null;
+      try {
+        final decoded = jsonDecode(trimmed);
+        return decoded is Map<String, dynamic> ? decoded : null;
+      } on FormatException {
+        return null;
+      }
     }
     // Streamable HTTP SSE format (`event: message\ndata: {...}\n\n`).
     Map<String, dynamic>? last;
@@ -298,14 +309,14 @@ class WebClient {
     final blocks = trimmed.split(RegExp(r'\n(?=Title:\s*)'));
     for (final block in blocks) {
       if (hits.length >= maxResults) break;
-      final titleM = RegExp(r'^Title:\s*(.+)$', multiLine: true).firstMatch(block);
+      final titleM =
+          RegExp(r'^Title:\s*(.+)$', multiLine: true).firstMatch(block);
       final urlM = RegExp(r'^URL:\s*(\S+)$', multiLine: true).firstMatch(block);
       if (titleM == null && urlM == null) continue;
       final textM =
           RegExp(r'(?:Highlights|Text):\s*([\s\S]*)$').firstMatch(block);
-      var snippet = (textM?.group(1) ?? '')
-          .replaceAll(RegExp(r'\s+'), ' ')
-          .trim();
+      var snippet =
+          (textM?.group(1) ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
       if (snippet.length > 360) snippet = '${snippet.substring(0, 360)}…';
       hits.add(WebSearchHit(
         title: (titleM?.group(1) ?? urlM?.group(1) ?? '').trim(),
@@ -317,15 +328,17 @@ class WebClient {
     // Fallback if Exa returned free-form summary text.
     final fallbackSnippet =
         trimmed.length > 1200 ? '${trimmed.substring(0, 1200)}…' : trimmed;
-    return [WebSearchHit(title: 'Exa Search', url: '', snippet: fallbackSnippet)];
+    return [
+      WebSearchHit(title: 'Exa Search', url: '', snippet: fallbackSnippet)
+    ];
   }
 
-  Future<void> _assertPublicHost(String host) async {
+  Future<List<InternetAddress>> _assertPublicHost(String host) async {
     if (isBlockedHost(host)) {
       throw WebSearchException('Blocked local or private host: $host');
     }
     _checkCancelled();
-    if (_get != null && _lookup == null) return;
+    if (_get != null && _lookup == null) return const [];
     final resolve = _lookup ?? InternetAddress.lookup;
     try {
       final addrs = await resolve(host).timeout(const Duration(seconds: 5));
@@ -335,6 +348,7 @@ class WebClient {
           throw WebSearchException('Blocked private network address for $host');
         }
       }
+      return addrs;
     } on WebSearchException {
       rethrow;
     } catch (_) {
@@ -348,46 +362,86 @@ class WebClient {
     bool guardSsrf = false,
   }) async {
     _checkCancelled();
-    if (_get != null) return _get(uri, headers: headers);
-    final client = HttpClient()..connectionTimeout = _timeout;
-    void abort() => client.close(force:true);
-    cancel?.addListener(abort);
-    try {
-      var current = uri;
-      for (var hop = 0; hop <= _maxRedirects; hop++) {
-        if (guardSsrf && hop > 0) await _assertPublicHost(current.host);
-        _checkCancelled();
+    if (_get != null) {
+      if (guardSsrf) await _assertPublicHost(uri.host);
+      return _get(uri, headers: headers);
+    }
+    return _publicGet(
+        uri,
+        headers,
+        (resp, current) async => WebHttpResponse(
+            status: resp.statusCode,
+            body: await _readBounded(resp),
+            contentType: resp.headers.contentType?.mimeType ?? '',
+            finalUrl: current.toString()));
+  }
+
+  Future<Uint8List> download(Uri uri, {required int maxBytes}) =>
+      _publicGet(uri, const {}, (resp, _) async {
+        if (resp.statusCode != 200) {
+          throw AiError(
+              AiErrorKind.network, 'Image download failed', resp.statusCode);
+        }
+        if (resp.contentLength > maxBytes) {
+          throw const WebSearchException('Image too large');
+        }
+        return collectBytes(resp.timeout(_timeout), maxBytes);
+      });
+
+  static Future<Uint8List> collectBytes(
+      Stream<List<int>> stream, int limit) async {
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in stream) {
+      if (bytes.length + chunk.length > limit) {
+        throw const WebSearchException('Image too large');
+      }
+      bytes.add(chunk);
+    }
+    return bytes.takeBytes();
+  }
+
+  Future<T> _publicGet<T>(Uri uri, Map<String, String> headers,
+      Future<T> Function(HttpClientResponse, Uri) consume) async {
+    var current = uri;
+    for (var hop = 0; hop <= _maxRedirects; hop++) {
+      _checkCancelled();
+      if (!current.hasAuthority ||
+          !const {'http', 'https'}.contains(current.scheme) ||
+          current.userInfo.isNotEmpty) {
+        throw const WebSearchException('Invalid public HTTP URL');
+      }
+      final addresses = await _assertPublicHost(current.host);
+      _checkCancelled();
+      // Keep the original hostname for Host and TLS, connect only to an
+      // address from the checked answer. Each redirect gets a new client.
+      final client = HttpClient()
+        ..connectionTimeout = _timeout
+        ..findProxy = ((_) => 'DIRECT')
+        ..connectionFactory =
+            (url, _, __) => Socket.startConnect(addresses.first, url.port);
+      void abort() => client.close(force: true);
+      cancel?.addListener(abort);
+      try {
         final req = await client.getUrl(current).timeout(_timeout);
         req.followRedirects = false;
         headers.forEach(req.headers.set);
         final resp = await req.close().timeout(_timeout);
-        if (resp.isRedirect && hop < _maxRedirects) {
-          final loc = resp.headers.value(HttpHeaders.locationHeader);
-          await resp.drain<void>();
-          if (loc != null && loc.isNotEmpty) {
-            current = current.resolve(loc);
-            if (current.scheme != 'http' && current.scheme != 'https') {
-              throw const WebSearchException('Blocked non-HTTP redirect.');
-            }
-            continue;
-          }
+        final location = resp.headers.value(HttpHeaders.locationHeader);
+        if (resp.isRedirect && location != null) {
+          current = current.resolve(location);
+          continue;
         }
-        final body = await _readBounded(resp);
-        return WebHttpResponse(
-          status: resp.statusCode,
-          body: body,
-          contentType: resp.headers.contentType?.mimeType ?? '',
-          finalUrl: current.toString(),
-        );
+        return await consume(resp, current)
+            .timeout(const Duration(seconds: 60));
+      } catch (_) {
+        _checkCancelled();
+        rethrow;
+      } finally {
+        cancel?.removeListener(abort);
+        abort();
       }
-      throw const WebSearchException('Too many redirects.');
-    } catch (_) {
-      _checkCancelled();
-      rethrow;
-    } finally {
-      cancel?.removeListener(abort);
-      abort();
     }
+    throw const WebSearchException('Too many redirects.');
   }
 
   Future<WebHttpResponse> _httpPost(
@@ -398,7 +452,7 @@ class WebClient {
     _checkCancelled();
     if (_post != null) return _post(uri, headers: headers, body: body);
     final client = HttpClient()..connectionTimeout = _timeout;
-    void abort() => client.close(force:true);
+    void abort() => client.close(force: true);
     cancel?.addListener(abort);
     try {
       final req = await client.postUrl(uri).timeout(_timeout);
