@@ -43,6 +43,7 @@ class ChatPersistence {
   DateTime? _lastSaveAt;
   Timer? _saveTimer;
   Future<void> _writes = Future<void>.value();
+  final Set<Future<void>> _pendingWrites = {};
 
   /// Loads chats from SQLite, or falls back to the SharedPreferences `'chats'`
   /// JSON blob when SQLite is unavailable (e.g. non-FFI widget tests).
@@ -237,82 +238,56 @@ class ChatPersistence {
   Future<void> flush() async {
     _saveTimer?.cancel();
     _saveTimer = null;
-    await _saveNow();
-    await _writes;
+    do {
+      _saveNow();
+      await Future.wait(_pendingWrites.toList());
+    } while (_pendingWrites.isNotEmpty || _dirtyIds.isNotEmpty);
   }
 
-  /// Starts a save without making ordinary UI mutations await disk I/O.
-  /// [flush] is the explicit awaited boundary for lifecycle code.
-  void saveNow() {
-    unawaited(_saveNow().then<void>((_) {}, onError: (_, __) {}));
-  }
+  void saveNow() => _saveNow();
 
-  Future<void> _saveNow() async {
-    _lastSaveAt = DateTime.now();
-    final db = _db;
-    if (db == null) {
-      if (_dirtyIds.isEmpty) return;
-      final ids = [..._dirtyIds];
-      final dirty = Map<String, Set<int>>.fromEntries(
-        _dirtyMsgs.entries.map((e) => MapEntry(e.key, Set<int>.of(e.value))),
-      );
-      final fallback = Set<String>.of(_dirtyIdsFallback);
-      _dirtyIds.clear();
-      _dirtyMsgs.clear();
-      _dirtyIdsFallback.clear();
-      try {
-        await prefs.setString(
-            'chats', jsonEncode(_chats().map((e) => e.toJson()).toList()));
-      } catch (_) {
-        _restoreBatch(ids, dirty, fallback);
-        scheduleSave();
-        rethrow;
-      }
-      return;
-    }
+  void _saveNow() {
     if (_dirtyIds.isEmpty) return;
+    _lastSaveAt = DateTime.now();
     final ids = [..._dirtyIds];
-    final dirty = Map<String, Set<int>>.fromEntries(
-      _dirtyMsgs.entries.map((e) => MapEntry(e.key, Set<int>.of(e.value))),
-    );
-    final fallback = Set<String>.of(_dirtyIdsFallback);
+    final dirty = Map.of(_dirtyMsgs);
+    final fallback = Set.of(_dirtyIdsFallback);
     _dirtyIds.clear();
     _dirtyMsgs.clear();
     _dirtyIdsFallback.clear();
-    await _enqueueSave(db, ids, dirty, fallback);
-  }
-
-  Future<void> _enqueueSave(ChatDb db, List<String> ids,
-      Map<String, Set<int>> dirty, Set<String> fallback) {
-    final job =
-        _writes.then<void>((_) => _writeBatch(db, ids, dirty, fallback));
-    // A failed background write must not poison the serial queue. The returned
-    // job still carries the error to flush(), while later retries can run.
-    _writes = job.then<void>((_) {}, onError: (_, __) {});
-    return job;
-  }
-
-  Future<void> _writeBatch(ChatDb db, List<String> ids,
-      Map<String, Set<int>> dirty, Set<String> fallback) async {
-    final list = _chats();
-    try {
-      for (final id in ids) {
-        final at = list.indexWhere((e) => e.id == id);
-        if (at < 0) {
-          _chatOrd.remove(id);
-          await db.deleteChat(id);
-        } else {
-          final c = list[at];
-          _chatOrd[id] ??= maxOrd + 1;
-          final rows =
-              fallback.contains(id) ? null : (dirty[id] ?? const <int>{});
-          await db.saveChat(c, _chatOrd[id]!, msgs: c.msgs, dirty: rows);
-        }
-      }
-    } catch (_) {
+    final job = _writes.then((_) => _writeBatch(ids, dirty, fallback));
+    _pendingWrites.add(job);
+    // Flush observes the original futures, the serial tail always recovers.
+    _writes = job.then<void>((_) {
+      _pendingWrites.remove(job);
+    }, onError: (Object error) {
+      _pendingWrites.remove(job);
       _restoreBatch(ids, dirty, fallback);
       scheduleSave();
-      rethrow;
+    });
+  }
+
+  Future<void> _writeBatch(List<String> ids,
+      Map<String, Set<int>> dirty, Set<String> fallback) async {
+    final list = _chats();
+    final db = _db;
+    if (db == null) {
+      final saved = await prefs.setString(
+          'chats', jsonEncode(list.map((e) => e.toJson()).toList()));
+      if (!saved) throw StateError('Chat write failed');
+      return;
+    }
+    for (final id in ids) {
+      final at = list.indexWhere((e) => e.id == id);
+      if (at < 0) {
+        _chatOrd.remove(id);
+        await db.deleteChat(id);
+      } else {
+        final c = list[at];
+        _chatOrd[id] ??= maxOrd + 1;
+        final rows = fallback.contains(id) ? null : (dirty[id] ?? const <int>{});
+        await db.saveChat(c, _chatOrd[id]!, msgs: c.msgs, dirty: rows);
+      }
     }
   }
 

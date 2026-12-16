@@ -83,7 +83,10 @@ List<HTool> companionRemindTools({
           final id = '${args['id'] ?? ''}'.trim();
           if (id.isEmpty) return 'Error: id is required to cancel.';
           final ok = hub.scheduler.cancel(id);
-          if (ok) hub.changed(tasks: true);
+          if (ok) {
+            hub.changed(tasks: true);
+            await hub.flush();
+          }
           return ok ? 'Cancelled $id.' : 'No pending reminder with id $id.';
         }
         if (action != 'set') {
@@ -117,6 +120,7 @@ List<HTool> companionRemindTools({
           now: now,
         );
         hub.changed(tasks: true);
+        await hub.flush();
         final fireLocal = DateTime.fromMillisecondsSinceEpoch(task.fireAt)
             .toIso8601String()
             .substring(0, 16)

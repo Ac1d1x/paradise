@@ -73,8 +73,16 @@ class HumanHub extends ChangeNotifier {
 
   bool loadReliable = true;
   VoidCallback? onBackupDirty;
-  Future<void> _writes = Future.value();
-  Future<void> flush() => _writes;
+  Future<void> Function()? syncNudges;
+  final _writes = <String, Future<void>>{};
+  final _failed = <String>{};
+
+  Future<void> flush() async {
+    while (_writes.isNotEmpty) {
+      await Future.wait(_writes.values.toList());
+    }
+    if (_failed.isNotEmpty) throw StateError('Failed to persist $_failed');
+  }
 
   void removeChat(String chatId) {
     interruptNotes.remove(chatId);
@@ -88,15 +96,24 @@ class HumanHub extends ChangeNotifier {
 
   void _write(String key, Object value) {
     final encoded = jsonEncode(value);
-    if (_sp.get(key) == encoded) return;
-    final write = _sp.setString(key, encoded);
-    _writes = Future.wait([
-      _writes,
-      write.then<void>((saved) {
-        if (!saved) loadReliable = false;
-      })
-    ]).then<void>((_) {}, onError: (Object error) {
-      loadReliable = false;
+    final prior = _writes[key];
+    if (prior == null && !_failed.contains(key) && _sp.get(key) == encoded) {
+      return;
+    }
+    Future<void> persist() async {
+      try {
+        if (!await _sp.setString(key, encoded)) throw StateError(key);
+        _failed.remove(key);
+        if (key == _tasksKey) await syncNudges?.call();
+      } catch (_) {
+        _failed.add(key);
+        loadReliable = false;
+      }
+    }
+    final job = prior == null ? persist() : prior.then((_) => persist());
+    _writes[key] = job;
+    job.whenComplete(() {
+      if (identical(_writes[key], job)) _writes.remove(key);
     });
     onBackupDirty?.call();
   }

@@ -28,13 +28,14 @@ class ProactiveEngine {
   final Future<bool> Function(Chat chat, ScheduledTask task) reply;
   final Random? _rng;
 
-  String _lastNudgeSig = '';
+  String? _lastNudgeSig;
+  Future<void> _notifications = Future.value();
 
   Future<void> tick() async {
     final hh = hub();
     if (hh == null || hh.ticking) return;
     if (!hh.settings.enabled || !hh.settings.proactive) {
-      await _cancelAllNudges(hh);
+      await syncNudges();
       return;
     }
     hh.ticking = true;
@@ -167,35 +168,70 @@ class ProactiveEngine {
 
   Future<void> _fireReminder(ScheduledTask task, Chat c) async {
     final hh = hub()!;
+    if (!hh.scheduler.tasks.contains(task) ||
+        !task.open ||
+        c.muted ||
+        activeRuns.containsKey(c.id) ||
+        hh.scheduler.gate(task, c.human, hh.settings, nowMs()).verdict !=
+            Verdict.fire) {
+      return;
+    }
     task.status = TaskStatus.firing;
-    unawaited(Notifier.instance.cancel('task_${task.id}'));
-    final ok = await reply(c, task);
-    if (!hh.scheduler.tasks.contains(task)) return;
-    task.firedAt = nowMs();
-    if (ok) {
-      task.status = TaskStatus.done;
-      c.human.consecutiveProactive++;
-      c.touch();
-    } else {
-      task.failures++;
-      if (task.failures >= 3) {
-        task.status = TaskStatus.failed;
-      } else {
-        task.status = TaskStatus.pending;
-        task.fireAt = nowMs() + task.failures * 2 * 60000;
+
+    hh.changed(tasks: true);
+    try {
+      await hh.flush();
+    } catch (_) {
+      task.status = TaskStatus.pending;
+      hh.changed(tasks: true);
+      rethrow;
+    }
+    if (!hh.scheduler.tasks.contains(task) || !chats().contains(c)) return;
+    var ok = false;
+    try {
+      if (!c.muted &&
+          !activeRuns.containsKey(c.id) &&
+          hh.scheduler.gate(task, c.human, hh.settings, nowMs()).verdict ==
+              Verdict.fire) {
+        ok = await reply(c, task);
+      }
+    } finally {
+      if (hh.scheduler.tasks.contains(task)) {
+        task.firedAt = nowMs();
+        if (ok) {
+          task.status = TaskStatus.done;
+          c.human.consecutiveProactive++;
+          c.touch();
+        } else {
+          task.failures++;
+          if (task.failures >= 3) {
+            task.status = TaskStatus.failed;
+          } else {
+            task.status = TaskStatus.pending;
+            task.fireAt = nowMs() + task.failures * 2 * 60000;
+          }
+        }
+        hh.changed(tasks: true);
+        await hh.flush();
       }
     }
-    hh.changed(tasks: true);
   }
 
   Future<void> triggerTaskNow(String id) async {
     final hh = hub();
     final task = hh?.scheduler.byId(id);
-    if (hh == null || task == null || !task.open) return;
+    if (hh == null || task == null || !task.open || hh.ticking) {
+      return;
+    }
     final c = chats().where((e) => e.id == task.chatId).firstOrNull;
     if (c == null || activeRuns.containsKey(c.id)) return;
-    await _fireReminder(task, c);
-    await syncNudges(force: true);
+    hh.ticking = true;
+    try {
+      await _fireReminder(task, c);
+      await syncNudges(force: true);
+    } finally {
+      hh.ticking = false;
+    }
   }
 
   Future<void> runDueHeadless() async {
@@ -217,13 +253,22 @@ class ProactiveEngine {
   }
 
   /// Syncs OS scheduled notifications ONLY when the open reminder set changes.
-  Future<void> syncNudges({bool force = false}) async {
+  Future<void> syncNudges({bool force = false}) {
+    final job = _notifications.then((_) => _sync(force));
+    _notifications = job.catchError((Object _) {});
+    return job;
+  }
+
+  Future<void> _sync(bool force) async {
     final hh = hub();
     if (hh == null) return;
+    if (!hh.settings.enabled || !hh.settings.proactive) {
+      await _cancelAllNudges(hh);
+      return;
+    }
     final open = hh.scheduler.open();
     final sig = open.map((t) => '${t.id}:${t.fireAt}').join('|');
     if (!force && sig == _lastNudgeSig) return;
-    _lastNudgeSig = sig;
 
     final now = nowMs();
     for (final t in hh.scheduler.tasks.toList()) {
@@ -241,10 +286,13 @@ class ProactiveEngine {
           preview,
           payload: t.chatId,
         );
-        if (!hh.scheduler.tasks.contains(t)) await Notifier.instance.cancel(key);
-      } else if (t.status != TaskStatus.firing) {
+        if (!hh.scheduler.tasks.contains(t)) {
+          await Notifier.instance.cancel(key);
+        }
+      } else {
         await Notifier.instance.cancel(key);
       }
     }
+    _lastNudgeSig = sig;
   }
 }

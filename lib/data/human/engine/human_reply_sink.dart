@@ -43,6 +43,7 @@ class HumanReplySink implements ReplySink {
     required this.say,
     required this.service,
     required this.sleep,
+    required this.nowMs,
     required this.noteInterrupted,
     this.pickSticker,
     this.resolveReply,
@@ -84,7 +85,8 @@ class HumanReplySink implements ReplySink {
   var _passHadText = false;
   var _finished = false;
 
-  int get _now => DateTime.now().millisecondsSinceEpoch;
+  final int Function() nowMs;
+  int get _now => nowMs();
 
   @override
   bool get hasDeliveredOutput => _delivered > 0;
@@ -129,6 +131,7 @@ class HumanReplySink implements ReplySink {
 
     final hesitate = env.nextAt - _now;
     if (hesitate > 0) await sleep(hesitate);
+    if (run.interrupted || generation != _generation) return;
     final typeMs = typingMs(body, random: rng.raw, spread: settings.jitter);
     if (!run.interrupted && typeMs > 0) {
       chat.typing = true;
@@ -136,8 +139,8 @@ class HumanReplySink implements ReplySink {
       chat.touch();
       await sleep(typeMs);
     }
+    if (run.interrupted || generation != _generation) return;
     _queued.remove(segment);
-    if (run.interrupted) return;
     final text = _styled(body);
     if (text.isEmpty) return;
     say(
@@ -176,7 +179,7 @@ class HumanReplySink implements ReplySink {
 
     final hesitate = env.nextAt - _now;
     if (hesitate > 0) await sleep(hesitate);
-    if (run.interrupted) return;
+    if (run.interrupted || generation != _generation) return;
     say(
       '',
       kind: MsgKind.sticker,
@@ -233,13 +236,7 @@ class HumanReplySink implements ReplySink {
     return tidied == null || tidied.isEmpty ? trimmed : tidied;
   }
 
-  bool _inFence(String text) {
-    var fence = false;
-    for (final line in text.split('\n')) {
-      if (RegExp(r'^\s*```').hasMatch(line)) fence = !fence;
-    }
-    return fence;
-  }
+  bool _inFence(String text) => RegExp(r'^\s*```', multiLine: true).hasMatch(text);
 
   @override
   Future<void> onPassStart({bool isWrapUp = false}) async {
@@ -270,6 +267,8 @@ class HumanReplySink implements ReplySink {
   @override
   Future<void> onSteering(String text, {int skippedTools = 0}) async {
     _generation++;
+    chat.typing = false;
+    if (state.status == StatusKind.typing) state.status = restoreStatus;
     final dropped = [..._queued];
     _queued.clear();
     if (dropped.isNotEmpty) noteInterrupted(dropped.join(' | '));

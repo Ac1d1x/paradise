@@ -65,20 +65,23 @@ class WorldStore extends ChangeNotifier {
     if (raw != null) {
       try {
         final decoded = jsonDecode(raw as String);
-        if (decoded is! List)
+        if (decoded is! List) {
           throw const FormatException('world books are not a list');
-        final loaded = <WorldBook>[];
-        for (final e in decoded) {
-          if (e is! Map) {
-            throw const FormatException('a world book is not an object');
-          }
-          final b = WorldBook.fromJson(Map<String, dynamic>.from(e));
-          if (b.id.isEmpty || b.name.isEmpty) {
-            throw const FormatException('a world book has no id or name');
-          }
-          loaded.add(b);
         }
-        store._books.addAll(loaded);
+        for (final e in decoded) {
+          try {
+            if (e is! Map) {
+              throw const FormatException('a world book is not an object');
+            }
+            final b = WorldBook.fromJson(Map<String, dynamic>.from(e));
+            if (b.id.isEmpty || b.name.isEmpty) {
+              throw const FormatException('a world book has no id or name');
+            }
+            store._books.add(b);
+          } catch (_) {
+            store._loadReliable = false;
+          }
+        }
       } catch (_) {
         // Keep the in-memory view empty and mark it unreliable. Backups use
         // this bit to preserve the last known-good archive.
@@ -127,6 +130,7 @@ class WorldStore extends ChangeNotifier {
     String description = '',
     List<WorldEntry> entries = const [],
   }) async {
+    _requireCompleteBooks();
     final now = DateTime.now().millisecondsSinceEpoch;
     final book = WorldBook(
       id: _allocate('wb'),
@@ -144,6 +148,7 @@ class WorldStore extends ChangeNotifier {
   }
 
   Future<void> remove(String id) async {
+    _requireCompleteBooks();
     final at = _books.indexWhere((b) => b.id == id);
     if (at < 0) return;
     _books.removeAt(at);
@@ -153,6 +158,7 @@ class WorldStore extends ChangeNotifier {
   /// Replaces a book wholesale: the editor page saves the whole object it
   /// came in with, renames and entry edits land in one write.
   Future<void> put(WorldBook book) async {
+    _requireCompleteBooks();
     final at = _books.indexWhere((b) => b.id == book.id);
     if (at < 0) {
       _books.add(book);
@@ -165,6 +171,7 @@ class WorldStore extends ChangeNotifier {
   }
 
   Future<void> setEnabled(String id, bool enabled) async {
+    _requireCompleteBooks();
     final book = byId(id);
     if (book == null || book.enabled == enabled) return;
     book.enabled = enabled;
@@ -183,6 +190,7 @@ class WorldStore extends ChangeNotifier {
   /// Adds or replaces one entry inside its book. Used by the editor and by
   /// the world book tool.
   Future<void> upsertEntry(String bookId, WorldEntry entry) async {
+    _requireCompleteBooks();
     final book = byId(bookId);
     if (book == null) return;
     final at = book.entries.indexWhere((e) => e.id == entry.id);
@@ -196,6 +204,7 @@ class WorldStore extends ChangeNotifier {
   }
 
   Future<void> removeEntry(String bookId, String entryId) async {
+    _requireCompleteBooks();
     final book = byId(bookId);
     if (book == null) return;
     book.entries.removeWhere((e) => e.id == entryId);
@@ -254,10 +263,11 @@ class WorldStore extends ChangeNotifier {
       }
     }
 
+    if (!overwrite) _requireCompleteBooks();
     var changed = false;
     var applied = 0;
     if (overwrite) {
-      if (_books.isNotEmpty || incoming.isNotEmpty) {
+      if (!_loadReliable || _books.isNotEmpty || incoming.isNotEmpty) {
         _books
           ..clear()
           ..addAll(incoming)
@@ -291,10 +301,18 @@ class WorldStore extends ChangeNotifier {
     return applied;
   }
 
+  void _requireCompleteBooks() {
+    if (!_loadReliable) {
+      throw StateError(
+          'world books could not be loaded reliably; refusing to overwrite them');
+    }
+  }
+
   Future<void> _save() async {
     try {
-      await _sp.setString(
+      final saved = await _sp.setString(
           _booksKey, jsonEncode([for (final b in _books) b.toJson()]));
+      if (!saved) throw StateError('World book write failed');
       _loadReliable = true;
     } catch (_) {
       // The in-memory list is usable for this process, but it is not safe to

@@ -292,6 +292,7 @@ class Store extends ChangeNotifier {
     s.worldBooks = await WorldStore.load(s._sp);
     await s._chat.loadChats(dbPath: dbPath);
     s._backup.load();
+    s.human!.syncNudges = s._proactive.syncNudges;
     s.human!.onBackupDirty = s.markBackupDirty;
     s.tools.onBackupDirty = s.markBackupDirty;
     s.webConfig.addListener(s.markBackupDirty);
@@ -327,6 +328,21 @@ class Store extends ChangeNotifier {
   void _onAiChanged() => bump();
   void _onSpeechChanged() => bump();
   void _onImageGenChanged() => bump();
+
+  @override
+  void dispose() {
+    _humanTimer?.cancel();
+    human?.syncNudges = null;
+    _ai?.removeListener(_onAiChanged);
+    _speech?.removeListener(_onSpeechChanged);
+    _imageGen?.removeListener(_onImageGenChanged);
+    webConfig.removeListener(markBackupDirty);
+    worldBooks.removeListener(markBackupDirty);
+    skills.removeListener(markBackupDirty);
+    if (human?.onBackupDirty == markBackupDirty) human!.onBackupDirty = null;
+    if (tools.onBackupDirty == markBackupDirty) tools.onBackupDirty = null;
+    super.dispose();
+  }
 
   void startHuman() {
     final hh = human;
@@ -370,7 +386,6 @@ class Store extends ChangeNotifier {
     await human?.flush();
     await releaseWriter?.call();
   }
-
   // ---------------------------------------------------------------- messages
 
   String _id() => '${DateTime.now().microsecondsSinceEpoch}_${_seq++}';
@@ -605,25 +620,8 @@ class Store extends ChangeNotifier {
       );
   Future<Uint8List> wsReadBytes(Chat chat, String path) => _conversationWorkspace.readBytes(chat, path);
 
-  void setSetting({String? base, String? key, String? mdl}) {
-    final cfg = _ai;
-    if (cfg == null) return;
-    final provider = cfg.settings.providers.firstOrNull;
-    if (provider == null) return;
-    if (base != null) {
-      final url = base.trim().isEmpty ? 'https://api.openai.com/v1' : base.trim();
-      cfg.patchProvider(provider.id, (p) => p.copyWith(baseUrl: url));
-    }
-    if (key != null) cfg.saveApiKey(provider.id, key);
-    if (mdl != null) {
-      final id = mdl.trim().isEmpty ? 'gpt-4o-mini' : mdl.trim();
-      for (final e in cfg.settings.pool.where((e) => e.providerId == provider.id).toList()) {
-        cfg.removePoolEntry(e.id);
-      }
-      cfg.addPoolEntry(provider.id, id);
-    }
-    notifyListeners();
-  }
+  void setSetting({String? base, String? key, String? mdl}) =>
+      _ai?.configurePrimary(base: base, key: key, mdl: mdl);
 
   List<HTool> generationToolsFor(Chat chat, {required Future<Msg?> Function(String text, {MsgKind kind, Map<String, dynamic>? data}) send, AiCancel? cancel}) => generationTools(chat, cfg: _ai, voice: _speech, imageGen: _imageGen, send: send, cancel: cancel);
 
@@ -643,7 +641,10 @@ class Store extends ChangeNotifier {
     final hh = human, cfg = _ai;
     if (hh == null || cfg == null) return const DistillResult(ok: false);
     final res = await memoryDistiller.distill(chat: c, memory: hh.memory, aiConfig: cfg, compaction: compaction, fallbackModel: fallbackModel ?? _chat.context.leadModelFor(c), minNewMessages: minNewMessages, minNewChars: minNewChars, force: force, cancel: cancel);
-    if (res.updated) hh.changed(memory: true);
+    if (res.updated) {
+      hh.changed(memory: true);
+      await hh.flush();
+    }
     return res;
   }
 

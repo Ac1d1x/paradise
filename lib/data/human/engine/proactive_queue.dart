@@ -185,7 +185,7 @@ class Scheduler {
   }
 
   void trim() {
-    final done = tasks.where((t) => !t.open).toList();
+    final done = tasks.where((t) => !t.open && t.status != TaskStatus.firing).toList();
     if (done.length <= 30) return;
     done.sort((a, b) => a.createdAt.compareTo(b.createdAt));
     for (final t in done.take(done.length - 30)) {
@@ -203,7 +203,7 @@ class Scheduler {
           ScheduledTask.fromJson(Map<String, dynamic>.from(e as Map))
       ]);
     for (final t in tasks) {
-      if (t.status == TaskStatus.firing) t.status = TaskStatus.pending;
+      if (t.status == TaskStatus.firing) t.status = TaskStatus.failed;
     }
   }
 
@@ -215,7 +215,7 @@ class Scheduler {
         final task =
             ScheduledTask.fromJson(Map<String, dynamic>.from(e as Map));
         if (!known.add(task.id)) continue;
-        if (task.status == TaskStatus.firing) task.status = TaskStatus.pending;
+        if (task.status == TaskStatus.firing) task.status = TaskStatus.failed;
         tasks.add(task);
         added++;
       } catch (_) {}

@@ -260,6 +260,7 @@ void main() {
   test('proactive task silence completes cleanly without error rows', () async {
     final (store, _) = await boot();
     final chat = store.createChat('Ada', 'be kind');
+    store.human!.settings.quiet = false;
     final task = store.human!.scheduler.schedule(
       chatId: chat.id,
       delayMs: 0,

@@ -91,6 +91,7 @@ void main() {
     final chat = store.createChat('a', 'x');
     store.addOut(chat, text: 'durable');
 
+    store.pinMsg(chat, chat.msgs.single);
     await expectLater(store.flush(), throwsA(anything));
     expect(chat.msgs.single.text, 'durable');
 

@@ -1,4 +1,8 @@
 import 'dart:io';
+import 'package:paradise/data/conversation/reply_run.dart';
+import 'package:paradise/data/human/engine/proactive_engine.dart';
+import 'package:paradise/data/human/engine/proactive_queue.dart';
+import 'package:paradise/data/human/hub.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/ai/compaction_types.dart';
@@ -72,12 +76,103 @@ void main() {
       mem.importAny([
         {'content': 'User drinks iced americano', 'chatId': null},
         {'content': 'Calls persona XiaoQ', 'chatId': 'c1'},
-        {'content': 'Dropped forgotten item', 'chatId': 'c1', 'forgotten': true},
+        {
+          'content': 'Dropped forgotten item',
+          'chatId': 'c1',
+          'forgotten': true
+        },
       ], overwrite: true);
       expect(mem.globalProfile, contains('iced americano'));
       expect(mem.roleNoteOf('c1'), contains('XiaoQ'));
       expect(mem.roleNoteOf('c1'), isNot(contains('Dropped forgotten')));
     });
+  });
+
+  test('distillation advances the oldest window and protects existing notes',
+      () async {
+    final store = await Store.load(dbPath: p.join(dir.path, 'paradise.db'));
+    final ai = await AiConfig.load();
+    seedTestAi(ai, providerId: 'p1', modelId: 'gpt-mini');
+    store.attachAi(ai);
+    final chat = store.createChat('A', 'p');
+    for (var i = 0; i < 45; i++) {
+      store.addOut(chat, text: 'item $i');
+    }
+    final memory = store.human!.memory
+      ..setGlobalProfile('existing')
+      ..setRoleNote(chat.id, 'precious history');
+    protocolOverride = (_) => _FixedProtocol(
+        '{"global_profile":"","role_memory":"x","inner_monologue":"ok"}');
+    expect((await store.distillMemory(chat, force: true)).ok, isTrue);
+    expect(memory.cursorOf(chat.id), chat.msgs[39].id);
+    expect(memory.globalProfile, 'existing');
+    expect(memory.roleNoteOf(chat.id), 'precious history');
+    await store.distillMemory(chat, force: true);
+    expect(memory.cursorOf(chat.id), chat.msgs.last.id);
+    await store.shutdownForReplace();
+  });
+
+  test('steering invalidates a sleeping generation after draining the queue',
+      () async {
+    final store = await Store.load(dbPath: p.join(dir.path, 'paradise.db'));
+    final chat = store.createChat('A', 'p');
+    final run = ConversationRun();
+    final presentation = store.humanMode.createSink(chat, run, proactive: true);
+    presentation.env.nextAt = store.nowMs + 5000;
+    await presentation.sink.onText('old\n\n');
+    await Future<void>.delayed(Duration.zero);
+    expect(run.pacingWaiters, isNotEmpty);
+    run.steer('new');
+    run.steeringQueue.clear();
+    await presentation.sink.onSteering('new');
+    await presentation.sink.finish();
+    expect(chat.msgs, isEmpty);
+    await store.shutdownForReplace();
+  });
+
+  test('closed fenced code retains punctuation', () async {
+    final store = await Store.load(dbPath: p.join(dir.path, 'paradise.db'));
+    store.human!.settings.punct = 1;
+    final chat = store.createChat('A', 'p');
+    final presentation =
+        store.humanMode.createSink(chat, ConversationRun(), proactive: true);
+    presentation.env.nextAt = 0;
+    await presentation.sink.onText('```txt\nx。y\n```\n');
+    await presentation.sink.finish();
+    expect(chat.msgs.single.text, contains('x。y'));
+    await store.shutdownForReplace();
+  });
+
+  test('manual reminders respect gates and persist a non-replayable claim',
+      () async {
+    final store = await Store.load(dbPath: p.join(dir.path, 'paradise.db'));
+    final chat = store.createChat('A', 'p');
+    final hub = store.human!;
+    final task = hub.scheduler
+        .schedule(chatId: chat.id, delayMs: 0, prompt: 'x', urgent: true);
+    hub.changed(tasks: true);
+    await hub.flush();
+    var calls = 0;
+    final engine = ProactiveEngine(
+        hub: () => hub,
+        chats: () => store.chats,
+        activeRuns: {},
+        nowMs: () => store.nowMs,
+        reply: (c, t) async {
+          calls++;
+          final restarted = await HumanHub.load(store.prefs);
+          expect(restarted.scheduler.byId(t.id)!.open, isFalse);
+          return true;
+        });
+    hub.settings.proactive = false;
+    await engine.triggerTaskNow(task.id);
+    expect(calls, 0);
+    hub.settings.proactive = true;
+    await Future.wait(
+        [engine.triggerTaskNow(task.id), engine.triggerTaskNow(task.id)]);
+    expect(calls, 1);
+    expect(task.status, TaskStatus.done);
+    await store.shutdownForReplace();
   });
 
   group('MemoryDistiller', () {
@@ -96,7 +191,8 @@ void main() {
 
       final chat = store.createChat('小满', '温柔务实的搭档');
       store.addOut(chat, text: '我最喜欢喝拿铁');
-      chat.msgs.add(Msg(id: 'in1', out: false, text: '记住啦，下次请你喝热拿铁', time: 2000));
+      chat.msgs
+          .add(Msg(id: 'in1', out: false, text: '记住啦，下次请你喝热拿铁', time: 2000));
       store.addOut(chat, text: '今天终于把拟人引擎理顺了');
       final last = Msg(id: 'in2', out: false, text: '辛苦啦，早点歇会', time: 4000);
       chat.msgs.add(last);

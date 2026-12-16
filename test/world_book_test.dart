@@ -27,6 +27,28 @@ void main() {
     expect(store.loadReliable, isFalse);
   });
 
+  test('a damaged book is isolated and ordinary edits cannot overwrite it',
+      () async {
+    final good = WorldBook(id: 'good', name: 'Good').toJson();
+    SharedPreferences.setMockInitialValues({
+      'world_books': jsonEncode([good, {'broken': true}]),
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final store = await WorldStore.load(prefs);
+    addTearDown(store.dispose);
+
+    expect(store.books.map((book) => book.id), ['good']);
+    expect(store.loadReliable, isFalse);
+    await expectLater(store.create(name: 'New'), throwsStateError);
+    expect(store.books.map((book) => book.id), ['good']);
+    expect(jsonDecode(prefs.getString('world_books')!),
+        [good, {'broken': true}]);
+
+    await store.importBackupJson({'items': [good]}, overwrite: true);
+    expect(store.loadReliable, isTrue);
+    expect(jsonDecode(prefs.getString('world_books')!), [good]);
+  });
+
   test('an invalid overwrite leaves the local world books untouched', () async {
     final store = await _loadEmptyStore();
     final local = await store.create(name: 'Local');

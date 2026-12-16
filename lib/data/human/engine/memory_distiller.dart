@@ -1,12 +1,9 @@
 import 'dart:convert';
-import 'dart:async';
 
 import '../../ai/compaction_types.dart';
 import '../../ai/content.dart';
 import '../../ai/conversation_model.dart';
-import '../../ai/errors.dart';
 import '../../ai/schema.dart';
-import '../../ai/wire.dart';
 import '../../ai_config.dart';
 import '../../models.dart';
 import '../memory.dart';
@@ -35,7 +32,6 @@ class MemoryDistiller {
   MemoryDistiller({required this.nowMs});
 
   final int Function() nowMs;
-  Future<void> _profileWrites = Future.value();
   final Set<String> _inFlight = {};
 
   bool isRunning(String chatId) => _inFlight.contains(chatId);
@@ -52,7 +48,10 @@ class MemoryDistiller {
     if (idx >= 0) return real.sublist(idx + 1);
     final updatedAt = memory.updatedAtOf(chat.id);
     if (updatedAt > 0 && real.any((m) => m.time > 0)) {
-      return [for (final m in real) if (m.time > updatedAt) m];
+      return [
+        for (final m in real)
+          if (m.time > updatedAt) m
+      ];
     }
     return real;
   }
@@ -113,22 +112,24 @@ class MemoryDistiller {
     }
 
     _inFlight.add(chat.id);
-    final previous = _profileWrites;
-    final done = Completer<void>();
-    _profileWrites = done.future;
     try {
-      await previous;
-      if (cancel?.cancelled == true || !identical(interaction, chat.human)) return const DistillResult(ok:false);
+      if (cancel?.cancelled == true || !identical(interaction, chat.human)) {
+        return const DistillResult(ok: false);
+      }
       // Bound transcript size so small summary models stay fast and cheap.
-      final recent = delta.length > 40 ? delta.sublist(delta.length - 40) : delta;
+      // Advance from the oldest pending messages so repeated runs cannot
+      // permanently skip the middle of a long conversation.
+      final recent = delta.length > 40 ? delta.sublist(0, 40) : delta;
       final transcript = recent
           .map((m) => '${m.out ? 'User' : chat.persona.name}: ${m.text.trim()}')
           .join('\n');
+      final profile = memory.globalProfile;
+      final role = memory.roleNoteOf(chat.id);
       final prompt = _buildUserPrompt(
         personaName: chat.persona.name,
         personaBio: chat.persona.bio,
-        globalProfile: memory.globalProfile,
-        roleNote: memory.roleNoteOf(chat.id),
+        globalProfile: profile,
+        roleNote: role,
         monologue: memory.monologueOf(chat.id),
         transcript: transcript,
       );
@@ -142,35 +143,58 @@ class MemoryDistiller {
         ),
         kind: 'memory',
         system: _systemPrompt,
-        messages: [ChatTurn('user', [textPart(prompt)])],
+        messages: [
+          ChatTurn('user', [textPart(prompt)])
+        ],
         sessionId: 'memory:${chat.id}',
         cancel: cancel,
       );
       if (outcome.error != null) {
         return DistillResult(ok: false, error: outcome.error!.message);
       }
-      if (cancel?.cancelled == true || !identical(interaction, chat.human)) return const DistillResult(ok:false);
+      if (cancel?.cancelled == true || !identical(interaction, chat.human)) {
+        return const DistillResult(ok: false);
+      }
       final parsed = _parseResponse(outcome.text);
       if (parsed == null) {
         return const DistillResult(ok: false, error: 'invalid distiller JSON');
       }
-      if (parsed.globalProfile != null) {
-        memory.setGlobalProfile(parsed.globalProfile!);
+      // Synchronous compare-and-commit on this isolate. A stale proposal must
+      // be regenerated against the new profile before advancing its cursor.
+      if (profile != memory.globalProfile ||
+          role != memory.roleNoteOf(chat.id)) {
+        return const DistillResult(
+            ok: false, error: 'Memory changed during distillation');
       }
-      if (parsed.roleMemory != null) {
-        memory.setRoleNote(chat.id, parsed.roleMemory!);
+      final nextProfile = _replacement(profile, parsed.globalProfile, 1200);
+      final nextRole = _replacement(role, parsed.roleMemory, 1800);
+      final thought = _replacement('', parsed.innerMonologue, 1200);
+      if (nextProfile == null && nextRole == null && thought == null) {
+        return const DistillResult(
+            ok: false, error: 'Empty distiller response');
       }
-      if (parsed.innerMonologue != null) {
-        memory.setMonologue(chat.id, parsed.innerMonologue!);
-      }
-      memory.setCursor(chat.id, recent.last.id, now: nowMs());
+      if (nextProfile != null) memory.setGlobalProfile(nextProfile);
+      if (nextRole != null) memory.setRoleNote(chat.id, nextRole);
+      if (thought != null) memory.setMonologue(chat.id, thought);
+      memory.setCursor(chat.id, recent.last.id,
+          now: recent.length < delta.length ? recent.last.time : nowMs());
       return const DistillResult(ok: true, updated: true);
     } catch (e) {
       return DistillResult(ok: false, error: '$e');
     } finally {
-      done.complete();
       _inFlight.remove(chat.id);
     }
+  }
+
+  String? _replacement(String previous, String? value, int limit) {
+    final text = value?.trim() ?? '';
+    // Reject implausible loss of more than three quarters of a durable note.
+    if (text.isEmpty ||
+        text.length > limit ||
+        text.length * 4 < previous.length) {
+      return null;
+    }
+    return text;
   }
 
   static const _systemPrompt =

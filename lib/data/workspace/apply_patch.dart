@@ -51,6 +51,8 @@ class ApplyPatchChange {
     required this.deleted,
     required this.moved,
     required this.writeBytes,
+    this.expectedSourceBytes,
+    this.expectedTargetAbsent = false,
   });
 
   /// The path the step row should show. For a move this is the destination.
@@ -72,6 +74,8 @@ class ApplyPatchChange {
 
   /// Null for a pure delete.
   final Uint8List? writeBytes;
+  final Uint8List? expectedSourceBytes;
+  final bool expectedTargetAbsent;
 }
 
 class ApplyPatchException implements Exception {
@@ -207,6 +211,7 @@ Future<ApplyPatchPlan> prepareApplyPatch({
           deleted: false,
           moved: false,
           writeBytes: after,
+          expectedTargetAbsent: true,
         ));
       case _ChangeKind.delete:
         if (sourceType != FileSystemEntityType.file) {
@@ -235,6 +240,7 @@ Future<ApplyPatchPlan> prepareApplyPatch({
           deleted: true,
           moved: false,
           writeBytes: null,
+          expectedSourceBytes: before,
         ));
       case _ChangeKind.update:
         if (sourceType != FileSystemEntityType.file) {
@@ -275,6 +281,8 @@ Future<ApplyPatchPlan> prepareApplyPatch({
           deleted: false,
           moved: operation.moveTo != null,
           writeBytes: after,
+          expectedSourceBytes: before,
+          expectedTargetAbsent: target != null,
         ));
     }
   }
@@ -287,7 +295,7 @@ Future<ApplyPatchPlan> prepareApplyPatch({
     removed: totalRemoved,
     bytes: totalBytes,
     strategy: strategy,
-    apply: () => _commit(changes, checkCancelled: checkCancelled),
+    apply: () => _commit(paths, changes, checkCancelled: checkCancelled),
   );
 }
 
@@ -725,11 +733,46 @@ int _commonPrefixScore(String a, String b) {
   return i;
 }
 
-Future<void> _commit(List<ApplyPatchChange> changes,
+Future<void> _commit(WorkspacePaths paths, List<ApplyPatchChange> changes,
     {void Function()? checkCancelled}) async {
   checkCancelled?.call();
+  Future<void> verify(String model, String host) async {
+    final current = await paths.resolveReal(model);
+    _guardWritable(paths, current);
+    if (!p.equals(current.hostPath, host)) {
+      throw ApplyPatchException('Path changed during review: $model');
+    }
+  }
+
+  Future<void> verifyOriginal(ApplyPatchChange change) async {
+    checkCancelled?.call();
+    await verify(change.modelPath, change.hostPath);
+    if (change.moved) {
+      await verify(change.sourceModelPath!, change.sourceHostPath!);
+    }
+    if (change.expectedTargetAbsent &&
+        await FileSystemEntity.type(change.hostPath, followLinks: false) !=
+            FileSystemEntityType.notFound) {
+      throw ApplyPatchException(
+          '${change.modelPath} changed after the patch was reviewed');
+    }
+    if (change.expectedSourceBytes case final expected?) {
+      final path = change.sourceHostPath ?? change.hostPath;
+      if (await FileSystemEntity.type(path, followLinks: false) !=
+          FileSystemEntityType.file) {
+        throw ApplyPatchException(
+            '${change.modelPath} changed after the patch was reviewed');
+      }
+      final current = await File(path).readAsBytes();
+      if (!_sameBytes(current, expected)) {
+        throw ApplyPatchException(
+            '${change.modelPath} changed after the patch was reviewed');
+      }
+    }
+  }
+
   final nonce = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
-  final staged = <_Staged>{};
+  final staged = <_Staged>[];
   final createdDirs = <Directory>[];
 
   Future<void> ensureParent(String hostPath) async {
@@ -750,36 +793,47 @@ Future<void> _commit(List<ApplyPatchChange> changes,
   try {
     for (var i = 0; i < changes.length; i++) {
       final change = changes[i];
+      await verifyOriginal(change);
+      final item = _Staged(change);
       if (change.writeBytes != null) {
         await ensureParent(change.hostPath);
         final temp = '${change.hostPath}.paradise-$nonce-$i.new';
+        await File(temp).create(exclusive: true);
+        staged.add(item);
         await File(temp).writeAsBytes(change.writeBytes!, flush: true);
+      } else {
+        staged.add(item);
       }
-      staged.add(_Staged(change));
     }
 
     // Back up every original before replacing anything. All content has been
     // written to sibling staging files by this point.
     for (final item in staged) {
       final change = item.change;
+      await verifyOriginal(change);
       if (change.sourceHostPath != null) {
         await File(change.sourceHostPath!)
             .rename(item.backupPath(nonce, changes.indexOf(change)));
+        item.backedUp = true;
       } else if (!change.created) {
         await File(change.hostPath)
             .rename(item.backupPath(nonce, changes.indexOf(change)));
+        item.backedUp = true;
       }
     }
     for (final item in staged) {
       final change = item.change;
       if (change.writeBytes != null) {
+        checkCancelled?.call();
+        await verify(change.modelPath, change.hostPath);
+        if (await FileSystemEntity.type(change.hostPath, followLinks: false) !=
+            FileSystemEntityType.notFound) {
+          throw ApplyPatchException('Destination changed during review');
+        }
         await File(item.newPath(nonce, changes.indexOf(change)))
             .rename(change.hostPath);
+        item.installed = true;
       }
-    }
-    for (final item in staged) {
-      final backup = File(item.backupPath(nonce, changes.indexOf(item.change)));
-      if (await backup.exists()) await backup.delete();
     }
   } catch (error) {
     // Roll back in reverse order. A failed preflight never reaches this point;
@@ -789,18 +843,28 @@ Future<void> _commit(List<ApplyPatchChange> changes,
       final backup = File(item.backupPath(nonce, index));
       final newFile = File(item.newPath(nonce, index));
       try {
-        if (await newFile.exists()) await newFile.delete();
+        await verify(item.change.modelPath, item.change.hostPath);
+        if (item.change.writeBytes != null && await newFile.exists()) {
+          await newFile.delete();
+        }
       } catch (_) {}
-      if (item.change.writeBytes != null) {
+      if (item.installed) {
         try {
+          await verify(item.change.modelPath, item.change.hostPath);
           final target = File(item.change.hostPath);
           if (await target.exists()) await target.delete();
         } catch (_) {}
       }
       try {
-        if (await backup.exists())
-          await backup
-              .rename(item.change.sourceHostPath ?? item.change.hostPath);
+        if (item.backedUp && await backup.exists()) {
+          final original = item.change.sourceHostPath ?? item.change.hostPath;
+          await verify(
+              item.change.sourceModelPath ?? item.change.modelPath, original);
+          if (await FileSystemEntity.type(original, followLinks: false) ==
+              FileSystemEntityType.notFound) {
+            await backup.rename(original);
+          }
+        }
       } catch (_) {}
     }
     for (final dir in createdDirs.toSet().toList().reversed) {
@@ -810,11 +874,31 @@ Future<void> _commit(List<ApplyPatchChange> changes,
     }
     throw ApplyPatchException('patch could not be committed: $error');
   }
+  // Once installed, cleanup errors must never initiate a partial rollback.
+  for (final (index, item) in staged.indexed) {
+    if (!item.backedUp) continue;
+    try {
+      final change = item.change;
+      await verify(change.sourceModelPath ?? change.modelPath,
+          change.sourceHostPath ?? change.hostPath);
+      await File(item.backupPath(nonce, index)).delete();
+    } catch (_) {}
+  }
+}
+
+bool _sameBytes(List<int> first, List<int> second) {
+  if (first.length != second.length) return false;
+  for (var i = 0; i < first.length; i++) {
+    if (first[i] != second[i]) return false;
+  }
+  return true;
 }
 
 class _Staged {
-  const _Staged(this.change);
+  _Staged(this.change);
   final ApplyPatchChange change;
+  bool backedUp = false;
+  bool installed = false;
 
   String newPath(String nonce, int index) =>
       '${change.hostPath}.paradise-$nonce-$index.new';

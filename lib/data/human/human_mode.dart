@@ -166,6 +166,7 @@ class HumanModePlugin {
           say(c, text,
               kind: kind, data: data, reply: reply, proactive: proactive),
       service: (text) => service(c, text),
+      nowMs: nowMs,
       sleep: (ms) => humanSleep(run, ms),
       noteInterrupted: (note) {
         final previous = hh.interruptNotes[c.id];

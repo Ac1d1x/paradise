@@ -106,8 +106,8 @@ void main() {
       final c = st.createChat('A', 'p');
       final w = await st.workspace.create(name: 'notes');
       c.ws = WorkspaceBinding(workspaceId: w.id);
-      w.disabledTools.addAll(
-          {'apply_patch', 'view_image', 'exec_command', 'write_stdin'});
+      w.disabledTools
+          .addAll({'apply_patch', 'view_image', 'exec_command', 'write_stdin'});
       st.workspace.setToolsEnabled(true);
       final tools = await st.wsTools(c, null);
       expect(tools, isEmpty);
@@ -199,6 +199,37 @@ void main() {
       );
     });
 
+    for (final phase in ['stage', 'backup']) {
+      test('failed $phase preserves untouched originals', () async {
+        final root = ctx.paths.workspaceHostRoot;
+        final a = await File('$root/a').writeAsString('one\n');
+        final b = await File('$root/b').writeAsString('two\n');
+        final c = await File('$root/c').writeAsString('three\n');
+        final review = WsContext(
+            paths: ctx.paths,
+            binding: ctx.binding,
+            disabledTools: const {},
+            confirmWrite: (_) async {
+              if (phase == 'backup') {
+                await b.delete();
+              } else {
+                await File('$root/dir').writeAsString('block');
+              }
+              return true;
+            });
+        final out = await WorkspaceTools.call(review, 'apply_patch', {
+          'patch':
+              '*** Begin Patch\n*** Update File: /workspace/a\n@@\n-one\n+1\n'
+                  '*** Update File: /workspace/b\n@@\n-two\n+2\n'
+                  '*** Update File: /workspace/c\n@@\n-three\n+3\n'
+                  '*** Add File: /workspace/dir/file\n+x\n*** End Patch',
+        });
+        expect(jsonOf(out.text)['error'], 'write_failed');
+        expect(await a.readAsString(), 'one\n');
+        expect(await c.readAsString(), 'three\n');
+      });
+    }
+
     test('a refusal leaves every file in the patch untouched', () async {
       final out = await WorkspaceTools.call(ctx, 'apply_patch', {
         'patch': '${addFile('/workspace/a.txt', 'hello')}'
@@ -210,6 +241,29 @@ void main() {
           await File('${ctx.paths.workspaceHostRoot}/a.txt').exists(), isFalse);
       expect(
           await File('${ctx.paths.workspaceHostRoot}/b.txt').exists(), isFalse);
+    });
+
+    test('a file changed while approval is pending is left untouched',
+        () async {
+      final path = '${ctx.paths.workspaceHostRoot}/a.txt';
+      await File(path).writeAsString('before\n');
+      final changedDuringReview = WsContext(
+        paths: ctx.paths,
+        binding: ctx.binding,
+        disabledTools: const {},
+        confirmWrite: (write) async {
+          await File(path).writeAsString('concurrent edit\n');
+          return true;
+        },
+      );
+
+      final out =
+          await WorkspaceTools.call(changedDuringReview, 'apply_patch', {
+        'patch': updateFile('/workspace/a.txt', 'before', 'patched'),
+      });
+
+      expect(jsonOf(out.text)['error'], 'write_failed');
+      expect(await File(path).readAsString(), 'concurrent edit\n');
     });
 
     test('the question carries the combined diff and file list', () async {

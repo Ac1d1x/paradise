@@ -270,6 +270,23 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
         );
       });
 
+  void configurePrimary({String? base, String? key, String? mdl}) {
+    final provider = settings.providers.firstOrNull;
+    if (provider == null) return;
+    if (base != null) {
+      final url = base.trim().isEmpty ? 'https://api.openai.com/v1' : base.trim();
+      patchProvider(provider.id, (p) => p.copyWith(baseUrl: url));
+    }
+    if (key != null) saveApiKey(provider.id, key);
+    if (mdl != null) {
+      final id = mdl.trim().isEmpty ? 'gpt-4o-mini' : mdl.trim();
+      for (final e in settings.pool.where((e) => e.providerId == provider.id).toList()) {
+        removePoolEntry(e.id);
+      }
+      addPoolEntry(provider.id, id);
+    }
+  }
+
   void patchProvider(String providerId, Provider Function(Provider) patch) =>
       update((s) => s.copyWith(
             providers: [
