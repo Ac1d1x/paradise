@@ -118,6 +118,7 @@ class AiGateway {
     String? sessionId,
     String overrideProviderId = '',
     String overrideModelId = '',
+    ReasoningEffort? overrideReasoning,
     bool allowFallback = true,
     String kind = 'chat',
   }) async {
@@ -128,6 +129,7 @@ class AiGateway {
       sessionId: sessionId,
       overrideProviderId: overrideProviderId,
       overrideModelId: overrideModelId,
+      overrideReasoning: overrideReasoning,
       allowFallback: allowFallback,
     );
     if (targets.isEmpty) {

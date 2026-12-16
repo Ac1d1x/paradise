@@ -45,6 +45,7 @@ class StickyPoolRouter {
     String? sessionId,
     String overrideProviderId = '',
     String overrideModelId = '',
+    ReasoningEffort? overrideReasoning,
     bool allowFallback = true,
   }) {
     final out = <ExecutionTarget>[];
@@ -55,12 +56,15 @@ class StickyPoolRouter {
     final hasOverride = ovProvider.isNotEmpty && ovModel.isNotEmpty;
 
     if (hasOverride) {
+      final baseParams = _poolParamsFor(settings, ovProvider, ovModel);
       final target = _resolveOne(
         settings: settings,
         providerId: ovProvider,
         modelId: ovModel,
         keysOf: keysOf,
-        params: _poolParamsFor(settings, ovProvider, ovModel),
+        params: overrideReasoning == null
+            ? baseParams
+            : baseParams.copyWith(reasoning: overrideReasoning),
       );
       if (target != null) {
         out.add(target);

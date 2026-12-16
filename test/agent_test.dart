@@ -76,6 +76,22 @@ void main() {
       expect(st.showThinkingFor(b), true);
       expect(st.showToolCallsFor(b), true);
       expect(st.showThinkingFor(a), false);
+
+      // Resetting a persona override back to null ("follow global") must persist
+      // instead of keeping the old false/true override via ?? fallback.
+      st.setShowThinking(true);
+      st.setShowToolCalls(true);
+      st.editPersona(b, 'B', 'p',
+          processDetails: false, thinking: false, showToolCalls: false);
+      expect(st.showThinkingFor(b), false);
+      expect(st.showToolCallsFor(b), false);
+      st.editPersona(b, 'B', 'p',
+          processDetails: null, thinking: null, showToolCalls: null);
+      expect(b.persona.processDetails, isNull);
+      expect(b.persona.thinking, isNull);
+      expect(b.persona.showToolCalls, isNull);
+      expect(st.showThinkingFor(b), true);
+      expect(st.showToolCallsFor(b), true);
     });
 
     testWidgets('an override survives a reload, a missing key means follow', (t) async {

@@ -392,22 +392,12 @@ class Store extends ChangeNotifier {
           String modelProvider = '',
           String modelId = '',
           bool modelFallback = true,
-          bool? thinking,
-          bool? processDetails,
-          bool? showToolCalls,
+          ReasoningEffort? modelReasoning,
+          bool? thinking, bool? processDetails, bool? showToolCalls,
           ProactiveFreq proactiveFreq = ProactiveFreq.off,
-          List<String>? skillIds,
-          List<String>? worldBookIds,
-          bool imageEnabled = false,
-          String imageProvider = '',
-          String imageModel = '',
-          String imageSize = '',
-          bool ttsEnabled = false,
-          TtsEngine? ttsEngine,
-          String ttsBaseUrl = '',
-          String ttsModel = '',
-          String ttsVoice = '',
-          bool ttsAutoSpeak = false}) =>
+          List<String>? skillIds, List<String>? worldBookIds,
+          bool imageEnabled = false, String imageProvider = '', String imageModel = '', String imageSize = '',
+          bool ttsEnabled = false, TtsEngine? ttsEngine, String ttsBaseUrl = '', String ttsModel = '', String ttsVoice = '', bool ttsAutoSpeak = false}) =>
       _chat.addChat(Persona(
           name: name,
           prompt: prompt,
@@ -420,6 +410,7 @@ class Store extends ChangeNotifier {
           modelProvider: modelProvider,
           modelId: modelId,
           modelFallback: modelFallback,
+          modelReasoning: modelReasoning,
           thinking: thinking,
           processDetails: processDetails,
           showToolCalls: showToolCalls,
@@ -437,7 +428,8 @@ class Store extends ChangeNotifier {
           ttsVoice: ttsVoice,
           ttsAutoSpeak: ttsAutoSpeak));
 
-  void editPersona(Chat c, String name, String prompt, {String? bio, String? greeting, String? emoji, String? examples, String? avatarPath, int? color, String? modelProvider, String? modelId, bool? modelFallback, bool? thinking, bool? processDetails, bool? showToolCalls, ProactiveFreq? proactiveFreq, List<String>? skillIds, List<String>? worldBookIds, bool clearSkillIds = false}) => _chat.updatePersona(c, (p) {
+  static const _keep = Object();
+  void editPersona(Chat c, String name, String prompt, {String? bio, String? greeting, String? emoji, String? examples, String? avatarPath, int? color, String? modelProvider, String? modelId, bool? modelFallback, Object? modelReasoning = _keep, Object? thinking = _keep, Object? processDetails = _keep, Object? showToolCalls = _keep, ProactiveFreq? proactiveFreq, List<String>? skillIds, List<String>? worldBookIds, bool clearSkillIds = false}) => _chat.updatePersona(c, (p) {
         p
           ..name = name
           ..prompt = prompt
@@ -450,9 +442,10 @@ class Store extends ChangeNotifier {
           ..modelProvider = modelProvider ?? p.modelProvider
           ..modelId = modelId ?? p.modelId
           ..modelFallback = modelFallback ?? p.modelFallback
-          ..thinking = thinking ?? p.thinking
-          ..processDetails = processDetails ?? p.processDetails
-          ..showToolCalls = showToolCalls ?? p.showToolCalls
+          ..modelReasoning = identical(modelReasoning, _keep) ? p.modelReasoning : modelReasoning as ReasoningEffort?
+          ..thinking = identical(thinking, _keep) ? p.thinking : thinking as bool?
+          ..processDetails = identical(processDetails, _keep) ? p.processDetails : processDetails as bool?
+          ..showToolCalls = identical(showToolCalls, _keep) ? p.showToolCalls : showToolCalls as bool?
           ..proactiveFreq = proactiveFreq ?? p.proactiveFreq
           ..worldBookIds = worldBookIds ?? p.worldBookIds;
         if (clearSkillIds)

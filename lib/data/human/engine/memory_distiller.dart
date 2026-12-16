@@ -127,10 +127,10 @@ class MemoryDistiller {
       final outcome = await aiConfig.gateway.runDirect(
         provider: target.provider,
         modelId: target.modelId,
-        params: const ModelParams(
+        params: ModelParams(
           temperature: 0.3,
           maxOutput: 1200,
-          reasoning: ReasoningEffort.off,
+          reasoning: compaction.reasoning,
         ),
         kind: 'memory',
         system: _systemPrompt,

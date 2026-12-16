@@ -1,6 +1,7 @@
 import 'content.dart' show ReasoningPart, ToolCallPart;
 import 'errors.dart' show AiCancel, AiError;
 import 'gateway.dart' show AiGateway;
+import 'schema.dart' show ReasoningEffort;
 import 'wire.dart' show ChatTurn, ToolSpec;
 
 export 'content.dart' show ReasoningPart, ToolCallPart;
@@ -57,6 +58,7 @@ class GatewayConversationModel implements ConversationModel {
     required String sessionId,
     this.overrideProviderId = '',
     this.overrideModelId = '',
+    this.overrideReasoning,
     this.allowFallback = true,
     void Function(String)? onServing,
   })  : _gateway = gateway,
@@ -67,6 +69,7 @@ class GatewayConversationModel implements ConversationModel {
   final String _sessionId;
   final String overrideProviderId;
   final String overrideModelId;
+  final ReasoningEffort? overrideReasoning;
   final bool allowFallback;
   final void Function(String)? _onServing;
 
@@ -97,6 +100,7 @@ class GatewayConversationModel implements ConversationModel {
       sessionId: _sessionId,
       overrideProviderId: overrideProviderId,
       overrideModelId: overrideModelId,
+      overrideReasoning: overrideReasoning,
       allowFallback: allowFallback,
       onTarget: (target) => _onServing?.call(target.modelId),
       onChunk: (chunk) {

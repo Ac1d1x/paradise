@@ -1,3 +1,5 @@
+import 'schema.dart' show ReasoningEffort;
+
 /// Persisted compaction checkpoint for one conversation.
 class Compaction {
   const Compaction({
@@ -44,6 +46,7 @@ class CompactionSettings {
     this.modelId = '',
     this.targetChars = 1200,
     this.triggerRatio = 0.70,
+    this.reasoning = ReasoningEffort.off,
   });
 
   final bool enabled;
@@ -52,6 +55,7 @@ class CompactionSettings {
   final String modelId;
   final int targetChars;
   final double triggerRatio;
+  final ReasoningEffort reasoning;
 
   CompactionSettings copyWith({
     bool? enabled,
@@ -60,6 +64,7 @@ class CompactionSettings {
     String? modelId,
     int? targetChars,
     double? triggerRatio,
+    ReasoningEffort? reasoning,
   }) =>
       CompactionSettings(
         enabled: enabled ?? this.enabled,
@@ -68,6 +73,7 @@ class CompactionSettings {
         modelId: modelId ?? this.modelId,
         targetChars: targetChars ?? this.targetChars,
         triggerRatio: triggerRatio ?? this.triggerRatio,
+        reasoning: reasoning ?? this.reasoning,
       );
 
   Map<String, dynamic> toJson() => {
@@ -77,6 +83,7 @@ class CompactionSettings {
         'modelId': modelId,
         'targetChars': targetChars,
         'triggerRatio': triggerRatio,
+        'reasoning': reasoning.name,
       };
 
   static CompactionSettings fromJson(Object? raw) {
@@ -89,6 +96,10 @@ class CompactionSettings {
       modelId: j['modelId'] as String? ?? '',
       targetChars: ((j['targetChars'] as num?)?.toInt() ?? 1200).clamp(200, 8000),
       triggerRatio: ((j['triggerRatio'] as num?)?.toDouble() ?? 0.70).clamp(0.10, 0.90),
+      reasoning: ReasoningEffort.values
+              .where((v) => v.name == j['reasoning'])
+              .firstOrNull ??
+          ReasoningEffort.off,
     );
   }
 }

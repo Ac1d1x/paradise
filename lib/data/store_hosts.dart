@@ -128,7 +128,8 @@ class StoreBackupHost implements BackupHost {
           incoming.providerId != cur.providerId ||
           incoming.modelId != cur.modelId ||
           incoming.targetChars != cur.targetChars ||
-          incoming.triggerRatio != cur.triggerRatio;
+          incoming.triggerRatio != cur.triggerRatio ||
+          incoming.reasoning != cur.reasoning;
       if (!merge || differs) {
         _s.setCompaction(incoming);
         if (differs) n++;

@@ -137,6 +137,12 @@ class StoreSettings {
   void setShowProcessDetails(bool v) {
     showProcessDetails = v;
     prefs.setBool('showProcessDetails', v);
+    if (v && !showThinking && !showToolCalls) {
+      showThinking = true;
+      showToolCalls = true;
+      prefs.setBool('showThinking', true);
+      prefs.setBool('showToolCalls', true);
+    }
     notify();
     backupDirty();
   }

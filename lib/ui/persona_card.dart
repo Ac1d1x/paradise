@@ -103,6 +103,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
   late String _modelProvider = widget.chat?.persona.modelProvider ?? '';
   late String _modelId = widget.chat?.persona.modelId ?? '';
   late bool _modelFallback = widget.chat?.persona.modelFallback ?? true;
+  late ReasoningEffort? _modelReasoning = widget.chat?.persona.modelReasoning;
   // per persona answer to the unified process model, null follows global
   late bool? _processDetails = widget.chat?.persona.processDetails;
   late bool? _thinking = widget.chat?.persona.thinking;
@@ -240,6 +241,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
     // an override that was never completed is stored as no override at all
     final mp = _override ? _modelProvider.trim() : '';
     final mi = _override ? _modelId.trim() : '';
+    final mr = _override ? _modelReasoning : null;
     if (_editing) {
       st.editPersona(widget.chat!, name, prompt,
           bio: _bio.text.trim(),
@@ -250,6 +252,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
           modelProvider: mp,
           modelId: mi,
           modelFallback: _modelFallback,
+          modelReasoning: mr,
           processDetails: _processDetails,
           thinking: _thinking,
           showToolCalls: _showToolCalls,
@@ -279,6 +282,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
           modelProvider: mp,
           modelId: mi,
           modelFallback: _modelFallback,
+          modelReasoning: mr,
           processDetails: _processDetails,
           thinking: _thinking,
           showToolCalls: _showToolCalls,
@@ -346,6 +350,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
         _modelProvider != c.modelProvider ||
         _modelId != c.modelId ||
         _modelFallback != c.modelFallback ||
+        _modelReasoning != c.modelReasoning ||
         _processDetails != c.processDetails ||
         _thinking != c.thinking ||
         _showToolCalls != c.showToolCalls ||
@@ -797,11 +802,11 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
           subtitle:
               _processDetails == null ? l.personaProcessFollowing : null,
           value: _tri(_processDetails),
-          divider: _processDetails == true,
+          divider: _processDetails != false,
           onTap: () => _pickOverride(l.personaProcessTitle, _processDetails,
               (v) => _processDetails = v),
         ),
-        if (_processDetails == true) ...[
+        if (_processDetails != false) ...[
           TgTextCell(
             icon: Ic.ai,
             title: l.personaProcessThinking,
@@ -1198,6 +1203,26 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
           onTap: _pickModel,
         ),
         if (_override)
+          TgTextCell(
+            icon: Ic.ai,
+            title: l.aiNodeReasoning,
+            value: _modelReasoning?.name ?? l.aiPoolInherit,
+            onTap: () async {
+              final picked = await showAiSelectOptional<ReasoningEffort>(
+                context,
+                title: l.aiNodeReasoning,
+                value: _modelReasoning,
+                options: [
+                  (value: null, label: l.aiPoolInherit, sub: null),
+                  for (final r in ReasoningEffort.values)
+                    (value: r, label: r.name, sub: null),
+                ],
+              );
+              if (picked == null) return;
+              setState(() => _modelReasoning = picked.value);
+            },
+          ),
+        if (_override)
           TgCheckCell(
             icon: Ic.regen,
             title: l.personaModelFallback,
@@ -1213,6 +1238,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
             onTap: () => setState(() {
               _modelProvider = '';
               _modelId = '';
+              _modelReasoning = null;
             }),
           ),
       ],

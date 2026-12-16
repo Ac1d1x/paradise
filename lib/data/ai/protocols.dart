@@ -74,43 +74,12 @@ final _claudeAdaptiveRe = RegExp(
   r'^claude-(?:(?:opus|sonnet|haiku|fable|mythos)-)?(?:[5-9](?:-|$)|4-(?:[7-9]|\d{2})(?:-|$))',
 );
 
-String _bareModelId(String raw) {
-  final tail = raw.contains('/') ? raw.split('/').last : raw;
-  return normalizeModelId(tail);
-}
-
 bool _isReasoningModel(ModelRequest req) {
   if (req.modelEntry?.reasoning == true) return true;
-  final id = _bareModelId(req.modelId);
+  final id = normalizeModelId(req.modelId);
   return _reasoningIdRe.hasMatch(id) ||
-      RegExp(r'^(?:deepseek-r[12]|qwq)(?:-|$)').hasMatch(id) ||
       id.contains('reasoner') ||
       id.contains('thinking');
-}
-
-/// Models whose upstream API rejects disabling reasoning (`effort: "none"` or
-/// `thinking: disabled`). For these models [ReasoningEffort.off] safely
-/// degrades to the lowest supported effort (`"low"`) instead of failing with 400.
-bool _requiresReasoning(String modelId) {
-  final id = _bareModelId(modelId);
-  if (RegExp(r'^o[134](?:-|$)').hasMatch(id)) return true;
-  if (id == 'gpt-5' ||
-      RegExp(r'^gpt-5-(?:mini|nano|pro|codex|\d{4})(?:-|$)').hasMatch(id)) {
-    return true;
-  }
-  if (RegExp(r'^gpt-[56](?:-\d+)*-pro(?:-|$)').hasMatch(id)) return true;
-  if (RegExp(r'^deepseek-(?:r[12]|reasoner)(?:-|$)').hasMatch(id)) return true;
-  if (RegExp(r'^qwq(?:-|$)').hasMatch(id)) return true;
-  if (RegExp(r'^gemini-2-5-pro(?:-|$)').hasMatch(id)) return true;
-  if (id.contains('reasoner') || id.contains('thinking')) return true;
-  return false;
-}
-
-String _safeEffortWire(ReasoningEffort effort, String modelId) {
-  if (effort == ReasoningEffort.off) {
-    return _requiresReasoning(modelId) ? 'low' : 'none';
-  }
-  return effort.name;
 }
 
 String? _clampCacheKey(String? raw) {
@@ -187,32 +156,30 @@ Map<String, dynamic> buildOpenAiChatBody(
       : compat.reasoningStyle;
 
   String? appliedEffort;
-  if (reasoningModel) {
-    if (effectiveStyle == ReasoningStyle.deepseekThinking) {
-      if (effort != ReasoningEffort.off || !_requiresReasoning(req.modelId)) {
-        body['thinking'] = {
-          'type': effort == ReasoningEffort.off ? 'disabled' : 'enabled',
-        };
-      }
-    } else if (effectiveStyle == ReasoningStyle.openrouterReasoning &&
-        effort != ReasoningEffort.auto) {
-      appliedEffort = _safeEffortWire(effort, req.modelId);
-      body['reasoning'] = {'effort': appliedEffort};
-    } else if (effectiveStyle == ReasoningStyle.openaiEffort &&
-        effort != ReasoningEffort.auto) {
-      appliedEffort = _safeEffortWire(effort, req.modelId);
-      body['reasoning_effort'] = appliedEffort;
-    }
+  if (effectiveStyle == ReasoningStyle.deepseekThinking &&
+      (reasoningModel ||
+          (effort != ReasoningEffort.auto && effort != ReasoningEffort.off))) {
+    body['thinking'] = {
+      'type': effort == ReasoningEffort.off ? 'disabled' : 'enabled',
+    };
+  } else if (effectiveStyle == ReasoningStyle.openrouterReasoning &&
+      effort != ReasoningEffort.auto &&
+      (effort != ReasoningEffort.off || reasoningModel)) {
+    appliedEffort = effort == ReasoningEffort.off ? 'none' : effort.name;
+    body['reasoning'] = {'effort': appliedEffort};
+  } else if (effectiveStyle == ReasoningStyle.openaiEffort &&
+      effort != ReasoningEffort.auto &&
+      (effort != ReasoningEffort.off || reasoningModel)) {
+    appliedEffort = effort == ReasoningEffort.off ? 'none' : effort.name;
+    body['reasoning_effort'] = appliedEffort;
   }
 
-  final thinkingDisabled = appliedEffort == 'none' ||
-      (effectiveStyle == ReasoningStyle.deepseekThinking &&
-          effort == ReasoningEffort.off &&
-          !_requiresReasoning(req.modelId));
-  final suppressSampling = reasoningModel &&
-      !thinkingDisabled &&
-      (effectiveStyle == ReasoningStyle.deepseekThinking ||
-          compat.instructionRole == InstructionRole.developer);
+  final suppressSampling = (effectiveStyle == ReasoningStyle.deepseekThinking ||
+          (compat.instructionRole == InstructionRole.developer &&
+              reasoningModel)) &&
+      appliedEffort != 'none' &&
+      !(effectiveStyle == ReasoningStyle.deepseekThinking &&
+          effort == ReasoningEffort.off);
   if (!suppressSampling && _hasTemperature(req)) {
     body['temperature'] = req.effectiveTemperature;
   }
@@ -318,9 +285,8 @@ Map<String, dynamic> buildOpenAiResponsesBody(
   final reasoningModel = _isReasoningModel(req);
   final effort = switch (req.params.reasoning) {
     ReasoningEffort.auto => reasoningModel ? 'medium' : null,
-    ReasoningEffort.off =>
-      reasoningModel ? (_requiresReasoning(req.modelId) ? 'low' : 'none') : null,
-    final explicit => reasoningModel ? explicit.name : null,
+    ReasoningEffort.off => reasoningModel ? 'none' : null,
+    final explicit => explicit.name,
   };
 
   final body = <String, dynamic>{

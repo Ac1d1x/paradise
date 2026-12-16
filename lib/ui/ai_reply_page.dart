@@ -147,6 +147,25 @@ class AiReplyPage extends StatelessWidget {
                     ));
                   },
                 ),
+                TgTextCell(
+                  icon: Ic.ai,
+                  title: l.aiNodeReasoning,
+                  value: cp.reasoning.name,
+                  onTap: () async {
+                    final v = await showAiSelect<ReasoningEffort>(
+                      context,
+                      title: l.aiNodeReasoning,
+                      value: cp.reasoning,
+                      options: [
+                        for (final r in ReasoningEffort.values)
+                          (value: r, label: r.name, sub: null),
+                      ],
+                    );
+                    if (v != null) {
+                      st.setCompaction(cp.copyWith(reasoning: v));
+                    }
+                  },
+                ),
                 if (cp.enabled)
                   TgTextCell(
                     icon: Ic.up,

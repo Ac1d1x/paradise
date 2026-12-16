@@ -70,4 +70,26 @@ void main() {
     expect(s.showThinkingFor(childOverride), isFalse);
     expect(s.showToolCallsFor(childOverride), isTrue);
   });
+
+  test('enabling master switch auto-enables children when both were off',
+      () async {
+    final s = await _settings();
+    final chat = _chat();
+    expect(s.showProcessDetails, isFalse);
+    expect(s.showThinking, isFalse);
+    expect(s.showToolCalls, isFalse);
+
+    s.setShowProcessDetails(true);
+    expect(s.showProcessDetails, isTrue);
+    expect(s.showThinking, isTrue);
+    expect(s.showToolCalls, isTrue);
+    expect(s.showThinkingFor(chat), isTrue);
+
+    // Turning off one child and toggling master preserves the user choice.
+    s.setShowToolCalls(false);
+    s.setShowProcessDetails(false);
+    s.setShowProcessDetails(true);
+    expect(s.showThinking, isTrue);
+    expect(s.showToolCalls, isFalse);
+  });
 }

@@ -4,7 +4,8 @@ import 'compaction.dart';
 import 'content.dart' show partsToText;
 import 'conversation_model.dart' show ModelRef;
 import 'errors.dart' show AiCancel, AiError, AiErrorKind;
-import 'schema.dart' show Provider, contextWindowOf, findModel, findProvider, unknownContext;
+import 'schema.dart'
+    show ModelParams, Provider, contextWindowOf, findModel, findProvider, unknownContext;
 import 'tokenizer.dart'
     show estimateRequestTokens, estimateTokens, needsCompaction;
 import 'wire.dart' show ChatTurn;
@@ -204,13 +205,15 @@ class ConversationCompaction {
     List<HistoryItem> items, {
     AiCancel? cancel,
   }) async {
+    final cp = _settings();
     final checkpoint = await compactHistory(
       gateway: config.gateway,
       history: items,
       previous: config.compactionOf(_chatId),
       provider: provider,
       modelId: modelId,
-      targetChars: _settings().targetChars,
+      targetChars: cp.targetChars,
+      params: ModelParams(reasoning: cp.reasoning),
       cancel: cancel,
     );
     config.setCompaction(_chatId, checkpoint);

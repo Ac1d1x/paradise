@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../l10n/x.dart';
-import 'ai/schema.dart' show TtsEngine, ttsEngineOf, ttsEngineWire;
+import 'ai/schema.dart' show ReasoningEffort, TtsEngine, ttsEngineOf, ttsEngineWire;
 import 'human/human_models.dart';
 import 'observable.dart';
 import 'workspace/workspace.dart';
@@ -30,6 +30,7 @@ class Persona {
     this.modelProvider = '',
     this.modelId = '',
     this.modelFallback = true,
+    this.modelReasoning,
     this.thinking,
     this.processDetails,
     this.showToolCalls,
@@ -80,6 +81,10 @@ class Persona {
   /// Whether a failing override hands over to the global chain instead of
   /// giving up. Only meaningful while an override is set.
   bool modelFallback;
+
+  /// Optional reasoning effort override when this persona uses its own model.
+  /// Null inherits the matching pool entry's setting (or [ReasoningEffort.auto]).
+  ReasoningEffort? modelReasoning;
 
   bool get hasModelOverride => modelProvider.trim().isNotEmpty && modelId.trim().isNotEmpty;
 
@@ -161,6 +166,7 @@ class Persona {
         'modelProvider': modelProvider,
         'modelId': modelId,
         'modelFallback': modelFallback,
+        if (modelReasoning != null) 'modelReasoning': modelReasoning!.name,
         if (thinking != null) 'thinking': thinking,
         if (processDetails != null) 'processDetails': processDetails,
         if (showToolCalls != null) 'showToolCalls': showToolCalls,
@@ -193,6 +199,11 @@ class Persona {
         // an older build had no switch at all, the forgiving default keeps
         // those personas answering instead of failing on the first error
         modelFallback: j['modelFallback'] as bool? ?? true,
+        modelReasoning: j['modelReasoning'] is String
+            ? ReasoningEffort.values
+                .where((v) => v.name == j['modelReasoning'])
+                .firstOrNull
+            : null,
         thinking: j['thinking'] as bool?,
         processDetails: j['processDetails'] as bool?,
         showToolCalls: j['showToolCalls'] as bool?,

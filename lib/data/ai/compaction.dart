@@ -254,7 +254,7 @@ Future<Compaction> compactHistory({
   required Provider provider,
   required String modelId,
   required int targetChars,
-  ModelParams params = ModelParams.none,
+  ModelParams params = const ModelParams(reasoning: ReasoningEffort.off),
   AiCancel? cancel,
 }) async {
   final cutIndex = compactionCutIndex(history, previous);
@@ -267,11 +267,8 @@ Future<Compaction> compactHistory({
 
   final parts = _chunk(target, summaryChunkChars(gateway.contextWindowFor(provider.id, modelId)));
 
-  // the summary model answers inside its own budget without wasting thinking tokens
-  final bounded = params.copyWith(
-    maxOutput: summaryTokenBudget(targetChars),
-    reasoning: ReasoningEffort.off,
-  );
+  // the summary model answers inside its own budget using its configured reasoning effort
+  final bounded = params.copyWith(maxOutput: summaryTokenBudget(targetChars));
   Future<String> summarize(String text) => _summarizeOnce(gateway: gateway, system: _summarySystemPrompt, provider: provider, modelId: modelId, params: bounded, cancel: cancel, prompt: '${[..._mapPrompt, _budgetRule(targetChars)].join('\n')}\n\n$text');
   Future<String> merge(String text) => _summarizeOnce(gateway: gateway, system: _summarySystemPrompt, provider: provider, modelId: modelId, params: bounded, cancel: cancel, prompt: '${[..._reducePrompt, _budgetRule(targetChars)].join('\n')}\n\n$text');
 

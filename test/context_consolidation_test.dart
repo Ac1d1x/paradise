@@ -372,5 +372,68 @@ void main() {
         '2026-12-17',
       );
     });
+
+    test('compaction/memory reasoning effort and persona modelReasoning are configurable',
+        () async {
+      final cpDefault = const CompactionSettings();
+      expect(cpDefault.reasoning, ReasoningEffort.off);
+      final cpLow = CompactionSettings.fromJson(
+        cpDefault.copyWith(reasoning: ReasoningEffort.low).toJson(),
+      );
+      expect(cpLow.reasoning, ReasoningEffort.low);
+
+      final (store, ai) = await boot(contextWindow: 128000);
+      final entry = ai.settings.pool.first;
+      store.setCompaction(store.compaction.copyWith(reasoning: ReasoningEffort.low));
+      final chat = store.createChat(
+        'Bob',
+        'p',
+        modelProvider: entry.providerId,
+        modelId: entry.modelId,
+        modelReasoning: ReasoningEffort.high,
+      );
+      expect(chat.persona.modelReasoning, ReasoningEffort.high);
+      expect(
+        Persona.fromJson(chat.persona.toJson()).modelReasoning,
+        ReasoningEffort.high,
+      );
+
+      ReasoningEffort? seenChatReasoning;
+      ReasoningEffort? seenCompactReasoning;
+      ReasoningEffort? seenDistillReasoning;
+      protocolOverride = (_) => _RecordingClient((req) {
+            if (req.system.contains('summarize chat transcripts')) {
+              seenCompactReasoning = req.params.reasoning;
+              return 'Summary with low reasoning.';
+            }
+            if (req.system.contains('external Markdown memory')) {
+              seenDistillReasoning = req.params.reasoning;
+              return '{"global_profile":"- Fact","role_memory":"- Note","inner_monologue":"Good."}';
+            }
+            seenChatReasoning = req.params.reasoning;
+            return 'ok';
+          });
+      for (var i = 0; i < 16; i++) {
+        chat.msgs.add(Msg(
+          id: 'b$i',
+          out: i.isEven,
+          text: 'Conversation turn $i ' * 10,
+          time: (i + 1) * 1000,
+        ));
+      }
+      await store.humanReply(chat);
+      expect(seenChatReasoning, ReasoningEffort.high);
+
+      await store.runDailyConsolidation(
+        nowMs: DateTime(2026, 12, 20, 9, 0).millisecondsSinceEpoch,
+        force: true,
+      );
+      expect(seenCompactReasoning, ReasoningEffort.low);
+      expect(seenDistillReasoning, ReasoningEffort.low);
+
+      // Clearing persona modelReasoning back to null works via editPersona.
+      store.editPersona(chat, 'Bob', 'p', modelReasoning: null);
+      expect(chat.persona.modelReasoning, isNull);
+    });
   });
 }

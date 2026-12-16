@@ -115,8 +115,7 @@ void main() {
       expect(off.containsKey('tools'), isFalse);
     });
 
-    test('ReasoningEffort.off omits effort on non-reasoning models and degrades mandatory reasoning models to low',
-        () {
+    test('reasoning effort is sent verbatim without intercepting explicit levels', () {
       const openaiChat = Provider(
         id: 'openai',
         name: 'OpenAI',
@@ -128,8 +127,9 @@ void main() {
         ),
       );
       const offParams = ModelParams(reasoning: ReasoningEffort.off);
+      const highParams = ModelParams(reasoning: ReasoningEffort.high);
 
-      // Non-reasoning model must never receive reasoning_effort.
+      // Non-reasoning model omits effort:'none' when reasoning is off.
       final gpt4oMini = buildOpenAiChatBody(
         _req(openaiChat, model: 'gpt-4o-mini', params: offParams),
         _turns,
@@ -138,42 +138,31 @@ void main() {
       expect(gpt4oMini.containsKey('reasoning_effort'), isFalse);
       expect(gpt4oMini['temperature'], 0.8);
 
-      // Mandatory reasoning models degrade off -> low instead of invalid 'none'.
-      for (final id in const ['o3', 'o4-mini', 'gpt-5', 'gpt-5-mini', 'gpt-5.4-pro']) {
-        final body = buildOpenAiChatBody(
-          _req(openaiChat, model: id, params: offParams),
-          _turns,
-          stream: true,
-        );
-        expect(body['reasoning_effort'], 'low', reason: id);
-        expect(body.containsKey('temperature'), isFalse, reason: id);
-      }
+      // Explicit low/medium/high is never intercepted, even on unlisted models.
+      final customHigh = buildOpenAiChatBody(
+        _req(openaiChat, model: 'custom-proxy-model', params: highParams),
+        _turns,
+        stream: true,
+      );
+      expect(customHigh['reasoning_effort'], 'high');
 
-      // Models supporting effort:'none' still turn reasoning off cleanly.
-      for (final id in const ['gpt-5.1', 'gpt-5.4', 'gpt-5.4-mini']) {
-        final body = buildOpenAiChatBody(
-          _req(openaiChat, model: id, params: offParams),
-          _turns,
-          stream: true,
-        );
-        expect(body['reasoning_effort'], 'none', reason: id);
-        expect(body['temperature'], 0.8, reason: id);
-      }
+      // Reasoning model receives effort:'none' verbatim when off is configured.
+      final gpt54 = buildOpenAiChatBody(
+        _req(openaiChat, model: 'gpt-5.4', params: offParams),
+        _turns,
+        stream: true,
+      );
+      expect(gpt54['reasoning_effort'], 'none');
+      expect(gpt54['temperature'], 0.8);
 
-      // DeepSeek mandatory reasoner omits thinking:disabled; toggleable model sends disabled.
+      // DeepSeek style sends disabled on off (reasoning model) and enabled on explicit level.
       const deepseek = Provider(
         id: 'deepseek',
         name: 'DeepSeek',
         baseUrl: 'https://api.deepseek.com/v1',
         compat: ProviderCompat(reasoningStyle: ReasoningStyle.deepseekThinking),
       );
-      final r1 = buildOpenAiChatBody(
-        _req(deepseek, model: 'deepseek-reasoner', params: offParams),
-        _turns,
-        stream: true,
-      );
-      expect(r1.containsKey('thinking'), isFalse);
-      final v32 = buildOpenAiChatBody(
+      final v32Off = buildOpenAiChatBody(
         _req(
           deepseek,
           model: 'deepseek-chat',
@@ -183,7 +172,13 @@ void main() {
         _turns,
         stream: true,
       );
-      expect(v32['thinking'], {'type': 'disabled'});
+      expect(v32Off['thinking'], {'type': 'disabled'});
+      final dsExplicit = buildOpenAiChatBody(
+        _req(deepseek, model: 'deepseek-chat', params: highParams),
+        _turns,
+        stream: true,
+      );
+      expect(dsExplicit['thinking'], {'type': 'enabled'});
     });
   });
 
@@ -203,7 +198,7 @@ void main() {
       expect(body['max_output_tokens'], 1000);
     });
 
-    test('ReasoningEffort.off degrades o3/gpt-5 to low and sends none for gpt-5.4',
+    test('forwards explicit effort verbatim and omits off on non-reasoning models',
         () {
       const p = Provider(
         id: 'openai',
@@ -213,13 +208,6 @@ void main() {
       );
       const offParams = ModelParams(reasoning: ReasoningEffort.off);
 
-      final o3 = buildOpenAiResponsesBody(
-        _req(p, model: 'o3', params: offParams),
-        _turns,
-        stream: true,
-      );
-      expect(o3['reasoning'], {'effort': 'low', 'summary': 'auto'});
-
       final gpt54 = buildOpenAiResponsesBody(
         _req(p, model: 'gpt-5.4', params: offParams),
         _turns,
@@ -227,6 +215,17 @@ void main() {
       );
       expect(gpt54['reasoning'], {'effort': 'none', 'summary': 'auto'});
       expect(gpt54.containsKey('include'), isFalse);
+
+      final customHigh = buildOpenAiResponsesBody(
+        _req(
+          p,
+          model: 'custom-model',
+          params: const ModelParams(reasoning: ReasoningEffort.high),
+        ),
+        _turns,
+        stream: true,
+      );
+      expect(customHigh['reasoning'], {'effort': 'high', 'summary': 'auto'});
 
       final gpt4o = buildOpenAiResponsesBody(
         _req(p, model: 'gpt-4o-mini', params: offParams),

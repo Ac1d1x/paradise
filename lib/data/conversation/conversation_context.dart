@@ -83,6 +83,7 @@ class ConversationContext {
             sessionId: chat.id,
             overrideProviderId: chat.persona.modelProvider,
             overrideModelId: chat.persona.modelId,
+            overrideReasoning: chat.persona.modelReasoning,
             allowFallback: chat.persona.modelFallback,
             onServing: trackServing ? host.noteServing : null,
           );
