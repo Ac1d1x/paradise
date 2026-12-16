@@ -16,6 +16,50 @@ ChatTurn _textOnly(ChatTurn turn) {
   return ChatTurn(turn.role, content, sourceId: turn.sourceId);
 }
 
+/// Ephemeral health is owned by the gateway. Keep the configured order as
+/// the tie-breaker and retain cold candidates for last-resort recovery.
+class RouteHealth {
+  RouteHealth({DateTime Function()? now}) : _now = now ?? DateTime.now;
+  final DateTime Function() _now;
+  final _until = <Object, DateTime>{};
+
+  Object _node(ExecutionTarget t) =>
+      (t.provider.id, t.provider.baseUrl, t.modelId);
+  Object _credential(ExecutionTarget t, ApiKeyEntry k) =>
+      (t.provider.id, t.provider.baseUrl, k.id, k.secret);
+
+  bool _cold(Object id) => _until[id]?.isAfter(_now()) ?? false;
+  bool cold(ExecutionTarget t) =>
+      _cold(_node(t)) || t.keys.every((k) => _cold(_credential(t, k)));
+
+  List<ApiKeyEntry> order(ExecutionTarget target, List<ApiKeyEntry> keys) {
+    final cold = keys.where((k) => _cold(_credential(target, k))).toSet();
+    return [...keys.where((k) => !cold.contains(k)), ...cold];
+  }
+
+  void record(ExecutionTarget t, ApiKeyEntry k, AiError? error) {
+    final node = _node(t);
+    final credential = _credential(t, k);
+    if (error == null) {
+      _until.remove(node);
+      _until.remove(credential);
+      return;
+    }
+    final seconds = switch (error.kind) {
+      AiErrorKind.auth || AiErrorKind.quota => 120,
+      AiErrorKind.rate => (error.retryAfter?.inSeconds ?? 30).clamp(1, 300),
+      AiErrorKind.timeout || AiErrorKind.network || AiErrorKind.server => 20,
+      _ => 0,
+    };
+    if (seconds == 0) return;
+    final id =
+        error.isKeyFatal || error.kind == AiErrorKind.rate ? credential : node;
+    _until.remove(id);
+    if (_until.length >= 1024) _until.remove(_until.keys.first);
+    _until[id] = _now().add(Duration(seconds: seconds));
+  }
+}
+
 /// One resolved execution target (provider + model + key pool + params).
 class ExecutionTarget {
   const ExecutionTarget({
@@ -148,6 +192,7 @@ class _ReasoningSlot {
 ///   and restart from Key 1 for up to [retry.maxRetries] extra rounds.
 /// - Mid-stream failure after visible output never retries or switches.
 Future<ExecutionResult> executeTarget({
+  RouteHealth? health,
   required ExecutionTarget target,
   required String system,
   required List<ChatTurn> messages,
@@ -162,9 +207,10 @@ Future<ExecutionResult> executeTarget({
   String kind = 'chat',
   Iterable<String> extraSecrets = const [],
 }) async {
-  final keys = target.keys
+  final available = target.keys
       .where((k) => k.enabled && k.secret.trim().isNotEmpty)
       .toList();
+  final keys = health?.order(target, available) ?? available;
   final secrets = [
     ...extraSecrets,
     for (final k in keys) k.secret,
@@ -223,6 +269,7 @@ Future<ExecutionResult> executeTarget({
         secrets: secrets,
       );
       attempts.add(outcome.attempt);
+      health?.record(target, key, outcome.result.error);
 
       if (outcome.result.ok) {
         return ExecutionResult(
@@ -372,7 +419,8 @@ Future<({ExecutionResult result, AttemptLog attempt})> _tryOnce({
       modelId: target.modelId,
       modelEntry: target.modelEntry,
       system: system,
-      messages: vision ? messages : [for (final turn in messages) _textOnly(turn)],
+      messages:
+          vision ? messages : [for (final turn in messages) _textOnly(turn)],
       tools: tools,
       temperature: settings.defaultTemperature,
       maxOutput: settings.defaultMaxOutput,

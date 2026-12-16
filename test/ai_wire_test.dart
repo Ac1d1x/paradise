@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -40,7 +41,8 @@ void main() {
     test('plain compatible gateways get system role and max_tokens', () {
       const p = Provider(id: 'x', name: 'x', baseUrl: 'https://gw.test/v1');
       final body = buildOpenAiChatBody(_req(p), _turns, stream: true);
-      expect((body['messages'] as List).first, {'role': 'system', 'content': 'be brief'});
+      expect((body['messages'] as List).first,
+          {'role': 'system', 'content': 'be brief'});
       expect(body['max_tokens'], 1000);
       expect(body['temperature'], 0.8);
       expect(body['stream_options'], {'include_usage': true});
@@ -78,7 +80,8 @@ void main() {
     });
 
     test('behaviour follows the flags, not the host name', () {
-      const p = Provider(id: 'x', name: 'x', baseUrl: 'https://api.openai.com/v1');
+      const p =
+          Provider(id: 'x', name: 'x', baseUrl: 'https://api.openai.com/v1');
       final body = buildOpenAiChatBody(_req(p), _turns, stream: true);
       expect((body['messages'] as List).first['role'], 'system');
       expect(body['max_tokens'], 1000);
@@ -105,19 +108,27 @@ void main() {
 
     test('a model that disables tools never advertises them', () {
       const p = Provider(id: 'x', name: 'x', baseUrl: 'https://gw.test/v1');
-      const tool = ToolSpec(name: 'f', description: '', parameters: {'type': 'object', 'properties': {}});
+      const tool = ToolSpec(
+          name: 'f',
+          description: '',
+          parameters: {'type': 'object', 'properties': {}});
       final on = buildOpenAiChatBody(
-          _req(p, tools: const [tool], entry: const ModelEntry(id: 'm')), _turns,
+          _req(p, tools: const [tool], entry: const ModelEntry(id: 'm')),
+          _turns,
           stream: true);
       final off = buildOpenAiChatBody(
-          _req(p, tools: const [tool], entry: const ModelEntry(id: 'm', tools: false)),
+          _req(p,
+              tools: const [tool],
+              entry: const ModelEntry(id: 'm', tools: false)),
           _turns,
           stream: true);
       expect(on['tools'], isNotNull);
       expect(off.containsKey('tools'), isFalse);
     });
 
-    test('reasoning effort is sent verbatim without intercepting explicit levels', () {
+    test(
+        'reasoning effort is sent verbatim without intercepting explicit levels',
+        () {
       const openaiChat = Provider(
         id: 'openai',
         name: 'OpenAI',
@@ -195,14 +206,16 @@ void main() {
         baseUrl: 'https://gw.test/v1',
       );
       final body = buildOpenAiResponsesBody(
-          _req(p, sessionId: 'a' * 100), _turns, stream: true);
+          _req(p, sessionId: 'a' * 100), _turns,
+          stream: true);
       expect(body['instructions'], 'be brief');
       expect(body['store'], isFalse);
       expect((body['prompt_cache_key'] as String).length, 64);
       expect(body['max_output_tokens'], 1000);
     });
 
-    test('forwards explicit effort verbatim and omits off on non-reasoning models',
+    test(
+        'forwards explicit effort verbatim and omits off on non-reasoning models',
         () {
       const p = Provider(
         id: 'openai',
@@ -248,10 +261,13 @@ void main() {
         protocol: ApiProtocol.anthropic,
         baseUrl: 'https://gw.test/v1',
       );
-      final body = buildAnthropicBody(_req(p, model: 'claude-3-5-sonnet'), _turns, stream: true);
+      final body = buildAnthropicBody(
+          _req(p, model: 'claude-3-5-sonnet'), _turns,
+          stream: true);
       final system = body['system'] as List;
       expect(system.single['cache_control'], {'type': 'ephemeral'});
-      final lastBlock = ((body['messages'] as List).last['content'] as List).last;
+      final lastBlock =
+          ((body['messages'] as List).last['content'] as List).last;
       expect(lastBlock['cache_control'], {'type': 'ephemeral'});
       expect(body['max_tokens'], 1000);
     });
@@ -264,7 +280,9 @@ void main() {
         baseUrl: 'https://gw.test/v1',
         compat: ProviderCompat(promptCache: false),
       );
-      final body = buildAnthropicBody(_req(p, model: 'claude-3-5-sonnet'), _turns, stream: true);
+      final body = buildAnthropicBody(
+          _req(p, model: 'claude-3-5-sonnet'), _turns,
+          stream: true);
       expect(jsonEncode(body), isNot(contains('cache_control')));
     });
   });
@@ -278,14 +296,17 @@ void main() {
     );
 
     test('a model can override the provider protocol and its endpoint', () {
-      const claude = ModelEntry(id: 'claude', protocolOverride: ApiProtocol.anthropic);
+      const claude =
+          ModelEntry(id: 'claude', protocolOverride: ApiProtocol.anthropic);
       expect(resolveProtocol(p, claude), ApiProtocol.anthropic);
-      expect(resolveProtocol(p, const ModelEntry(id: 'gpt')), ApiProtocol.openaiChat);
+      expect(resolveProtocol(p, const ModelEntry(id: 'gpt')),
+          ApiProtocol.openaiChat);
       expect(chatPathFor(p, protocol: ApiProtocol.anthropic), '/messages');
       expect(chatPathFor(p), '/chat/completions');
     });
 
-    test('a custom chat path applies to the provider default protocol only', () {
+    test('a custom chat path applies to the provider default protocol only',
+        () {
       final custom = p.copyWith(chatPath: '/v2/chat');
       expect(chatPathFor(custom), '/v2/chat');
       expect(chatPathFor(custom, protocol: ApiProtocol.anthropic), '/messages');
@@ -319,13 +340,19 @@ void main() {
       );
       expect(buildHeaders(custom, 'k')['X-Token'], 'Tok k');
 
-      const query = Provider(id: 'd', name: 'd', authMode: AuthMode.queryKey, baseUrl: 'https://x');
+      const query = Provider(
+          id: 'd',
+          name: 'd',
+          authMode: AuthMode.queryKey,
+          baseUrl: 'https://x');
       expect(buildHeaders(query, 'k').containsKey('Authorization'), isFalse);
-      expect(withQueryKey(query, 'https://x/chat', 'k'), 'https://x/chat?key=k');
+      expect(
+          withQueryKey(query, 'https://x/chat', 'k'), 'https://x/chat?key=k');
     });
 
     test('provider user agent beats the global one', () {
-      const p = Provider(id: 'a', name: 'a', baseUrl: 'https://x', userAgent: 'own/1');
+      const p = Provider(
+          id: 'a', name: 'a', baseUrl: 'https://x', userAgent: 'own/1');
       const s = AiGatewaySettings(providers: [], userAgent: 'global/1');
       expect(buildHeaders(p, 'k', settings: s)['User-Agent'], 'own/1');
       const q = Provider(id: 'a', name: 'a', baseUrl: 'https://x');
@@ -341,14 +368,20 @@ void main() {
       );
       expect(buildHeaders(named, 'k', sessionId: 's1')['x-session-id'], 's1');
       const none = Provider(id: 'a', name: 'a', baseUrl: 'https://x');
-      expect(buildHeaders(none, 'k', sessionId: 's1').containsKey('x-session-id'), isFalse);
+      expect(
+          buildHeaders(none, 'k', sessionId: 's1').containsKey('x-session-id'),
+          isFalse);
     });
 
     test('joinUrl keeps the base path and query', () {
-      expect(joinUrl('https://x/v1/', '/chat/completions'), 'https://x/v1/chat/completions');
-      expect(joinUrl('https://x/v1?api-version=1', '/c'), 'https://x/v1/c?api-version=1');
-      expect(normalizeBaseUrl('x.test/v1/chat/completions/'), 'https://x.test/v1');
-      expect(guessProtocol('https://api.anthropic.com/v1'), ApiProtocol.anthropic);
+      expect(joinUrl('https://x/v1/', '/chat/completions'),
+          'https://x/v1/chat/completions');
+      expect(joinUrl('https://x/v1?api-version=1', '/c'),
+          'https://x/v1/c?api-version=1');
+      expect(
+          normalizeBaseUrl('x.test/v1/chat/completions/'), 'https://x.test/v1');
+      expect(
+          guessProtocol('https://api.anthropic.com/v1'), ApiProtocol.anthropic);
     });
   });
 
@@ -358,11 +391,23 @@ void main() {
       expect(classifyHttpError(503, '').isRetryable, isTrue);
       expect(classifyHttpError(401, '').isKeyFatal, isTrue);
       expect(classifyHttpError(402, '').isKeyFatal, isTrue);
-      expect(classifyHttpError(400, '{"error":{"message":"bad"}}').isRequestFatal, isTrue);
+      expect(
+          classifyHttpError(400, '{"error":{"message":"bad"}}').isRequestFatal,
+          isTrue);
+      expect(
+          classifyHttpError(
+                  400, '{"error":{"code":"invalid_api_key","message":"bad"}}')
+              .isKeyFatal,
+          isTrue);
+      expect(
+          classifyHttpError(400, '{"error":{"code":"rate_limit"}}').isRetryable,
+          isTrue);
       expect(classifyHttpError(404, '').isRequestFatal, isTrue);
       expect(classifyHttpError(413, '').isOverflow, isTrue);
       expect(
-        classifyHttpError(400, '{"error":{"message":"maximum context length exceeded"}}').isOverflow,
+        classifyHttpError(
+                400, '{"error":{"message":"maximum context length exceeded"}}')
+            .isOverflow,
         isTrue,
       );
       expect(classifyHttpError(502, '<html>bad gateway</html>').isHtml, isTrue);
@@ -375,12 +420,14 @@ void main() {
         secrets: const ['sk-abc123'],
       );
       expect(err.message, isNot(contains('sk-abc123')));
-      expect(redactSecrets('Authorization: Bearer sk-zzz', const []), contains('[redacted]'));
+      expect(redactSecrets('Authorization: Bearer sk-zzz', const []),
+          contains('[redacted]'));
     });
 
     test('retry-after is parsed from seconds and milliseconds', () {
       expect(parseRetryAfter({'Retry-After': '3'}), const Duration(seconds: 3));
-      expect(parseRetryAfter({'retry-after-ms': '250'}), const Duration(milliseconds: 250));
+      expect(parseRetryAfter({'retry-after-ms': '250'}),
+          const Duration(milliseconds: 250));
       expect(parseRetryAfter({}), isNull);
     });
   });
@@ -408,7 +455,11 @@ void main() {
           {
             'delta': {
               'tool_calls': [
-                {'index': 0, 'id': 'c1', 'function': {'name': 'f', 'arguments': '{"a"'}},
+                {
+                  'index': 0,
+                  'id': 'c1',
+                  'function': {'name': 'f', 'arguments': '{"a"'}
+                },
               ]
             }
           }
@@ -419,7 +470,10 @@ void main() {
           {
             'delta': {
               'tool_calls': [
-                {'index': 0, 'function': {'arguments': ':1}'}},
+                {
+                  'index': 0,
+                  'function': {'arguments': ':1}'}
+                },
               ]
             }
           }
@@ -432,6 +486,56 @@ void main() {
   });
 
   group('real HTTP non-streaming & discovery', () {
+    for (final mode in ['discovery', 'stream', 'nonstream']) {
+      test('cancelling $mode disconnects the server', () async {
+        final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(server.close);
+        final started = Completer<void>();
+        final disconnected = Completer<void>();
+        server.listen((socket) {
+          addTearDown(socket.destroy);
+          socket.listen(
+              (_) async {
+                if (started.isCompleted) return;
+                socket
+                    .write('HTTP/1.1 200 OK\r\nContent-Length: 8192\r\n\r\n{');
+                await socket.flush();
+                if (!started.isCompleted) started.complete();
+              },
+              onDone: disconnected.complete,
+              onError: (Object _) {
+                if (!disconnected.isCompleted) disconnected.complete();
+              },
+              cancelOnError: true);
+        });
+        final cancel = AiCancel();
+        final url = 'http://127.0.0.1:${server.port}';
+        final pending = mode == 'discovery'
+            ? getJson(url, headers: const {}, cancel: cancel)
+            : protocolClientFor(ApiProtocol.openaiChat)
+                .stream(ModelRequest(
+                    provider: Provider(id: 'p', name: 'P', baseUrl: url),
+                    key: const ApiKeyEntry(id: 'k', secret: 'key'),
+                    modelId: 'm',
+                    modelEntry:
+                        ModelEntry(id: 'm', streaming: mode == 'stream'),
+                    cancel: cancel,
+                    system: '',
+                    messages: _turns,
+                    temperature: 0,
+                    maxOutput: 64))
+                .toList();
+        await started.future.timeout(const Duration(seconds: 2));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        cancel.cancel();
+        await expectLater(
+            pending.timeout(const Duration(seconds: 2)),
+            throwsA(isA<AiError>()
+                .having((e) => e.kind, 'kind', AiErrorKind.aborted)));
+        await disconnected.future.timeout(const Duration(seconds: 2));
+      });
+    }
+
     setUp(() => HttpOverrides.global = null);
 
     Future<HttpServer> startServer(
@@ -491,7 +595,12 @@ void main() {
             'content': [
               {'type': 'thinking', 'thinking': 'deep', 'signature': 'sig'},
               {'type': 'text', 'text': 'claude-ok'},
-              {'type': 'tool_use', 'id': 'c3', 'name': 'ping', 'input': {'n': 3}},
+              {
+                'type': 'tool_use',
+                'id': 'c3',
+                'name': 'ping',
+                'input': {'n': 3}
+              },
             ],
             'stop_reason': 'tool_use',
             'usage': {'input_tokens': 7, 'output_tokens': 5},
@@ -523,8 +632,10 @@ void main() {
               maxOutput: 64,
             ))
             .toList();
-        expect(chunks.where((c) => c.isText).map((c) => c.delta).join(), expectedText);
-        expect(chunks.where((c) => c.call != null).single.call!.id, expectedCallId);
+        expect(chunks.where((c) => c.isText).map((c) => c.delta).join(),
+            expectedText);
+        expect(chunks.where((c) => c.call != null).single.call!.id,
+            expectedCallId);
         expect(chunks.where((c) => c.isUsage), isNotEmpty);
       }
     });

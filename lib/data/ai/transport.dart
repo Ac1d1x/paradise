@@ -9,21 +9,9 @@ import 'errors.dart';
 import 'registry.dart';
 import 'schema.dart';
 
-/// Shared persistent HTTP client for connection reuse; tests can override [httpClientFactory].
-http.Client? _sharedClient;
-
-/// Test seam: when non-null, called per request instead of reusing [_sharedClient].
+/// Tests can supply a client per request. Cancellable exchanges own their
+/// connection until the body has been consumed or explicitly abandoned.
 http.Client Function()? httpClientFactory;
-
-http.Client _acquireClient({http.Client? override}) {
-  if (override != null) return override;
-  final factory = httpClientFactory;
-  if (factory != null) return factory();
-  return _sharedClient ??= http.Client();
-}
-
-bool _ownsClient(http.Client? override) =>
-    override == null && httpClientFactory != null;
 
 class SseEvent {
   const SseEvent(this.data, this.event);
@@ -36,18 +24,24 @@ class LiveResponse {
   LiveResponse(
     this.response, {
     http.Client? ownedClient,
+    this.onClose,
     Iterable<String> secrets = const [],
   })  : _ownedClient = ownedClient,
         _secrets = secrets;
 
   final http.StreamedResponse response;
   final http.Client? _ownedClient;
+  final void Function()? onClose;
+
+  Future<List<int>> bytes(Duration timeout, AiCancel? cancel) =>
+      _untilAbort(cancel, () => response.stream.toBytes().timeout(timeout));
   final Iterable<String> _secrets;
   bool _closed = false;
 
   void close() {
     if (_closed) return;
     _closed = true;
+    onClose?.call();
     _ownedClient?.close();
   }
 }
@@ -101,23 +95,20 @@ String joinUrl(String base, String path) {
         : url.toString();
   }
   if (endpoint.query.isEmpty) return url.replace(query: root.query).toString();
-  return url
-      .replace(
-        queryParameters: {
-          ...root.queryParametersAll,
-          ...endpoint.queryParametersAll,
-        },
-      )
-      .toString();
+  return url.replace(
+    queryParameters: {
+      ...root.queryParametersAll,
+      ...endpoint.queryParametersAll,
+    },
+  ).toString();
 }
 
 String withQueryKey(HttpEndpoint provider, String url, String apiKey) {
   if (apiKey.isEmpty || provider.authMode != AuthMode.queryKey) return url;
   final uri = Uri.tryParse(url);
   if (uri == null) return url;
-  return uri
-      .replace(queryParameters: {...uri.queryParametersAll, 'key': apiKey})
-      .toString();
+  return uri.replace(
+      queryParameters: {...uri.queryParametersAll, 'key': apiKey}).toString();
 }
 
 /// Builds request headers with deterministic precedence:
@@ -208,6 +199,9 @@ Future<T> _untilAbort<T>(AiCancel? cancel, Future<T> Function() run) async {
     final result = await Future.any<T>([run(), aborted.future]);
     if (cancel.cancelled) throw _stopped;
     return result;
+  } catch (_) {
+    if (cancel.cancelled) throw _stopped;
+    rethrow;
   } finally {
     cancel.removeListener(onAbort);
   }
@@ -222,18 +216,30 @@ Future<LiveResponse> postJsonStream(
   Iterable<String> secrets = const [],
   http.Client? client,
 }) async {
-  final conn = _acquireClient(override: client);
-  final owned = _ownsClient(client) ? conn : null;
+  final conn = client ?? httpClientFactory?.call() ?? http.Client();
+  final owned = client == null ? conn : null;
+  final abort = Completer<void>();
+  void stop() {
+    if (!abort.isCompleted) abort.complete();
+  }
+
+  cancel?.addListener(stop);
   var handedOff = false;
   try {
     if (cancel?.cancelled == true) throw _stopped;
-    final req = http.Request('POST', Uri.parse(url))
+    final req = http.AbortableRequest('POST', Uri.parse(url),
+        abortTrigger: abort.future)
       ..headers.addAll({'Content-Type': 'application/json', ...headers})
       ..body = jsonEncode(body);
-    final res = await _untilAbort(cancel, () => conn.send(req).timeout(timeout));
+    final res =
+        await _untilAbort(cancel, () => conn.send(req).timeout(timeout));
     if (res.statusCode >= 200 && res.statusCode < 300) {
       handedOff = true;
-      return LiveResponse(res, ownedClient: owned, secrets: secrets);
+      return LiveResponse(res, ownedClient: owned, secrets: secrets,
+          onClose: () {
+        cancel?.removeListener(stop);
+        stop();
+      });
     }
     final text = await _untilAbort(
       cancel,
@@ -249,7 +255,11 @@ Future<LiveResponse> postJsonStream(
     if (cancel?.cancelled == true) throw _stopped;
     throw toAiError(cause).redacted(secrets);
   } finally {
-    if (!handedOff) owned?.close();
+    if (!handedOff) {
+      cancel?.removeListener(stop);
+      stop();
+      owned?.close();
+    }
   }
 }
 
@@ -261,12 +271,26 @@ Future<Object?> getJson(
   Iterable<String> secrets = const [],
   http.Client? client,
 }) async {
-  final conn = _acquireClient(override: client);
-  final owned = _ownsClient(client) ? conn : null;
+  final conn = client ?? httpClientFactory?.call() ?? http.Client();
+  final owned = client == null ? conn : null;
+  final abort = Completer<void>();
+  void stop() {
+    if (!abort.isCompleted) abort.complete();
+  }
+
+  cancel?.addListener(stop);
   try {
     final res = await _untilAbort(
       cancel,
-      () => conn.get(Uri.parse(url), headers: headers).timeout(timeout),
+      () async {
+        final request = http.AbortableRequest('GET', Uri.parse(url),
+            abortTrigger: abort.future)
+          ..headers.addAll(headers);
+        return conn
+            .send(request)
+            .then(http.Response.fromStream)
+            .timeout(timeout);
+      },
     );
     final text = utf8.decode(res.bodyBytes, allowMalformed: true);
     if (res.statusCode < 200 || res.statusCode >= 300) {
@@ -290,6 +314,8 @@ Future<Object?> getJson(
     if (cancel?.cancelled == true) throw _stopped;
     throw toAiError(cause).redacted(secrets);
   } finally {
+    cancel?.removeListener(stop);
+    stop();
     owned?.close();
   }
 }
@@ -315,7 +341,8 @@ Future<List<int>> postProviderBytes(
     withQueryKey(provider, joinUrl(provider.baseUrl, path), apiKey),
     headers: buildHeaders(provider, apiKey, settings: settings),
     body: body,
-    timeout: total > Duration.zero && total < connectLimit ? total : connectLimit,
+    timeout:
+        total > Duration.zero && total < connectLimit ? total : connectLimit,
     cancel: cancel,
     secrets: allSecrets,
   );
@@ -426,23 +453,23 @@ Stream<SseEvent> readSse(
         );
       }
       sub = live.response.stream.transform(utf8.decoder).listen(
-        (chunk) {
-          buffer += chunk;
-          while (!finished) {
-            final sep = _sseSplitRe.firstMatch(buffer);
-            if (sep == null) break;
-            final raw = buffer.substring(0, sep.start);
-            buffer = buffer.substring(sep.end);
-            handle(raw);
-          }
-        },
-        onError: (Object cause) =>
-            finish(toAiError(cause).redacted(live._secrets)),
-        onDone: () {
-          if (!finished && buffer.trim().isNotEmpty) handle(buffer);
-          finish();
-        },
-      );
+            (chunk) {
+              buffer += chunk;
+              while (!finished) {
+                final sep = _sseSplitRe.firstMatch(buffer);
+                if (sep == null) break;
+                final raw = buffer.substring(0, sep.start);
+                buffer = buffer.substring(sep.end);
+                handle(raw);
+              }
+            },
+            onError: (Object cause) =>
+                finish(toAiError(cause).redacted(live._secrets)),
+            onDone: () {
+              if (!finished && buffer.trim().isNotEmpty) handle(buffer);
+              finish();
+            },
+          );
     },
     onPause: () {
       activityTimer?.cancel();
@@ -487,11 +514,12 @@ Future<ModelListResult> fetchProviderModels(
   }
 
   final allSecrets = [apiKey, ...secrets];
-  final policy =
-      timeout ?? (settings?.timeout ?? const TimeoutPolicy()).merge(provider.timeout);
+  final policy = timeout ??
+      (settings?.timeout ?? const TimeoutPolicy()).merge(provider.timeout);
   try {
     final data = await getJson(
-      withQueryKey(provider, joinUrl(provider.baseUrl, provider.modelsPath), apiKey),
+      withQueryKey(
+          provider, joinUrl(provider.baseUrl, provider.modelsPath), apiKey),
       headers: buildHeaders(provider, apiKey, settings: settings),
       timeout: Duration(milliseconds: policy.connectMs),
       cancel: cancel,
@@ -514,7 +542,8 @@ Future<ModelListResult> fetchProviderModels(
       return fail(const AiError(AiErrorKind.aborted, 'Stopped'));
     }
     final models = raw
-        .map((e) => _parseModelEntry(e, provider.id, crossProvider: !provider.relay))
+        .map((e) =>
+            _parseModelEntry(e, provider.id, crossProvider: !provider.relay))
         .where((m) => m.id.trim().isNotEmpty)
         .toList();
     if (models.isEmpty) {
@@ -610,7 +639,8 @@ ModelEntry _parseModelEntry(
       hasImage(metaMod?['input']);
   final reasoning =
       (caps?['reasoning'] == true) || (meta?['reasoning'] == true);
-  final t2i = hasImage(arch?['output_modalities']) || hasImage(metaMod?['output']);
+  final t2i =
+      hasImage(arch?['output_modalities']) || hasImage(metaMod?['output']);
 
   return enrich(
     ModelEntry(

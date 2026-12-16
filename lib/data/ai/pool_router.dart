@@ -13,6 +13,7 @@ class StickyPoolRouter {
   StickyPoolRouter({math.Random? random}) : _random = random ?? math.Random();
 
   final math.Random _random;
+  final health = RouteHealth();
   final Map<String, String> _sticky = {};
 
   /// Returns the currently sticky [PoolEntry.id] for [sessionId], if any.
@@ -20,6 +21,8 @@ class StickyPoolRouter {
 
   void bind(String sessionId, String poolEntryId) {
     if (sessionId.isEmpty || poolEntryId.isEmpty) return;
+    _sticky.remove(sessionId);
+    if (_sticky.length >= 1024) _sticky.remove(_sticky.keys.first);
     _sticky[sessionId] = poolEntryId;
   }
 
@@ -117,7 +120,8 @@ class StickyPoolRouter {
       out.add(remaining.removeAt(picked).target);
     }
 
-    return out;
+    final cold = out.where(health.cold).toSet();
+    return [...out.where((t) => !cold.contains(t)), ...cold];
   }
 
   /// Resolves the lead target for context window checks (respecting override & sticky).
@@ -200,8 +204,9 @@ class StickyPoolRouter {
   }) {
     final provider = findProvider(settings, providerId);
     if (provider == null || !provider.enabled) return null;
-    final keys =
-        keysOf(providerId).where((k) => k.enabled && k.secret.trim().isNotEmpty).toList();
+    final keys = keysOf(providerId)
+        .where((k) => k.enabled && k.secret.trim().isNotEmpty)
+        .toList();
     if (keys.isEmpty) return null;
     return ExecutionTarget(
       provider: provider,

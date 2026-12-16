@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'ai/errors.dart';
 import 'conversation/reply_tool.dart' show ToolPerm, permOf;
 import 'mcp/mcp_client.dart';
 
@@ -133,20 +134,21 @@ class ToolCenter extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> refreshMcp() {
+  Future<void> refreshMcp({AiCancel? cancel}) {
     final running = _mcpRefreshJob;
     if (running != null) return running;
-    final job = _refreshMcpUntilStable();
+    final job = _refreshMcpUntilStable(cancel);
     _mcpRefreshJob = job;
     return job.whenComplete(() {
       if (identical(_mcpRefreshJob, job)) _mcpRefreshJob = null;
     });
   }
 
-  Future<void> _refreshMcpUntilStable() async {
+  Future<void> _refreshMcpUntilStable(AiCancel? cancel) async {
     while (true) {
       final version = _mcpConfigVersion;
-      await mcp.refresh(_servers);
+      await mcp.refresh(_servers, cancel: cancel);
+      if (cancel?.cancelled == true) return;
       if (version == _mcpConfigVersion) break;
     }
     notifyListeners();

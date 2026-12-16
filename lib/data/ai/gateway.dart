@@ -162,6 +162,7 @@ class AiGateway {
       }
       onTarget?.call(target);
       final result = await executeTarget(
+        health: router.health,
         target: target,
         system: system,
         messages: messages,
@@ -169,11 +170,13 @@ class AiGateway {
         settings: settings,
         retry: settings.retry,
         onChunk: onChunk,
-        onCompact: onCompact == null ? null : () async {
-          final rebuilt = await onCompact(target);
-          if (rebuilt != null && rebuilt.isNotEmpty) messages = rebuilt;
-          return rebuilt;
-        },
+        onCompact: onCompact == null
+            ? null
+            : () async {
+                final rebuilt = await onCompact(target);
+                if (rebuilt != null && rebuilt.isNotEmpty) messages = rebuilt;
+                return rebuilt;
+              },
         cancel: cancel,
         sessionId: sessionId,
         log: settings.requestLogEnabled ? log : null,
@@ -219,7 +222,8 @@ class AiGateway {
 
     return ExecutionResult(
       attempts: List.unmodifiable(allAttempts),
-      error: lastError ?? const AiError(AiErrorKind.unknown, 'All models failed'),
+      error:
+          lastError ?? const AiError(AiErrorKind.unknown, 'All models failed'),
     );
   }
 
@@ -248,6 +252,7 @@ class AiGateway {
       params: params,
     );
     return executeTarget(
+      health: router.health,
       target: target,
       system: system,
       messages: messages,
@@ -340,8 +345,9 @@ class AiGateway {
   }) async {
     final clock = Stopwatch()..start();
     final keys = _resolveKeys(provider, keyId: keyId, draftKey: draftKey);
-    final selected =
-        modelId?.trim().isNotEmpty == true ? modelId!.trim() : (provider.models.firstOrNull?.id ?? '');
+    final selected = modelId?.trim().isNotEmpty == true
+        ? modelId!.trim()
+        : (provider.models.firstOrNull?.id ?? '');
     if (cancel?.cancelled == true) {
       return ProbeResult(
         ok: false,
@@ -470,9 +476,8 @@ class AiGateway {
             model: model,
             keyLabel: keyLabel,
             protocol: protocolWire(provider.protocol),
-            outcome: error == null
-                ? 'ok'
-                : (error.isAborted ? 'stopped' : 'error'),
+            outcome:
+                error == null ? 'ok' : (error.isAborted ? 'stopped' : 'error'),
             status: error?.status ?? 0,
             errorKind: error?.kind,
             message: error?.message ?? '',

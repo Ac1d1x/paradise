@@ -204,7 +204,8 @@ void main() {
     });
 
     test('failed compaction does not replay the overflowing request', () async {
-      final fake = _Scripted((key, n) => _fail(AiErrorKind.contextOverflow, 400));
+      final fake =
+          _Scripted((key, n) => _fail(AiErrorKind.contextOverflow, 400));
       final res = await run(fake, retry: fast, onCompact: () async => null);
       expect(res.error?.isOverflow, isTrue);
       expect(fake.order, ['m:k1']);
@@ -216,7 +217,9 @@ void main() {
           n == 1 ? _fail(AiErrorKind.contextOverflow, 400) : _ok('fit'));
       final res = await run(fake, retry: fast, onCompact: () async {
         compacted++;
-        return const [ChatTurn('user', [TextPart('short')])];
+        return const [
+          ChatTurn('user', [TextPart('short')])
+        ];
       });
       expect(res.text, 'fit');
       expect(compacted, 1);
@@ -281,6 +284,56 @@ void main() {
         )
         .map((t) => t.modelId)
         .toList();
+
+    test('a failed key stays behind a healthy one across requests', () async {
+      final fake = _Scripted(
+          (key, n) => key == 'k1' ? _fail(AiErrorKind.auth, 401) : _ok('ok'));
+      protocolOverride = (_) => fake;
+      for (var i = 0; i < 2; i++) {
+        await config.gateway.runDirect(
+            provider: provider, modelId: 'm', messages: _msgs, system: '');
+      }
+      expect(fake.calls['k1'], 1);
+    });
+
+    test('unreachable nodes yield to healthy fallbacks across sessions',
+        () async {
+      final fake = _Scripted(
+          (key, n) => key == 'qk' ? _ok('ok') : _fail(AiErrorKind.timeout));
+      protocolOverride = (_) => fake;
+      for (var i = 0; i < 2; i++) {
+        await config.gateway.runPooled(
+            system: '',
+            messages: _msgs,
+            onChunk: (_) {},
+            overrideModelId: 'm',
+            overrideProviderId: 'p');
+      }
+      expect(fake.calls['k1'], 1);
+    });
+
+    test('key and node cooldowns expire independently and success clears them',
+        () {
+      var now = DateTime.utc(2026);
+      final health = RouteHealth(now: () => now);
+      final target =
+          ExecutionTarget(provider: provider, modelId: 'm', keys: keys);
+      health.record(
+          target, keys.first, const AiError(AiErrorKind.auth, 'expired', 401));
+      health.record(
+          target, keys.last, const AiError(AiErrorKind.timeout, 'offline'));
+      expect(health.cold(target), isTrue);
+      now = now.add(const Duration(seconds: 20));
+      expect(health.cold(target), isFalse);
+      expect(health.order(target, keys).last, keys.first);
+      now = now.add(const Duration(seconds: 100));
+      expect(health.order(target, keys), keys);
+      health.record(
+          target, keys.first, const AiError(AiErrorKind.rate, 'busy', 429));
+      expect(health.order(target, keys).last, keys.first);
+      health.record(target, keys.first, null);
+      expect(health.order(target, keys), keys);
+    });
 
     test('weights decide how often an entry leads a new session', () {
       final router = StickyPoolRouter(random: math.Random(7));

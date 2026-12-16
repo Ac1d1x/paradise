@@ -115,8 +115,7 @@ Map<String, dynamic> buildOpenAiChatBody(
   final maxField = switch (compat.maxTokensField) {
     MaxTokensField.maxCompletionTokens => 'max_completion_tokens',
     MaxTokensField.maxTokens => 'max_tokens',
-    MaxTokensField.auto =>
-      'max_tokens',
+    MaxTokensField.auto => 'max_tokens',
   };
   final isDeepSeekStyle =
       compat.reasoningStyle == ReasoningStyle.deepseekThinking;
@@ -171,8 +170,7 @@ Map<String, dynamic> buildOpenAiChatBody(
   }
 
   final suppressSampling = (effectiveStyle == ReasoningStyle.deepseekThinking ||
-          (compat.suppressReasoningSampling &&
-              reasoningModel)) &&
+          (compat.suppressReasoningSampling && reasoningModel)) &&
       appliedEffort != 'none' &&
       !(effectiveStyle == ReasoningStyle.deepseekThinking &&
           effort == ReasoningEffort.off);
@@ -195,9 +193,8 @@ class _OpenAiChatParser {
     final usage = event['usage'];
     if (usage is Map) {
       final details = usage['prompt_tokens_details'];
-      final cached = details is Map
-          ? (details['cached_tokens'] as num?)?.toInt() ?? 0
-          : 0;
+      final cached =
+          details is Map ? (details['cached_tokens'] as num?)?.toInt() ?? 0 : 0;
       final dsCached = (usage['prompt_cache_hit_tokens'] as num?)?.toInt() ?? 0;
       final merged = TokenUsage(
         inputTokens: (usage['prompt_tokens'] as num?)?.toInt() ?? 0,
@@ -351,9 +348,8 @@ class _OpenAiResponsesParser {
     if (type == 'response.incomplete') {
       final response = event['response'];
       final details = response is Map ? response['incomplete_details'] : null;
-      final reason = details is Map
-          ? _normalizeFinish(details['reason'] as String?)
-          : '';
+      final reason =
+          details is Map ? _normalizeFinish(details['reason'] as String?) : '';
       yield StreamChunk.finish(reason.isEmpty ? 'incomplete' : reason);
       return;
     }
@@ -428,7 +424,9 @@ class _OpenAiResponsesParser {
         }
       } else if (type == 'function_call' && raw['name'] is String) {
         yield StreamChunk.tool(ToolCallPart(
-          id: raw['call_id'] as String? ?? raw['id'] as String? ?? 'call_${seq++}',
+          id: raw['call_id'] as String? ??
+              raw['id'] as String? ??
+              'call_${seq++}',
           name: raw['name'] as String,
           args: parseToolArgs(raw['arguments'] as String? ?? ''),
         ));
@@ -472,9 +470,8 @@ Map<String, dynamic> buildAnthropicBody(
       (compat.reasoningStyle == ReasoningStyle.auto &&
           _claudeAdaptiveRe.hasMatch(normalizeModelId(req.modelId)));
   final disableThinking = compat.reasoningStyle == ReasoningStyle.none;
-  final budget = (adaptive || disableThinking)
-      ? 0
-      : _anthropicBudget(req, maxTokens);
+  final budget =
+      (adaptive || disableThinking) ? 0 : _anthropicBudget(req, maxTokens);
 
   final body = <String, dynamic>{
     'model': req.modelId,
@@ -571,9 +568,8 @@ class _AnthropicParser {
         if (!u.isEmpty) yield StreamChunk.usage(u);
       }
       final delta = event['delta'];
-      final reason = delta is Map
-          ? _normalizeFinish(delta['stop_reason'] as String?)
-          : '';
+      final reason =
+          delta is Map ? _normalizeFinish(delta['stop_reason'] as String?) : '';
       if (reason.isNotEmpty) yield StreamChunk.finish(reason);
       return;
     }
@@ -730,7 +726,10 @@ Stream<StreamChunk> _executeHttp(
       final readLimit = remaining > Duration.zero
           ? remaining
           : Duration(milliseconds: timeout.idleMs);
-      final bytes = await live.response.stream.toBytes().timeout(readLimit);
+      if (timeout.totalMs > 0 && remaining <= Duration.zero) {
+        throw const AiError(AiErrorKind.timeout, 'Request timed out');
+      }
+      final bytes = await live.bytes(readLimit, req.cancel);
       final raw = utf8.decode(bytes, allowMalformed: true);
       final parsed = safeParseJson(raw);
       if (parsed == null) {

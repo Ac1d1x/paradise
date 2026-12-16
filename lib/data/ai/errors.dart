@@ -85,8 +85,7 @@ class AiError implements Exception {
 
   /// Switching to another key in the pool may recover from this error,
   /// but retrying the same exhausted set of keys after a wait will not.
-  bool get isKeyFatal =>
-      kind == AiErrorKind.auth || kind == AiErrorKind.quota;
+  bool get isKeyFatal => kind == AiErrorKind.auth || kind == AiErrorKind.quota;
 
   /// Neither rotating keys nor retrying will fix a malformed request or missing model.
   bool get isRequestFatal =>
@@ -230,7 +229,8 @@ AiError classifyHttpError(
 }) {
   final html = _htmlStart.hasMatch(body);
   final message = html ? '' : _extractMessage(body);
-  final kind = _classifyStatus(status, message);
+  final kind = _classifyStatus(
+      status, status == 400 && !html ? '$message $body' : message);
   final detail = html
       ? 'Gateway returned an HTML page (HTTP $status)'
       : (message.trim().isEmpty ? 'Request failed (HTTP $status)' : message);
@@ -257,7 +257,10 @@ AiErrorKind _classifyStatus(int status, String message) => switch (status) {
 
 AiErrorKind _classifyBadRequest(String message) {
   final kind = classifyMessage(message);
-  return kind == AiErrorKind.contextOverflow || kind == AiErrorKind.quota
+  return kind == AiErrorKind.contextOverflow ||
+          kind == AiErrorKind.quota ||
+          kind == AiErrorKind.auth ||
+          kind == AiErrorKind.rate
       ? kind
       : AiErrorKind.badRequest;
 }
@@ -289,8 +292,8 @@ AiError? classifyStreamError(
       .firstWhere((v) => v >= 400 && v <= 599, orElse: () => 0);
   final message =
       _errorMessage(raw, payload) ?? 'The provider returned an error event';
-  final kind =
-      _classifyStatus(status, '${codes.whereType<String>().join(' ')} $message');
+  final kind = _classifyStatus(
+      status, '${codes.whereType<String>().join(' ')} $message');
   return AiError(kind, _short(redactSecrets(message, secrets)), status);
 }
 

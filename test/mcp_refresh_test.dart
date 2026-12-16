@@ -8,6 +8,88 @@ import 'package:paradise/data/tool_center.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('refresh starts servers together and rejects cursor cycles', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final second = Completer<void>();
+    var pages = 0;
+    var concurrent = false;
+    server.listen((req) async {
+      final body = jsonDecode(await utf8.decoder.bind(req).join());
+      final slow = req.uri.path == '/slow';
+      if (!slow && !second.isCompleted) second.complete();
+      if (slow && body['method'] == 'initialize') {
+        await second.future
+            .timeout(const Duration(seconds: 1), onTimeout: () {});
+        concurrent = second.isCompleted;
+      }
+      final cycle = slow && body['method'] == 'tools/list' && ++pages < 4;
+      req.response.write(jsonEncode({
+        'id': body['id'],
+        'result': {'tools': [], if (cycle) 'nextCursor': 'same'}
+      }));
+      await req.response.close();
+    });
+    final hub = McpHub();
+    await hub.refresh([
+      for (final id in ['slow', 'fast'])
+        McpServerConfig(
+            id: id, name: id, url: 'http://127.0.0.1:${server.port}/$id')
+    ]);
+    expect(concurrent, isTrue);
+    expect(pages, 2);
+    expect(hub.errors['slow'], contains('cursor'));
+  });
+
+  test('expired MCP sessions initialize again after a 404', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    var initializes = 0;
+    var lists = 0;
+    final serving = server.forEach((request) async {
+      final body = jsonDecode(await utf8.decoder.bind(request).join())
+          as Map<String, dynamic>;
+      if (body['method'] == 'initialize') initializes++;
+      if (body['method'] == 'tools/list' && ++lists == 1) {
+        request.response.statusCode = HttpStatus.notFound;
+        await request.response.close();
+        return;
+      }
+      if (body['method'] == 'notifications/initialized') {
+        request.response.statusCode = HttpStatus.accepted;
+      } else {
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({
+          'jsonrpc': '2.0',
+          'id': body['id'],
+          'result': body['method'] == 'tools/list'
+              ? {
+                  'tools': [
+                    {
+                      'name': 'lookup',
+                      'inputSchema': {'type': 'object'}
+                    }
+                  ]
+                }
+              : <String, dynamic>{},
+        }));
+      }
+      await request.response.close();
+    });
+
+    final tools = await McpClient(McpServerConfig(
+      id: 'docs',
+      name: 'Docs',
+      url: 'http://${server.address.address}:${server.port}',
+    )).listTools();
+    await server.close(force: true);
+    unawaited(serving);
+
+    expect(initializes, 2);
+    expect(lists, 2);
+    expect(tools.single.name, 'lookup');
+  });
+
   test(
       'overlapping refreshes share one request and publish one complete result',
       () async {
