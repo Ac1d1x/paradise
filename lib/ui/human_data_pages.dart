@@ -414,18 +414,9 @@ class _StickerSettingsState extends State<StickerSettingsPage> {
             left: 0,
             right: 0,
             bottom: 0,
-            child: IgnorePointer(
-              ignoring: !_picking,
-              child: AnimatedSlide(
-                duration: const Duration(milliseconds: 220),
-                curve: TgCurves.easeOutQuint,
-                offset: _picking ? Offset.zero : const Offset(0, 1.1),
-                child: AnimatedOpacity(
-                  duration: const Duration(milliseconds: 180),
-                  opacity: _picking ? 1 : 0,
-                  child: _batchBar(p),
-                ),
-              ),
+            child: TgExpandable(
+              expanded: _picking,
+              child: _batchBar(p),
             ),
           ),
         ]);
