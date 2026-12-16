@@ -12,13 +12,7 @@ const availableSkillsDescriptionChars = 200;
 /// the `read_skill` tool takes, so the model can fetch the instructions for
 /// exactly the skill whose description matches the task.
 String buildAvailableSkillsFragment(List<Skill> skills) {
-  // Sort before the cap so selecting and displaying use the same order.
-  // Calling read_skill bumps useCount; that must never reorder these bytes.
-  final selected = List<Skill>.from(skills)
-    ..sort((a, b) => a.id.compareTo(b.id));
-  if (selected.length > availableSkillsCap) {
-    selected.removeRange(availableSkillsCap, selected.length);
-  }
+  final selected = skillPage(skills, 1);
   final buf = StringBuffer()
     ..writeln('<available_skills>')
     ..writeln(
@@ -26,10 +20,34 @@ String buildAvailableSkillsFragment(List<Skill> skills) {
       'with its id first and follow the returned instructions. '
       'Only read the skills you actually need.',
     );
+  if (skills.length > availableSkillsCap) {
+    buf.writeln(
+        'More skills available. Call read_skill with page 2 for the next '
+        'page or page 1 and sort "usage" for frequently used skills.');
+  }
   for (final skill in selected) {
-    final description = clipDescription(skill.description, availableSkillsDescriptionChars);
+    final description =
+        clipDescription(skill.description, availableSkillsDescriptionChars);
     buf.writeln('- ${skill.id} — $description');
   }
   buf.write('</available_skills>');
   return buf.toString();
+}
+
+/// Keep usage ranking in on-demand results so reads preserve the system prefix.
+List<Skill> skillPage(List<Skill> skills, int page, {bool byUsage = false}) {
+  if (page < 1 ||
+      page > (skills.length + availableSkillsCap - 1) ~/ availableSkillsCap) {
+    return const [];
+  }
+  final ordered = [...skills]..sort((a, b) {
+      if (byUsage && a.useCount != b.useCount) {
+        return b.useCount.compareTo(a.useCount);
+      }
+      return a.id.compareTo(b.id);
+    });
+  return ordered
+      .skip((page - 1) * availableSkillsCap)
+      .take(availableSkillsCap)
+      .toList();
 }

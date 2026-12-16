@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:paradise/data/models.dart';
+import 'package:paradise/data/conversation/skill_tool.dart';
 import 'package:paradise/data/skills/skill.dart';
 import 'package:paradise/data/skills/skill_prompt.dart';
 import 'package:paradise/data/skills/skill_store.dart';
@@ -75,6 +76,26 @@ void main() {
           installedAt: now,
           updatedAt: now);
     }
+
+    test('overflow skills are discoverable without counting a catalogue lookup',
+        () async {
+      final skills = [
+        for (var i = 0; i < 45; i++)
+          skill('item-${i.toString().padLeft(2, '0')}', useCount: i)
+      ];
+      final fragment = buildAvailableSkillsFragment(skills);
+      expect(fragment, contains('page'));
+      final tool = readSkillTool(
+          available: () => skills,
+          readSkill: (_) async => fail('listing should not read a body'))!;
+      final second = await tool.run({'page': 2});
+      expect(second, contains('item-20'));
+      expect(second, isNot(contains('item-40')));
+      expect(await tool.run({'page': 3}), contains('item-44'));
+      final popular = await tool.run({'page': 1, 'sort': 'usage'});
+      expect(popular, contains('item-44'));
+      expect(popular, isNot(contains('item-00')));
+    });
 
     test('names the reader tool and every id', () {
       final fragment = buildAvailableSkillsFragment([skill('pdf-tools')]);

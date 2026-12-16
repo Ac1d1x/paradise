@@ -1,4 +1,5 @@
 import '../skills/skill.dart';
+import '../skills/skill_prompt.dart';
 import 'reply_tool.dart';
 
 /// Reads an installed skill's full instructions on demand.
@@ -10,8 +11,17 @@ HTool? readSkillTool({
   return HTool(
     'read_skill',
     'Read an installed skill by its id and follow the returned instructions. '
-        'Call it before doing a task that matches a skill description.',
+        'Pass a page without a skill to browse the permitted catalogue.',
     {
+      'page': {
+        'type': 'integer',
+        'minimum': 1,
+        'description': 'List up to 20 skills, starting at page 1.'
+      },
+      'sort': {
+        'type': 'string',
+        'enum': ['id', 'usage']
+      },
       'skill': {
         'type': 'string',
         'description':
@@ -23,18 +33,28 @@ HTool? readSkillTool({
       final raw = args['skill'] ?? args['id'] ?? args['name'] ?? '';
       final id = '$raw'.trim();
       if (id.isEmpty) {
-        final ids = skills.map((s) => s.id).join(', ');
-        return 'Error: skill is required. Available: $ids.';
+        final page = args['page'];
+        if (page is! int || page < 1) {
+          return 'Error: supply a skill id or a positive page number.';
+        }
+        final selected =
+            skillPage(skills, page, byUsage: args['sort'] == 'usage');
+        if (selected.isEmpty) return 'No skills on this page.';
+        final pages =
+            (skills.length + availableSkillsCap - 1) ~/ availableSkillsCap;
+        return [
+          'Page $page of $pages',
+          for (final skill in selected)
+            '${skill.id} — ${clipDescription(skill.description, availableSkillsDescriptionChars)}'
+        ].join('\n');
       }
       final body = skills.any((s) => s.enabled && s.id == id)
           ? await readSkill(id)
           : null;
       if (body == null) {
-        final ids = skills.map((s) => s.id).join(', ');
-        return 'Error: no enabled skill named "$id". Available: $ids.';
+        return 'Error: no enabled skill named "$id". List page 1 to browse.';
       }
       return body;
     },
-    required: const ['skill'],
   );
 }

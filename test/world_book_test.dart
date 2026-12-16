@@ -18,6 +18,111 @@ Future<WorldStore> _loadEmptyStore() async {
 }
 
 void main() {
+  test('recursive winners displace weaker hits only in their own book', () {
+    final books = [
+      WorldBook(id: 'one', name: 'Shared', entries: [
+        WorldEntry(
+            id: 'start',
+            keys: ['go'],
+            content: 'snow',
+            inclusionGroup: 'season',
+            groupWeight: 1),
+        WorldEntry(
+            id: 'late',
+            keys: ['snow'],
+            content: 'winter',
+            inclusionGroup: 'season',
+            groupWeight: 2),
+        WorldEntry(
+            id: 'rejected',
+            keys: ['winter'],
+            content: 'spring',
+            inclusionGroup: 'season',
+            groupWeight: 1),
+      ]),
+      WorldBook(id: 'two', name: 'Shared', entries: [
+        WorldEntry(
+            id: 'start',
+            keys: ['go'],
+            content: 'summer',
+            inclusionGroup: 'season'),
+      ]),
+    ];
+    final context =
+        WorldInjector.evaluate(books, recentMessages: ['go']).context;
+    expect(context.beforeChar.map((hit) => hit.entry.content),
+        unorderedEquals(['winter', 'summer']));
+  });
+
+  test('same-name books have independent headings', () {
+    final books = [
+      for (final id in ['first', 'second'])
+        WorldBook(
+            id: id,
+            name: 'Shared',
+            entries: [WorldEntry(id: 'a', constant: true, content: id)])
+    ];
+    final context = WorldInjector.evaluate(books, recentMessages: []).context;
+    expect(
+        '## Shared'.allMatches(context.staticTextFor(EntryPosition.beforeChar)),
+        hasLength(2));
+  });
+
+  test('pinned text leaves the entire trigger budget available', () {
+    final book = WorldBook(id: 'book', name: 'Book', entries: [
+      WorldEntry(
+          id: 'static', constant: true, content: 'x' * 100, priority: 10),
+      WorldEntry(id: 'hit', keys: ['go'], content: 'ok'),
+    ]);
+    final result =
+        WorldInjector.evaluate([book], recentMessages: ['go'], budgetChars: 10);
+    expect(result.context.beforeChar, hasLength(2));
+    expect(result.dropped, isEmpty);
+    expect(result.spent, 10);
+  });
+
+  test('dynamic lore keeps slot boundaries ahead of priority ordering', () {
+    final book = WorldBook(id: 'book', name: 'Book', entries: [
+      WorldEntry(id: 'a', keys: ['go'], content: 'opening'),
+      WorldEntry(
+          id: 'b',
+          keys: ['go'],
+          content: 'middle',
+          position: EntryPosition.afterChar,
+          priority: 3),
+      WorldEntry(
+          id: 'c',
+          keys: ['go'],
+          content: 'closing',
+          position: EntryPosition.bottomNote,
+          priority: 7),
+    ]);
+    final text = WorldInjector.evaluate([book], recentMessages: ['go'])
+        .context
+        .dynamicTriggerText();
+    expect(text.indexOf('opening'), lessThan(text.indexOf('middle')));
+    expect(text.indexOf('middle'), lessThan(text.indexOf('closing')));
+  });
+
+  test('recursion scans only newly triggered text and handles invalid regex',
+      () {
+    final book = WorldBook(id: 'book', name: 'Book', entries: [
+      WorldEntry(id: 'a', keys: ['go'], content: 'snow'),
+      WorldEntry(id: 'b', keys: ['snow'], content: 'winter ['),
+      WorldEntry(
+          id: 'c', keys: ['winter'], secondaryKeys: ['snow'], content: 'stale'),
+      WorldEntry(id: 'd', keys: ['['], useRegex: true, content: 'literal'),
+    ]);
+    final ctx = WorldInjector.evaluate([book], recentMessages: ['go']).context;
+    expect(ctx.beforeChar.map((hit) => hit.entry.id),
+        unorderedEquals(['a', 'b', 'd']));
+  });
+
+  test('legacy edit metadata round trips through copy and storage', () {
+    final entry = WorldEntry.fromJson({'id': 'legacy', 'aiEditable': true});
+    expect(entry.copy().toJson()['aiEditable'], isTrue);
+  });
+
   test('a damaged stored world-book list is marked unreliable', () async {
     SharedPreferences.setMockInitialValues({'world_books': '{broken'});
     final store = await WorldStore.load(await SharedPreferences.getInstance());
@@ -31,7 +136,10 @@ void main() {
       () async {
     final good = WorldBook(id: 'good', name: 'Good').toJson();
     SharedPreferences.setMockInitialValues({
-      'world_books': jsonEncode([good, {'broken': true}]),
+      'world_books': jsonEncode([
+        good,
+        {'broken': true}
+      ]),
     });
     final prefs = await SharedPreferences.getInstance();
     final store = await WorldStore.load(prefs);
@@ -41,10 +149,14 @@ void main() {
     expect(store.loadReliable, isFalse);
     await expectLater(store.create(name: 'New'), throwsStateError);
     expect(store.books.map((book) => book.id), ['good']);
-    expect(jsonDecode(prefs.getString('world_books')!),
-        [good, {'broken': true}]);
+    expect(jsonDecode(prefs.getString('world_books')!), [
+      good,
+      {'broken': true}
+    ]);
 
-    await store.importBackupJson({'items': [good]}, overwrite: true);
+    await store.importBackupJson({
+      'items': [good]
+    }, overwrite: true);
     expect(store.loadReliable, isTrue);
     expect(jsonDecode(prefs.getString('world_books')!), [good]);
   });

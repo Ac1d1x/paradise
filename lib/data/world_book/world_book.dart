@@ -3,7 +3,7 @@
 //
 // The shape follows SillyTavern's world info (keys, secondary keys,
 // selective logic, constant entries, inclusion groups, @D positions), with
-// three additions this project needs:
+// two additions this project needs:
 //
 //   1. every book declares a [BookKind], which decides how the block is
 //      worded when it reaches the model. A rule the model is told it must
@@ -11,9 +11,6 @@
 //      undifferentiated wall of facts, which is the whole point of the book.
 //   2. [WorldEntry.priority] plus a character budget in the injector keep a
 //      big world from silently crowding the conversation out of the context.
-//   3. [WorldEntry.aiEditable] lets the assistant slowly refine its own
-//      sheet through a tool, the behaviour the old character card had, but
-//      only for the entries that explicitly opt in.
 
 /// How a book's block is framed when injected. The wording is what the model
 /// reads, so it is part of the contract rather than decoration.
@@ -163,9 +160,8 @@ class WorldEntry {
   /// Order among the survivors. Higher survives a tight budget.
   int priority;
 
-  /// Whether the model may refine this entry itself through the world book
-  /// tool. Off by default: a sheet the user wrote is the user's.
-  bool aiEditable;
+  /// Historical metadata preserved for v2 and character-card round trips.
+  final bool aiEditable;
 
   bool get hasKeys => keys.any((k) => k.trim().isNotEmpty);
 
@@ -354,6 +350,10 @@ class WorldContext {
         EntryPosition.atDepth => atDepth,
       };
 
+  int get dynamicChars => EntryPosition.values.expand(of)
+      .where((hit) => !hit.constant)
+      .fold<int>(0, (sum, hit) => sum + hit.entry.budgetCost);
+
   int get totalChars => [
         for (final slot in [beforeChar, afterChar, bottomNote, atDepth]) for (final h in slot) h.entry.budgetCost
       ].fold(0, (a, b) => a + b);
@@ -379,17 +379,23 @@ class WorldContext {
   /// Key-triggered entries outside [EntryPosition.atDepth]. They belong at the
   /// tail of this turn's user message, never in the system prefix.
   String dynamicTriggerText() {
-    final hits = <WorldHit>[];
+    final blocks = <String>[];
     for (final position in const [
       EntryPosition.beforeChar,
       EntryPosition.afterChar,
       EntryPosition.bottomNote,
     ]) {
-      final slot = [for (final hit in of(position)) if (!hit.constant) hit]
-        ..sort((a, b) => b.entry.priority.compareTo(a.entry.priority));
-      hits.addAll(slot);
+      final slot = [for (final hit in of(position)) if (!hit.constant) hit];
+      if (slot.isEmpty) continue;
+      final label = switch (position) {
+        EntryPosition.beforeChar => 'Before character',
+        EntryPosition.afterChar => 'After character',
+        EntryPosition.bottomNote => 'Author note',
+        EntryPosition.atDepth => throw StateError('Depth entries use history turns'),
+      };
+      blocks.add('[$label]\n${worldBlock(slot)}');
     }
-    return worldBlock(hits);
+    return blocks.join('\n\n');
   }
 
   /// The depth turns, one per hit, ready to splice into the history.
@@ -438,9 +444,10 @@ String kindHeader(BookKind k) => switch (k) {
 /// for the user reading the trace.
 String worldBlock(List<WorldHit> hits) {
   if (hits.isEmpty) return '';
-  final byKind = <BookKind, Map<String, List<WorldEntry>>>{};
+  final byKind = <BookKind, Map<String, List<WorldHit>>>{};
   for (final h in hits) {
-    byKind.putIfAbsent(h.book.kind, () => <String, List<WorldEntry>>{}).putIfAbsent(h.book.name, () => <WorldEntry>[]).add(h.entry);
+    byKind.putIfAbsent(h.book.kind, () => {})
+        .putIfAbsent(h.book.id, () => []).add(h);
   }
   // the order of the enum doubles as the order of reading: rules first, the
   // scene last, so the freshest context sits closest to the conversation
@@ -449,8 +456,9 @@ String worldBlock(List<WorldHit> hits) {
   for (final k in ordered) {
     final books = byKind[k]!;
     final b = StringBuffer('# ${kindHeader(k)}');
-    for (final name in books.keys) {
-      final es = books[name]!;
+    for (final group in books.values) {
+      final name = group.first.book.name;
+      final es = group.map((hit) => hit.entry);
       final sorted = [...es]..sort((a, b2) {
           final byPriority = b2.priority.compareTo(a.priority);
           return byPriority != 0

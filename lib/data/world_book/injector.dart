@@ -29,7 +29,7 @@ class WorldEval {
   /// How many extra passes the recursion ran, 0 when nothing chained.
   final int recursionPasses;
 
-  int get spent => context.totalChars;
+  int get spent => context.dynamicChars;
 }
 
 class WorldInjector {
@@ -48,58 +48,56 @@ class WorldInjector {
     int maxRecursion = 2,
   }) {
     final dice = rng ?? math.Random();
+    final evaluated = <WorldHit>{};
+    final windows = <int, String>{};
     var hits = <WorldHit>[];
+    var chained = '';
     var passes = 0;
-
     for (var pass = 0; pass <= maxRecursion; pass++) {
-      final chained = pass == 0 ? null : _chainText(hits);
-      if (pass > 0) {
-        if (chained == null || chained.trim().isEmpty) break;
-        passes = pass;
-      }
-      final newThisPass = <WorldHit>[];
+      passes = pass;
+      final added = <WorldHit>[];
       for (final book in books) {
         if (!book.enabled) continue;
-        final bookHits = <WorldHit>[];
-        for (final e in book.entries) {
-          if (!e.enabled) continue;
-          if (e.content.trim().isEmpty) continue;
-          // constant entries fire on the first pass only: re-running them
-          // would just duplicate them on every recursion
-          if (e.constant && pass > 0) continue;
-          final hit = WorldHit(book, e);
-          if (hits.contains(hit)) continue;
-          final text = pass == 0 ? scanWindow(recentMessages, e.scanDepth).join('\n') : chained!;
-          if (!e.constant && !_fires(e, text)) continue;
-          // A constant entry is always on: probability is a per-turn dice
-          // for triggered lore, not for the facts the author pinned.
-          if (!e.constant && !_rolls(e, dice)) continue;
-          bookHits.add(hit);
+        for (final entry in book.entries) {
+          if (!entry.enabled || entry.content.trim().isEmpty) continue;
+          final hit = WorldHit(book, entry);
+          if (evaluated.contains(hit)) continue;
+          if (!entry.constant) {
+            final text = pass == 0
+                ? windows.putIfAbsent(
+                    entry.scanDepth,
+                    () =>
+                        scanWindow(recentMessages, entry.scanDepth).join('\n'))
+                : chained;
+            if (!_fires(entry, text)) continue;
+          }
+          // A matched entry rolls once, even if another pass mentions its key.
+          evaluated.add(hit);
+          if (entry.constant || _rolls(entry, dice)) added.add(hit);
         }
-        final surviving = _pickGroups(bookHits);
-        hits.addAll(surviving);
-        newThisPass.addAll(surviving);
       }
+      if (added.isEmpty) break;
+      final previous = hits.toSet();
+      hits = _pickGroups([...hits, ...added]);
       if (pass == maxRecursion) break;
-      // recursion only follows keyed entries: a constant pulling in further
-      // lore is the same as having made that lore constant too, and the
-      // group and budget logic below runs on the union anyway
-      if (newThisPass.where((h) => !h.constant).isEmpty) break;
+      chained = [
+        for (final hit in hits)
+          if (!hit.constant && !previous.contains(hit)) hit.entry.content
+      ].join('\n');
+      if (chained.isEmpty) break;
     }
-
     return _assemble(hits, budgetChars, passes);
   }
-
-  /// The text recursion scans: everything that fired so far, minus what was
-  /// always there.
-  static String _chainText(List<WorldHit> hits) => [for (final h in hits) if (!h.constant) h.entry.content].join('\n');
 
   /// Whether [entry]'s keys fire against [text].
   static bool _fires(WorldEntry e, String text) {
     if (!e.hasKeys) return false;
     final primary = e.keys.map((k) => k.trim()).where((k) => k.isNotEmpty);
     if (!primary.any((k) => _matches(k, text, e))) return false;
-    final secondary = e.secondaryKeys.map((k) => k.trim()).where((k) => k.isNotEmpty).toList();
+    final secondary = e.secondaryKeys
+        .map((k) => k.trim())
+        .where((k) => k.isNotEmpty)
+        .toList();
     if (secondary.isEmpty) return true;
     final anyHit = secondary.any((k) => _matches(k, text, e));
     final allHit = secondary.every((k) => _matches(k, text, e));
@@ -111,27 +109,25 @@ class WorldInjector {
     };
   }
 
-  /// One key against one text. A malformed regex degrades to a literal
-  /// search rather than throwing: the user typed it, the world still works.
+  // Include mode and case in the key. Edited patterns compile lazily and
+  // the oldest entries age out even when the user imports new books.
+  static final _patterns = <(String, bool, bool), RegExp?>{};
+
   static bool _matches(String key, String text, WorldEntry e) {
-    if (e.useRegex) {
-      try {
-        return RegExp(key, caseSensitive: e.caseSensitive).hasMatch(text);
-      } catch (_) {
-        return text.contains(key);
-      }
-    }
-    if (e.matchWholeWords) {
-      // custom boundaries instead of \b: \b is ascii-only and never fires
-      // between two CJK characters, where a whole word match matters just
-      // as much ("arc" must not fire inside "architect", 龙 must not fire
-      // inside 龙王 would be wrong too, but the boundary has to be drawn by
-      // something the engine can see on both sides)
-      try {
-        return RegExp('(?<![A-Za-z0-9_])(?:${RegExp.escape(key)})(?![A-Za-z0-9_])', caseSensitive: e.caseSensitive).hasMatch(text);
-      } catch (_) {
-        return text.contains(key);
-      }
+    if (e.useRegex || e.matchWholeWords) {
+      final cacheKey = (key, e.caseSensitive, e.useRegex);
+      final regex = _patterns.putIfAbsent(cacheKey, () {
+        final pattern = e.useRegex
+            ? key
+            : '(?<![A-Za-z0-9_])(?:${RegExp.escape(key)})(?![A-Za-z0-9_])';
+        try {
+          return RegExp(pattern, caseSensitive: e.caseSensitive);
+        } on FormatException {
+          return null;
+        }
+      });
+      if (_patterns.length > 1024) _patterns.remove(_patterns.keys.first);
+      if (regex != null) return regex.hasMatch(text);
     }
     if (e.caseSensitive) return text.contains(key);
     return text.toLowerCase().contains(key.toLowerCase());
@@ -150,13 +146,12 @@ class WorldInjector {
     // Constants never compete with dynamic entries for an inclusion slot:
     // a lucky keyword hit must not knock a pinned fact out of the prefix.
     final grouped = hits
-        .where((h) =>
-            !h.constant && h.entry.inclusionGroup.trim().isNotEmpty)
+        .where((h) => !h.constant && h.entry.inclusionGroup.trim().isNotEmpty)
         .toList();
     if (grouped.length <= 1) return hits;
-    final winners = <String, WorldHit>{};
+    final winners = <(String, String), WorldHit>{};
     for (final h in grouped) {
-      final g = h.entry.inclusionGroup.trim();
+      final g = (h.book.id, h.entry.inclusionGroup.trim());
       final prev = winners[g];
       if (prev == null || _beats(h.entry, prev.entry)) winners[g] = h;
     }
@@ -180,20 +175,24 @@ class WorldInjector {
   /// are kept even when the budget is blown: the facts the author marked
   /// must-never-miss are precisely the ones that must never be dropped.
   static WorldEval _assemble(List<WorldHit> hits, int budgetChars, int passes) {
-    final sorted = [...hits]..sort((a, b) => b.entry.priority.compareTo(a.entry.priority));
+    final sorted = [...hits]
+      ..sort((a, b) => b.entry.priority.compareTo(a.entry.priority));
     final kept = <WorldHit>[];
     final dropped = <WorldHit>[];
     var spent = 0;
     for (final h in sorted) {
       if (h.constant || spent + h.entry.budgetCost <= budgetChars) {
         kept.add(h);
-        spent += h.entry.budgetCost;
+        if (!h.constant) spent += h.entry.budgetCost;
       } else {
         dropped.add(h);
       }
     }
 
-    List<WorldHit> slot(EntryPosition p) => [for (final h in kept) if (h.entry.position == p) h];
+    List<WorldHit> slot(EntryPosition p) => [
+          for (final h in kept)
+            if (h.entry.position == p) h
+        ];
     return WorldEval(
       WorldContext(
         beforeChar: slot(EntryPosition.beforeChar),
@@ -208,7 +207,8 @@ class WorldInjector {
 
   /// Deterministic seed for one chat and turn, so a probability entry rolls
   /// the same way for the same request when the request is retried.
-  static int seedFor(String chatId, int turn) => chatId.hashCode ^ (turn * 7919);
+  static int seedFor(String chatId, int turn) =>
+      chatId.hashCode ^ (turn * 7919);
 }
 
 /// The last [depth] messages of a window, oldest first. 0 means all of them.

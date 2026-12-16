@@ -474,7 +474,6 @@ class WorldBookPage extends StatelessWidget {
       if (e.constant) l.worldBookConstant,
       if (e.useRegex) l.worldBookEntryRegex,
       if (e.matchWholeWords) l.worldBookEntryWholeWords,
-      if (e.aiEditable) l.worldBookEntryAiEditable,
     ];
     final tail = flags.isEmpty ? '' : ' · ${flags.join(' · ')}';
     return '$keys · $pos$tail';
@@ -875,6 +874,7 @@ class _WorldEntryEditorState extends State<WorldEntryEditorPage> {
               icon: Ic.list,
               title: l.worldBookEntryPriority,
               subtitle: l.worldBookEntryPrioritySub,
+              divider: false,
               value: '${_draft.priority}',
               onTap: () async {
                 final v = await showAiSelect<int>(
@@ -885,14 +885,6 @@ class _WorldEntryEditorState extends State<WorldEntryEditorPage> {
                 );
                 if (v != null) _apply((e) => e.priority = v);
               },
-            ),
-            TgCheckCell(
-              icon: Ic.ai,
-              title: l.worldBookEntryAiEditable,
-              subtitle: l.worldBookEntryAiEditableSub,
-              value: _draft.aiEditable,
-              divider: false,
-              onChanged: (v) => _apply((e) => e.aiEditable = v),
             ),
           ]),
           TgSection(children: [
