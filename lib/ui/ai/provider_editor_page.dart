@@ -148,8 +148,9 @@ class _ProviderEditorPageState extends State<ProviderEditorPage> {
         padding: const EdgeInsets.only(bottom: 44),
         children: [
           const SizedBox(height: 12),
-          if (_statusBanner != null)
-            Container(
+          TgExpandable(
+            expanded: _statusBanner != null,
+            child: Container(
               margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
@@ -157,7 +158,7 @@ class _ProviderEditorPageState extends State<ProviderEditorPage> {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
-                _statusBanner!,
+                _statusBanner ?? '',
                 style: TextStyle(
                   color: _statusOk ? p.accent : p.danger,
                   fontSize: 13.5,
@@ -165,6 +166,7 @@ class _ProviderEditorPageState extends State<ProviderEditorPage> {
                 ),
               ),
             ),
+          ),
 
           // ── 1. Connection ─────────────────────────────────────────────────
           TgSection(
@@ -298,8 +300,9 @@ class _ProviderEditorPageState extends State<ProviderEditorPage> {
                 divider: prov.models.isNotEmpty,
                 onTap: () => _addManualModel(context, cfg, prov),
               ),
-              if (prov.models.length > 6)
-                Padding(
+              TgExpandable(
+                expanded: prov.models.length > 6,
+                child: Padding(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                   child: AiSearchBox(
                     value: _modelFilter,
@@ -307,6 +310,7 @@ class _ProviderEditorPageState extends State<ProviderEditorPage> {
                     hint: l.provSearchHint,
                   ),
                 ),
+              ),
               for (var i = 0; i < models.length; i++)
                 _modelRow(
                   context,
@@ -330,166 +334,172 @@ class _ProviderEditorPageState extends State<ProviderEditorPage> {
                 divider: _showAdvanced,
                 onChanged: (v) => setState(() => _showAdvanced = v),
               ),
-              if (_showAdvanced) ...[
-                TgTextCell(
-                  title: l.provInstructionRole,
-                  value: prov.compat.instructionRole.name,
-                  onTap: () async {
-                    final v = await showAiSelect<InstructionRole>(
-                      context,
+              TgExpandable(
+                expanded: _showAdvanced,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TgTextCell(
                       title: l.provInstructionRole,
-                      value: prov.compat.instructionRole,
-                      options: [
-                        for (final r in InstructionRole.values)
-                          (value: r, label: r.name, sub: null),
-                      ],
-                    );
-                    if (v != null) {
-                      cfg.patchProvider(
-                        prov.id,
-                        (x) => x.copyWith(
-                          compat: x.compat.copyWith(instructionRole: v),
-                        ),
-                      );
-                    }
-                  },
-                ),
-                TgTextCell(
-                  title: l.provMaxTokensField,
-                  value: prov.compat.maxTokensField.name,
-                  onTap: () async {
-                    final v = await showAiSelect<MaxTokensField>(
-                      context,
+                      value: prov.compat.instructionRole.name,
+                      onTap: () async {
+                        final v = await showAiSelect<InstructionRole>(
+                          context,
+                          title: l.provInstructionRole,
+                          value: prov.compat.instructionRole,
+                          options: [
+                            for (final r in InstructionRole.values)
+                              (value: r, label: r.name, sub: null),
+                          ],
+                        );
+                        if (v != null) {
+                          cfg.patchProvider(
+                            prov.id,
+                            (x) => x.copyWith(
+                              compat: x.compat.copyWith(instructionRole: v),
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                    TgTextCell(
                       title: l.provMaxTokensField,
-                      value: prov.compat.maxTokensField,
-                      options: [
-                        for (final f in MaxTokensField.values)
-                          (value: f, label: f.name, sub: null),
-                      ],
-                    );
-                    if (v != null) {
-                      cfg.patchProvider(
-                        prov.id,
-                        (x) => x.copyWith(
-                          compat: x.compat.copyWith(maxTokensField: v),
-                        ),
-                      );
-                    }
-                  },
-                ),
-                TgTextCell(
-                  title: l.provReasoningDialect,
-                  value: prov.compat.reasoningStyle.name,
-                  onTap: () async {
-                    final v = await showAiSelect<ReasoningStyle>(
-                      context,
+                      value: prov.compat.maxTokensField.name,
+                      onTap: () async {
+                        final v = await showAiSelect<MaxTokensField>(
+                          context,
+                          title: l.provMaxTokensField,
+                          value: prov.compat.maxTokensField,
+                          options: [
+                            for (final f in MaxTokensField.values)
+                              (value: f, label: f.name, sub: null),
+                          ],
+                        );
+                        if (v != null) {
+                          cfg.patchProvider(
+                            prov.id,
+                            (x) => x.copyWith(
+                              compat: x.compat.copyWith(maxTokensField: v),
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                    TgTextCell(
                       title: l.provReasoningDialect,
-                      value: prov.compat.reasoningStyle,
-                      options: [
-                        for (final r in ReasoningStyle.values)
-                          (value: r, label: r.name, sub: null),
-                      ],
-                    );
-                    if (v != null) {
-                      cfg.patchProvider(
+                      value: prov.compat.reasoningStyle.name,
+                      onTap: () async {
+                        final v = await showAiSelect<ReasoningStyle>(
+                          context,
+                          title: l.provReasoningDialect,
+                          value: prov.compat.reasoningStyle,
+                          options: [
+                            for (final r in ReasoningStyle.values)
+                              (value: r, label: r.name, sub: null),
+                          ],
+                        );
+                        if (v != null) {
+                          cfg.patchProvider(
+                            prov.id,
+                            (x) => x.copyWith(
+                              compat: x.compat.copyWith(reasoningStyle: v),
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                    TgCheckCell(
+                      title: l.provStreamUsage,
+                      value: prov.compat.streamUsage,
+                      onChanged: (v) => cfg.patchProvider(
                         prov.id,
                         (x) => x.copyWith(
-                          compat: x.compat.copyWith(reasoningStyle: v),
+                          compat: x.compat.copyWith(streamUsage: v),
                         ),
-                      );
-                    }
-                  },
-                ),
-                TgCheckCell(
-                  title: l.provStreamUsage,
-                  value: prov.compat.streamUsage,
-                  onChanged: (v) => cfg.patchProvider(
-                    prov.id,
-                    (x) => x.copyWith(
-                      compat: x.compat.copyWith(streamUsage: v),
+                      ),
                     ),
-                  ),
-                ),
-                TgCheckCell(
-                  title: l.provPromptCache,
-                  value: prov.compat.promptCache,
-                  onChanged: (v) => cfg.patchProvider(
-                    prov.id,
-                    (x) => x.copyWith(
-                      compat: x.compat.copyWith(promptCache: v),
+                    TgCheckCell(
+                      title: l.provPromptCache,
+                      value: prov.compat.promptCache,
+                      onChanged: (v) => cfg.patchProvider(
+                        prov.id,
+                        (x) => x.copyWith(
+                          compat: x.compat.copyWith(promptCache: v),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                TgTextCell(
-                  title: l.provSessionHeader,
-                  subtitle: prov.compat.sessionHeader.isEmpty
-                      ? l.provNotSet
-                      : prov.compat.sessionHeader,
-                  onTap: () async {
-                    final v = await showTgInput(
-                      context,
+                    TgTextCell(
                       title: l.provSessionHeader,
-                      initial: prov.compat.sessionHeader,
-                      hint: 'x-session-id',
-                    );
-                    if (v != null) {
-                      cfg.patchProvider(
-                        prov.id,
-                        (x) => x.copyWith(
-                          compat: x.compat.copyWith(sessionHeader: v.trim()),
-                        ),
-                      );
-                    }
-                  },
-                ),
-                TgTextCell(
-                  title: l.provEndpointPaths,
-                  subtitle:
-                      'chat: ${prov.chatPath.isEmpty ? defaultChatPath(prov.protocol) : prov.chatPath} · models: ${prov.modelsPath}',
-                  onTap: () => _editPaths(context, cfg, prov),
-                ),
-                TgTextCell(
-                  title: l.provTimeoutOverride,
-                  subtitle: prov.timeout == null
-                      ? l.aiPoolInherit
-                      : '${prov.timeout!.connectMs ~/ 1000}s / ${prov.timeout!.firstEventMs ~/ 1000}s / ${prov.timeout!.idleMs ~/ 1000}s / ${prov.timeout!.totalMs ~/ 1000}s',
-                  onTap: () => _editTimeout(context, cfg, prov),
-                ),
-                TgTextCell(
-                  title: l.provExtraHeaders,
-                  subtitle: prov.headers.isEmpty
-                      ? l.aiHeadersNone
-                      : prov.headers.keys.join(', '),
-                  onTap: () => _editHeaders(context, cfg, prov),
-                ),
-                TgTextCell(
-                  title: l.provExtraBodyJson,
-                  subtitle: prov.extraBody.isEmpty
-                      ? '{}'
-                      : jsonEncode(prov.extraBody),
-                  onTap: () => _editExtraBody(context, cfg, prov),
-                ),
-                TgTextCell(
-                  title: 'User-Agent',
-                  subtitle: prov.userAgent.isEmpty
-                      ? l.aiPoolInherit
-                      : prov.userAgent,
-                  divider: false,
-                  onTap: () async {
-                    final v = await showTgInput(
-                      context,
+                      subtitle: prov.compat.sessionHeader.isEmpty
+                          ? l.provNotSet
+                          : prov.compat.sessionHeader,
+                      onTap: () async {
+                        final v = await showTgInput(
+                          context,
+                          title: l.provSessionHeader,
+                          initial: prov.compat.sessionHeader,
+                          hint: 'x-session-id',
+                        );
+                        if (v != null) {
+                          cfg.patchProvider(
+                            prov.id,
+                            (x) => x.copyWith(
+                              compat: x.compat.copyWith(sessionHeader: v.trim()),
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                    TgTextCell(
+                      title: l.provEndpointPaths,
+                      subtitle:
+                          'chat: ${prov.chatPath.isEmpty ? defaultChatPath(prov.protocol) : prov.chatPath} · models: ${prov.modelsPath}',
+                      onTap: () => _editPaths(context, cfg, prov),
+                    ),
+                    TgTextCell(
+                      title: l.provTimeoutOverride,
+                      subtitle: prov.timeout == null
+                          ? l.aiPoolInherit
+                          : '${prov.timeout!.connectMs ~/ 1000}s / ${prov.timeout!.firstEventMs ~/ 1000}s / ${prov.timeout!.idleMs ~/ 1000}s / ${prov.timeout!.totalMs ~/ 1000}s',
+                      onTap: () => _editTimeout(context, cfg, prov),
+                    ),
+                    TgTextCell(
+                      title: l.provExtraHeaders,
+                      subtitle: prov.headers.isEmpty
+                          ? l.aiHeadersNone
+                          : prov.headers.keys.join(', '),
+                      onTap: () => _editHeaders(context, cfg, prov),
+                    ),
+                    TgTextCell(
+                      title: l.provExtraBodyJson,
+                      subtitle: prov.extraBody.isEmpty
+                          ? '{}'
+                          : jsonEncode(prov.extraBody),
+                      onTap: () => _editExtraBody(context, cfg, prov),
+                    ),
+                    TgTextCell(
                       title: 'User-Agent',
-                      initial: prov.userAgent,
-                    );
-                    if (v != null) {
-                      cfg.patchProvider(
-                        prov.id,
-                        (x) => x.copyWith(userAgent: v.trim()),
-                      );
-                    }
-                  },
+                      subtitle: prov.userAgent.isEmpty
+                          ? l.aiPoolInherit
+                          : prov.userAgent,
+                      divider: false,
+                      onTap: () async {
+                        final v = await showTgInput(
+                          context,
+                          title: 'User-Agent',
+                          initial: prov.userAgent,
+                        );
+                        if (v != null) {
+                          cfg.patchProvider(
+                            prov.id,
+                            (x) => x.copyWith(userAgent: v.trim()),
+                          );
+                        }
+                      },
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ],
           ),
 
@@ -548,14 +558,14 @@ class _ProviderEditorPageState extends State<ProviderEditorPage> {
       onTap: () => _openKeyActions(context, cfg, prov, key, index, total),
       child: Container(
         color: p.bg,
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+        padding: const EdgeInsets.fromLTRB(24, 10, 21, 10),
         child: Row(children: [
           TgIcon(
             Ic.key,
             color: key.enabled ? p.accent : p.subtitle,
             size: 18,
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 30),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -709,7 +719,7 @@ class _ProviderEditorPageState extends State<ProviderEditorPage> {
       ),
       child: Container(
         color: p.bg,
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+        padding: const EdgeInsets.fromLTRB(72, 10, 21, 10),
         child: Row(children: [
           Expanded(
             child: Column(
@@ -1028,7 +1038,9 @@ class _ModelEditorSheet extends StatelessWidget {
             constraints: BoxConstraints(
               maxHeight: MediaQuery.sizeOf(context).height * 0.78,
             ),
-            child: ListView(
+            child: TgIconColumn(
+              enabled: true,
+              child: ListView(
               shrinkWrap: true,
               padding: const EdgeInsets.only(bottom: 16),
               children: [
@@ -1172,6 +1184,7 @@ class _ModelEditorSheet extends StatelessWidget {
                   },
                 ),
               ],
+            ),
             ),
           ),
         );

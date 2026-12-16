@@ -806,27 +806,30 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
           onTap: () => _pickOverride(l.personaProcessTitle, _processDetails,
               (v) => _processDetails = v),
         ),
-        if (_processDetails != false) ...[
-          TgTextCell(
-            icon: Ic.ai,
-            title: l.personaProcessThinking,
-            subtitle: _thinking == null ? l.personaReplyFollowingGlobal : null,
-            value: _tri(_thinking),
-            onTap: () => _pickOverride(
-                l.personaProcessThinking, _thinking, (v) => _thinking = v),
-          ),
-          TgTextCell(
-            icon: Ic.gear,
-            title: l.personaProcessTools,
-            subtitle: _showToolCalls == null
-                ? l.personaReplyFollowingGlobal
-                : null,
-            value: _tri(_showToolCalls),
-            divider: false,
-            onTap: () => _pickOverride(l.personaProcessTools,
-                _showToolCalls, (v) => _showToolCalls = v),
-          ),
-        ],
+        TgExpandable.list(
+          expanded: _processDetails != false,
+          children: [
+            TgTextCell(
+              icon: Ic.ai,
+              title: l.personaProcessThinking,
+              subtitle: _thinking == null ? l.personaReplyFollowingGlobal : null,
+              value: _tri(_thinking),
+              onTap: () => _pickOverride(
+                  l.personaProcessThinking, _thinking, (v) => _thinking = v),
+            ),
+            TgTextCell(
+              icon: Ic.gear,
+              title: l.personaProcessTools,
+              subtitle: _showToolCalls == null
+                  ? l.personaReplyFollowingGlobal
+                  : null,
+              value: _tri(_showToolCalls),
+              divider: false,
+              onTap: () => _pickOverride(l.personaProcessTools,
+                  _showToolCalls, (v) => _showToolCalls = v),
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -1202,45 +1205,47 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
           divider: _override,
           onTap: _pickModel,
         ),
-        if (_override)
-          TgTextCell(
-            icon: Ic.ai,
-            title: l.aiNodeReasoning,
-            value: _modelReasoning?.name ?? l.aiPoolInherit,
-            onTap: () async {
-              final picked = await showAiSelectOptional<ReasoningEffort>(
-                context,
-                title: l.aiNodeReasoning,
-                value: _modelReasoning,
-                options: [
-                  (value: null, label: l.aiPoolInherit, sub: null),
-                  for (final r in ReasoningEffort.values)
-                    (value: r, label: r.name, sub: null),
-                ],
-              );
-              if (picked == null) return;
-              setState(() => _modelReasoning = picked.value);
-            },
-          ),
-        if (_override)
-          TgCheckCell(
-            icon: Ic.regen,
-            title: l.personaModelFallback,
-            value: _modelFallback,
-            onChanged: (v) => setState(() => _modelFallback = v),
-          ),
-        if (_override)
-          TgTextCell(
-            icon: Ic.close,
-            title: l.personaModelUseGlobal,
-            color: p.danger,
-            divider: false,
-            onTap: () => setState(() {
-              _modelProvider = '';
-              _modelId = '';
-              _modelReasoning = null;
-            }),
-          ),
+        TgExpandable.list(
+          expanded: _override,
+          children: [
+            TgTextCell(
+              icon: Ic.ai,
+              title: l.aiNodeReasoning,
+              value: _modelReasoning?.name ?? l.aiPoolInherit,
+              onTap: () async {
+                final picked = await showAiSelectOptional<ReasoningEffort>(
+                  context,
+                  title: l.aiNodeReasoning,
+                  value: _modelReasoning,
+                  options: [
+                    (value: null, label: l.aiPoolInherit, sub: null),
+                    for (final r in ReasoningEffort.values)
+                      (value: r, label: r.name, sub: null),
+                  ],
+                );
+                if (picked == null) return;
+                setState(() => _modelReasoning = picked.value);
+              },
+            ),
+            TgCheckCell(
+              icon: Ic.regen,
+              title: l.personaModelFallback,
+              value: _modelFallback,
+              onChanged: (v) => setState(() => _modelFallback = v),
+            ),
+            TgTextCell(
+              icon: Ic.close,
+              title: l.personaModelUseGlobal,
+              color: p.danger,
+              divider: false,
+              onTap: () => setState(() {
+                _modelProvider = '';
+                _modelId = '';
+                _modelReasoning = null;
+              }),
+            ),
+          ],
+        ),
       ],
     );
   }

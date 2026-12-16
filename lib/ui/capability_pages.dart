@@ -92,8 +92,9 @@ class BaseToolsPage extends StatelessWidget {
                   ),
                 ],
               ),
-              if (st.baseToolsEnabled)
-                TgSection(
+              TgExpandable(
+                expanded: st.baseToolsEnabled,
+                child: TgSection(
                   header: l.baseToolsHeader,
                   footer: l.baseToolsPermissionFooter,
                   children: [
@@ -107,6 +108,7 @@ class BaseToolsPage extends StatelessWidget {
                       ),
                   ],
                 ),
+              ),
               TgSection(
                 header: l.extendedToolsHeader,
                 footer: l.extendedToolsFooter,
@@ -273,8 +275,9 @@ class _McpSettingsPageState extends State<McpSettingsPage> {
                   ),
                 ],
               ),
-              if (tools.mcp.tools.isNotEmpty)
-                TgSection(
+              TgExpandable(
+                expanded: tools.mcp.tools.isNotEmpty,
+                child: TgSection(
                   header: l.toolMcpHeader,
                   footer: l.toolMcpFooter,
                   children: [
@@ -290,6 +293,7 @@ class _McpSettingsPageState extends State<McpSettingsPage> {
                       ),
                   ],
                 ),
+              ),
             ],
           ),
         );

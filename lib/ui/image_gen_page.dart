@@ -116,8 +116,9 @@ class ImageGenPage extends StatelessWidget {
               ),
             ],
           ),
-          if (img.configured)
-            TgSection(
+          TgExpandable(
+            expanded: img.configured,
+            child: TgSection(
               children: [
                 TgTextCell(
                   icon: Ic.trash,
@@ -128,6 +129,7 @@ class ImageGenPage extends StatelessWidget {
                 ),
               ],
             ),
+          ),
         ],
       ),
     );

@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 
 import '../core/overlays.dart';
 import '../core/speech.dart';
-import '../core/anim.dart';
 import '../core/theme.dart';
 import '../core/ui_kit.dart';
 import '../data/ai/schema.dart';
@@ -32,139 +31,147 @@ class SpeechPage extends StatelessWidget {
     final l = context.l;
     final p = context.p;
 
-    return ColoredBox(
-      color: p.bg,
-      child: Column(children: [
-        _Bar(title: l.speechTitle),
-        Expanded(
-          child: ListView(
-            padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom + 32),
-            physics: const ClampingScrollPhysics(),
+    return TgSettingsPage(
+      title: l.speechTitle,
+      builder: (context, _) => ListView(
+        physics: const ClampingScrollPhysics(),
+        padding: EdgeInsets.only(
+          top: 12,
+          bottom: MediaQuery.paddingOf(context).bottom + 32,
+        ),
+        children: [
+          TgSection(
+            header: l.speechEngineHeader,
+            footer: l.speechEngineFooter,
             children: [
-              _Group(
-                header: l.speechEngineHeader,
-                footer: l.speechEngineFooter,
+              TgTextCell(
+                icon: Ic.unmute,
+                title: l.speechEngineSystem,
+                subtitle: l.voiceImageEngineSystemSub,
+                value: cfg.engine == TtsEngine.system ? l.profileOn : null,
+                onTap: () => cfg.setEngine(TtsEngine.system),
+              ),
+              TgTextCell(
+                icon: Ic.globe,
+                title: l.speechEngineApi,
+                subtitle: l.voiceImageEngineApiSub,
+                value: cfg.engine == TtsEngine.api ? l.profileOn : null,
+                divider: false,
+                onTap: () => cfg.setEngine(TtsEngine.api),
+              ),
+            ],
+          ),
+          TgExpandable.list(
+            expanded: cfg.engine == TtsEngine.api,
+            children: [
+              TgSection(
+                header: l.speechEndpointHeader,
+                footer: l.speechEndpointFooter,
                 children: [
                   TgTextCell(
-                    icon: Ic.unmute,
-                    title: l.speechEngineSystem,
-                    subtitle: l.voiceImageEngineSystemSub,
-                    value: cfg.engine == TtsEngine.system ? l.profileOn : null,
-                    onTap: () => cfg.setEngine(TtsEngine.system),
+                    icon: Ic.link,
+                    title: l.speechBaseUrl,
+                    subtitle: cfg.baseUrl.isEmpty ? l.speechBaseUrlHint : cfg.baseUrl,
+                    onTap: () => _edit(context, l.speechBaseUrl, cfg.baseUrl, l.speechBaseUrlHint, cfg.setBaseUrl),
                   ),
                   TgTextCell(
-                    icon: Ic.globe,
-                    title: l.speechEngineApi,
-                    subtitle: l.voiceImageEngineApiSub,
-                    value: cfg.engine == TtsEngine.api ? l.profileOn : null,
+                    icon: Ic.key,
+                    title: l.speechApiKey,
+                    subtitle: cfg.apiKey.isEmpty ? l.speechApiKeyHint : _mask(cfg.apiKey),
+                    onTap: () => _edit(context, l.speechApiKey, cfg.apiKey, l.speechApiKeyHint, cfg.setApiKey, obscure: true),
+                  ),
+                  TgTextCell(
+                    icon: Ic.lock,
+                    title: l.speechAuthStyle,
+                    subtitle: _authLabel(cfg.authStyle, l),
+                    onTap: () => _pickAuth(context, cfg),
+                  ),
+                  TgTextCell(
+                    icon: Ic.ai,
+                    title: l.speechModel,
+                    subtitle: cfg.model,
+                    onTap: () => _pickModel(context, cfg),
                     divider: false,
-                    onTap: () => cfg.setEngine(TtsEngine.api),
                   ),
                 ],
               ),
-              if (cfg.engine == TtsEngine.api) ...[
-                _Group(
-                  header: l.speechEndpointHeader,
-                  footer: l.speechEndpointFooter,
-                  children: [
-                    TgTextCell(
-                      icon: Ic.link,
-                      title: l.speechBaseUrl,
-                      subtitle: cfg.baseUrl.isEmpty ? l.speechBaseUrlHint : cfg.baseUrl,
-                      onTap: () => _edit(context, l.speechBaseUrl, cfg.baseUrl, l.speechBaseUrlHint, cfg.setBaseUrl),
-                    ),
-                    TgTextCell(
-                      icon: Ic.key,
-                      title: l.speechApiKey,
-                      subtitle: cfg.apiKey.isEmpty ? l.speechApiKeyHint : _mask(cfg.apiKey),
-                      onTap: () => _edit(context, l.speechApiKey, cfg.apiKey, l.speechApiKeyHint, cfg.setApiKey, obscure: true),
-                    ),
-                    TgTextCell(
-                      icon: Ic.lock,
-                      title: l.speechAuthStyle,
-                      subtitle: _authLabel(cfg.authStyle, l),
-                      onTap: () => _pickAuth(context, cfg),
-                    ),
-                    TgTextCell(
-                      icon: Ic.ai,
-                      title: l.speechModel,
-                      subtitle: cfg.model,
-                      onTap: () => _pickModel(context, cfg),
-                      divider: false,
-                    ),
-                  ],
-                ),
-                _Group(
-                  header: l.speechVoiceHeader,
-                  footer: l.speechVoiceFooter,
-                  children: [
-                    TgTextCell(
-                      icon: Ic.unmute,
-                      title: l.speechVoice,
-                      subtitle: cfg.voice,
-                      onTap: () => _pickVoice(context, cfg),
-                    ),
-                    TgTextCell(
-                      icon: Ic.music,
-                      title: l.speechSpeed,
-                      subtitle: '${cfg.speed}x',
-                      onTap: () => _pickSpeed(context, cfg),
-                    ),
-                    TgTextCell(
-                      icon: Ic.textSize,
-                      title: l.speechInstructions,
-                      subtitle: cfg.instructions.isEmpty ? l.speechInstructionsHint : cfg.instructions,
-                      divider: false,
-                      onTap: () => _edit(context, l.speechInstructions, cfg.instructions, l.speechInstructionsHint, cfg.setInstructions, maxLines: 4),
-                    ),
-                  ],
-                ),
-                if (!cfg.apiReady)
-                  _Group(children: [
-                    TgTextCell(
-                      icon: Ic.info,
-                      title: l.speechNotReady,
-                      color: p.danger,
-                      divider: false,
-                    ),
-                  ]),
-                _Group(children: [
-                  TgTextCell(
-                    icon: Ic.trash,
-                    title: l.speechClear,
-                    color: p.danger,
-                    divider: false,
-                    onTap: () => _confirmClear(context, cfg),
-                  ),
-                ]),
-              ] else
-                _Group(
-                  header: l.speechDeviceHeader,
-                  footer: l.speechDeviceFooter,
-                  children: [
-                    TgTextCell(
-                      icon: Ic.unmute,
-                      title: l.speechTest,
-                      subtitle: l.speechTestSub,
-                      divider: false,
-                      onTap: () => _test(context, cfg),
-                    ),
-                  ],
-                ),
-              if (cfg.engine == TtsEngine.api)
-                _Group(children: [
+              TgSection(
+                header: l.speechVoiceHeader,
+                footer: l.speechVoiceFooter,
+                children: [
                   TgTextCell(
                     icon: Ic.unmute,
-                    title: l.speechTest,
-                    subtitle: l.speechTestSub,
+                    title: l.speechVoice,
+                    subtitle: cfg.voice,
+                    onTap: () => _pickVoice(context, cfg),
+                  ),
+                  TgTextCell(
+                    icon: Ic.music,
+                    title: l.speechSpeed,
+                    subtitle: '${cfg.speed}x',
+                    onTap: () => _pickSpeed(context, cfg),
+                  ),
+                  TgTextCell(
+                    icon: Ic.textSize,
+                    title: l.speechInstructions,
+                    subtitle: cfg.instructions.isEmpty ? l.speechInstructionsHint : cfg.instructions,
                     divider: false,
-                    onTap: () => _test(context, cfg),
+                    onTap: () => _edit(context, l.speechInstructions, cfg.instructions, l.speechInstructionsHint, cfg.setInstructions, maxLines: 4),
+                  ),
+                ],
+              ),
+              TgExpandable(
+                expanded: !cfg.apiReady,
+                child: TgSection(children: [
+                  TgTextCell(
+                    icon: Ic.info,
+                    title: l.speechNotReady,
+                    color: p.danger,
+                    divider: false,
                   ),
                 ]),
+              ),
+              TgSection(children: [
+                TgTextCell(
+                  icon: Ic.trash,
+                  title: l.speechClear,
+                  color: p.danger,
+                  divider: false,
+                  onTap: () => _confirmClear(context, cfg),
+                ),
+              ]),
             ],
           ),
-        ),
-      ]),
+          TgExpandable(
+            expanded: cfg.engine != TtsEngine.api,
+            child: TgSection(
+              header: l.speechDeviceHeader,
+              footer: l.speechDeviceFooter,
+              children: [
+                TgTextCell(
+                  icon: Ic.unmute,
+                  title: l.speechTest,
+                  subtitle: l.speechTestSub,
+                  divider: false,
+                  onTap: () => _test(context, cfg),
+                ),
+              ],
+            ),
+          ),
+          TgExpandable(
+            expanded: cfg.engine == TtsEngine.api,
+            child: TgSection(children: [
+              TgTextCell(
+                icon: Ic.unmute,
+                title: l.speechTest,
+                subtitle: l.speechTestSub,
+                divider: false,
+                onTap: () => _test(context, cfg),
+              ),
+            ]),
+          ),
+        ],
+      ),
     );
   }
 
@@ -275,60 +282,5 @@ class SpeechPage extends StatelessWidget {
     } catch (e) {
       if (context.mounted) showBulletin(context, '${l.speechTestFailed}$e');
     }
-  }
-}
-
-class _Bar extends StatelessWidget {
-  const _Bar({required this.title});
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.p;
-    final top = MediaQuery.of(context).padding.top;
-    return Container(
-      color: p.bar,
-      padding: EdgeInsets.only(top: top),
-      child: SizedBox(
-        height: 56,
-        child: Row(children: [
-          const SizedBox(width: 8),
-          Tap(
-            scale: .88,
-            onTap: () => Navigator.of(context).maybePop(),
-            child: SizedBox(width: 44, height: 44, child: Center(child: TgIcon(Ic.back, color: p.glassIcon, size: 24))),
-          ),
-          const SizedBox(width: 4),
-          Expanded(child: Text(title, style: TextStyle(color: p.title, fontSize: 20, fontWeight: FontWeight.w600, decoration: TextDecoration.none))),
-          const SizedBox(width: 20),
-        ]),
-      ),
-    );
-  }
-}
-
-class _Group extends StatelessWidget {
-  const _Group({required this.children, this.header, this.footer});
-  final List<Widget> children;
-  final String? header;
-  final String? footer;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.p;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (header != null)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
-          child: Text(header!, style: TextStyle(color: p.accent, fontSize: 13.5, fontWeight: FontWeight.w600, decoration: TextDecoration.none)),
-        ),
-      Container(color: p.bar, child: Column(children: children)),
-      if (footer != null)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
-          child: Text(footer!, style: TextStyle(color: p.subtitle, fontSize: 13, height: 1.3, decoration: TextDecoration.none)),
-        ),
-      const SizedBox(height: 8),
-    ]);
   }
 }

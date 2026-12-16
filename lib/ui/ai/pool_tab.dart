@@ -60,8 +60,9 @@ class AiPoolTab extends StatelessWidget {
               divider: s.stickyRouting,
               onTap: () => _addToPool(context),
             ),
-            if (s.stickyRouting)
-              TgTextCell(
+            TgExpandable(
+              expanded: s.stickyRouting,
+              child: TgTextCell(
                 icon: Ic.regen,
                 title: l.aiStickyReset,
                 divider: false,
@@ -70,6 +71,7 @@ class AiPoolTab extends StatelessWidget {
                   showBulletin(context, l.aiStickyResetDone);
                 },
               ),
+            ),
           ],
         ),
         TgSection(
@@ -208,7 +210,7 @@ class AiPoolTab extends StatelessWidget {
       onTap: () => _openEntrySheet(context, entry),
       child: Container(
         color: p.bg,
-        padding: const EdgeInsets.fromLTRB(16, 11, 16, 11),
+        padding: const EdgeInsets.fromLTRB(17, 11, 21, 11),
         child: Row(children: [
           if (provider != null)
             ProviderAvatar(
@@ -228,7 +230,7 @@ class AiPoolTab extends StatelessWidget {
               ),
               child: TgIcon(Ic.ai, color: p.accent, size: 18),
             ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 23),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

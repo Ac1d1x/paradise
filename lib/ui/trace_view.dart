@@ -14,6 +14,7 @@ import '../data/workspace/workspace_metadata.dart';
 import '../data/workspace/workspace_paths.dart';
 import '../l10n/x.dart';
 import 'bubble.dart' show mdBlocks;
+import 'tg_cells.dart';
 import 'workspace/file_preview_page.dart';
 import 'workspace/ws_trace_body.dart';
 
@@ -262,16 +263,13 @@ class _TraceViewState extends State<TraceView> {
           // the body sits outside the rail column on purpose: once the step is
           // open the reason or the result wants the whole width, indenting it
           // past the icon only wastes the line the user is here to read
-          AnimatedSize(            duration: const Duration(milliseconds: 240),
-            curve: TgCurves.easeOut,
-            alignment: Alignment.topLeft,
-            child: !open
-                ? const SizedBox.shrink()
-                : Padding(
-                    key: widget.panelKey,
-                    padding: const EdgeInsets.only(top: 4, bottom: 3),
-                    child: _panel(p),
-                  ),
+          TgExpandable(
+            expanded: open,
+            child: Padding(
+              key: widget.panelKey,
+              padding: const EdgeInsets.only(top: 4, bottom: 3),
+              child: _panel(p),
+            ),
           ),
         ],
       ),

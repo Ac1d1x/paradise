@@ -6,6 +6,9 @@ import '../core/anim.dart';
 import '../core/overlays.dart';
 import '../core/theme.dart';
 import '../core/ui_kit.dart';
+import 'tg_expandable.dart';
+
+export 'tg_expandable.dart';
 
 // Ports of the stock Telegram Android list cells (org.telegram.ui.Cells) so the
 // settings style screens share one set of metrics:
@@ -17,6 +20,32 @@ import '../core/ui_kit.dart';
 // Dividers start at the text column, the last row of a block draws none.
 
 const _none = TextDecoration.none;
+
+/// Set by a block that contains at least one icon row. Rows without an icon
+/// keep the icon column empty so their text lines up with the rows around it.
+class TgIconColumn extends InheritedWidget {
+  const TgIconColumn({super.key, required this.enabled, required super.child});
+
+  final bool enabled;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<TgIconColumn>()?.enabled ??
+      false;
+
+  @override
+  bool updateShouldNotify(TgIconColumn oldWidget) =>
+      enabled != oldWidget.enabled;
+}
+
+bool _hasIconRow(Widget widget) {
+  if (widget is TgTextCell) return widget.icon != null || widget.leading != null;
+  if (widget is TgCheckCell) return widget.icon != null;
+  if (widget is TgSettingsCell) return true;
+  if (widget is TgExpandable) return _hasIconRow(widget.child);
+  if (widget is Column) return widget.children.any(_hasIconRow);
+  if (widget is Padding) return widget.child != null && _hasIconRow(widget.child!);
+  return false;
+}
 
 class TgGroupHeader extends StatelessWidget {
   const TgGroupHeader(this.text, {super.key});
@@ -65,7 +94,10 @@ class TgGroup extends StatelessWidget {
           ),
           child: ClipRRect(
             borderRadius: r,
-            child: Column(children: children),
+            child: TgIconColumn(
+              enabled: children.any(_hasIconRow),
+              child: Column(children: children),
+            ),
           ),
         ),
       ],
@@ -191,10 +223,13 @@ class TgSection extends StatelessWidget {
             ),
             child: ClipRRect(
               borderRadius: r,
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: children),
+              child: TgIconColumn(
+                enabled: children.any(_hasIconRow),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: children),
+              ),
             ),
           ),
           if (footer != null)
@@ -302,7 +337,8 @@ class TgTextCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.p;
     final hasLead = icon != null || leading != null;
-    final textLeft = leading != null ? 72.0 : (icon != null ? 72.0 : 21.0);
+    final textLeft =
+        hasLead || TgIconColumn.of(context) ? 72.0 : 21.0;
     final tall = subtitle != null;
     final body = SizedBox(
       height: leading != null && tall ? 64 : (tall ? 60 : 50),
@@ -443,10 +479,11 @@ class TgEditCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.p;
+    final left = TgIconColumn.of(context) ? 72.0 : 21.0;
     return Stack(children: [
       Padding(
         padding: EdgeInsets.fromLTRB(
-            21, label == null ? 15 : 10, max > 0 ? 63 : 21, 15),
+            left, label == null ? 15 : 10, max > 0 ? 63 : 21, 15),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -503,7 +540,7 @@ class TgEditCell extends StatelessWidget {
         ),
       if (divider)
         Positioned(
-            left: 21,
+            left: left,
             right: 0,
             bottom: 0,
             child: Container(height: .5, color: p.divider)),

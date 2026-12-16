@@ -297,39 +297,43 @@ Future<(bool, List<String>?)> pickRoleSkills(BuildContext context, List<String>?
             onTap: () => setSheet(() => selected = [for (final s in all) s.id]),
             child: _pickCell(c, l.personaSkillsCustom, !following),
           ),
-          if (!following)
-            for (final s in all)
-              Tap(
-                scale: .99,
-                onTap: () => setSheet(() {
-                  final List<String> list = [...(selected ?? <String>[])];
-                  if (list.contains(s.id)) {
-                    list.remove(s.id);
-                  } else {
-                    list.add(s.id);
-                  }
-                  selected = list;
-                }),
-                child: Container(
-                  margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: (selected ?? []).contains(s.id) ? c.p.accent.withAlpha(28) : c.p.bg,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: (selected ?? []).contains(s.id) ? c.p.accent : const Color(0x00000000), width: .6),
-                  ),
-                  child: Row(children: [
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(s.name, style: TextStyle(color: c.p.title, fontSize: 16, decoration: TextDecoration.none)),
-                        const SizedBox(height: 2),
-                        Text(s.id, style: TextStyle(color: c.p.subtitle, fontSize: 13, decoration: TextDecoration.none)),
-                      ]),
+          TgExpandable.list(
+            expanded: !following,
+            children: [
+              for (final s in all)
+                Tap(
+                  scale: .99,
+                  onTap: () => setSheet(() {
+                    final List<String> list = [...(selected ?? <String>[])];
+                    if (list.contains(s.id)) {
+                      list.remove(s.id);
+                    } else {
+                      list.add(s.id);
+                    }
+                    selected = list;
+                  }),
+                  child: Container(
+                    margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: (selected ?? []).contains(s.id) ? c.p.accent.withAlpha(28) : c.p.bg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: (selected ?? []).contains(s.id) ? c.p.accent : const Color(0x00000000), width: .6),
                     ),
-                    if ((selected ?? []).contains(s.id)) TgIcon(Ic.check, color: c.p.accent, size: 20, stroke: 2.2),
-                  ]),
+                    child: Row(children: [
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(s.name, style: TextStyle(color: c.p.title, fontSize: 16, decoration: TextDecoration.none)),
+                          const SizedBox(height: 2),
+                          Text(s.id, style: TextStyle(color: c.p.subtitle, fontSize: 13, decoration: TextDecoration.none)),
+                        ]),
+                      ),
+                      if ((selected ?? []).contains(s.id)) TgIcon(Ic.check, color: c.p.accent, size: 20, stroke: 2.2),
+                    ]),
+                  ),
                 ),
-              ),
+            ],
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
             child: TgButton(

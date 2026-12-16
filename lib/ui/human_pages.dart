@@ -282,8 +282,9 @@ class HumanAdvancedPage extends StatelessWidget {
                 onChanged: (v) => set(() => s.transferCards = v),
               ),
             ]),
-            if (s.enabled && s.toolsEnabled)
-              TgSection(
+            TgExpandable(
+              expanded: s.enabled && s.toolsEnabled,
+              child: TgSection(
                 header: l.humanToolsHeader,
                 footer: l.humanToolsFooter,
                 children: [
@@ -292,6 +293,7 @@ class HumanAdvancedPage extends StatelessWidget {
                         last: i == kCompanionTools.length - 1),
                 ],
               ),
+            ),
           ];
         },
       ),
@@ -370,12 +372,15 @@ class HumanProactivePage extends StatelessWidget {
                   divider: s.quiet,
                   onChanged: (v) => set(() => s.quiet = v),
                 ),
-                if (s.quiet)
-                  time(l.proactiveQuietFrom, s.quietStart,
-                      (v) => set(() => s.quietStart = v)),
-                if (s.quiet)
-                  time(l.proactiveQuietUntil, s.quietEnd,
-                      (v) => set(() => s.quietEnd = v)),
+                TgExpandable.list(
+                  expanded: s.quiet,
+                  children: [
+                    time(l.proactiveQuietFrom, s.quietStart,
+                        (v) => set(() => s.quietStart = v)),
+                    time(l.proactiveQuietUntil, s.quietEnd,
+                        (v) => set(() => s.quietEnd = v)),
+                  ],
+                ),
               ]),
           TgSection(
             header: l.proactiveRemindersHeader(open.length),

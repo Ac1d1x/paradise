@@ -204,14 +204,17 @@ class _RemoteBackupPageState extends State<RemoteBackupPage> {
               TgTextCell(title: l.remoteBackupKind, value: kindLabel, icon: Ic.storage, onTap: _pickKind),
             ],
           ),
-          if (_kind == RemoteKind.webdav)
-            TgSection(children: [
+          TgExpandable(
+            expanded: _kind == RemoteKind.webdav,
+            child: TgSection(children: [
               TgEditCell(controller: _url, label: l.remoteBackupUrl, hint: 'https://example.com/remote.php/dav/files/me/paradise'),
               TgEditCell(controller: _user, label: l.remoteBackupUser, hint: l.remoteBackupUser, divider: true),
               TgEditCell(controller: _pass, label: l.remoteBackupPass, hint: l.remoteBackupPass, obscure: true),
-            ])
-          else
-            TgSection(children: [
+            ]),
+          ),
+          TgExpandable(
+            expanded: _kind == RemoteKind.s3,
+            child: TgSection(children: [
               TgEditCell(controller: _endpoint, label: l.remoteBackupEndpoint, hint: 'https://s3.us-east-1.amazonaws.com'),
               TgEditCell(controller: _region, label: l.remoteBackupRegion, hint: 'us-east-1', divider: true),
               TgEditCell(controller: _bucket, label: l.remoteBackupBucket, hint: l.remoteBackupBucket, divider: true),
@@ -219,10 +222,13 @@ class _RemoteBackupPageState extends State<RemoteBackupPage> {
               TgEditCell(controller: _secretKey, label: l.remoteBackupSecretKey, hint: l.remoteBackupSecretKey, divider: true, obscure: true),
               TgEditCell(controller: _prefix, label: l.remoteBackupPrefix, hint: 'paradise/'),
             ]),
+          ),
           TgSection(children: [
             TgCheckCell(title: l.remoteBackupEnable, subtitle: l.remoteBackupSub, value: _enabled, onChanged: (v) => setState(() => _enabled = v), divider: _kind == RemoteKind.s3),
-            if (_kind == RemoteKind.s3)
-              TgCheckCell(title: l.remoteBackupPathStyle, value: _pathStyle, onChanged: (v) => setState(() => _pathStyle = v)),
+            TgExpandable(
+              expanded: _kind == RemoteKind.s3,
+              child: TgCheckCell(title: l.remoteBackupPathStyle, value: _pathStyle, onChanged: (v) => setState(() => _pathStyle = v)),
+            ),
           ]),
           TgSection(children: [
             TgActionRow(label: l.actionSave, onTap: _busy ? null : _save, divider: true),

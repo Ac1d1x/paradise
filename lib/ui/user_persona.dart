@@ -524,8 +524,9 @@ class _PersonaCardsSectionState extends State<PersonaCardsSection> {
             value: opt.label,
             onTap: _pickPosition,
             divider: atDepth),
-        if (atDepth)
-          Column(
+        TgExpandable(
+          expanded: atDepth,
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               TgTextCell(
@@ -548,6 +549,7 @@ class _PersonaCardsSectionState extends State<PersonaCardsSection> {
                   divider: false),
             ],
           ),
+        ),
       ],
     );
   }

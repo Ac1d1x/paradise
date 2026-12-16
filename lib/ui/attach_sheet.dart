@@ -17,6 +17,7 @@ import '../data/picked_files.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
 import 'ai_model_picker.dart' show AiScope;
+import 'tg_cells.dart' show TgExpandable;
 
 Future<void> showAttachSheet(
   BuildContext context, {
@@ -321,11 +322,12 @@ class _AttachSheetState extends State<_AttachSheet> {
                           canPick ? _upload : null),
                     ],
                   ),
-                  if (_selection.isNotEmpty)
-                    Padding(
+                  TgExpandable(
+                    expanded: _selection.isNotEmpty,
+                    child: Padding(
                       padding: const EdgeInsets.fromLTRB(6, 10, 6, 4),
                       child: Text(
-                        strings.attachSelected(_selection.length),
+                        _selection.isEmpty ? '' : strings.attachSelected(_selection.length),
                         style: TextStyle(
                             color: palette.accent,
                             fontSize: 14,
@@ -333,11 +335,15 @@ class _AttachSheetState extends State<_AttachSheet> {
                             decoration: TextDecoration.none),
                       ),
                     ),
+                  ),
                   for (final pick in _selection) _previewRow(pick),
                 ],
               ),
             ),
-            if (_selection.isNotEmpty) _captionBar(palette, strings),
+            TgExpandable(
+              expanded: _selection.isNotEmpty,
+              child: _captionBar(palette, strings),
+            ),
           ],
         ),
       ),

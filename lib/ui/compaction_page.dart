@@ -87,7 +87,12 @@ class _CompactionTestPageState extends State<CompactionTestPage> {
                         _chatRow(st, cfg, chats[i], running: _running == chats[i].id, busy: _running != null, last: i == chats.length - 1),
                   ],
                 ),
-                if (_report != null) ..._reportSection(st, cfg, _report!),
+                TgExpandable.list(
+                  expanded: _report != null,
+                  children: _report == null
+                      ? const <Widget>[]
+                      : _reportSection(st, cfg, _report!),
+                ),
               ],
             );
           },
@@ -154,8 +159,9 @@ class _CompactionTestPageState extends State<CompactionTestPage> {
             ),
         ],
       ),
-      if (r.ok)
-        TgSection(
+      TgExpandable(
+        expanded: r.ok,
+        child: TgSection(
           footer: l.aiCompactTestClearFooter,
           children: [
             TgTextCell(
@@ -167,6 +173,7 @@ class _CompactionTestPageState extends State<CompactionTestPage> {
             ),
           ],
         ),
+      ),
     ];
   }
 }

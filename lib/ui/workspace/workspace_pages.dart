@@ -108,8 +108,9 @@ class _WorkspaceSettingsState extends State<WorkspaceSettingsPage> {
                 // being explained appeared only after you had already decided
                 footer: context.l.wsToolsFooter,
               ),
-              if (ws.toolsEnabled)
-                ListenableBuilder(
+              TgExpandable(
+                expanded: ws.toolsEnabled,
+                child: ListenableBuilder(
                   listenable: st.tools,
                   builder: (context, _) => TgSection(
                     header: context.l.toolWorkspaceHeader,
@@ -121,6 +122,7 @@ class _WorkspaceSettingsState extends State<WorkspaceSettingsPage> {
                     ],
                   ),
                 ),
+              ),
               TgSection(
                 header: context.l.wsTitle,
                 footer: all.isEmpty ? context.l.wsEmptyHint : null,

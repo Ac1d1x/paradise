@@ -215,8 +215,9 @@ class SettingsTab extends StatelessWidget {
         ),
         // the blur switch only means something once there is a picture behind
         // it, and an always-on row that does nothing is worse than a hidden one
-        if (st.wallpaperPath.isNotEmpty)
-          TgSettingsCell(
+        TgExpandable(
+          expanded: st.wallpaperPath.isNotEmpty,
+          child: TgSettingsCell(
             icon: Ic.image,
             colors: _gray,
             title: l.wallpaperBlur,
@@ -224,12 +225,12 @@ class SettingsTab extends StatelessWidget {
             trailing: TgSwitch(value: st.wallpaperBlur, onChanged: st.setWallpaperBlur),
             last: true,
             onTap: () => st.setWallpaperBlur(!st.wallpaperBlur),
-          )
-        else
-          const SizedBox.shrink(),
+          ),
+        ),
       ]),
-      if (st.wallpaperPath.isNotEmpty) ...[
-        TgGroup(header: l.wallpaperColorHeader, children: [
+      TgExpandable(
+        expanded: st.wallpaperPath.isNotEmpty,
+        child: TgGroup(header: l.wallpaperColorHeader, children: [
           WallpaperSwatches(path: st.wallpaperPath),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -238,25 +239,28 @@ class SettingsTab extends StatelessWidget {
           // Only once a seed has recoloured the bubble does it gradient at all,
           // so putting this above the swatches would offer a control that cannot
           // do anything yet.
-          if (st.wallpaperColor != null) ...[
-            Container(height: .5, color: p.divider),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(l.wallpaperBubbleGrad, style: TextStyle(color: p.title, fontSize: 16, decoration: TextDecoration.none)),
-                const SizedBox(height: 10),
-                TgSegmented(
-                  labels: [l.wallpaperBubbleGradSubtle, l.wallpaperBubbleGradMedium, l.wallpaperBubbleGradStrong],
-                  index: st.wallpaperBubbleGrad,
-                  onChanged: st.setWallpaperBubbleGrad,
-                ),
-                const SizedBox(height: 10),
-                Text(l.wallpaperBubbleGradSub, style: TextStyle(color: p.subtitle, fontSize: 13, height: 1.35, decoration: TextDecoration.none)),
-              ]),
-            ),
-          ],
+          TgExpandable.list(
+            expanded: st.wallpaperColor != null,
+            children: [
+              Container(height: .5, color: p.divider),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(l.wallpaperBubbleGrad, style: TextStyle(color: p.title, fontSize: 16, decoration: TextDecoration.none)),
+                  const SizedBox(height: 10),
+                  TgSegmented(
+                    labels: [l.wallpaperBubbleGradSubtle, l.wallpaperBubbleGradMedium, l.wallpaperBubbleGradStrong],
+                    index: st.wallpaperBubbleGrad,
+                    onChanged: st.setWallpaperBubbleGrad,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(l.wallpaperBubbleGradSub, style: TextStyle(color: p.subtitle, fontSize: 13, height: 1.35, decoration: TextDecoration.none)),
+                ]),
+              ),
+            ],
+          ),
         ]),
-      ],
+      ),
       TgGroup(header: l.appearanceTextSize, children: [
         Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 0), child: Row(children: [Expanded(child: Text(l.appearanceSize, style: TextStyle(color: context.p.title, fontSize: 16, decoration: TextDecoration.none, fontWeight: FontWeight.w400))), Text(L10n.number('#,##0').format(st.textSize.round()), style: TextStyle(color: context.p.accent, fontSize: 16, fontWeight: FontWeight.w500, decoration: TextDecoration.none))])),
         Padding(padding: const EdgeInsets.fromLTRB(2, 0, 2, 6), child: TgSlider(value: st.textSize, min: 12, max: 30, onChanged: st.setTextSize)),

@@ -122,123 +122,128 @@ class _WebSearchPageState extends State<WebSearchPage> {
                   ),
                 ],
               ),
-              if (cfg.enabled) ...[
-                TgSection(
-                  header: l.webSearchEngineHeader,
-                  footer: cfg.engine == WebSearchEngine.exa
-                      ? l.webSearchExaDesc
-                      : l.webSearchBingDesc,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                      child: TgSegmented(
-                        labels: const ['Exa', 'Bing'],
-                        index: cfg.engine == WebSearchEngine.exa ? 0 : 1,
-                        onChanged: (i) => cfg.setEngine(
-                          i == 0 ? WebSearchEngine.exa : WebSearchEngine.bing,
-                        ),
-                      ),
-                    ),
-                    TgCheckCell(
-                      title: l.webSearchJsFallback,
-                      subtitle: l.webSearchJsFallbackSub,
-                      value: cfg.jsFallback,
-                      divider: false,
-                      onChanged: cfg.setJsFallback,
-                    ),
-                  ],
-                ),
-                TgSection(
-                  header: l.webSearchToolsHeader,
-                  children: [
-                    permCell('web_search', last: false),
-                    permCell('web_fetch', last: true),
-                  ],
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-                  child: TgButton(
-                    label: _testing ? l.webSearchTesting : l.webSearchTestBtn,
-                    enabled: !_testing,
-                    onTap: () => _runTest(cfg),
-                  ),
-                ),
-                if (_error != null || _hits.isNotEmpty)
+              TgExpandable.list(
+                expanded: cfg.enabled,
+                children: [
                   TgSection(
-                    header: l.webSearchTestResultHeader,
+                    header: l.webSearchEngineHeader,
+                    footer: cfg.engine == WebSearchEngine.exa
+                        ? l.webSearchExaDesc
+                        : l.webSearchBingDesc,
                     children: [
                       Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(children: [
-                              TgChip(
-                                _testedEngine == WebSearchEngine.bing
-                                    ? 'Bing'
-                                    : 'Exa',
-                                accent: _error == null,
-                              ),
-                              if (_elapsedMs != null) ...[
-                                const SizedBox(width: 8),
-                                Text(
-                                  '${_elapsedMs} ms',
-                                  style: TextStyle(
-                                    color: p.subtitle,
-                                    fontSize: 12.5,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                    decoration: TextDecoration.none,
-                                  ),
-                                ),
-                              ],
-                            ]),
-                            const SizedBox(height: 10),
-                            if (_error != null)
-                              Text(
-                                _error!,
-                                style: TextStyle(
-                                  color: p.danger,
-                                  fontSize: 13.5,
-                                  height: 1.4,
-                                  decoration: TextDecoration.none,
-                                ),
-                              )
-                            else
-                              for (var i = 0; i < _hits.length; i++) ...[
-                                if (i > 0) const SizedBox(height: 10),
-                                Text(
-                                  '${i + 1}. ${_hits[i].title}',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: p.title,
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w600,
-                                    height: 1.3,
-                                    decoration: TextDecoration.none,
-                                  ),
-                                ),
-                                if (_hits[i].url.isNotEmpty)
-                                  Text(
-                                    _hits[i].url,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: p.subtitle,
-                                      fontSize: 12,
-                                      height: 1.35,
-                                      decoration: TextDecoration.none,
-                                    ),
-                                  ),
-                              ],
-                          ],
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                        child: TgSegmented(
+                          labels: const ['Exa', 'Bing'],
+                          index: cfg.engine == WebSearchEngine.exa ? 0 : 1,
+                          onChanged: (i) => cfg.setEngine(
+                            i == 0 ? WebSearchEngine.exa : WebSearchEngine.bing,
+                          ),
                         ),
+                      ),
+                      TgCheckCell(
+                        title: l.webSearchJsFallback,
+                        subtitle: l.webSearchJsFallbackSub,
+                        value: cfg.jsFallback,
+                        divider: false,
+                        onChanged: cfg.setJsFallback,
                       ),
                     ],
                   ),
-              ],
+                  TgSection(
+                    header: l.webSearchToolsHeader,
+                    children: [
+                      permCell('web_search', last: false),
+                      permCell('web_fetch', last: true),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+                    child: TgButton(
+                      label: _testing ? l.webSearchTesting : l.webSearchTestBtn,
+                      enabled: !_testing,
+                      onTap: () => _runTest(cfg),
+                    ),
+                  ),
+                  TgExpandable(
+                    expanded: _error != null || _hits.isNotEmpty,
+                    child: TgSection(
+                      header: l.webSearchTestResultHeader,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(children: [
+                                TgChip(
+                                  _testedEngine == WebSearchEngine.bing
+                                      ? 'Bing'
+                                      : 'Exa',
+                                  accent: _error == null,
+                                ),
+                                if (_elapsedMs != null) ...[
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    '${_elapsedMs} ms',
+                                    style: TextStyle(
+                                      color: p.subtitle,
+                                      fontSize: 12.5,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                      decoration: TextDecoration.none,
+                                    ),
+                                  ),
+                                ],
+                              ]),
+                              const SizedBox(height: 10),
+                              if (_error != null)
+                                Text(
+                                  _error!,
+                                  style: TextStyle(
+                                    color: p.danger,
+                                    fontSize: 13.5,
+                                    height: 1.4,
+                                    decoration: TextDecoration.none,
+                                  ),
+                                )
+                              else
+                                for (var i = 0; i < _hits.length; i++) ...[
+                                  if (i > 0) const SizedBox(height: 10),
+                                  Text(
+                                    '${i + 1}. ${_hits[i].title}',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: p.title,
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w600,
+                                      height: 1.3,
+                                      decoration: TextDecoration.none,
+                                    ),
+                                  ),
+                                  if (_hits[i].url.isNotEmpty)
+                                    Text(
+                                      _hits[i].url,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: p.subtitle,
+                                        fontSize: 12,
+                                        height: 1.35,
+                                        decoration: TextDecoration.none,
+                                      ),
+                                    ),
+                                ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ],
           );
         },

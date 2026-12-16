@@ -126,93 +126,96 @@ class AiReplyPage extends StatelessWidget {
                 divider: cp.enabled || cp.dailyEnabled,
                 onChanged: (v) => st.setCompaction(cp.copyWith(dailyEnabled: v)),
               ),
-              if (cp.enabled || cp.dailyEnabled) ...[
-                TgTextCell(
-                  icon: Ic.ai,
-                  title: l.aiSummaryModel,
-                  subtitle: sumLabel,
-                  onTap: () async {
-                    final picked = await showAiModelPicker(
-                      context,
-                      cfg: ai,
-                      title: l.aiSummaryModelPickerTitle,
-                      allowFollowChain: true,
-                      followTitle: l.aiCompactionFollowActive,
-                      followSubtitle: l.aiCompactionFollowActiveSub,
-                    );
-                    if (picked == null) return;
-                    st.setCompaction(cp.copyWith(
-                      providerId: picked.providerId,
-                      modelId: picked.modelId,
-                    ));
-                  },
-                ),
-                TgTextCell(
-                  icon: Ic.ai,
-                  title: l.aiNodeReasoning,
-                  value: cp.reasoning.name,
-                  onTap: () async {
-                    final v = await showAiSelect<ReasoningEffort>(
-                      context,
-                      title: l.aiNodeReasoning,
-                      value: cp.reasoning,
-                      options: [
-                        for (final r in ReasoningEffort.values)
-                          (value: r, label: r.name, sub: null),
-                      ],
-                    );
-                    if (v != null) {
-                      st.setCompaction(cp.copyWith(reasoning: v));
-                    }
-                  },
-                ),
-                if (cp.enabled)
+              TgExpandable.list(
+                expanded: cp.enabled || cp.dailyEnabled,
+                children: [
                   TgTextCell(
-                    icon: Ic.up,
-                    title: l.aiCompactionThreshold,
-                    value: '${(cp.triggerRatio * 100).round()}%',
+                    icon: Ic.ai,
+                    title: l.aiSummaryModel,
+                    subtitle: sumLabel,
                     onTap: () async {
-                      final currentPct = (cp.triggerRatio * 100).round();
-                      final v = await showAiSelect<int>(
+                      final picked = await showAiModelPicker(
                         context,
-                        title: l.aiCompactionThreshold,
-                        value: currentPct,
+                        cfg: ai,
+                        title: l.aiSummaryModelPickerTitle,
+                        allowFollowChain: true,
+                        followTitle: l.aiCompactionFollowActive,
+                        followSubtitle: l.aiCompactionFollowActiveSub,
+                      );
+                      if (picked == null) return;
+                      st.setCompaction(cp.copyWith(
+                        providerId: picked.providerId,
+                        modelId: picked.modelId,
+                      ));
+                    },
+                  ),
+                  TgTextCell(
+                    icon: Ic.ai,
+                    title: l.aiNodeReasoning,
+                    value: cp.reasoning.name,
+                    onTap: () async {
+                      final v = await showAiSelect<ReasoningEffort>(
+                        context,
+                        title: l.aiNodeReasoning,
+                        value: cp.reasoning,
                         options: [
-                          for (final pct in const [10, 20, 30, 40, 50, 60, 70, 80, 90])
-                            (value: pct, label: '$pct%', sub: null),
+                          for (final r in ReasoningEffort.values)
+                            (value: r, label: r.name, sub: null),
                         ],
                       );
                       if (v != null) {
-                        st.setCompaction(cp.copyWith(triggerRatio: v / 100));
+                        st.setCompaction(cp.copyWith(reasoning: v));
                       }
                     },
                   ),
-                TgTextCell(
-                  icon: Ic.textSize,
-                  title: l.aiSummaryLength,
-                  value: l.pluralChars(cp.targetChars),
-                  onTap: () async {
-                    final v = await showAiSelect<int>(
-                      context,
-                      title: l.aiSummaryLength,
-                      value: cp.targetChars,
-                      options: [
-                        for (final n in const [600, 1200, 2000, 3200])
-                          (value: n, label: l.pluralChars(n), sub: null),
-                      ],
-                    );
-                    if (v != null) {
-                      st.setCompaction(cp.copyWith(targetChars: v));
-                    }
-                  },
-                ),
-                TgTextCell(
-                  icon: Ic.check,
-                  title: l.aiCompactTestTitle,
-                  divider: false,
-                  onTap: () => openCompactionTest(context),
-                ),
-              ],
+                  if (cp.enabled)
+                    TgTextCell(
+                      icon: Ic.up,
+                      title: l.aiCompactionThreshold,
+                      value: '${(cp.triggerRatio * 100).round()}%',
+                      onTap: () async {
+                        final currentPct = (cp.triggerRatio * 100).round();
+                        final v = await showAiSelect<int>(
+                          context,
+                          title: l.aiCompactionThreshold,
+                          value: currentPct,
+                          options: [
+                            for (final pct in const [10, 20, 30, 40, 50, 60, 70, 80, 90])
+                              (value: pct, label: '$pct%', sub: null),
+                          ],
+                        );
+                        if (v != null) {
+                          st.setCompaction(cp.copyWith(triggerRatio: v / 100));
+                        }
+                      },
+                    ),
+                  TgTextCell(
+                    icon: Ic.textSize,
+                    title: l.aiSummaryLength,
+                    value: l.pluralChars(cp.targetChars),
+                    onTap: () async {
+                      final v = await showAiSelect<int>(
+                        context,
+                        title: l.aiSummaryLength,
+                        value: cp.targetChars,
+                        options: [
+                          for (final n in const [600, 1200, 2000, 3200])
+                            (value: n, label: l.pluralChars(n), sub: null),
+                        ],
+                      );
+                      if (v != null) {
+                        st.setCompaction(cp.copyWith(targetChars: v));
+                      }
+                    },
+                  ),
+                  TgTextCell(
+                    icon: Ic.check,
+                    title: l.aiCompactTestTitle,
+                    divider: false,
+                    onTap: () => openCompactionTest(context),
+                  ),
+                ],
+              ),
             ],
           ),
           TgInfoCell(l.aiReplyPersonaFooter),

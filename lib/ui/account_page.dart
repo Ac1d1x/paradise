@@ -129,7 +129,10 @@ class _AccountPageState extends State<AccountPage> {
                   footer: hasPhoto ? l.accountPhotoFooter : null,
                   children: [
                     TgTextCell(icon: Ic.camera, title: hasPhoto ? l.accountSetNewPhoto : l.accountSetPhoto, color: p.accent, onTap: _pick, divider: hasPhoto),
-                    if (hasPhoto) TgTextCell(icon: Ic.trash, title: l.accountRemovePhoto, color: p.danger, onTap: _confirmClear, divider: false),
+                    TgExpandable(
+                      expanded: hasPhoto,
+                      child: TgTextCell(icon: Ic.trash, title: l.accountRemovePhoto, color: p.danger, onTap: _confirmClear, divider: false),
+                    ),
                   ],
                 ),
                 const PersonaCardsSection(),

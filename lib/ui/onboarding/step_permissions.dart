@@ -81,13 +81,15 @@ class _NotificationPermissionState extends State<_NotificationPermission>
               state: _state,
               onAsk: granted || _asking ? null : _ask,
             ),
-            if (_showSettings && !granted)
-              TgTextCell(
+            TgExpandable(
+              expanded: _showSettings && !granted,
+              child: TgTextCell(
                 title: strings.attachOpenSettings,
                 icon: Ic.gear,
                 divider: false,
                 onTap: _asking ? null : openAppSettings,
               ),
+            ),
           ],
         ),
       ],

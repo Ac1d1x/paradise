@@ -53,23 +53,27 @@ class _ThemeBody extends StatelessWidget {
                   onTap: () => openWallpaperSheet(context),
                   divider: st.wallpaperPath.isNotEmpty,
                 ),
-                if (st.wallpaperPath.isNotEmpty)
-                  TgCheckCell(
+                TgExpandable(
+                  expanded: st.wallpaperPath.isNotEmpty,
+                  child: TgCheckCell(
                     title: l.wallpaperBlur,
                     icon: Ic.image,
                     value: st.wallpaperBlur,
                     onChanged: st.setWallpaperBlur,
                     divider: false,
                   ),
+                ),
               ],
             ),
-            if (st.wallpaperPath.isNotEmpty)
-              TgSection(
+            TgExpandable(
+              expanded: st.wallpaperPath.isNotEmpty,
+              child: TgSection(
                 header: l.wallpaperColorHeader,
                 children: [
                   WallpaperSwatches(path: st.wallpaperPath),
-                  if (st.wallpaperColor != null)
-                    Padding(
+                  TgExpandable(
+                    expanded: st.wallpaperColor != null,
+                    child: Padding(
                       padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
                       child: TgSegmented(
                         labels: [l.wallpaperBubbleGradSubtle, l.wallpaperBubbleGradMedium, l.wallpaperBubbleGradStrong],
@@ -77,8 +81,10 @@ class _ThemeBody extends StatelessWidget {
                         onChanged: st.setWallpaperBubbleGrad,
                       ),
                     ),
+                  ),
                 ],
               ),
+            ),
             TgSection(
               header: l.appearanceTextSize,
               children: [

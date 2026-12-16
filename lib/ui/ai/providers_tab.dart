@@ -62,8 +62,9 @@ class _AiProvidersTabState extends State<AiProvidersTab> {
       physics: const ClampingScrollPhysics(),
       children: [
         const SizedBox(height: 12),
-        if (!relayOn)
-          TgSection(
+        TgExpandable(
+          expanded: !relayOn,
+          child: TgSection(
             header: l.onboardModelRelayTitle,
             footer: l.onboardModelRelayNotice,
             children: [
@@ -77,6 +78,7 @@ class _AiProvidersTabState extends State<AiProvidersTab> {
               ),
             ],
           ),
+        ),
         TgSection(
           header: l.aiProvidersConfigured,
           children: [
@@ -115,7 +117,7 @@ class _AiProvidersTabState extends State<AiProvidersTab> {
       onTap: () => openProviderEditor(context, prov.id),
       child: Container(
         color: p.bg,
-        padding: const EdgeInsets.fromLTRB(16, 11, 16, 11),
+        padding: const EdgeInsets.fromLTRB(16, 11, 21, 11),
         child: Row(children: [
           ProviderAvatar(
             name: prov.name,
@@ -123,7 +125,7 @@ class _AiProvidersTabState extends State<AiProvidersTab> {
             color: p.accent,
             size: 34,
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 22),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

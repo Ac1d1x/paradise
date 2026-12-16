@@ -201,9 +201,13 @@ class _EnvironmentPageState extends State<EnvironmentPage> {
                     : (_state.phase == EnvPhase.error ? Ic.info : Ic.terminal),
                 divider: _state.phase == EnvPhase.error,
               ),
-              if (busy) _progress(context),
-              if (_state.phase == EnvPhase.error)
-                Padding(
+              TgExpandable(
+                expanded: busy,
+                child: _progress(context),
+              ),
+              TgExpandable(
+                expanded: _state.phase == EnvPhase.error,
+                child: Padding(
                   padding: const EdgeInsets.fromLTRB(21, 10, 21, 14),
                   child: Text(_phaseLabel(l),
                       style: TextStyle(
@@ -212,16 +216,20 @@ class _EnvironmentPageState extends State<EnvironmentPage> {
                           height: 1.4,
                           decoration: TextDecoration.none)),
                 ),
-              if (_state.availableVersion.isNotEmpty && installed)
-                TgTextCell(
+              ),
+              TgExpandable(
+                expanded: _state.availableVersion.isNotEmpty && installed,
+                child: TgTextCell(
                     title: l.envUpdate,
                     subtitle: _state.availableVersion,
                     icon: Ic.download,
                     divider: false),
+              ),
             ],
           ),
-          if (_legacy)
-            TgSection(
+          TgExpandable(
+            expanded: _legacy,
+            child: TgSection(
               header: l.envLegacyTitle,
               footer: l.envLegacyBody,
               children: [
@@ -240,6 +248,7 @@ class _EnvironmentPageState extends State<EnvironmentPage> {
                 ),
               ],
             ),
+          ),
           TgSection(
             header: l.envChoose,
             footer: _arch.isEmpty ? l.envUnsupportedDevice(_abi) : null,

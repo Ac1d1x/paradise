@@ -414,7 +414,11 @@ class WorldBookPage extends StatelessWidget {
                 footer: l.worldBookEntriesFooter(book.entries.length),
                 children: [
                   if (entries.isEmpty)
-                    TgTextCell(title: l.worldBookEntriesEmpty, subtitle: l.worldBookEntriesEmptyBody, divider: true),
+                    TgTextCell(
+                      title: l.worldBookEntriesEmpty,
+                      subtitle: l.worldBookEntriesEmptyBody,
+                      divider: true,
+                    ),
                   for (var i = 0; i < entries.length; i++)
                     TgTextCell(
                       title: entries[i].comment.trim().isEmpty ? l.worldBookEntryUntitled : entries[i].comment.trim(),
@@ -719,8 +723,9 @@ class _WorldEntryEditorState extends State<WorldEntryEditorPage> {
                 if (v != null) _apply((e) => e.logic = KeyLogic.of(v));
               },
             ),
-            if (_draft.secondaryKeys.isNotEmpty)
-              TgTextCell(
+            TgExpandable(
+              expanded: _draft.secondaryKeys.isNotEmpty,
+              child: TgTextCell(
                 icon: Ic.check2,
                 title: l.worldBookEntryProbability,
                 value: '${(_draft.probability * 100).round()}%',
@@ -737,6 +742,7 @@ class _WorldEntryEditorState extends State<WorldEntryEditorPage> {
                   if (v != null) _apply((e) => e.probability = v / 100);
                 },
               ),
+            ),
             TgCheckCell(
               icon: Ic.textSize,
               title: l.worldBookEntryCaseSensitive,
@@ -807,45 +813,49 @@ class _WorldEntryEditorState extends State<WorldEntryEditorPage> {
                 if (v != null) _apply((e) => e.position = EntryPosition.of(v));
               },
             ),
-            if (_draft.position == EntryPosition.atDepth) ...[
-              TgTextCell(
-                icon: Ic.list,
-                title: l.worldBookEntryDepth,
-                value: '${_draft.depth}',
-                divider: true,
-                onTap: () async {
-                  final v = await showAiSelect<int>(
-                    c,
-                    title: l.worldBookEntryDepth,
-                    value: _draft.depth,
-                    options: [for (var n = 1; n <= 12; n++) (value: n, label: '$n', sub: null)],
-                  );
-                  if (v != null) _apply((e) => e.depth = v);
-                },
-              ),
-              TgTextCell(
-                icon: Ic.at,
-                title: l.worldBookEntryRole,
-                value: wbRoleLabel(l, _draft.role),
-                divider: true,
-                onTap: () async {
-                  final v = await showAiSelect<String>(
-                    c,
-                    title: l.worldBookEntryRole,
-                    value: _draft.role.name,
-                    options: [
-                      for (final k in EntryRole.values) (value: k.name, label: wbRoleLabel(l, k), sub: null),
-                    ],
-                  );
-                  if (v != null) _apply((e) => e.role = EntryRole.of(v));
-                },
-              ),
-            ],
+            TgExpandable.list(
+              expanded: _draft.position == EntryPosition.atDepth,
+              children: [
+                TgTextCell(
+                  icon: Ic.list,
+                  title: l.worldBookEntryDepth,
+                  value: '${_draft.depth}',
+                  divider: true,
+                  onTap: () async {
+                    final v = await showAiSelect<int>(
+                      c,
+                      title: l.worldBookEntryDepth,
+                      value: _draft.depth,
+                      options: [for (var n = 1; n <= 12; n++) (value: n, label: '$n', sub: null)],
+                    );
+                    if (v != null) _apply((e) => e.depth = v);
+                  },
+                ),
+                TgTextCell(
+                  icon: Ic.at,
+                  title: l.worldBookEntryRole,
+                  value: wbRoleLabel(l, _draft.role),
+                  divider: true,
+                  onTap: () async {
+                    final v = await showAiSelect<String>(
+                      c,
+                      title: l.worldBookEntryRole,
+                      value: _draft.role.name,
+                      options: [
+                        for (final k in EntryRole.values) (value: k.name, label: wbRoleLabel(l, k), sub: null),
+                      ],
+                    );
+                    if (v != null) _apply((e) => e.role = EntryRole.of(v));
+                  },
+                ),
+              ],
+            ),
           ]),
           TgSection(header: l.worldBookEntryStackHeader, footer: l.worldBookEntryStackFooter, children: [
             TgEditCell(controller: _group, hint: l.worldBookEntryGroupHint, label: l.worldBookEntryGroup, max: 40),
-            if (_draft.inclusionGroup.trim().isNotEmpty)
-              TgTextCell(
+            TgExpandable(
+              expanded: _draft.inclusionGroup.trim().isNotEmpty,
+              child: TgTextCell(
                 icon: Ic.minus,
                 title: l.worldBookEntryGroupWeight,
                 subtitle: l.worldBookEntryGroupWeightSub,
@@ -860,6 +870,7 @@ class _WorldEntryEditorState extends State<WorldEntryEditorPage> {
                   if (v != null) _apply((e) => e.groupWeight = v);
                 },
               ),
+            ),
             TgTextCell(
               icon: Ic.list,
               title: l.worldBookEntryPriority,
@@ -932,7 +943,7 @@ class _KeysField extends StatelessWidget {
       children: [
         if (keys.isEmpty)
           Padding(
-            padding: const EdgeInsets.fromLTRB(21, 8, 21, 8),
+            padding: const EdgeInsets.fromLTRB(72, 8, 21, 8),
             child: Text(l.worldBookKeysNone, style: TextStyle(color: p.subtitle, fontSize: 14, decoration: TextDecoration.none)),
           ),
         if (keys.isNotEmpty)
@@ -1050,47 +1061,52 @@ class _WorldSandboxState extends State<WorldSandboxPage> {
               onTap: _run,
             ),
           ]),
-          if (eval != null) ...[
-            if (eval.context.isEmpty)
-              TgSection(children: [TgTextCell(title: l.worldBookSandboxNone, divider: false)]),
-            for (final slot in EntryPosition.values)
-              if (eval.context.of(slot).isNotEmpty)
-                TgSection(
-                  header: '${wbPositionLabel(l, slot)} · ${l.worldBookEntries(eval.context.of(slot).length)}',
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(21, 12, 21, 12),
-                      child: Text(
-                        worldBlock(eval.context.of(slot)),
-                        style: TextStyle(color: p.title, fontSize: 13, height: 1.35, decoration: TextDecoration.none),
-                      ),
+          TgExpandable.list(
+            expanded: eval != null,
+            children: [
+              if (eval != null) ...[
+                if (eval.context.isEmpty)
+                  TgSection(children: [TgTextCell(title: l.worldBookSandboxNone, divider: false)]),
+                for (final slot in EntryPosition.values)
+                  if (eval.context.of(slot).isNotEmpty)
+                    TgSection(
+                      header: '${wbPositionLabel(l, slot)} · ${l.worldBookEntries(eval.context.of(slot).length)}',
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(21, 12, 21, 12),
+                          child: Text(
+                            worldBlock(eval.context.of(slot)),
+                            style: TextStyle(color: p.title, fontSize: 13, height: 1.35, decoration: TextDecoration.none),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-            if (eval.dropped.isNotEmpty)
-              TgSection(
-                header: l.worldBookSandboxDropped,
-                footer: l.worldBookBudgetFooter,
-                children: [
-                  for (final h in eval.dropped)
-                    TgTextCell(
-                      title: h.entry.comment.trim().isEmpty ? l.worldBookEntryUntitled : h.entry.comment.trim(),
-                      subtitle: h.book.name,
-                      icon: Ic.close,
-                      divider: false,
-                    ),
-                ],
-              ),
-            TgSection(children: [
-              TgTextCell(
-                title: l.worldBookSandboxSpent,
-                subtitle: l.worldBookSandboxRecursion(eval.recursionPasses),
-                value: '${eval.spent}',
-                icon: Ic.info,
-                divider: false,
-              ),
-            ]),
-          ],
+                if (eval.dropped.isNotEmpty)
+                  TgSection(
+                    header: l.worldBookSandboxDropped,
+                    footer: l.worldBookBudgetFooter,
+                    children: [
+                      for (final h in eval.dropped)
+                        TgTextCell(
+                          title: h.entry.comment.trim().isEmpty ? l.worldBookEntryUntitled : h.entry.comment.trim(),
+                          subtitle: h.book.name,
+                          icon: Ic.close,
+                          divider: false,
+                        ),
+                    ],
+                  ),
+                TgSection(children: [
+                  TgTextCell(
+                    title: l.worldBookSandboxSpent,
+                    subtitle: l.worldBookSandboxRecursion(eval.recursionPasses),
+                    value: '${eval.spent}',
+                    icon: Ic.info,
+                    divider: false,
+                  ),
+                ]),
+              ],
+            ],
+          ),
         ],
       ),
     );
