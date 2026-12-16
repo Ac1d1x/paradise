@@ -401,7 +401,7 @@ void main() {
       expect(reloaded.providerId, 'p');
       expect(reloaded.modelId, 'gpt-image-1');
       expect(reloaded.size, '1536x1024');
-      expect(reloaded.applyJson(reloaded.toJson(), merge: true), isFalse);
+      expect(reloaded.importBackup(reloaded.toJson(), merge: true), isFalse);
     });
   });
 }

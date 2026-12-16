@@ -1,9 +1,11 @@
 import 'dart:async';
 
-import 'package:shared_preferences/shared_preferences.dart';
+import 'settings/store_settings.dart';
+import 'persona/persona_store.dart';
+import 'backup/backup.dart';
+import 'workspace/workspace.dart';
 
 import '../core/speech.dart';
-import 'ai/compaction_types.dart';
 import 'ai/content.dart';
 import 'ai/conversation_model.dart' show ChatTurn, ModelRef;
 import 'ai/errors.dart' show AiCancel;
@@ -34,15 +36,17 @@ import 'world_book/world_store.dart';
 
 /// Composition-side adapters implementing narrow domain ports.
 class StoreBackupHost implements BackupHost {
-  StoreBackupHost(this._s);
+  StoreBackupHost(this._s, this.settings, this.cardsStore);
+  final StoreSettings settings;
+  final PersonaStore cardsStore;
   final Store _s;
 
   @override
-  SharedPreferences get prefs => _s.prefs;
+  Iterable<String> get chatIds => _s.chats.map((c) => c.id);
   @override
-  List<Chat> get chats => _s.chats;
+  List<Map<String,dynamic>> exportChats() => [for (final c in _s.chats) c.toJson()];
   @override
-  List<UserPersona> get personas => _s.personas;
+  List<Map<String,dynamic>> exportPersonas() => cardsStore.exportBackup();
   @override
   HumanHub? get human => _s.human;
   @override
@@ -61,129 +65,40 @@ class StoreBackupHost implements BackupHost {
   bool get onboarded => _s.onboarded;
 
   @override
-  Map<String, dynamic> exportSettings() => {
-        'dark': _s.dark,
-        'textSize': _s.textSize,
-        'bubbleRadius': _s.bubbleRadius,
-        'haptics': _s.haptics,
-        'countMuted': _s.countMuted,
-        'showProcessDetails': _s.showProcessDetails,
-        'showThinking': _s.showThinking,
-        'showToolCalls': _s.showToolCalls,
-        'baseToolsEnabled': _s.baseToolsEnabled,
-        'mcpEnabled': _s.mcpEnabled,
-        'skillsEnabled': _s.skillsEnabled,
-        'agentMaxPass': _s.agentMaxPass,
-        'stripMarkdownInCharacterMode': _s.stripMarkdownInCharacterMode,
-        'historyImages': _s.historyImages,
-        'compaction': _s.compaction.toJson(),
-        if (_s.imageGenOrNull != null) 'imageGen': _s.imageGenOrNull!.toJson(),
-        'web': _s.webConfig.toJson(),
-        'userBio': _s.userBio,
-        'locale': _s.localeTag,
-        'wallpaperPath': _s.wallpaperPath,
-        'wallpaperBlur': _s.wallpaperBlur,
-        'wallpaperBubbleGrad': _s.wallpaperBubbleGrad,
-        'wallpaperColor': _s.wallpaperColor,
-      };
+  Map<String,dynamic> exportSettings() => {
+    ...settings.exportBackup(),
+    'userBio': cardsStore.userBio,
+    if (_s.imageGenOrNull != null) 'imageGen': _s.imageGenOrNull!.exportBackup(),
+    'web': _s.webConfig.exportBackup(),
+    'tools': _s.tools.exportBackup(),
+  };
 
   @override
-  int applySettings(Map<String, dynamic> settings, {required bool merge}) {
-    var n = 0;
-    bool keep(String pref) => merge && _s.prefs.containsKey(pref);
-    void put<T>(String key, T value, void Function(T) apply, String pref) {
-      if (keep(pref)) return;
-      final v = settings[key];
-      if (v is T && !(merge && v == value)) {
-        apply(v);
-        n++;
-      }
-    }
-
-    put('dark', _s.dark, _s.setDark, 'dark');
-    put('textSize', _s.textSize, _s.setTextSize, 'textSize');
-    put('bubbleRadius', _s.bubbleRadius, _s.setRadius, 'radius');
-    put('haptics', _s.haptics, _s.setHaptics, 'haptics');
-    put('countMuted', _s.countMuted, _s.setCountMuted, 'countMuted');
-    put('showProcessDetails', _s.showProcessDetails,
-        _s.setShowProcessDetails, 'showProcessDetails');
-    put('showThinking', _s.showThinking, _s.setShowThinking, 'showThinking');
-    put('showToolCalls', _s.showToolCalls, _s.setShowToolCalls,
-        'showToolCalls');
-    put('baseToolsEnabled', _s.baseToolsEnabled, _s.setBaseToolsEnabled,
-        'baseToolsEnabled');
-    put('mcpEnabled', _s.mcpEnabled, _s.setMcpEnabled, 'mcpEnabled');
-    put('skillsEnabled', _s.skillsEnabled, _s.setSkillsEnabled,
-        'skillsEnabled');
-    put('agentMaxPass', _s.agentMaxPass, _s.setAgentMaxPass, 'agentMaxPass');
-    put('stripMarkdownInCharacterMode', _s.stripMarkdownInCharacterMode,
-        _s.setStripMarkdownInCharacterMode, 'stripMarkdownInCharacterMode');
-    put('historyImages', _s.historyImages, _s.setHistoryImages,
-        'historyImages');
-    if (!keep('compaction.settings') && settings['compaction'] is Map) {
-      final incoming = CompactionSettings.fromJson(settings['compaction']);
-      final cur = _s.compaction;
-      final differs = incoming.enabled != cur.enabled ||
-          incoming.dailyEnabled != cur.dailyEnabled ||
-          incoming.providerId != cur.providerId ||
-          incoming.modelId != cur.modelId ||
-          incoming.targetChars != cur.targetChars ||
-          incoming.triggerRatio != cur.triggerRatio ||
-          incoming.reasoning != cur.reasoning;
-      if (!merge || differs) {
-        _s.setCompaction(incoming);
-        if (differs) n++;
-      }
-    }
+  int applySettings(Map<String,dynamic> settings, {required bool merge}) {
+    var n = this.settings.importBackup(settings, merge: merge);
     if (settings['imageGen'] is Map && _s.imageGenOrNull != null) {
-      final changed = _s.imageGenOrNull!.applyJson(
+      final changed = _s.imageGenOrNull!.importBackup(
         (settings['imageGen'] as Map).cast<String, dynamic>(),
         merge: merge,
       );
       if (changed) n++;
     }
     if (settings['web'] is Map) {
-      final changed = _s.webConfig.importJson(
+      final changed = _s.webConfig.importBackup(
         (settings['web'] as Map).cast<String, dynamic>(),
         overwrite: !merge,
       );
       if (changed) n++;
     }
-    put('userBio', _s.userBio, (v) => _s.setProfile(bio: v), 'userBio');
-    final locale = settings['locale'];
-    final wantedLocale = locale is String && locale.isNotEmpty ? locale : null;
-    if (!keep('locale') &&
-        !(merge && (wantedLocale == null || wantedLocale == _s.localeTag)) &&
-        (locale is String ||
-            (settings.containsKey('locale') && locale == null))) {
-      _s.setLocale(wantedLocale);
-      n++;
-    }
-    if (!keep('wallpaper')) {
-      final wallpaper = settings['wallpaperPath'];
-      if (!(merge && wallpaper is String && wallpaper.isEmpty)) {
-        put('wallpaperPath', _s.wallpaperPath, _s.setWallpaper, 'wallpaper');
-      }
-      put('wallpaperBlur', _s.wallpaperBlur, _s.setWallpaperBlur,
-          'wallpaperBlur');
-      put('wallpaperBubbleGrad', _s.wallpaperBubbleGrad,
-          _s.setWallpaperBubbleGrad, 'wallpaperBubbleGrad');
-      final wc = settings['wallpaperColor'];
-      final wantedColor = wc is int && wc != 0 ? wc : null;
-      if (!keep('wallpaperColor') &&
-          !(merge &&
-              (wantedColor == null || wantedColor == _s.wallpaperColor)) &&
-          (wc is int ||
-              (settings.containsKey('wallpaperColor') && wc == null))) {
-        _s.setWallpaperColor(wantedColor);
-        n++;
-      }
+    if (settings['tools'] case final Map<String,dynamic> tools) {
+      if (_s.tools.importBackup(tools, overwrite: !merge)) n++;
     }
     return n;
   }
 
   @override
   void upsertRestoredChat(Chat chat) {
+    if (_s.workspace.byId(chat.ws.workspaceId) == null) chat.ws = WorkspaceBinding();
     final at = _s.chats.indexWhere((e) => e.id == chat.id);
     if (at >= 0) {
       _s.unlistenChat(_s.chats[at]);
@@ -195,7 +110,7 @@ class StoreBackupHost implements BackupHost {
   }
 
   @override
-  void savePersonas() => _s.savePersonas();
+  void importPersonas(BackupDoc doc, BackupReport report, {required bool overwrite}) => cardsStore.importBackup(doc, report, overwrite: overwrite);
   @override
   void chatsChanged() => _s.chatsChanged();
   @override

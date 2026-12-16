@@ -1,3 +1,4 @@
+import 'preference_load.dart';
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -7,7 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///
 /// Image generation selects a provider from the AI gateway and a model/size,
 /// while keeping its own persistence and settings page under Capabilities.
-class ImageGenConfig extends ChangeNotifier {
+class ImageGenConfig extends ChangeNotifier with PreferenceLoad {
   ImageGenConfig._(this._sp) {
     _load();
   }
@@ -33,9 +34,9 @@ class ImageGenConfig extends ChangeNotifier {
   factory ImageGenConfig.fromPrefs(SharedPreferences sp) => ImageGenConfig._(sp);
 
   void _load() {
-    _providerId = _sp.getString(_kProviderId) ?? '';
-    _modelId = _sp.getString(_kModelId) ?? '';
-    final storedSize = _sp.getString(_kSize)?.trim() ?? '';
+    _providerId = readPref<String>(_sp, _kProviderId) ?? '';
+    _modelId = readPref<String>(_sp, _kModelId) ?? '';
+    final storedSize = readPref<String>(_sp, _kSize)?.trim() ?? '';
     _size = storedSize.isEmpty ? defaultSize : storedSize;
   }
 
@@ -74,13 +75,14 @@ class ImageGenConfig extends ChangeNotifier {
     notifyListeners();
   }
 
+  Map<String,dynamic> exportBackup() => toJson();
   Map<String, dynamic> toJson() => {
         'providerId': _providerId,
         'modelId': _modelId,
         'size': _size,
       };
 
-  bool applyJson(Map<String, dynamic> raw, {bool merge = false}) {
+  bool importBackup(Map<String, dynamic> raw, {bool merge = false}) {
     var changed = false;
     final p =
         raw['providerId'] is String ? (raw['providerId'] as String).trim() : '';

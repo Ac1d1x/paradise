@@ -57,6 +57,7 @@ class SkillStore extends ChangeNotifier {
   /// an error instead of crashing.
   Directory? get dir => _dir;
 
+  bool loadReliable = true;
   static Future<SkillStore> load(SharedPreferences sp, {Directory? dir}) async {
     // An explicit directory is the caller choosing the disk now (the skill
     // tests). Without one the store starts memory-only: resolving it needs
@@ -64,6 +65,7 @@ class SkillStore extends ChangeNotifier {
     // future never completes, so Store.load would hang. The app calls
     // [rescan] from main instead, and any import resolves it lazily.
     final store = SkillStore._(sp, dir);
+    store._readRecords();
     if (dir != null) {
       store._resolved = true;
       await store._rescan();
@@ -148,8 +150,8 @@ class SkillStore extends ChangeNotifier {
         final now = DateTime.now().toUtc();
         records[id] = _Record(id: id, enabled: true, useCount: 0, source: SkillSource.file, installedAt: now, updatedAt: now);
       }
-    } catch (_) {}
-    _saveRecords(records);
+    } catch (_) {loadReliable = false;}
+    if (loadReliable) _saveRecords(records);
     final next = <Skill>[];
     for (final record in records.values) {
       next.add(await _fromDisk(root, record));
@@ -170,7 +172,7 @@ class SkillStore extends ChangeNotifier {
         final r = _Record.fromJson(Map<String, dynamic>.from(e as Map));
         if (r.id.isNotEmpty) out[r.id] = r;
       }
-    } catch (_) {}
+    } catch (_) {loadReliable = false;}
     return out;
   }
 
@@ -397,7 +399,6 @@ class SkillStore extends ChangeNotifier {
       records[id] = prev.copyWith(useCount: next.useCount, updatedAt: next.updatedAt);
       _saveRecords(records);
     }
-    notifyListeners();
   }
 
   /// Exports installed skills (metadata + directory files) for v2 backups.

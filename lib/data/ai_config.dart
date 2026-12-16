@@ -1,3 +1,5 @@
+import 'preference_load.dart';
+import 'backup/backup.dart';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -16,7 +18,7 @@ const _compactionPrefix = 'ai.compaction.';
 
 /// Owns modern AI gateway configuration: providers, multi-key pools,
 /// weighted model pool, retry/timeout settings, and per-chat compaction checkpoints.
-class AiConfig extends ChangeNotifier {
+class AiConfig extends ChangeNotifier with PreferenceLoad {
   AiConfig._(this._sp);
 
   final SharedPreferences _sp;
@@ -82,22 +84,85 @@ class AiConfig extends ChangeNotifier {
     }).join('  |  ');
   }
 
+  Map<String,dynamic> exportBackup() => settings.toJson();
+  Map<String,dynamic>? exportSecrets() {
+    final ai = this;
+    Map<String, dynamic>? secretPool;
+    {
+      final pools = <String, dynamic>{};
+      for (final provider in ai.settings.providers) {
+        final keys = ai.keysOf(provider.id);
+        if (keys.isNotEmpty) {
+          pools[provider.id] =
+              keys.map((entry) => entry.toJson(includeId: false)).toList();
+        }
+      }
+      if (pools.isNotEmpty) secretPool = pools;
+    }
+
+    return secretPool;
+  }
+  void importBackup(BackupDoc doc, BackupReport report, {required bool overwrite}) {
+    final ai = this;
+    final aiInitialized = (ai.hasStoredSettings || ai.hasAnyKey());
+    final mergeAi = !overwrite && aiInitialized;
+    final addedProviders = <String>{};
+    if (doc.ai != null) {
+      try {
+        final restored = AiGatewaySettings.fromJson(doc.ai!);
+        if (!mergeAi) {
+          ai.update((_) => restored);
+          report.ai = true;
+        } else {
+          final providerIds = ai.settings.providers.map((p) => p.id).toSet();
+          final providers = <Provider>[];
+          for (final provider in restored.providers) {
+            if (providerIds.add(provider.id)) providers.add(provider);
+          }
+          if (providers.isNotEmpty) {
+            ai.update((settings) => settings.copyWith(
+                  providers: [...settings.providers, ...providers],
+                ));
+            report.ai = true;
+          }
+          addedProviders.addAll(providers.map((p) => p.id));
+        }
+      } catch (_) {
+        report.warnings.add('the model configuration, could not be read');
+      }
+    }
+    final pools = doc.secretPool ?? const <String, dynamic>{};
+    if (pools.isNotEmpty) {
+      for (final entry in pools.entries) {
+        final providerId = entry.key;
+        final canRestore = !mergeAi ||
+            addedProviders.contains(providerId) ||
+            ai.keysOf(providerId).isEmpty;
+        if (!canRestore) continue;
+        if (ai.restoreKeyPool(providerId, entry.value)) {
+          report.secrets++;
+        }
+      }
+    }
+
+  }
   static Future<AiConfig> load() async {
     final sp = await SharedPreferences.getInstance();
     final c = AiConfig._(sp);
 
-    AiRegistryCache.reader = () => sp.getString('ai.catalog');
+    AiRegistryCache.reader = () => c.readPref<String>(sp, 'ai.catalog');
     AiRegistryCache.writer = (v) => sp.setString('ai.catalog', v);
 
-    final raw = sp.getString(_settingsKey);
+    final raw = c.readPref<String>(sp, _settingsKey);
     if (raw != null) {
       try {
-        c._settings = AiGatewaySettings.fromJson(jsonDecode(raw));
+        c._settings = AiGatewaySettings.fromJson(jsonDecode(raw) as Map<String,dynamic>);
         c._storedSettings = true;
       } catch (_) {
+        c.loadReliable = false;
         c._settings = defaultGatewaySettings();
       }
-      if (c._ensureRelay()) c._save().ignore();
+      if (c.loadReliable && c._ensureRelay()) c._save().ignore();
     } else {
       c._settings = defaultGatewaySettings();
     }
@@ -118,14 +183,14 @@ class AiConfig extends ChangeNotifier {
   }
 
   void _loadKeys(String providerId) {
-    final raw = _sp.getString('$_keyPrefix$providerId');
+    final raw = readPref<String>(_sp, '$_keyPrefix$providerId');
     if (raw == null) return;
     try {
       final list = jsonDecode(raw);
-      if (list is! List) return;
+      if (list is! List) throw const FormatException('Invalid key list');
       final entries = _parseKeyList(list, keepIds: true);
       if (entries.isNotEmpty) _keys[providerId] = entries;
-    } catch (_) {}
+    } catch (_) {loadReliable = false;}
   }
 
   List<ApiKeyEntry> _parseKeyList(List<dynamic> raw, {required bool keepIds}) {
@@ -146,10 +211,10 @@ class AiConfig extends ChangeNotifier {
     for (final key in _sp.getKeys()) {
       if (!key.startsWith(_compactionPrefix)) continue;
       try {
-        final j = jsonDecode(_sp.getString(key)!) as Map<String, dynamic>;
+        final j = jsonDecode(readPref<String>(_sp, key)!) as Map<String, dynamic>;
         _compactions[key.substring(_compactionPrefix.length)] =
             Compaction.fromJson(j);
-      } catch (_) {}
+      } catch (_) {loadReliable = false;}
     }
   }
 

@@ -1,3 +1,4 @@
+import '../backup/backup.dart';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -47,41 +48,43 @@ class HumanHub extends ChangeNotifier {
 
   static Future<HumanHub> load(SharedPreferences sp) async {
     final h = HumanHub._(sp);
-    try {
-      final rawSettings = sp.getString(_settingsKey);
-      if (rawSettings != null) {
-        h.settings =
-            HumanSettings.fromJson(jsonDecode(rawSettings) as Map<String, dynamic>);
+    void loadSlice(String key, void Function(dynamic) apply) {
+      try {
+        final raw = sp.getString(key);
+        if (raw != null) apply(jsonDecode(raw));
+      } catch (_) {
+        h.loadReliable = false;
       }
-      final rawMemory = sp.getString(_memoryKey);
-      if (rawMemory != null) {
-        h.memory.importAny(jsonDecode(rawMemory), overwrite: true);
-      }
-      final rawStickers = sp.getString(_stickersKey);
-      if (rawStickers != null) {
-        h.stickers.importJson(jsonDecode(rawStickers) as List, overwrite: true);
-      }
-      final rawTasks = sp.getString(_tasksKey);
-      if (rawTasks != null) {
-        h.scheduler.loadJson(jsonDecode(rawTasks) as List);
-      }
-    } catch (_) {
-      // A corrupted blob must never keep the app from starting.
     }
+    loadSlice(_settingsKey, (j) => h.settings = HumanSettings.fromJson(j as Map<String,dynamic>));
+    loadSlice(_memoryKey, (j) {
+      if (j is! Map && j is! List) throw const FormatException('Invalid memory');
+      h.memory.importAny(j, overwrite:true);
+    });
+    loadSlice(_stickersKey, (j) => h.stickers.importJson(j as List, overwrite:true));
+    loadSlice(_tasksKey, (j) => h.scheduler.loadJson(j as List));
     return h;
   }
 
+  bool loadReliable = true;
+  VoidCallback? onBackupDirty;
+  void _write(String key, Object value) {
+    final encoded = jsonEncode(value);
+    if (_sp.get(key) == encoded) return;
+    _sp.setString(key, encoded);
+    onBackupDirty?.call();
+  }
   bool get hasStoredSettings => _sp.containsKey(_settingsKey);
 
   void saveSettings() =>
-      _sp.setString(_settingsKey, jsonEncode(settings.toJson()));
+      _write(_settingsKey, settings.toJson());
 
-  void saveMemory() => _sp.setString(_memoryKey, jsonEncode(memory.toJson()));
+  void saveMemory() => _write(_memoryKey, memory.toJson());
 
   void saveStickers() =>
-      _sp.setString(_stickersKey, jsonEncode(stickers.toJson()));
+      _write(_stickersKey, stickers.toJson());
 
-  void saveTasks() => _sp.setString(_tasksKey, jsonEncode(scheduler.toJson()));
+  void saveTasks() => _write(_tasksKey, scheduler.toJson());
 
   void save() {
     saveSettings();
@@ -111,30 +114,103 @@ class HumanHub extends ChangeNotifier {
 
   // ----------------------------------------------------------------- backup
 
-  String exportStickers() => const JsonEncoder.withIndent('  ')
-      .convert({'kind': 'lib3.stickers', 'version': 1, 'items': stickers.toJson()});
-
-  String exportMemory() => const JsonEncoder.withIndent('  ')
-      .convert({'kind': 'lib3.memory', 'version': 2, ...memory.toJson()});
-
-  int importStickers(String raw, {required bool overwrite}) {
-    final j = jsonDecode(raw);
-    if (j is! Map || j['kind'] != 'lib3.stickers') {
-      throw const FormatException('not a sticker export');
+  ({Map<String,dynamic> settings, Map<String,dynamic> stickers, Map<String,dynamic> memory,List<dynamic> tasks}) exportBackup() => (
+    settings: settings.toJson(), tasks: scheduler.toJson(),
+    stickers: _backupItems('lib3.stickers', stickers.toJson()),
+    memory: {'kind': 'lib3.memory', 'version': 2, ...memory.toJson()},
+  );
+  void importBackup(BackupDoc doc, BackupReport report, {required bool overwrite}) {
+    final h = this;
+      report.stickers = _restoreItems(
+        doc.stickers,
+        'lib3.stickers',
+        h.stickers.items,
+        (item) => item.id,
+        UserSticker.fromJson,
+        report,
+        overwrite: overwrite,
+      );
+      if (doc.memory != null) {
+        if (doc.memory!['kind'] != 'lib3.memory') {
+          report.warnings.add('lib3.memory was not in the expected shape');
+        } else {
+          report.memories =
+              h.memory.importAny(doc.memory, overwrite: overwrite);
+        }
+      }
+      var humanTouched = report.stickers > 0 ||
+          report.memories > 0 ||
+          (overwrite && (doc.stickers != null || doc.memory != null));
+      if (doc.human != null) {
+        try {
+          if (overwrite || !_humanInitialized(h)) {
+            h.settings = HumanSettings.fromJson(doc.human!);
+            report.human = true;
+            humanTouched = true;
+          }
+        } catch (_) {
+          report.warnings.add('the assistant settings, could not be read');
+        }
+      }
+      if (doc.tasks != null) {
+        try {
+          if (overwrite) {
+            h.scheduler.loadJson(doc.tasks!);
+            report.tasks = doc.tasks!.length;
+            humanTouched = true;
+          } else {
+            final added = h.scheduler.mergeJson(doc.tasks!);
+            if (added > 0) {
+              report.tasks = added;
+              humanTouched = true;
+            }
+          }
+        } catch (_) {
+          report.warnings.add('the scheduled messages, could not be read');
+        }
+      }
+      if (humanTouched) h.changed();
     }
-    final list = j['items'] as List;
-    stickers.importJson(list, overwrite: overwrite);
-    changed(stickers: true);
-    return list.length;
-  }
-
-  int importMemory(String raw, {required bool overwrite}) {
-    final j = jsonDecode(raw);
-    if (j is! Map || j['kind'] != 'lib3.memory') {
-      throw const FormatException('not a memory export');
-    }
-    final count = memory.importAny(j, overwrite: overwrite);
-    changed(memory: true);
-    return count;
+  bool _humanInitialized(HumanHub h) {
+    if (h.hasStoredSettings) return true;
+    final current = Map<String, dynamic>.from(h.settings.toJson());
+    final fresh = HumanSettings().toJson();
+    return jsonEncode(current) != jsonEncode(fresh);
   }
 }
+Map<String, dynamic> _backupItems(
+        String kind, List<Map<String, dynamic>> items) =>
+    {'kind': kind, 'version': 1, 'items': items};
+
+int _restoreItems<Item>(
+  Map<String, dynamic>? section,
+  String kind,
+  List<Item> target,
+  String Function(Item) id,
+  Item Function(Map<String, dynamic>) fromJson,
+  BackupReport report, {
+  required bool overwrite,
+}) {
+  if (section == null) return 0;
+  final items = section['items'];
+  if (section['kind'] != kind || items is! List) {
+    report.warnings.add('$kind, could not be read');
+    return 0;
+  }
+  final imported = <Item>[];
+  final seen = overwrite ? <String>{} : target.map(id).toSet();
+  for (final row in items) {
+    try {
+      final item = fromJson(row as Map<String, dynamic>);
+      if (seen.add(id(item))) imported.add(item);
+    } catch (_) {
+      report.warnings.add('an item in $kind, could not be read');
+    }
+  }
+  if (overwrite && (items.isEmpty || imported.isNotEmpty)) target.clear();
+  target.addAll(imported);
+  return imported.length;
+}
+
+/// Yields only known asset fields; a caption or prompt that happens to match a
+/// file path must never be rewritten.

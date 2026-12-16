@@ -60,14 +60,13 @@ class Store extends ChangeNotifier {
   late final StoreSettings _settings = StoreSettings(
     prefs: _sp,
     notify: ({bool dataChanged = true}) => bump(dataChanged: dataChanged),
-    backupDirty: markBackupDirty,
   );
 
   late final PersonaStore _personaStore = PersonaStore(
     prefs: _sp,
     chats: () => chats,
     nextId: _id,
-    notify: bump,
+    notify: () => bump(dataChanged: false),
     backupDirty: markBackupDirty,
     saveChat: saveChat,
   );
@@ -123,7 +122,7 @@ class Store extends ChangeNotifier {
 
   Timer? _humanTimer;
 
-  late final _backup = BackupCoordinator(StoreBackupHost(this));
+  late final _backup = BackupCoordinator(StoreBackupHost(this, _settings, _personaStore), _sp);
 
   late final HumanModePlugin humanMode = HumanModePlugin(
     hub: () => human,
@@ -157,7 +156,11 @@ class Store extends ChangeNotifier {
   int get attachBytes => _chat.attachBytes;
   void clearMedia() => _chat.clearMedia();
   List<(Chat, Msg)> searchAll(String q, {Chat? only, bool Function(Msg)? where}) => _chat.searchAll(q, only: only, where: where);
-  bool get loadReliable => _chat.loadReliable && worldBooks.loadReliable;
+  bool get loadReliable => _chat.loadReliable && worldBooks.loadReliable &&
+      skills.loadReliable && _settings.loadReliable && _personaStore.loadReliable &&
+      workspace.loadReliable && tools.loadReliable && webConfig.loadReliable &&
+      (human?.loadReliable ?? true) && (_ai?.loadReliable ?? true) &&
+      (_speech?.loadReliable ?? true) && (_imageGen?.loadReliable ?? true);
 
   // ------------------------------------------------------------ settings API
 
@@ -289,7 +292,9 @@ class Store extends ChangeNotifier {
     s.worldBooks = await WorldStore.load(s._sp);
     await s._chat.loadChats(dbPath: dbPath);
     s._backup.load();
-    s._backup.watchHumanForBackup();
+    s.human!.onBackupDirty = s.markBackupDirty;
+    s.tools.onBackupDirty = s.markBackupDirty;
+    s.webConfig.addListener(s.markBackupDirty);
     s.worldBooks.addListener(s.markBackupDirty);
     s.skills.addListener(s.markBackupDirty);
     s.attachSpeech(SpeechConfig.fromPrefs(s._sp));

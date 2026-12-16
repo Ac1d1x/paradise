@@ -375,7 +375,8 @@ void main() {
       expect(back.ws.workspaceId, 'ws_1');
       expect(back.ws.cwd, '/workspace/sub');
       expect(back.ws.toolsUsed, isTrue);
-      expect(back.ws.allowAll, isTrue);
+      expect(back.ws.allowAll, isFalse);
+      expect(c.ws.toJson(), isNot(contains('allowAll')));
     });
 
     test('an unknown workspace id resolves to nothing rather than throwing',

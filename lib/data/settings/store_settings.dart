@@ -1,3 +1,4 @@
+import '../preference_load.dart';
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
@@ -12,16 +13,14 @@ import '../models.dart';
 /// It owns no chats and no model state. Every mutation notifies through the
 /// supplied callback and marks backup data dirty unless the caller says the
 /// change is pure UI state.
-class StoreSettings {
+class StoreSettings with PreferenceLoad {
   StoreSettings({
     required this.prefs,
     required this.notify,
-    required this.backupDirty,
   });
 
   final SharedPreferences prefs;
   final void Function({bool dataChanged}) notify;
-  final void Function() backupDirty;
 
   bool haptics = true;
   bool countMuted = false;
@@ -57,50 +56,154 @@ class StoreSettings {
   String? localeTag;
   String skippedRelease = '';
 
+  Map<String, dynamic> exportBackup() => {
+        'dark': dark,
+        'textSize': textSize,
+        'bubbleRadius': bubbleRadius,
+        'haptics': haptics,
+        'countMuted': countMuted,
+        'showProcessDetails': showProcessDetails,
+        'showThinking': showThinking,
+        'showToolCalls': showToolCalls,
+        'baseToolsEnabled': baseToolsEnabled,
+        'mcpEnabled': mcpEnabled,
+        'skillsEnabled': skillsEnabled,
+        'agentMaxPass': agentMaxPass,
+        'stripMarkdownInCharacterMode': stripMarkdownInCharacterMode,
+        'historyImages': historyImages,
+        'compaction': compaction.toJson(),
+        'locale': localeTag,
+        'wallpaperPath': wallpaperPath,
+        'wallpaperBlur': wallpaperBlur,
+        'wallpaperBubbleGrad': wallpaperBubbleGrad,
+        'wallpaperColor': wallpaperColor,
+      };
+
+  int importBackup(Map<String, dynamic> settings, {required bool merge}) {
+    var n = 0;
+    bool keep(String pref) => merge && prefs.containsKey(pref);
+    void put<T>(String key, T value, void Function(T) apply, String pref) {
+      if (keep(pref)) return;
+      final v = settings[key];
+      if (v is T && !(merge && v == value)) {
+        apply(v);
+        n++;
+      }
+    }
+
+    put('dark', dark, setDark, 'dark');
+    put('textSize', textSize, setTextSize, 'textSize');
+    put('bubbleRadius', bubbleRadius, setRadius, 'radius');
+    put('haptics', haptics, setHaptics, 'haptics');
+    put('countMuted', countMuted, setCountMuted, 'countMuted');
+    put('showProcessDetails', showProcessDetails,
+        setShowProcessDetails, 'showProcessDetails');
+    put('showThinking', showThinking, setShowThinking, 'showThinking');
+    put('showToolCalls', showToolCalls, setShowToolCalls,
+        'showToolCalls');
+    put('baseToolsEnabled', baseToolsEnabled, setBaseToolsEnabled,
+        'baseToolsEnabled');
+    put('mcpEnabled', mcpEnabled, setMcpEnabled, 'mcpEnabled');
+    put('skillsEnabled', skillsEnabled, setSkillsEnabled,
+        'skillsEnabled');
+    put('agentMaxPass', agentMaxPass, setAgentMaxPass, 'agentMaxPass');
+    put('stripMarkdownInCharacterMode', stripMarkdownInCharacterMode,
+        setStripMarkdownInCharacterMode, 'stripMarkdownInCharacterMode');
+    put('historyImages', historyImages, setHistoryImages,
+        'historyImages');
+    if (!keep('compaction.settings') && settings['compaction'] is Map) {
+      final incoming = CompactionSettings.fromJson(settings['compaction']);
+      final cur = compaction;
+      final differs = incoming.enabled != cur.enabled ||
+          incoming.dailyEnabled != cur.dailyEnabled ||
+          incoming.providerId != cur.providerId ||
+          incoming.modelId != cur.modelId ||
+          incoming.targetChars != cur.targetChars ||
+          incoming.triggerRatio != cur.triggerRatio ||
+          incoming.reasoning != cur.reasoning;
+      if (!merge || differs) {
+        setCompaction(incoming);
+        if (differs) n++;
+      }
+    }
+    final locale = settings['locale'];
+    final wantedLocale = locale is String && locale.isNotEmpty ? locale : null;
+    if (!keep('locale') &&
+        !(merge && (wantedLocale == null || wantedLocale == localeTag)) &&
+        (locale is String ||
+            (settings.containsKey('locale') && locale == null))) {
+      setLocale(wantedLocale);
+      n++;
+    }
+    if (!keep('wallpaper')) {
+      final wallpaper = settings['wallpaperPath'];
+      if (!(merge && wallpaper is String && wallpaper.isEmpty)) {
+        put('wallpaperPath', wallpaperPath, setWallpaper, 'wallpaper');
+      }
+      put('wallpaperBlur', wallpaperBlur, setWallpaperBlur,
+          'wallpaperBlur');
+      put('wallpaperBubbleGrad', wallpaperBubbleGrad,
+          setWallpaperBubbleGrad, 'wallpaperBubbleGrad');
+      final wc = settings['wallpaperColor'];
+      final wantedColor = wc is int && wc != 0 ? wc : null;
+      if (!keep('wallpaperColor') &&
+          !(merge &&
+              (wantedColor == null || wantedColor == wallpaperColor)) &&
+          (wc is int ||
+              (settings.containsKey('wallpaperColor') && wc == null))) {
+        setWallpaperColor(wantedColor);
+        n++;
+      }
+    }
+    return n;
+  }
+
+
   void load() {
-    haptics = prefs.getBool('haptics') ?? true;
-    countMuted = prefs.getBool('countMuted') ?? false;
-    showThinking = prefs.getBool('showThinking') ?? false;
-    showToolCalls = prefs.getBool('showToolCalls') ?? false;
-    showProcessDetails = prefs.getBool('showProcessDetails') ?? false;
-    baseToolsEnabled = prefs.getBool('baseToolsEnabled') ?? true;
-    mcpEnabled = prefs.getBool('mcpEnabled') ?? true;
-    skillsEnabled = prefs.getBool('skillsEnabled') ?? true;
-    agentMaxPass = prefs.getInt('agentMaxPass') ?? 8;
+    haptics = readPref<bool>(prefs, 'haptics') ?? true;
+    countMuted = readPref<bool>(prefs, 'countMuted') ?? false;
+    showThinking = readPref<bool>(prefs, 'showThinking') ?? false;
+    showToolCalls = readPref<bool>(prefs, 'showToolCalls') ?? false;
+    showProcessDetails = readPref<bool>(prefs, 'showProcessDetails') ?? false;
+    baseToolsEnabled = readPref<bool>(prefs, 'baseToolsEnabled') ?? true;
+    mcpEnabled = readPref<bool>(prefs, 'mcpEnabled') ?? true;
+    skillsEnabled = readPref<bool>(prefs, 'skillsEnabled') ?? true;
+    agentMaxPass = readPref<int>(prefs, 'agentMaxPass') ?? 8;
     stripMarkdownInCharacterMode =
-        prefs.getBool('stripMarkdownInCharacterMode') ?? false;
-    historyImages = (prefs.getInt('historyImages') ?? defaultHistoryImages)
+        readPref<bool>(prefs, 'stripMarkdownInCharacterMode') ?? false;
+    historyImages = (readPref<int>(prefs, 'historyImages') ?? defaultHistoryImages)
         .clamp(0, maxHistoryImages);
-    final rawCompaction = prefs.getString('compaction.settings');
+    final rawCompaction = readPref<String>(prefs, 'compaction.settings');
     if (rawCompaction != null) {
       try {
         compaction = CompactionSettings.fromJson(jsonDecode(rawCompaction));
       } catch (_) {
+        loadReliable = false;
         compaction = const CompactionSettings();
       }
     } else {
       compaction = const CompactionSettings();
     }
-    onboarded = prefs.getBool('onboarded') ?? false;
-    dark = prefs.getBool('dark') ?? false;
-    textSize = prefs.getDouble('textSize') ?? 16;
-    bubbleRadius = prefs.getDouble('radius') ?? 17;
-    wallpaperPath = prefs.getString('wallpaper') ?? '';
-    wallpaperBlur = prefs.getBool('wallpaperBlur') ?? true;
-    final wc = prefs.getInt('wallpaperColor');
+    onboarded = readPref<bool>(prefs, 'onboarded') ?? false;
+    dark = readPref<bool>(prefs, 'dark') ?? false;
+    textSize = readPref<double>(prefs, 'textSize') ?? 16;
+    bubbleRadius = readPref<double>(prefs, 'radius') ?? 17;
+    wallpaperPath = readPref<String>(prefs, 'wallpaper') ?? '';
+    wallpaperBlur = readPref<bool>(prefs, 'wallpaperBlur') ?? true;
+    final wc = readPref<int>(prefs, 'wallpaperColor');
     wallpaperColor = wc == null || wc == 0 ? null : wc;
     // Clamped rather than trusted: a value written by a build with more levels
     // than this one would otherwise index off the end of BubbleGrad.values.
     wallpaperBubbleGrad =
-        (prefs.getInt('wallpaperBubbleGrad') ?? BubbleGrad.medium.index)
+        (readPref<int>(prefs, 'wallpaperBubbleGrad') ?? BubbleGrad.medium.index)
             .clamp(0, BubbleGrad.values.length - 1);
-    recentEmoji = prefs.getStringList('recentEmoji') ?? [];
-    recentSearch = prefs.getStringList('recentSearch') ??
-        prefs.getStringList('recentSearches') ??
+    recentEmoji = readPref<List<String>>(prefs, 'recentEmoji') ?? [];
+    recentSearch = readPref<List<String>>(prefs, 'recentSearch') ??
+        readPref<List<String>>(prefs, 'recentSearches') ??
         [];
-    final lang = prefs.getString('locale');
+    final lang = readPref<String>(prefs, 'locale');
     localeTag = lang == null || lang.isEmpty ? null : lang;
-    skippedRelease = prefs.getString('skippedRelease') ?? '';
+    skippedRelease = readPref<String>(prefs, 'skippedRelease') ?? '';
   }
 
   bool effectiveProcessDetails(Chat c) =>
@@ -117,21 +220,18 @@ class StoreSettings {
     haptics = v;
     prefs.setBool('haptics', v);
     notify();
-    backupDirty();
   }
 
   void setCountMuted(bool v) {
     countMuted = v;
     prefs.setBool('countMuted', v);
     notify();
-    backupDirty();
   }
 
   void setShowThinking(bool v) {
     showThinking = v;
     prefs.setBool('showThinking', v);
     notify();
-    backupDirty();
   }
 
   void setShowProcessDetails(bool v) {
@@ -144,42 +244,36 @@ class StoreSettings {
       prefs.setBool('showToolCalls', true);
     }
     notify();
-    backupDirty();
   }
 
   void setShowToolCalls(bool v) {
     showToolCalls = v;
     prefs.setBool('showToolCalls', v);
     notify();
-    backupDirty();
   }
 
   void setBaseToolsEnabled(bool v) {
     baseToolsEnabled = v;
     prefs.setBool('baseToolsEnabled', v);
     notify();
-    backupDirty();
   }
 
   void setMcpEnabled(bool v) {
     mcpEnabled = v;
     prefs.setBool('mcpEnabled', v);
     notify();
-    backupDirty();
   }
 
   void setSkillsEnabled(bool v) {
     skillsEnabled = v;
     prefs.setBool('skillsEnabled', v);
     notify();
-    backupDirty();
   }
 
   void setAgentMaxPass(int v) {
     agentMaxPass = v;
     prefs.setInt('agentMaxPass', v);
     notify();
-    backupDirty();
   }
 
   void setStripMarkdownInCharacterMode(bool v) {
@@ -187,7 +281,6 @@ class StoreSettings {
     stripMarkdownInCharacterMode = v;
     prefs.setBool('stripMarkdownInCharacterMode', v);
     notify();
-    backupDirty();
   }
 
   void setHistoryImages(int v) {
@@ -196,14 +289,12 @@ class StoreSettings {
     historyImages = clamped;
     prefs.setInt('historyImages', clamped);
     notify();
-    backupDirty();
   }
 
   void setCompaction(CompactionSettings v) {
     compaction = v;
     prefs.setString('compaction.settings', jsonEncode(v.toJson()));
     notify();
-    backupDirty();
   }
 
   void setOnboarded(bool v) {
@@ -218,21 +309,18 @@ class StoreSettings {
     prefs.setBool('dark', v);
     themeCtl.setDark(v);
     notify();
-    backupDirty();
   }
 
   void setTextSize(double v) {
     textSize = v;
     prefs.setDouble('textSize', v);
     notify();
-    backupDirty();
   }
 
   void setRadius(double v) {
     bubbleRadius = v;
     prefs.setDouble('radius', v);
     notify();
-    backupDirty();
   }
 
   void setWallpaper(String path) {
@@ -248,14 +336,12 @@ class StoreSettings {
       return;
     }
     notify();
-    backupDirty();
   }
 
   void setWallpaperBlur(bool v) {
     wallpaperBlur = v;
     prefs.setBool('wallpaperBlur', v);
     notify();
-    backupDirty();
   }
 
   void setWallpaperBubbleGrad(int index) {
@@ -265,7 +351,6 @@ class StoreSettings {
     prefs.setInt('wallpaperBubbleGrad', v);
     themeCtl.setAccent(wallpaperColor, BubbleGrad.values[v]);
     notify();
-    backupDirty();
   }
 
   void setWallpaperColor(int? argb) {
@@ -277,7 +362,6 @@ class StoreSettings {
     }
     themeCtl.setAccent(argb, BubbleGrad.values[wallpaperBubbleGrad]);
     notify();
-    backupDirty();
   }
 
   Locale? get locale => switch (localeTag) {
@@ -296,7 +380,6 @@ class StoreSettings {
       prefs.setString('locale', tag);
     }
     notify();
-    backupDirty();
   }
 
   bool isUpdateSkipped(String tag) => tag.isNotEmpty && skippedRelease == tag;

@@ -1,3 +1,5 @@
+import 'preference_load.dart';
+import 'backup/backup.dart';
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -15,7 +17,7 @@ import 'ai/schema.dart';
 /// fake provider just to hear their character talk was the wrong shape. This
 /// holds the one endpoint the voice module talks to, on its own keys, so the
 /// two can be configured and cleared independently.
-class SpeechConfig extends ChangeNotifier {
+class SpeechConfig extends ChangeNotifier with PreferenceLoad {
   SpeechConfig._(this._sp) {
     _load();
   }
@@ -65,15 +67,55 @@ class SpeechConfig extends ChangeNotifier {
   /// of the app reads, so a test that mocks prefs sees the voice settings too.
   factory SpeechConfig.fromPrefs(SharedPreferences sp) => SpeechConfig._(sp);
 
+  Map<String,dynamic> exportBackup() => toJson();
+  void importBackup(
+    Map<String, dynamic>? speech,
+    BackupReport report, {
+    bool merge = false,
+  }) {
+    final voice = this;
+    if (speech == null) return;
+    if (merge &&
+        (_sp.containsKey('speech.engine') ||
+            _sp.containsKey('speech.baseUrl') ||
+            _sp.containsKey('speech.model') ||
+            _sp.containsKey('speech.voice') ||
+            _sp.containsKey('speech.speed') ||
+            _sp.containsKey('speech.instructions') ||
+            _sp.containsKey('speech.authStyle'))) {
+      return;
+    }
+    try {
+      if (speech['engine'] case final String value) {
+        voice.setEngine(ttsEngineOf(value));
+      }
+      if (speech['baseUrl'] case final String value) voice.setBaseUrl(value);
+      if (speech['model'] case final String value) voice.setModel(value);
+      if (speech['voice'] case final String value) voice.setVoice(value);
+      if (speech['instructions'] case final String value) {
+        voice.setInstructions(value);
+      }
+      if (speech['speed'] case final num value) {
+        voice.setSpeed(value.toDouble());
+      }
+      if (speech['authStyle'] case final String value) {
+        voice.setAuthStyle(authModeOf(value));
+      }
+    } catch (_) {
+      report.warnings.add('voice settings could not be restored');
+    }
+  }
+
+
   void _load() {
-    _engine = ttsEngineOf(_sp.getString(_kEngine) ?? 'system');
-    _baseUrl = _sp.getString(_kBaseUrl) ?? '';
-    _apiKey = _sp.getString(_kApiKey) ?? '';
-    _model = _sp.getString(_kModel) ?? 'tts-1';
-    _voice = _sp.getString(_kVoice) ?? 'alloy';
-    _speed = _sp.getDouble(_kSpeed) ?? 1.0;
-    _instructions = _sp.getString(_kInstructions) ?? '';
-    _authStyle = authModeOf(_sp.getString(_kAuthStyle) ?? 'bearer');
+    _engine = ttsEngineOf(readPref<String>(_sp, _kEngine) ?? 'system');
+    _baseUrl = readPref<String>(_sp, _kBaseUrl) ?? '';
+    _apiKey = readPref<String>(_sp, _kApiKey) ?? '';
+    _model = readPref<String>(_sp, _kModel) ?? 'tts-1';
+    _voice = readPref<String>(_sp, _kVoice) ?? 'alloy';
+    _speed = readPref<double>(_sp, _kSpeed) ?? 1.0;
+    _instructions = readPref<String>(_sp, _kInstructions) ?? '';
+    _authStyle = authModeOf(readPref<String>(_sp, _kAuthStyle) ?? 'bearer');
   }
 
   void setEngine(TtsEngine v) {

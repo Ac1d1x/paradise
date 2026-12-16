@@ -9,7 +9,6 @@ Future<StoreSettings> _settings([Map<String, Object> values = const {}]) async {
   return StoreSettings(
     prefs: prefs,
     notify: ({bool dataChanged = true}) {},
-    backupDirty: () {},
   )..load();
 }
 

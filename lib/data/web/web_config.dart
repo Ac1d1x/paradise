@@ -1,3 +1,4 @@
+import '../preference_load.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -12,7 +13,7 @@ WebSearchEngine webSearchEngineOf(Object? raw) => switch (raw) {
     };
 
 /// Independent configuration for standalone `web_search` and `web_fetch` tools.
-class WebConfig extends ChangeNotifier {
+class WebConfig extends ChangeNotifier with PreferenceLoad {
   WebConfig._(this._sp) {
     _load();
   }
@@ -34,9 +35,9 @@ class WebConfig extends ChangeNotifier {
   factory WebConfig.fromPrefs(SharedPreferences sp) => WebConfig._(sp);
 
   void _load() {
-    _enabled = _sp.getBool(_kEnabled) ?? true;
-    _engine = webSearchEngineOf(_sp.getString(_kEngine));
-    _jsFallback = _sp.getBool(_kJsFallback) ?? true;
+    _enabled = readPref<bool>(_sp, _kEnabled) ?? true;
+    _engine = webSearchEngineOf(readPref<String>(_sp, _kEngine));
+    _jsFallback = readPref<bool>(_sp, _kJsFallback) ?? true;
   }
 
   void setEnabled(bool value) {
@@ -60,13 +61,14 @@ class WebConfig extends ChangeNotifier {
     notifyListeners();
   }
 
+  Map<String,dynamic> exportBackup() => toJson();
   Map<String, dynamic> toJson() => {
         'enabled': _enabled,
         'engine': _engine.name,
         'jsFallback': _jsFallback,
       };
 
-  bool importJson(Map<String, dynamic> j, {bool overwrite = true}) {
+  bool importBackup(Map<String, dynamic> j, {bool overwrite = true}) {
     var changed = false;
     if (overwrite || !_sp.containsKey(_kEnabled)) {
       final v = j['enabled'];

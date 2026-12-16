@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:shared_preferences/shared_preferences.dart';
+import 'backup.dart';
 
 import '../ai_config.dart';
 import '../human/hub.dart';
@@ -17,9 +17,9 @@ import '../world_book/world_store.dart';
 /// `Store` through a `part` file. The composition root implements the port and
 /// remains free to change its private layout.
 abstract class BackupHost {
-  SharedPreferences get prefs;
-  List<Chat> get chats;
-  List<UserPersona> get personas;
+  Iterable<String> get chatIds;
+  List<Map<String,dynamic>> exportChats();
+  List<Map<String,dynamic>> exportPersonas();
   HumanHub? get human;
   AiConfig? get ai;
   SpeechConfig? get speech;
@@ -40,7 +40,7 @@ abstract class BackupHost {
   void upsertRestoredChat(Chat chat);
 
   /// Persists persona cards after an import.
-  void savePersonas();
+  void importPersonas(BackupDoc doc, BackupReport report, {required bool overwrite});
 
   /// Marks every chat as changed after a wholesale restore.
   void chatsChanged();

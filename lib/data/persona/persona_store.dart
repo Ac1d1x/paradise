@@ -1,3 +1,5 @@
+import '../preference_load.dart';
+import '../backup/backup.dart';
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,7 +11,7 @@ import '../models.dart';
 ///
 /// The store facade only forwards to this class. All persistence stays here so
 /// a card edit is testable without the chat runtime.
-class PersonaStore {
+class PersonaStore with PreferenceLoad {
   PersonaStore({
     required this.prefs,
     required Iterable<Chat> Function() chats,
@@ -44,34 +46,64 @@ class PersonaStore {
   /// The bio stays a short blurb shown on the profile; it is never injected.
   String userBio = '';
 
+  List<Map<String,dynamic>> exportBackup() => [for(final p in personas) p.toJson()];
+  void importBackup(BackupDoc doc, BackupReport report, {required bool overwrite}) {
+    final bio = doc.settings['userBio'];
+    if (bio is String && (overwrite || !prefs.containsKey('userBio') && bio != userBio)) {
+      setProfile(bio: bio);
+      report.settings++;
+    }
+    for (final j in doc.personas) {
+      try {
+        final p = UserPersona.fromJson(j);
+        if (p.id.isEmpty) continue;
+        final at = personas.indexWhere((e) => e.id == p.id);
+        if (at >= 0 && !overwrite) continue;
+        if (at >= 0) {
+          personas[at] = p;
+        } else {
+          personas.add(p);
+        }
+        report.personas++;
+      } catch (_) {
+        loadReliable = false;
+        report.warnings.add('a persona card, could not be read');
+      }
+    }
+    if (report.personas > 0) savePersonas();
+
+  }
+
   void load() {
-    final raw = prefs.getString('userPersonas');
+    final raw = readPref<String>(prefs, 'userPersonas');
     if (raw != null) {
       try {
         for (final j in jsonDecode(raw) as List) {
           try {
-            if (j is! Map) continue;
+            if (j is! Map) throw const FormatException('Invalid persona');
             final p = UserPersona.fromJson(j.cast<String, dynamic>());
             if (p.id.isNotEmpty) personas.add(p);
           } catch (_) {
+        loadReliable = false;
             // skip the broken card, keep the rest
           }
         }
       } catch (_) {
+        loadReliable = false;
         personas.clear();
       }
     }
 
     // Older builds only had a name, a bio and a photo; fold those into the
     // very first card rather than losing what the user already wrote.
-    if (personas.isEmpty) {
-      final name = prefs.getString('userName') ?? prefs.getString('user');
-      final avatar = prefs.getString('userAvatar') ?? '';
+    if (personas.isEmpty && loadReliable) {
+      final name = readPref<String>(prefs, 'userName') ?? readPref<String>(prefs, 'user');
+      final avatar = readPref<String>(prefs, 'userAvatar') ?? '';
       if (name != null || avatar.isNotEmpty) {
         final card = UserPersona(
           id: _nextId(),
           name: (name == null || name.trim().isEmpty) ? 'You' : name.trim(),
-          description: prefs.getString('userBio') ?? '',
+          description: readPref<String>(prefs, 'userBio') ?? '',
           avatarPath: avatar,
           color: 4,
         );
@@ -83,9 +115,9 @@ class PersonaStore {
       }
     }
 
-    userBio = prefs.getString('userBio') ?? userBio;
-    _defaultPersonaId = prefs.getString('defaultPersona');
-    final wanted = prefs.getString('activePersona');
+    userBio = readPref<String>(prefs, 'userBio') ?? userBio;
+    _defaultPersonaId = readPref<String>(prefs, 'defaultPersona');
+    final wanted = readPref<String>(prefs, 'activePersona');
     if (wanted != null && personas.any((p) => p.id == wanted)) {
       _activePersonaId = wanted;
     } else if (!personas.any((p) => p.id == _defaultPersonaId)) {
@@ -94,7 +126,7 @@ class PersonaStore {
     } else {
       _activePersonaId = _defaultPersonaId!;
     }
-    final locks = prefs.getString('personaCharLocks');
+    final locks = readPref<String>(prefs, 'personaCharLocks');
     if (locks != null) {
       try {
         for (final e in (jsonDecode(locks) as Map).entries) {
@@ -105,6 +137,7 @@ class PersonaStore {
           if (ids.isNotEmpty) charLocks[e.key as String] = ids;
         }
       } catch (_) {
+        loadReliable = false;
         charLocks.clear();
       }
     }
@@ -268,7 +301,7 @@ class PersonaStore {
       card.name = name.trim().isEmpty ? 'You' : name.trim();
       _savePersonas();
     }
-    if (bio != null) userBio = bio.trim();
+    if (bio != null) { userBio = bio.trim(); _backupDirty(); }
     prefs.setString('userBio', userBio);
     _notify();
   }

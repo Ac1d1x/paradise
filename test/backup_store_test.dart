@@ -34,11 +34,24 @@ void main() {
     }
   }
 
+  test('broken preferences isolate each domain and disable auto backup', () async {
+    final (s, _) = await boot({
+      'human.settings.v2': '{',
+      'h_stickers': '[{"id":"s1","kind":"emoji","value":"🙂"}]',
+      'dark': 'bad', 'textSize': 21.0,
+    });
+    expect(s.human!.loadReliable, isFalse);
+    expect(s.human!.stickers.items.single.id, 's1');
+    expect(s.textSize, 21);
+    expect(s.loadReliable, isFalse);
+  });
+
   test('a chat survives a round trip with its messages', () async {
     final (s, _) = await boot();
     final c = s.createChat('Her', 'a persona', bio: 'hello');
     c.msgs.add(Msg(id: 'm1', out: false, text: 'first', time: 1));
     c.msgs.add(Msg(id: 'm2', out: true, text: 'second', time: 2));
+    c.ws..workspaceId='orphan'..allowAll=true;
     c.pinned = true;
     c.draft = 'unsent';
 
@@ -55,6 +68,7 @@ void main() {
     expect(fresh.chats.single.persona.bio, 'hello');
     expect(fresh.chats.single.msgs.map((m) => m.text), ['first', 'second']);
     expect(fresh.chats.single.pinned, isTrue);
+    expect(fresh.chats.single.ws.isBound, isFalse);
     expect(fresh.chats.single.draft, 'unsent');
   });
 

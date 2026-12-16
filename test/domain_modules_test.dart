@@ -57,7 +57,6 @@ void main() {
     final settings = StoreSettings(
       prefs: prefs,
       notify: ({bool dataChanged = true}) {},
-      backupDirty: () {},
     );
     settings.load();
     settings.setTextSize(21);
@@ -67,7 +66,6 @@ void main() {
     final reloaded = StoreSettings(
       prefs: prefs,
       notify: ({bool dataChanged = true}) {},
-      backupDirty: () {},
     )..load();
     expect(reloaded.textSize, 21);
   });

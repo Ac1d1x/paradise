@@ -125,7 +125,6 @@ class WorkspaceBinding {
           'id': workspaceId,
           if (cwd.isNotEmpty) 'cwd': cwd,
           if (toolsUsed) 'toolsUsed': true,
-          if (allowAll) 'allowAll': true,
         }
       : {};
 
@@ -135,6 +134,5 @@ class WorkspaceBinding {
           workspaceId: j['id'] as String?,
           cwd: j['cwd'] as String? ?? '',
           toolsUsed: j['toolsUsed'] as bool? ?? false,
-          allowAll: j['allowAll'] as bool? ?? false,
         );
 }

@@ -1,3 +1,4 @@
+import '../preference_load.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -14,7 +15,7 @@ import 'workspace_paths.dart';
 /// Separate ChangeNotifier rather than more Store fields because the file
 /// browser and the tool pane both rebuild on every change and neither of them
 /// has any business rebuilding the chat list with it.
-class WorkspaceStore extends ChangeNotifier {
+class WorkspaceStore extends ChangeNotifier with PreferenceLoad {
   WorkspaceStore._(this._sp);
 
   final SharedPreferences _sp;
@@ -37,7 +38,7 @@ class WorkspaceStore extends ChangeNotifier {
   static Future<WorkspaceStore> load(SharedPreferences sp) async {
     final w = WorkspaceStore._(sp);
     try {
-      final raw = sp.getString('w_workspaces');
+      final raw = w.readPref<String>(sp, 'w_workspaces');
       if (raw != null) {
         for (final e in (jsonDecode(raw) as Map)['items'] as List? ?? const []) {
           w._workspaces.add(Workspace.fromJson(Map<String, dynamic>.from(e as Map)));
@@ -45,10 +46,10 @@ class WorkspaceStore extends ChangeNotifier {
       }
     } catch (_) {
       // a damaged blob must not keep the app from starting
-      w._workspaces.clear();
+      w.loadReliable = false;
     }
-    w.toolsEnabled = sp.getBool('w_tools_on') ?? false;
-    w.confirmWrites = sp.getBool('w_confirm_writes') ?? true;
+    w.toolsEnabled = w.readPref<bool>(sp, 'w_tools_on') ?? false;
+    w.confirmWrites = w.readPref<bool>(sp, 'w_confirm_writes') ?? true;
     return w;
   }
 

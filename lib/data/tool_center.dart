@@ -31,21 +31,51 @@ class ToolCenter extends ChangeNotifier {
   List<McpServerConfig> get mcpServers => List.unmodifiable(_servers);
   Map<String, String> get perms => Map.unmodifiable(_perms);
 
+  bool loadReliable = true;
+  VoidCallback? onBackupDirty;
+
+  // MCP endpoints, headers and grants belong to the local device. Only
+  // restrictive permissions are portable, never an automatic approval.
+  Map<String,dynamic> exportBackup() => {
+    for(final entry in _perms.entries)
+      if (entry.value != ToolPerm.allow.name) entry.key: entry.value,
+  };
+
+  bool importBackup(Map<String,dynamic> data, {required bool overwrite}) {
+    var changed = false;
+    for (final entry in data.entries) {
+      if (entry.value is! String || (!overwrite && _perms.containsKey(entry.key))) continue;
+      final perm = permOf(entry.value as String);
+      if (perm == ToolPerm.allow || _perms[entry.key] == perm.name) continue;
+      _perms[entry.key] = perm.name;
+      changed = true;
+    }
+    if (changed) {
+      _savePerms();
+      notifyListeners();
+    }
+    return changed;
+  }
+
   static ToolCenter load(SharedPreferences sp) {
     final center = ToolCenter._(sp);
     try {
       final rawPerms = sp.getString(_permsKey);
       if (rawPerms != null) {
         final decoded = jsonDecode(rawPerms);
+        if (decoded is! Map) center.loadReliable = false;
         if (decoded is Map) {
           for (final e in decoded.entries) {
             center._perms['${e.key}'] = '${e.value}';
           }
         }
       }
+    } catch (_) {center.loadReliable = false;}
+    try {
       final rawMcp = sp.getString(_mcpKey);
       if (rawMcp != null) {
         final decoded = jsonDecode(rawMcp);
+        if (decoded is! List) center.loadReliable = false;
         if (decoded is List) {
           for (final item in decoded) {
             if (item is Map) {
@@ -57,7 +87,7 @@ class ToolCenter extends ChangeNotifier {
         }
       }
     } catch (_) {
-      // Corrupted preferences must never prevent startup.
+      center.loadReliable = false;
     }
     return center;
   }
@@ -124,6 +154,7 @@ class ToolCenter extends ChangeNotifier {
   }
 
   void _savePerms() {
+    onBackupDirty?.call();
     _sp.setString(_permsKey, jsonEncode(_perms));
   }
 

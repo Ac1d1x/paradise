@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart' show getTemporaryDirectory;
 
 import 'store.dart';
+import 'media_fields.dart';
 import 'workspace/app_dirs.dart' show AppDirs, safeFileName;
 
 /// Picker results live in the OS cache, which the system may reclaim at any
@@ -49,25 +50,17 @@ Future<void> discardAvatarCopy(String path) =>
 /// this set so it cannot delete a file that a message or avatar needs, even if
 /// an older build stored that file in the cache.
 Set<String> referencedMediaPaths(Store store) {
-  final out = <String>{};
-  void put(Object? value) {
-    if (value is String && value.isNotEmpty) out.add(value);
-  }
-
-  put(store.wallpaperPath);
-  put(store.userAvatar);
-  for (final persona in store.personas) {
-    put(persona.avatarPath);
-  }
-  for (final chat in store.chats) {
-    put(chat.wallpaperPath);
-    put(chat.persona.avatarPath);
-    for (final msg in chat.msgs) {
-      put(msg.data['path']);
-      put(msg.data['thumb']);
-    }
-  }
-  return out;
+  final fields = mediaFields(
+    settings: {'wallpaperPath':store.wallpaperPath},
+    personas: store.personas.map((p) => {'avatarPath':p.avatarPath}),
+    stickers: store.human?.stickers.toJson() ?? const [],
+    chats: store.chats.map((c) => {
+      'wallpaperPath':c.wallpaperPath,
+      'persona':{'avatarPath':c.persona.avatarPath},
+      'msgs':[for(final m in c.msgs) {'data':m.data}],
+    }),
+  );
+  return {if(store.userAvatar.isNotEmpty) store.userAvatar, for(final field in fields) field.path};
 }
 
 Future<String?> _persistIfCached(

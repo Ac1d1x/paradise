@@ -30,7 +30,7 @@ class StorageReport {
 
   final List<StorageEntry> entries;
 
-  int get total => entries.fold(0, (a, e) => a + e.bytes);
+  int get total => entries.where((e) => e.kind != StorageKind.chat).fold(0, (a, e) => a + e.bytes);
 
   int bytesOf(StorageKind kind) => entries.where((e) => e.kind == kind).fold(0, (a, e) => a + e.bytes);
 
@@ -149,7 +149,7 @@ Future<StorageReport> buildStorageReport(Store store) async {
 
 /// Deletes what the cache covers and returns the bytes it freed.
 ///
-/// Only the temporary directory is touched. Chats, media, stickers, backups and
+/// Covers the platform cache and workspace scratch directory. Chats, media, stickers, backups and
 /// the restored assets all survive: the last are not cache even though a restore
 /// wrote them, because a persona avatar or a sticker points at one.
 ///
@@ -158,9 +158,19 @@ Future<StorageReport> buildStorageReport(Store store) async {
 /// one of those paths is skipped whole rather than deleted. Once new picks are
 /// copied into the documents tree, this only matters for pre-existing data.
 Future<int> clearCache({Iterable<String> keep = const []}) async {
+  final protected = keep.toSet();
+  var freed = await _clearDirectory(await getTemporaryDirectory(), protected);
+  try {
+    final docs = await getApplicationDocumentsDirectory();
+    freed += await _clearDirectory(Directory(p.join(docs.path,'workspace-tmp')), protected);
+  } catch (_) {}
+  return freed;
+}
+
+Future<int> _clearDirectory(Directory tmp, Set<String> keep) async {
   var freed = 0;
   try {
-    final tmp = await getTemporaryDirectory();
+    if (await FileSystemEntity.isLink(tmp.path)) return 0;
     if (!await tmp.exists()) return 0;
     final tmpPath = p.normalize(tmp.path);
     final protected = <String>{

@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -6,11 +6,8 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../app_info.dart' show appVersion;
-import '../ai/schema.dart';
-import '../human/hub.dart';
-import '../human/human_models.dart';
-import '../human/sticker_lib.dart';
 import '../models.dart';
+import '../media_fields.dart';
 import '../skills/skill_store.dart';
 import 'auto_backup.dart';
 import 'backup.dart';
@@ -20,13 +17,14 @@ import 'backup_remote.dart';
 import 'backup_service.dart';
 
 class BackupCoordinator {
-  BackupCoordinator(this._host);
+  BackupCoordinator(this._host, this._prefs);
+  final SharedPreferences _prefs;
 
   final BackupHost _host;
   Directory? debugBackupDocsDir;
 
   late final BackupService _service = BackupService(
-    _host.prefs,
+    _prefs,
     onboarded: () => _host.onboarded,
     loadReliable: () => _host.loadReliable,
     exportArchive: () => exportBackupArchive(includeSecrets: false),
@@ -48,24 +46,6 @@ class BackupCoordinator {
 
   AutoBackup get autoBackup => _service.autoBackup;
   set autoBackup(AutoBackup policy) => _service.autoBackup = policy;
-
-  /// HumanHub already persists these sections before notifying. A heartbeat
-  /// with no actual changes must not make change-mode backups due again.
-  void watchHumanForBackup() {
-    (Object?, Object?, Object?, Object?) state() => (
-          _host.prefs.get(HumanHub.settingsPrefKey),
-          _host.prefs.get(HumanHub.stickersPrefKey),
-          _host.prefs.get(HumanHub.memoryPrefKey),
-          _host.prefs.get(HumanHub.tasksPrefKey),
-        );
-    var previous = state();
-    _host.human?.addListener(() {
-      final next = state();
-      if (next == previous) return;
-      previous = next;
-      _service.markDirty();
-    });
-  }
 
   /// Persists the policy; turning a mode on kicks an immediate write so the
   /// switch never sits on an empty promise.
@@ -104,7 +84,7 @@ class BackupCoordinator {
   /// exports. Pass [includeSecrets] only for an explicit local export where
   /// the user wants API keys carried to a new device.
   Future<Uint8List> exportBackupArchive({bool includeSecrets = false}) async {
-    final hub = _host.human;
+    final hub = _host.human?.exportBackup();
     final ai = _host.ai;
     final skillEntries = await (_host.skills?.exportForBackup() ??
         Future.value(const <SkillBackupEntry>[]));
@@ -113,41 +93,24 @@ class BackupCoordinator {
         if (entry.id.isNotEmpty) entry.id: entry.files,
     };
 
-    Map<String, dynamic>? secretPool;
-    if (includeSecrets && ai != null) {
-      final pools = <String, dynamic>{};
-      for (final provider in ai.settings.providers) {
-        final keys = ai.keysOf(provider.id);
-        if (keys.isNotEmpty) {
-          pools[provider.id] =
-              keys.map((entry) => entry.toJson(includeId: false)).toList();
-        }
-      }
-      if (pools.isNotEmpty) secretPool = pools;
-    }
-
     final document = BackupDoc(
       version: backupArchiveVersion,
       appVersion: appVersion,
       exportedAt: DateTime.now(),
-      chats: [for (final chat in _host.chats) chat.toJson()],
-      personas: [for (final persona in _host.personas) persona.toJson()],
+      chats: _host.exportChats(),
+      personas: _host.exportPersonas(),
       settings: exportSettings(),
-      ai: ai?.settings.toJson(),
-      secretPool: secretPool,
+      ai: ai?.exportBackup(),
+      secretPool: includeSecrets ? ai?.exportSecrets() : null,
       worldBooks: _host.worldBooks?.exportBackupJson(),
       skills: skillEntries.isEmpty
           ? null
           : [for (final entry in skillEntries) entry.meta],
-      human: hub?.settings.toJson(),
-      tasks: hub?.scheduler.toJson(),
-      speech: _host.speech?.toJson(),
-      stickers: hub == null
-          ? null
-          : _backupItems('lib3.stickers', hub.stickers.toJson()),
-      memory: hub == null
-          ? null
-          : {'kind': 'lib3.memory', 'version': 2, ...hub.memory.toJson()},
+      human: hub?.settings,
+      tasks: hub?.tasks,
+      speech: _host.speech?.exportBackup(),
+      stickers: hub?.stickers,
+      memory: hub?.memory,
     );
     return compute(
       _buildStoreBackupArchive,
@@ -264,7 +227,7 @@ class BackupCoordinator {
     required bool overwrite,
   }) async {
     final picked =
-        selectChats(doc, _host.chats.map((c) => c.id), overwrite: overwrite);
+        selectChats(doc, _host.chatIds, overwrite: overwrite);
     report.warnings.addAll(picked.skipped);
     for (final j in picked.take) {
       try {
@@ -277,77 +240,8 @@ class BackupCoordinator {
       }
     }
 
-    for (final j in doc.personas) {
-      try {
-        final p = UserPersona.fromJson(j);
-        if (p.id.isEmpty) continue;
-        final at = _host.personas.indexWhere((e) => e.id == p.id);
-        if (at >= 0 && !overwrite) continue;
-        if (at >= 0) {
-          _host.personas[at] = p;
-        } else {
-          _host.personas.add(p);
-        }
-        report.personas++;
-      } catch (_) {
-        report.warnings.add('a persona card, could not be read');
-      }
-    }
-    if (report.personas > 0) _host.savePersonas();
-
-    final h = _host.human;
-    if (h != null) {
-      report.stickers = _restoreItems(
-        doc.stickers,
-        'lib3.stickers',
-        h.stickers.items,
-        (item) => item.id,
-        UserSticker.fromJson,
-        report,
-        overwrite: overwrite,
-      );
-      if (doc.memory != null) {
-        if (doc.memory!['kind'] != 'lib3.memory') {
-          report.warnings.add('lib3.memory was not in the expected shape');
-        } else {
-          report.memories =
-              h.memory.importAny(doc.memory, overwrite: overwrite);
-        }
-      }
-      var humanTouched = report.stickers > 0 ||
-          report.memories > 0 ||
-          (overwrite && (doc.stickers != null || doc.memory != null));
-      if (doc.human != null) {
-        try {
-          if (overwrite || !_humanInitialized(h)) {
-            h.settings = HumanSettings.fromJson(doc.human!);
-            report.human = true;
-            humanTouched = true;
-          }
-        } catch (_) {
-          report.warnings.add('the assistant settings, could not be read');
-        }
-      }
-      if (doc.tasks != null) {
-        try {
-          if (overwrite) {
-            h.scheduler.loadJson(doc.tasks!);
-            report.tasks = doc.tasks!.length;
-            humanTouched = true;
-          } else {
-            final added = h.scheduler.mergeJson(doc.tasks!);
-            if (added > 0) {
-              report.tasks = added;
-              humanTouched = true;
-            }
-          }
-        } catch (_) {
-          report.warnings.add('the scheduled messages, could not be read');
-        }
-      }
-      if (humanTouched) h.changed();
-    }
-
+    _host.importPersonas(doc, report, overwrite: overwrite);
+    _host.human?.importBackup(doc, report, overwrite: overwrite);
     if (doc.worldBooks != null && _host.worldBooks != null) {
       try {
         report.worldBooks = await _host.worldBooks!.importBackupJson(
@@ -377,51 +271,10 @@ class BackupCoordinator {
       }
     }
 
-    report.settings = _host.applySettings(doc.settings, merge: !overwrite);
-    _restoreSpeech(doc.speech, report, merge: !overwrite);
+    report.settings += _host.applySettings(doc.settings, merge: !overwrite);
+    _host.speech?.importBackup(doc.speech, report, merge: !overwrite);
 
-    final ai = _host.ai;
-    final aiInitialized = ai != null && (ai.hasStoredSettings || ai.hasAnyKey());
-    final mergeAi = !overwrite && aiInitialized;
-    final addedProviders = <String>{};
-    if (ai != null && doc.ai != null) {
-      try {
-        final restored = AiGatewaySettings.fromJson(doc.ai!);
-        if (!mergeAi) {
-          ai.update((_) => restored);
-          report.ai = true;
-        } else {
-          final providerIds = ai.settings.providers.map((p) => p.id).toSet();
-          final providers = <Provider>[];
-          for (final provider in restored.providers) {
-            if (providerIds.add(provider.id)) providers.add(provider);
-          }
-          if (providers.isNotEmpty) {
-            ai.update((settings) => settings.copyWith(
-                  providers: [...settings.providers, ...providers],
-                ));
-            report.ai = true;
-          }
-          addedProviders.addAll(providers.map((p) => p.id));
-        }
-      } catch (_) {
-        report.warnings.add('the model configuration, could not be read');
-      }
-    }
-    final pools = doc.secretPool ?? const <String, dynamic>{};
-    if (ai != null && pools.isNotEmpty) {
-      for (final entry in pools.entries) {
-        final providerId = entry.key;
-        final canRestore = !mergeAi ||
-            addedProviders.contains(providerId) ||
-            ai.keysOf(providerId).isEmpty;
-        if (!canRestore) continue;
-        if (ai.restoreKeyPool(providerId, entry.value)) {
-          report.secrets++;
-        }
-      }
-    }
-
+    _host.ai?.importBackup(doc, report, overwrite: overwrite);
     if (report.chats > 0) {
       _host.chatsChanged();
     } else if (report.hasChanges) {
@@ -430,51 +283,13 @@ class BackupCoordinator {
     return report;
   }
 
-  void _restoreSpeech(
-    Map<String, dynamic>? speech,
-    BackupReport report, {
-    bool merge = false,
-  }) {
-    final voice = _host.speech;
-    if (voice == null || speech == null) return;
-    if (merge &&
-        (_host.prefs.containsKey('speech.engine') ||
-            _host.prefs.containsKey('speech.baseUrl') ||
-            _host.prefs.containsKey('speech.model') ||
-            _host.prefs.containsKey('speech.voice') ||
-            _host.prefs.containsKey('speech.speed') ||
-            _host.prefs.containsKey('speech.instructions') ||
-            _host.prefs.containsKey('speech.authStyle'))) {
-      return;
-    }
-    try {
-      if (speech['engine'] case final String value) {
-        voice.setEngine(ttsEngineOf(value));
-      }
-      if (speech['baseUrl'] case final String value) voice.setBaseUrl(value);
-      if (speech['model'] case final String value) voice.setModel(value);
-      if (speech['voice'] case final String value) voice.setVoice(value);
-      if (speech['instructions'] case final String value) {
-        voice.setInstructions(value);
-      }
-      if (speech['speed'] case final num value) {
-        voice.setSpeed(value.toDouble());
-      }
-      if (speech['authStyle'] case final String value) {
-        voice.setAuthStyle(authModeOf(value));
-      }
-    } catch (_) {
-      report.warnings.add('voice settings could not be restored');
-    }
-  }
 
-  bool _humanInitialized(HumanHub h) {
-    if (h.hasStoredSettings) return true;
-    final current = Map<String, dynamic>.from(h.settings.toJson());
-    final fresh = HumanSettings().toJson();
-    return jsonEncode(current) != jsonEncode(fresh);
-  }
 }
+
+Iterable<({Map map, String key, String path})> _visitAssetFields(BackupDoc doc) => mediaFields(
+  settings: doc.settings, chats: doc.chats, personas: doc.personas,
+  stickers: doc.stickers?['items'] is List ? doc.stickers!['items'] as List : const [],
+);
 
 class _ArchiveBuildRequest {
   const _ArchiveBuildRequest({
@@ -484,77 +299,6 @@ class _ArchiveBuildRequest {
 
   final BackupDoc document;
   final Map<String, Map<String, Uint8List>> skillFiles;
-}
-
-Map<String, dynamic> _backupItems(
-        String kind, List<Map<String, dynamic>> items) =>
-    {'kind': kind, 'version': 1, 'items': items};
-
-int _restoreItems<Item>(
-  Map<String, dynamic>? section,
-  String kind,
-  List<Item> target,
-  String Function(Item) id,
-  Item Function(Map<String, dynamic>) fromJson,
-  BackupReport report, {
-  required bool overwrite,
-}) {
-  if (section == null) return 0;
-  final items = section['items'];
-  if (section['kind'] != kind || items is! List) {
-    report.warnings.add('$kind, could not be read');
-    return 0;
-  }
-  final imported = <Item>[];
-  final seen = overwrite ? <String>{} : target.map(id).toSet();
-  for (final row in items) {
-    try {
-      final item = fromJson(row as Map<String, dynamic>);
-      if (seen.add(id(item))) imported.add(item);
-    } catch (_) {
-      report.warnings.add('an item in $kind, could not be read');
-    }
-  }
-  if (overwrite && (items.isEmpty || imported.isNotEmpty)) target.clear();
-  target.addAll(imported);
-  return imported.length;
-}
-
-/// Yields only known asset fields; a caption or prompt that happens to match a
-/// file path must never be rewritten.
-Iterable<({Map map, String key, String path})> _visitAssetFields(
-    BackupDoc doc) sync* {
-  Iterable<({Map map, String key, String path})> fields(
-      Object? map, List<String> keys) sync* {
-    if (map is! Map) return;
-    for (final key in keys) {
-      final value = map[key];
-      if (value is String && value.isNotEmpty) {
-        yield (map: map, key: key, path: value);
-      }
-    }
-  }
-
-  yield* fields(doc.settings, const ['wallpaperPath']);
-  for (final chat in doc.chats) {
-    yield* fields(chat, const ['wallpaperPath']);
-    yield* fields(chat['persona'], const ['avatarPath']);
-    if (chat['msgs'] case final List messages) {
-      for (final message in messages.whereType<Map>()) {
-        yield* fields(message['data'], const ['path', 'thumb']);
-      }
-    }
-  }
-  for (final persona in doc.personas) {
-    yield* fields(persona, const ['avatarPath']);
-  }
-  if (doc.stickers?['items'] case final List stickers) {
-    for (final sticker in stickers.whereType<Map>()) {
-      if (sticker['kind'] != 'emoji') {
-        yield* fields(sticker, const ['value', 'thumb']);
-      }
-    }
-  }
 }
 
 /// Runs in a worker: rewriting the copied maps cannot mutate the live Store.

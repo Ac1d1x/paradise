@@ -61,10 +61,10 @@ class WorldStore extends ChangeNotifier {
 
   static Future<WorldStore> load(SharedPreferences sp) async {
     final store = WorldStore._(sp);
-    final raw = sp.getString(_booksKey);
+    final raw = sp.get(_booksKey);
     if (raw != null) {
       try {
-        final decoded = jsonDecode(raw);
+        final decoded = jsonDecode(raw as String);
         if (decoded is! List)
           throw const FormatException('world books are not a list');
         final loaded = <WorldBook>[];
@@ -86,7 +86,9 @@ class WorldStore extends ChangeNotifier {
       }
     }
     store._books.sort((a, b) => a.name.compareTo(b.name));
-    store.budgetK = (sp.getInt(_budgetKey) ?? 4)
+    final budget = sp.get(_budgetKey);
+    if (budget != null && budget is! int) store._loadReliable = false;
+    store.budgetK = (budget is int ? budget : 4)
         .clamp(WorldStore.unlimited, store.maxBudgetK);
     return store;
   }
