@@ -379,8 +379,11 @@ Future<void> openWorkspaceTerminal(
     openEnvironmentSettings(context);
     return;
   }
-  final workspaceRoot =
-      await Store.of(context).workspace.hostRootFor(workspace);
+  final store = Store.of(context);
+  final bound = store.chats.where((c) => c.ws.workspaceId == workspace.id);
+  final chat = bound.where((c) => c.id == store.openId).firstOrNull ??
+      (bound.length == 1 ? bound.first : null);
+  final paths = await store.workspace.pathsFor(workspace, chat?.id ?? 'terminal_${workspace.id}');
   if (!context.mounted) return;
   hOpen(
     context,
@@ -389,7 +392,11 @@ Future<void> openWorkspaceTerminal(
       cwd: workspace.defaultCwd,
       title: workspace.name,
       workspaceId: workspace.id,
-      mounts: runtime.zoneMounts(workspaceHost: workspaceRoot),
+      chatId: chat?.id,
+      mounts: runtime.zoneMounts(
+        workspaceHost: paths.workspaceHostRoot, chatHost: paths.chatHostRoot,
+        skillsHost: paths.skillsHostRoot, tmpHost: paths.tmpHostRoot,
+      ),
     ),
   );
 }

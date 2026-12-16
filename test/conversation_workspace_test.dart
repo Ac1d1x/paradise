@@ -154,7 +154,7 @@ void main() {
     expect(service.available('exec_command'), isFalse);
     expect(service.available('apply_patch'), isTrue);
     expect((await service.tools(chat)).map((tool) => tool.name),
-        containsAll(['apply_patch', 'view_image']));
+        unorderedEquals(['apply_patch', 'view_image']));
 
     chat.ws = WorkspaceBinding(workspaceId: managed.id);
     expect(jsonOf(await exec(args))['error'], 'workspace_unavailable');

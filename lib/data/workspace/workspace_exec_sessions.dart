@@ -46,16 +46,13 @@ class WorkspaceExecSessions {
       return _error('exec_command', 'missing_command', 'cmd is required');
     }
     final runId = _newRunId();
-    await Directory(_outputHostDir).create(recursive: true);
     final hostOutput = '${_outputHostDir.replaceAll('\\', '/')}/$runId.txt';
     final modelOutput = '$outputModelDir/$runId.txt';
-    final sink = File(hostOutput).openWrite();
     final request = launch(runId);
     final session = _ExecSession(
       runId: runId,
       hostOutput: hostOutput,
       modelOutput: modelOutput,
-      sink: sink,
       maxBufferBytes: maxBufferBytes,
     );
     _sessions[runId] = session;
@@ -101,7 +98,7 @@ class WorkspaceExecSessions {
           'no running command has session_id $sessionId');
     }
     final input = chars ?? '';
-    if (input.contains('\x03')) {
+    if (input == '\x03') {
       session.cancelledByUser = true;
       await _runtime.cancel(session.runId);
       try {
@@ -120,12 +117,7 @@ class WorkspaceExecSessions {
     } else {
       final wait =
           Duration(milliseconds: (yieldMs ?? 5000).clamp(250, 60000).toInt());
-      final deadline = DateTime.now().add(wait);
-      while (session.exited == null &&
-          !session.hasUnread &&
-          DateTime.now().isBefore(deadline)) {
-        await Future<void>.delayed(const Duration(milliseconds: 40));
-      }
+      await session.waitForOutput(wait);
     }
     return _result(
       session,
@@ -155,13 +147,7 @@ class WorkspaceExecSessions {
         maxOutputTokens,
         fullOutput: fullPath,
       );
-    } else if (text.isEmpty && session.droppedOutput) {
-      session.keepOutputFile = true;
-      await session.flush();
-      fullPath = session.modelOutput;
-      text = 'Full output saved to: $fullPath';
     }
-
     final exit = session.exited;
     final payload = <String, dynamic>{
       'ok': exit == null || exit.exitCode == 0 || exit.cancelled,
@@ -298,14 +284,35 @@ class _ExecSession {
     required this.runId,
     required this.hostOutput,
     required this.modelOutput,
-    required this.sink,
     required this.maxBufferBytes,
   });
 
   final String runId;
   final String hostOutput;
   final String modelOutput;
-  final IOSink sink;
+  IOSink? _sink;
+  final _pending = BytesBuilder();
+  Completer<void>? _waiting;
+
+  Future<void> waitForOutput(Duration timeout) async {
+    if (hasUnread || exit.isCompleted || _closed) return;
+    final ready = _waiting ??= Completer<void>();
+    await ready.future.timeout(timeout, onTimeout: () {});
+  }
+
+  void _wake() {
+    _waiting?.complete();
+    _waiting = null;
+  }
+
+  IOSink _spool() {
+    final file = File(hostOutput);
+    file.parent.createSync(recursive: true);
+    final sink = file.openWrite();
+    sink.done.catchError((Object error) { fail(error); });
+    sink.add(_pending.takeBytes());
+    return _sink = sink;
+  }
   final int maxBufferBytes;
   final StringBuffer _decoded = StringBuffer();
   late final ByteConversionSink _decoder = utf8.decoder
@@ -330,7 +337,13 @@ class _ExecSession {
     if (_closed) return;
     final bytes = output.bytes;
     if (bytes.isEmpty) return;
-    sink.add(bytes);
+    if (_sink == null) {
+      _pending.add(bytes);
+      if (_pending.length > maxBufferBytes) _spool();
+    } else {
+      _sink!.add(bytes);
+    }
+    _wake();
     _chunks.add(_Chunk(_end, bytes));
     _end += bytes.length;
     _trim();
@@ -387,12 +400,14 @@ class _ExecSession {
     if (event is CommandStarted) return;
     if (event is CommandExited) {
       exited = event;
+      _wake();
       if (!exit.isCompleted) exit.complete();
     }
   }
 
   void fail(Object error) {
     if (exit.isCompleted) return;
+    _wake();
     failure = '$error';
     exited = CommandExited(
       exitCode: -1,
@@ -405,13 +420,14 @@ class _ExecSession {
 
   Future<void> flush() async {
     try {
-      await sink.flush();
+      await (_sink ?? _spool()).flush();
     } catch (_) {}
   }
 
   Future<void> dispose({required bool keepFile}) async {
     if (_closed) return;
     _closed = true;
+    _wake();
     try {
       await outputSub.cancel();
     } catch (_) {}
@@ -419,9 +435,9 @@ class _ExecSession {
       await eventSub.cancel();
     } catch (_) {}
     try {
-      await sink.close();
+      await _sink?.close();
     } catch (_) {}
-    if (!keepFile) {
+    if (!keepFile && _sink != null) {
       try {
         final file = File(hostOutput);
         if (await file.exists()) await file.delete();

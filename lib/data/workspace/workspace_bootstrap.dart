@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 
 import 'android_proot_runtime.dart';
 import 'environment_installer.dart';
@@ -60,12 +59,6 @@ class WorkspaceStack {
       // ensureBundled records the reason in installer.state; the caller reads
       // that state and the UI shows the mapped sentence.
     }
-    // The provider may have no runtime in a widget test that pinned a status
-    // directly. Refreshing there would replace that status with "no runtime
-    // registered"; production always has one by this point.
-    if (workspaceRuntimeProvider.runtime != null) {
-      await workspaceRuntimeProvider.refresh();
-    }
     return installer.state.phase == EnvPhase.ready;
   }
 
@@ -95,6 +88,7 @@ class WorkspaceStack {
   /// decides whether anything is installed, and registering first would publish
   /// a status computed against a tree that recovery is about to replace.
   Future<void> start() async {
+    channel.onExtract(installer.onExtract);
     await dirs.ensure();
     await installer.refresh();
     // An install or a removal changes whether the environment-backed tools can
@@ -123,8 +117,8 @@ Future<WorkspaceStack> bootstrapWorkspace() async {
   final channel = WorkspaceChannel();
   final env = await WorkspaceEnvironment.create(channel);
   final stack = WorkspaceStack(channel: channel, installer: EnvironmentInstaller(channel: channel, dirs: env.dirs), dirs: env.dirs);
-  workspaceRuntimeProvider.register(stack.runtime());
   await stack.start();
+  workspaceRuntimeProvider.register(stack.runtime());
   // The one probe that makes the command tools exist. wsAvailable reads
   // lastStatus, and without this call it stays null for the whole process, so
   // the tool table never offers exec_command or write_stdin even on a device
@@ -132,33 +126,4 @@ Future<WorkspaceStack> bootstrapWorkspace() async {
   // probes the runtime directly.
   await workspaceRuntimeProvider.refresh();
   return stack;
-}
-
-/// Progress of an extraction, forwarded from the event channel to whoever is
-/// watching an install.
-///
-/// A separate listenable rather than a field on the installer because the native
-/// side pushes extract events whether or not an install is running, and the
-/// workspace page wants the current value synchronously.
-class ExtractProgress extends ChangeNotifier {
-  int entries = 0;
-  int bytes = 0;
-  String currentEntry = '';
-
-  void update(int entries, int bytes, String entry) {
-    if (this.entries == entries && this.bytes == bytes && this.currentEntry == entry) return;
-    this.entries = entries;
-    this.bytes = bytes;
-    this.currentEntry = entry;
-    notifyListeners();
-  }
-}
-
-final ExtractProgress extractProgress = ExtractProgress();
-
-/// Wires the extract events onto [extractProgress]. One subscription for the
-/// app: the event channel is broadcast and re-listening per page would deliver
-/// each chunk to every page that was ever opened.
-void watchExtractEvents(WorkspaceChannel channel) {
-  channel.onExtract((entries, bytes, entry) => extractProgress.update(entries, bytes, entry));
 }

@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'store.dart';
+import 'workspace/app_dirs.dart';
 
 /// What the app is using on this device, split by kind.
 ///
@@ -84,7 +85,7 @@ const _dirKinds = <String, StorageKind>{
   'sessions': StorageKind.workspace,
   'environment': StorageKind.workspace,
   'skills': StorageKind.workspace,
-  'workspace-tmp': StorageKind.cache,
+  AppDirs.tmpName: StorageKind.cache,
 };
 
 /// Measures the device and returns the rows. Never throws.
@@ -162,7 +163,7 @@ Future<int> clearCache({Iterable<String> keep = const []}) async {
   var freed = await _clearDirectory(await getTemporaryDirectory(), protected);
   try {
     final docs = await getApplicationDocumentsDirectory();
-    freed += await _clearDirectory(Directory(p.join(docs.path,'workspace-tmp')), protected);
+    freed += await _clearDirectory(Directory(p.join(docs.path,AppDirs.tmpName)), protected);
   } catch (_) {}
   return freed;
 }

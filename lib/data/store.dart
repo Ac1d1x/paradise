@@ -363,6 +363,7 @@ class Store extends ChangeNotifier {
     _humanTimer = null;
     await ForegroundLease.clear();
     await _backup.waitForWrites();
+    await _conversationWorkspace.closeAllExecSessions();
     await _chat.shutdownForReplace();
   }
 

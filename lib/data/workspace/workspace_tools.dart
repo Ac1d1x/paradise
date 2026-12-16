@@ -458,13 +458,14 @@ class WorkspaceTools {
               },
               'chars': {
                 'type': 'string',
+                'enum': ['', '\u0003'],
                 'description':
                     'Send \\u0003 to stop the process. Other input is unavailable. Omit to poll output.'
               },
               'yield_time_ms': {
                 'type': 'integer',
                 'description':
-                    'Wait 250-30000 ms after a write, or up to 60000 ms while polling.'
+                    'Wait 250-60000 ms for output or exit.'
               },
               'max_output_tokens': {
                 'type': 'integer',

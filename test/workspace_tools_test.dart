@@ -70,14 +70,14 @@ void main() {
       expect(st.wsActive(c), isFalse);
     });
 
-    test('switch on plus bound offers the full managed table', () async {
+    test('switch on plus bound offers the available tools', () async {
       final c = st.createChat('A', 'p');
       final w = await st.workspace.create(name: 'notes');
       c.ws = WorkspaceBinding(workspaceId: w.id);
       st.workspace.setToolsEnabled(true);
       final tools = await st.wsTools(c, null);
       expect(tools.map((t) => t.name).toSet(),
-          {...WorkspaceTools.toolsWithoutEnvironment, 'exec_command', 'write_stdin'});
+          WorkspaceTools.toolsWithoutEnvironment);
       expect(st.wsActive(c), isTrue);
       expect(st.wsLocalToolCount(c),
           WorkspaceTools.toolsWithoutEnvironment.length);
@@ -85,14 +85,14 @@ void main() {
       expect(await st.wsPrompt(c), isNot(contains('current directory')));
     });
 
-    test('the command pair stays visible even without a ready environment',
+    test('the command pair becomes visible when the environment is ready',
         () async {
       final c = st.createChat('A', 'p');
       final w = await st.workspace.create(name: 'notes');
       c.ws = WorkspaceBinding(workspaceId: w.id);
       st.workspace.setToolsEnabled(true);
       expect((await st.wsTools(c, null)).map((t) => t.name),
-          containsAll(['exec_command', 'write_stdin']));
+          unorderedEquals(WorkspaceTools.toolsWithoutEnvironment));
 
       workspaceRuntimeProvider
           .debugSetStatus(const RuntimeStatus(ready: true, engine: 'proot'));

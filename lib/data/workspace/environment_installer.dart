@@ -335,32 +335,17 @@ class EnvironmentInstaller {
   /// the live one, and a missing rootfs beside a previous one means the crash
   /// landed in the middle of the swap.
   Future<void> recoverInterrupted() async {
-    final saved = _savedState();
     final live = Directory(dirs.rootfs);
     final previous = Directory(dirs.previousRootfs);
     if (!await live.exists() && await previous.exists()) {
       await previous.rename(live.path);
     }
-    if (!saved.busy) return;
-    final marker = File(EnvironmentDirs.versionMarker(dirs.rootfs));
-    if (await marker.exists()) {
-      await _adopt();
-    } else {
-      _set(const EnvState());
-    }
   }
 
-  EnvState _savedState() {
-    final s = _persisted;
-    return s ?? const EnvState();
-  }
-
-  EnvState? _persisted;
-
-  /// Loads the last saved phase. Called once by the workspace bootstrap, before
-  /// anything touches the environment.
-  void adoptSaved(Map<String, dynamic> json) {
-    _persisted = EnvState.fromJson(json);
+  void onExtract(int entries, int bytes, String entry) {
+    if (_current.phase != EnvPhase.extracting) return;
+    if (_current.entries > 0 && entries - _current.entries < 64) return;
+    _set(_current.copyWith(entries: entries, bytesDone: bytes, bytesTotal: 0, currentEntry: entry));
   }
 
   /// Installs [image] from the archive bundled in the APK.
@@ -412,7 +397,7 @@ class EnvironmentInstaller {
         }
 
         if (_cancelled) throw _Cancelled();
-        _set(_current.copyWith(phase: EnvPhase.extracting));
+        _set(_current.copyWith(phase: EnvPhase.extracting, entries: 0, currentEntry: '', bytesDone: 0, bytesTotal: 0));
         final staging = dirs.stagingRootfs;
         final stageDir = Directory(staging);
         // the native remover, not delete(recursive): a previous failed install

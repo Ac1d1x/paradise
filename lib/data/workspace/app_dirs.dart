@@ -30,7 +30,10 @@ class AppDirs {
     return d;
   }
 
-  static Future<Directory> sessions() => _sub('sessions');
+  static const sessionsName = 'sessions';
+  static const skillsName = 'skills';
+  static const tmpName = 'workspace-tmp';
+  static Future<Directory> sessions() => _sub(sessionsName);
 
   /// Per chat scratch. Two zones rather than one directory because the model is
   /// told they are separate and a glob should not cross between them.
@@ -40,7 +43,7 @@ class AppDirs {
     return d;
   }
 
-  static Future<Directory> skills() => _sub('skills');
+  static Future<Directory> skills() => _sub(skillsName);
 
   /// Chat attachments picked from the gallery, the camera or the file picker.
   /// The picker only hands back a file in the OS cache, which is free for the
@@ -54,9 +57,8 @@ class AppDirs {
   /// than inside any one workspace.
   static Future<Directory> environment() => _sub('environment');
 
-  /// Not under the documents dir: this is the zone the model may write freely,
-  /// and anything left there is meant to be disposable.
-  static Future<Directory> tmp() => _sub('workspace-tmp');
+  /// Shared disposable scratch space for guest and host tools.
+  static Future<Directory> tmp() => _sub(tmpName);
 }
 
 /// A file name that cannot escape its directory. Used for every name that came

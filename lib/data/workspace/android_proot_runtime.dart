@@ -216,21 +216,10 @@ class AndroidProotRuntime implements WorkspaceStdioRuntime {
     final id = sessionId.isEmpty
         ? 'pty-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}'
         : sessionId;
-    final workspaceMount = mounts
-        .where((m) =>
-            m.guest == WorkspacePaths.guestWorkspace &&
-            m.host != null &&
-            m.host!.isNotEmpty)
-        .firstOrNull;
-    final userMounts = [
-      for (final mount in mounts)
-        if (mount != workspaceMount) mount
-    ];
-    final binds = [
-      ...zoneMounts(workspaceHost: workspaceMount?.host),
-      ...extraMounts,
-      ...userMounts
-    ];
+    final binds = <String, Mount>{
+      for (final mount in [...zoneMounts(), ...extraMounts, ...mounts])
+        mount.guest: mount,
+    }.values.toList();
     await _ensureZoneDirs(binds);
     return ChannelPtySession(
       channel: channel,
@@ -275,10 +264,10 @@ class AndroidProotRuntime implements WorkspaceStdioRuntime {
             host: workspaceHost ?? rootfsDir,
             guest: WorkspacePaths.guestWorkspace),
         Mount(
-            host: chatHost ?? p.join(envDir, 'sessions'),
+            host: chatHost ?? EnvironmentDirs(envDir).sessions,
             guest: WorkspacePaths.guestChat),
         Mount(
-            host: skillsHost ?? p.join(envDir, 'skills'),
+            host: skillsHost ?? EnvironmentDirs(envDir).skills,
             guest: WorkspacePaths.guestSkills),
         Mount(host: tmpHost ?? tmpDir, guest: WorkspacePaths.guestTmp),
       ];
@@ -428,7 +417,7 @@ class EnvironmentDirs {
   String get stagingRootfs => p.join(stagingRoot, 'rootfs');
   String get downloads => p.join(alpineRoot, 'downloads');
   String get previousRootfs => p.join(alpineRoot, 'previous-rootfs');
-  String get tmp => p.join(root, 'tmp');
+  String get tmp => p.join(p.dirname(root), AppDirs.tmpName);
 
   /// Pre-Alpine locations. They are read for the migration notice and removed
   /// only after an explicit user action.
@@ -441,8 +430,8 @@ class EnvironmentDirs {
   /// /skills. They have to exist before the first command: proot refuses a
   /// bind whose host side is missing, and it does so before the guest shell
   /// runs, so the terminal comes up blank with no error anywhere.
-  String get sessions => p.join(root, 'sessions');
-  String get skills => p.join(root, 'skills');
+  String get sessions => p.join(p.dirname(root), AppDirs.sessionsName);
+  String get skills => p.join(p.dirname(root), AppDirs.skillsName);
 
   /// Written inside the rootfs so it moves with the tree. A marker beside the
   /// directory would survive a rollback and describe a rootfs that is gone.
@@ -466,8 +455,7 @@ class EnvironmentDirs {
       rootfs,
       previousRootfs,
       legacyRootfs,
-      legacyPreviousRootfs,
-      tmp
+      legacyPreviousRootfs
     ]) {
       if (await typeOf(installed) != FileSystemEntityType.notFound) return;
     }

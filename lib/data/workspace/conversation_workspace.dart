@@ -100,10 +100,9 @@ class ConversationWorkspace {
     final ctx = await context(chat);
     final ws = forChat(chat);
     if (ctx == null || ws == null) return const [];
-    await _getStack()?.ensureEnvironment();
     return [
       for (final name in _toolNamesFor(ws))
-        if (ctx.allows(name))
+        if (available(name) && ctx.allows(name))
           HTool.rich(
             name,
             WorkspaceTools.descriptionFor(name),
@@ -227,13 +226,12 @@ class ConversationWorkspace {
             tool: 'exec_command', status: 'error', code: 'tool_unavailable'),
       );
     }
-    await stack!.ensureEnvironment();
-    final status = await runtime.status();
-    if (!status.ready) {
+    final status = workspaceRuntimeProvider.lastStatus;
+    if (status == null || !status.ready) {
       return WsResult(
         toolError(
           'environment_not_ready',
-          status.reason.isEmpty
+          status == null || status.reason.isEmpty
               ? 'the Linux environment is not ready'
               : status.reason,
         ),

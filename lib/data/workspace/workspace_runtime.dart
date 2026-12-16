@@ -238,14 +238,12 @@ class WorkspaceRuntimeProvider extends ChangeNotifier {
   WorkspaceRuntime? _runtime;
   RuntimeStatus? _lastStatus;
 
-  /// In flight the first probe, so three callers at startup do not three probes.
-  Future<void>? _initialization;
-
   WorkspaceRuntime? get runtime => _runtime;
   RuntimeStatus? get lastStatus => _lastStatus;
 
   void register(WorkspaceRuntime runtime) {
     _runtime = runtime;
+    _lastStatus = null;
     notifyListeners();
   }
 
@@ -267,29 +265,13 @@ class WorkspaceRuntimeProvider extends ChangeNotifier {
           ready: false, reason: 'no workspace runtime is registered');
     } else {
       try {
-        _lastStatus = await r.status();
+        final status = await r.status();
+        if (!identical(_runtime, r)) return;
+        _lastStatus = status;
       } catch (e) {
         _lastStatus = RuntimeStatus(ready: false, reason: '$e');
       }
     }
     notifyListeners();
-  }
-
-  /// Idempotent and safe to call from anywhere; the result is a no-op once the
-  /// first one has run.
-  Future<void> ensureLoaded() {
-    return _initialization ??= _doLoad();
-  }
-
-  Future<void> _doLoad() async {
-    await refresh();
-    if (_runtime != null) {
-      try {
-        await _runtime!.status();
-      } catch (_) {
-        // a runtime that cannot even be asked is the same as no runtime, and
-        // refresh already recorded that
-      }
-    }
   }
 }

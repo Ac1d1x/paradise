@@ -39,7 +39,6 @@ Future<void> bootStore(Store store) async {
   store.tools.askHandler = askToolPermission;
   final workspaceStack = await bootstrapWorkspace();
   store.workspaceStack = workspaceStack;
-  watchExtractEvents(workspaceStack.channel);
   store.wsReviewHandler = (write, chat) => askWorkspaceWrite(
         appNav.currentState?.overlay?.context,
         write,
