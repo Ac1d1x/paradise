@@ -114,6 +114,77 @@ void main() {
       expect(on['tools'], isNotNull);
       expect(off.containsKey('tools'), isFalse);
     });
+
+    test('ReasoningEffort.off omits effort on non-reasoning models and degrades mandatory reasoning models to low',
+        () {
+      const openaiChat = Provider(
+        id: 'openai',
+        name: 'OpenAI',
+        baseUrl: 'https://api.openai.com/v1',
+        compat: ProviderCompat(
+          instructionRole: InstructionRole.developer,
+          maxTokensField: MaxTokensField.maxCompletionTokens,
+          reasoningStyle: ReasoningStyle.openaiEffort,
+        ),
+      );
+      const offParams = ModelParams(reasoning: ReasoningEffort.off);
+
+      // Non-reasoning model must never receive reasoning_effort.
+      final gpt4oMini = buildOpenAiChatBody(
+        _req(openaiChat, model: 'gpt-4o-mini', params: offParams),
+        _turns,
+        stream: true,
+      );
+      expect(gpt4oMini.containsKey('reasoning_effort'), isFalse);
+      expect(gpt4oMini['temperature'], 0.8);
+
+      // Mandatory reasoning models degrade off -> low instead of invalid 'none'.
+      for (final id in const ['o3', 'o4-mini', 'gpt-5', 'gpt-5-mini', 'gpt-5.4-pro']) {
+        final body = buildOpenAiChatBody(
+          _req(openaiChat, model: id, params: offParams),
+          _turns,
+          stream: true,
+        );
+        expect(body['reasoning_effort'], 'low', reason: id);
+        expect(body.containsKey('temperature'), isFalse, reason: id);
+      }
+
+      // Models supporting effort:'none' still turn reasoning off cleanly.
+      for (final id in const ['gpt-5.1', 'gpt-5.4', 'gpt-5.4-mini']) {
+        final body = buildOpenAiChatBody(
+          _req(openaiChat, model: id, params: offParams),
+          _turns,
+          stream: true,
+        );
+        expect(body['reasoning_effort'], 'none', reason: id);
+        expect(body['temperature'], 0.8, reason: id);
+      }
+
+      // DeepSeek mandatory reasoner omits thinking:disabled; toggleable model sends disabled.
+      const deepseek = Provider(
+        id: 'deepseek',
+        name: 'DeepSeek',
+        baseUrl: 'https://api.deepseek.com/v1',
+        compat: ProviderCompat(reasoningStyle: ReasoningStyle.deepseekThinking),
+      );
+      final r1 = buildOpenAiChatBody(
+        _req(deepseek, model: 'deepseek-reasoner', params: offParams),
+        _turns,
+        stream: true,
+      );
+      expect(r1.containsKey('thinking'), isFalse);
+      final v32 = buildOpenAiChatBody(
+        _req(
+          deepseek,
+          model: 'deepseek-chat',
+          entry: const ModelEntry(id: 'deepseek-chat', reasoning: true),
+          params: offParams,
+        ),
+        _turns,
+        stream: true,
+      );
+      expect(v32['thinking'], {'type': 'disabled'});
+    });
   });
 
   group('OpenAI responses body', () {
@@ -130,6 +201,39 @@ void main() {
       expect(body['store'], isFalse);
       expect((body['prompt_cache_key'] as String).length, 64);
       expect(body['max_output_tokens'], 1000);
+    });
+
+    test('ReasoningEffort.off degrades o3/gpt-5 to low and sends none for gpt-5.4',
+        () {
+      const p = Provider(
+        id: 'openai',
+        name: 'OpenAI',
+        protocol: ApiProtocol.openaiResponses,
+        baseUrl: 'https://api.openai.com/v1',
+      );
+      const offParams = ModelParams(reasoning: ReasoningEffort.off);
+
+      final o3 = buildOpenAiResponsesBody(
+        _req(p, model: 'o3', params: offParams),
+        _turns,
+        stream: true,
+      );
+      expect(o3['reasoning'], {'effort': 'low', 'summary': 'auto'});
+
+      final gpt54 = buildOpenAiResponsesBody(
+        _req(p, model: 'gpt-5.4', params: offParams),
+        _turns,
+        stream: true,
+      );
+      expect(gpt54['reasoning'], {'effort': 'none', 'summary': 'auto'});
+      expect(gpt54.containsKey('include'), isFalse);
+
+      final gpt4o = buildOpenAiResponsesBody(
+        _req(p, model: 'gpt-4o-mini', params: offParams),
+        _turns,
+        stream: true,
+      );
+      expect(gpt4o.containsKey('reasoning'), isFalse);
     });
   });
 

@@ -1,4 +1,3 @@
-import 'dart:async' show unawaited;
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -102,9 +101,6 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
   void dispose() {
     chat.removeListener(_onChat);
     if (_store.openId == chat.id) _store.openId = null;
-    if (_store.humanOn) {
-      unawaited(_store.distillMemory(chat, minNewMessages: 2));
-    }
     chat.draft = _ctl.text;
     _scroll.dispose();
     _ctl.dispose();

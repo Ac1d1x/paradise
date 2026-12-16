@@ -235,7 +235,7 @@ class ConversationContext {
         chat.msgs,
         stickerMeaning: host.stickerMeaning,
         describeCompanion: host.humanOn
-            ? (message) => host.humanDescribeFor(chat, message)
+            ? (message, body) => host.humanDescribeFor(chat, message, body: body)
             : null,
       );
 
@@ -262,15 +262,40 @@ class ConversationContext {
         history: () => historyFor(chat),
       );
 
-  Future<List<ChatTurn>> preparedHistory(Chat chat, String system,
-      {AiCancel? cancel}) async {
-    final turns = await _compactionFor(chat).prepare(system, cancel: cancel);
-    return _attachWorldTail(chat, turns);
+  List<HistoryItem> uncompactedSliceFor(Chat chat) => compactableSlice(
+        _historyItems(chat),
+        host.ai?.compactionOf(chat.id),
+      );
+
+  Future<({List<ChatTurn> turns, bool compacted})> prepareHistory(
+    Chat chat,
+    String system, {
+    AiCancel? cancel,
+    Future<void> Function(ModelRef?)? onCompacting,
+  }) async {
+    final res = await _compactionFor(chat).prepareWithStatus(
+      system,
+      cancel: cancel,
+      onCompacting: onCompacting,
+    );
+    return (turns: _attachWorldTail(chat, res.turns), compacted: res.compacted);
   }
 
-  Future<List<ChatTurn>?> compact(Chat chat, ModelRef? fallback,
-      {AiCancel? cancel}) async {
-    final turns = await _compactionFor(chat).compact(fallback, cancel: cancel);
+  Future<List<ChatTurn>> preparedHistory(Chat chat, String system,
+      {AiCancel? cancel}) async =>
+      (await prepareHistory(chat, system, cancel: cancel)).turns;
+
+  Future<List<ChatTurn>?> compact(
+    Chat chat,
+    ModelRef? fallback, {
+    AiCancel? cancel,
+    Future<void> Function(ModelRef?)? onCompacting,
+  }) async {
+    final turns = await _compactionFor(chat).compact(
+      fallback,
+      cancel: cancel,
+      onCompacting: onCompacting,
+    );
     return turns == null ? null : _attachWorldTail(chat, turns);
   }
 

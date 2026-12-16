@@ -49,5 +49,6 @@ Future<void> bootStore(Store store) async {
         },
       );
   store.startHuman();
+  unawaited(store.runDailyConsolidation());
   unawaited(registerBackground());
 }

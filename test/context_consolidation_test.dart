@@ -1,0 +1,376 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:paradise/data/ai/compaction.dart';
+import 'package:paradise/data/ai/content.dart';
+import 'package:paradise/data/ai/protocols.dart';
+import 'package:paradise/data/ai/schema.dart';
+import 'package:paradise/data/ai/wire.dart';
+import 'package:paradise/data/ai_config.dart';
+import 'package:paradise/data/conversation/conversation_history.dart';
+import 'package:paradise/data/daily_consolidation.dart';
+import 'package:paradise/data/models.dart';
+import 'package:paradise/data/store.dart';
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'support/ai_fixture.dart';
+
+class _RecordingClient implements ProtocolClient {
+  _RecordingClient(this.handler);
+
+  final String Function(ModelRequest req) handler;
+  final requests = <ModelRequest>[];
+
+  @override
+  Stream<StreamChunk> stream(ModelRequest req) async* {
+    requests.add(req);
+    yield StreamChunk.text(handler(req));
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfi;
+
+  late Directory dir;
+
+  setUp(() async {
+    dir = await Directory.systemTemp.createTemp('context_consolidation_test');
+    SharedPreferences.resetStatic();
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  tearDown(() async {
+    protocolOverride = null;
+    try {
+      await dir.delete(recursive: true);
+    } catch (_) {}
+  });
+
+  Future<(Store, AiConfig)> boot({int contextWindow = 128000}) async {
+    final store = await Store.load(dbPath: p.join(dir.path, 'paradise.db'));
+    final ai = await AiConfig.load();
+    seedTestAi(
+      ai,
+      modelId: 'test-model',
+      contextWindow: contextWindow,
+      vision: true,
+    );
+    store.attachAi(ai);
+    store.human!.settings
+      ..enabled = true
+      ..replyDelayMs = 0
+      ..pauseBaseMs = 0
+      ..jitter = 0
+      ..inboundDebounceMs = 0;
+    return (store, ai);
+  }
+
+  group('CompactionSettings & reasoning-off invariants', () {
+    test('triggerRatio supports 10%-90% and clamps out-of-range values', () {
+      for (final pct in const [10, 20, 30, 40, 50, 60, 70, 80, 90]) {
+        final parsed = CompactionSettings.fromJson({'triggerRatio': pct / 100});
+        expect((parsed.triggerRatio * 100).round(), pct);
+      }
+      expect(
+        CompactionSettings.fromJson({'triggerRatio': 0.02}).triggerRatio,
+        0.10,
+      );
+      expect(
+        CompactionSettings.fromJson({'triggerRatio': 0.99}).triggerRatio,
+        0.90,
+      );
+    });
+
+    test('compactHistory and MemoryDistiller both force ReasoningEffort.off',
+        () async {
+      final (store, ai) = await boot();
+      final client = _RecordingClient((req) {
+        if (req.system.contains('JSON')) {
+          return '{"global_profile":"- Likes tea","role_memory":"- Friendly","inner_monologue":"Calm."}';
+        }
+        return 'Concise summary.';
+      });
+      protocolOverride = (_) => client;
+
+      final chat = store.createChat('Ada', 'be kind');
+      for (var i = 0; i < 10; i++) {
+        chat.msgs.add(Msg(
+          id: 'm$i',
+          out: i.isEven,
+          text: 'message content $i with enough words to summarize cleanly',
+          time: 1000 + i * 1000,
+        ));
+      }
+
+      final report = await store.compactForTest(chat);
+      expect(report.ok, isTrue);
+      final distill = await store.distillMemory(chat, force: true);
+      expect(distill.ok, isTrue);
+
+      expect(client.requests, hasLength(2));
+      for (final req in client.requests) {
+        expect(req.params.reasoning, ReasoningEffort.off);
+      }
+      expect(ai.compactionOf(chat.id)?.upToTimestamp, 4000);
+    });
+  });
+
+  group('Compaction checkpoint anchor & lifecycle safety', () {
+    test('deleting anchor message falls back to upToTimestamp without duplicating history',
+        () {
+      final history = [
+        for (var i = 0; i < 10; i++)
+          HistoryItem(
+            id: 'm$i',
+            role: i.isEven ? 'user' : 'assistant',
+            content: 'body $i',
+            time: (i + 1) * 1000,
+          ),
+      ];
+      const checkpoint = Compaction(
+        summary: 'Summary through m3.',
+        upToMessageId: 'm3',
+        upToTimestamp: 4000,
+        reasoningDigest: '',
+        createdAt: 5000,
+      );
+
+      // Delete the exact anchor message m3.
+      final withoutAnchor = history.where((h) => h.id != 'm3').toList();
+      final turns = assembleTurns(withoutAnchor, checkpoint);
+      final texts = [for (final t in turns) partsToText(t.content)];
+
+      expect(texts.first, contains('Summary through m3.'));
+      expect(texts.join('\n'), isNot(contains('body 0')));
+      expect(texts.join('\n'), isNot(contains('body 2')));
+      expect(texts[1], 'body 4');
+      expect(texts.last, 'body 9');
+    });
+
+    test('clearHistory and deleteChat clear persisted compaction checkpoints',
+        () async {
+      final (store, ai) = await boot();
+      final c1 = store.createChat('Ada', 'be kind');
+      final c2 = store.createChat('Bea', 'be kind');
+      const cp = Compaction(
+        summary: 'Old summary',
+        upToMessageId: 'm1',
+        upToTimestamp: 1000,
+        reasoningDigest: '',
+        createdAt: 2000,
+      );
+      ai.setCompaction(c1.id, cp);
+      ai.setCompaction(c2.id, cp);
+
+      store.clearHistory(c1);
+      expect(ai.compactionOf(c1.id), isNull);
+
+      store.deleteChat(c2);
+      expect(ai.compactionOf(c2.id), isNull);
+    });
+  });
+
+  group('Unified inline file budget across plain and humanized modes', () {
+    test('human mode enforces the same total inline file character cap as plain mode',
+        () async {
+      final (store, _) = await boot();
+      final chat = store.createChat('Ada', 'be kind');
+
+      // Create 5 text files of 35,000 chars each (175,000 chars > 120,000 cap).
+      for (var i = 0; i < 5; i++) {
+        final f = File(p.join(dir.path, 'doc_$i.txt'));
+        final content = 'FILE_${i}_START\n${'a' * 34950}\nFILE_${i}_END';
+        await f.writeAsBytes(utf8.encode(content), flush: true);
+        chat.msgs.add(Msg(
+          id: 'file_$i',
+          out: true,
+          text: '',
+          time: (i + 1) * 1000,
+          kind: MsgKind.file,
+          data: {
+            'path': f.path,
+            'name': 'doc_$i.txt',
+            'size': content.length,
+          },
+        ));
+      }
+
+      // Companion mode (humanOn = true)
+      final humanItems = conversationHistoryItems(
+        chat.msgs,
+        stickerMeaning: store.stickerMeaning,
+        describeCompanion: (m, body) =>
+            store.humanDescribeFor(chat, m, body: body),
+      );
+      // Plain mode
+      final plainItems = conversationHistoryItems(
+        chat.msgs,
+        stickerMeaning: store.stickerMeaning,
+      );
+
+      // Newest files (4, 3, 2) get inlined; oldest file (0) must drop body in BOTH modes.
+      expect(humanItems[4].content, contains('FILE_4_START'));
+      expect(plainItems[4].content, contains('FILE_4_START'));
+      expect(humanItems[0].content, isNot(contains('FILE_0_START')));
+      expect(plainItems[0].content, isNot(contains('FILE_0_START')));
+      expect(humanItems[0].content, contains('[File: doc_0.txt'));
+      expect(humanItems[0].content, contains('[m:'));
+    });
+  });
+
+  group('Compaction-synced distillation & daily first-open consolidation', () {
+    test('normal replies do not run background distillation or mutate system prefix',
+        () async {
+      final (store, _) = await boot(contextWindow: 128000);
+      final chat = store.createChat('Ada', 'be kind');
+      final systems = <String>[];
+      final client = _RecordingClient((req) {
+        if (req.system.contains('JSON')) {
+          fail('distillation must not run during normal hot replies');
+        }
+        systems.add(req.system);
+        return 'reply ${systems.length}';
+      });
+      protocolOverride = (_) => client;
+
+      for (var i = 0; i < 4; i++) {
+        store.addOut(chat, text: 'hello turn $i');
+        expect(await store.humanReply(chat), isTrue);
+      }
+      // 8+ messages accumulated; still zero distillation calls and identical system.
+      expect(systems, hasLength(4));
+      expect(systems.toSet(), hasLength(1));
+      expect(store.human!.memory.globalProfile, isEmpty);
+    });
+
+    test('threshold compaction distills memory concurrently and refreshes system on the same turn',
+        () async {
+      final (store, ai) = await boot(contextWindow: 1800);
+      store.setCompaction(store.compaction.copyWith(triggerRatio: 0.20));
+      final chat = store.createChat('Ada', 'be kind');
+
+      for (var i = 0; i < 10; i++) {
+        chat.msgs.add(Msg(
+          id: 'seed_$i',
+          out: i.isEven,
+          text: 'Longer conversation line $i ' * 15,
+          time: (i + 1) * 1000,
+        ));
+      }
+      store.addOut(chat, text: 'Latest question after long chat');
+
+      String? mainReplySystem;
+      var compactCalls = 0;
+      var distillCalls = 0;
+      protocolOverride = (_) => _RecordingClient((req) {
+            if (req.system.contains('summarize chat transcripts')) {
+              compactCalls++;
+              expect(req.params.reasoning, ReasoningEffort.off);
+              return 'Earlier summary of seeds.';
+            }
+            if (req.system.contains('external Markdown memory')) {
+              distillCalls++;
+              expect(req.params.reasoning, ReasoningEffort.off);
+              return '{"global_profile":"- Loves black coffee","role_memory":"- Had a long seed chat","inner_monologue":"Glad we talked so deeply."}';
+            }
+            mainReplySystem = req.system;
+            return 'Fresh reply with updated memory!';
+          });
+
+      expect(await store.humanReply(chat), isTrue);
+      expect(compactCalls, 1);
+      expect(distillCalls, 1);
+      expect(ai.compactionOf(chat.id)?.summary, contains('Earlier summary'));
+      // The newly distilled memory & monologue are already present in the
+      // compacted turn's system prompt so the next turn hits cache cleanly.
+      expect(mainReplySystem, contains('Loves black coffee'));
+      expect(mainReplySystem, contains('Glad we talked so deeply.'));
+    });
+
+    test('daily first-open consolidation skips tiny deltas, runs once per day, and skips already compacted chats',
+        () async {
+      final (store, ai) = await boot(contextWindow: 128000);
+
+      // Chat 1: tiny 2-message chat -> should be skipped completely.
+      final tiny = store.createChat('Tiny', 'short chat');
+      tiny.msgs.addAll([
+        Msg(id: 't1', out: true, text: '早安', time: 1000),
+        Msg(id: 't2', out: false, text: '早呀', time: 2000),
+      ]);
+
+      // Chat 2: substantial uncompacted chat -> should compact + distill.
+      final rich = store.createChat('Rich', 'long chat');
+      for (var i = 0; i < 16; i++) {
+        rich.msgs.add(Msg(
+          id: 'r$i',
+          out: i.isEven,
+          text: 'Yesterday detailed chat turn $i ' * 10,
+          time: (i + 1) * 1000,
+        ));
+      }
+
+      var compactCalls = 0;
+      var distillCalls = 0;
+      protocolOverride = (_) => _RecordingClient((req) {
+            if (req.system.contains('summarize chat transcripts')) {
+              compactCalls++;
+              expect(req.params.reasoning, ReasoningEffort.off);
+              return 'Daily summary of rich chat.';
+            }
+            if (req.system.contains('external Markdown memory')) {
+              distillCalls++;
+              expect(req.params.reasoning, ReasoningEffort.off);
+              return '{"global_profile":"- Active writer","role_memory":"- Chatted yesterday","inner_monologue":"Looking forward to today."}';
+            }
+            return 'unexpected';
+          });
+
+      final day1 = DateTime(2026, 12, 16, 8, 30).millisecondsSinceEpoch;
+      final r1 = await store.runDailyConsolidation(nowMs: day1);
+      expect(r1.ran, isTrue);
+      expect(r1.compactedChats, 1);
+      expect(r1.distilledChats, 1);
+      expect(compactCalls, 1);
+      expect(distillCalls, 1);
+      expect(ai.compactionOf(tiny.id), isNull);
+      expect(ai.compactionOf(rich.id)?.summary, 'Daily summary of rich chat.');
+      expect(store.human!.memory.monologueOf(rich.id),
+          'Looking forward to today.');
+
+      // Re-opening later the same day is a complete no-op.
+      final day1Later = DateTime(2026, 12, 16, 19, 0).millisecondsSinceEpoch;
+      final r1Again = await store.runDailyConsolidation(nowMs: day1Later);
+      expect(r1Again.ran, isFalse);
+      expect(compactCalls, 1);
+      expect(distillCalls, 1);
+
+      // Opening on Day 2 with no new messages does NOT re-compact or re-distill.
+      final day2 = DateTime(2026, 12, 17, 9, 0).millisecondsSinceEpoch;
+      final r2 = await store.runDailyConsolidation(nowMs: day2);
+      expect(r2.ran, isTrue);
+      expect(r2.compactedChats, 0);
+      expect(r2.distilledChats, 0);
+      expect(compactCalls, 1);
+      expect(distillCalls, 1);
+      expect(
+        store.prefs.getString(DailyConsolidator.prefKey),
+        '2026-12-17',
+      );
+
+      // Turning dailyEnabled off skips new-day consolidation unless forced.
+      store.setCompaction(store.compaction.copyWith(dailyEnabled: false));
+      final day3 = DateTime(2026, 12, 18, 9, 0).millisecondsSinceEpoch;
+      final r3 = await store.runDailyConsolidation(nowMs: day3);
+      expect(r3.ran, isFalse);
+      expect(
+        store.prefs.getString(DailyConsolidator.prefKey),
+        '2026-12-17',
+      );
+    });
+  });
+}

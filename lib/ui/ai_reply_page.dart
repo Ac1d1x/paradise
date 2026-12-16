@@ -115,10 +115,18 @@ class AiReplyPage extends StatelessWidget {
                 icon: Ic.list,
                 title: l.aiCompactionToggle,
                 value: cp.enabled,
-                divider: cp.enabled,
+                divider: true,
                 onChanged: (v) => st.setCompaction(cp.copyWith(enabled: v)),
               ),
-              if (cp.enabled) ...[
+              TgCheckCell(
+                icon: Ic.clock,
+                title: l.aiCompactionDaily,
+                subtitle: l.aiCompactionDailySub,
+                value: cp.dailyEnabled,
+                divider: cp.enabled || cp.dailyEnabled,
+                onChanged: (v) => st.setCompaction(cp.copyWith(dailyEnabled: v)),
+              ),
+              if (cp.enabled || cp.dailyEnabled) ...[
                 TgTextCell(
                   icon: Ic.ai,
                   title: l.aiSummaryModel,
@@ -139,25 +147,27 @@ class AiReplyPage extends StatelessWidget {
                     ));
                   },
                 ),
-                TgTextCell(
-                  icon: Ic.up,
-                  title: l.aiCompactionThreshold,
-                  value: '${(cp.triggerRatio * 100).round()}%',
-                  onTap: () async {
-                    final v = await showAiSelect<double>(
-                      context,
-                      title: l.aiCompactionThreshold,
-                      value: cp.triggerRatio,
-                      options: [
-                        for (final r in const [0.55, 0.65, 0.75, 0.85, 0.90])
-                          (value: r, label: '${(r * 100).round()}%', sub: null),
-                      ],
-                    );
-                    if (v != null) {
-                      st.setCompaction(cp.copyWith(triggerRatio: v));
-                    }
-                  },
-                ),
+                if (cp.enabled)
+                  TgTextCell(
+                    icon: Ic.up,
+                    title: l.aiCompactionThreshold,
+                    value: '${(cp.triggerRatio * 100).round()}%',
+                    onTap: () async {
+                      final currentPct = (cp.triggerRatio * 100).round();
+                      final v = await showAiSelect<int>(
+                        context,
+                        title: l.aiCompactionThreshold,
+                        value: currentPct,
+                        options: [
+                          for (final pct in const [10, 20, 30, 40, 50, 60, 70, 80, 90])
+                            (value: pct, label: '$pct%', sub: null),
+                        ],
+                      );
+                      if (v != null) {
+                        st.setCompaction(cp.copyWith(triggerRatio: v / 100));
+                      }
+                    },
+                  ),
                 TgTextCell(
                   icon: Ic.textSize,
                   title: l.aiSummaryLength,

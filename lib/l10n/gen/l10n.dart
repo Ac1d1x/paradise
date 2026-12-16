@@ -3312,7 +3312,7 @@ abstract class AppLocalizations {
   /// Note at the top of the memory page
   ///
   /// In en, this message translates to:
-  /// **'External memory and inner monologue are distilled in the background between chats (zero tool calls). Tap any section to edit directly.'**
+  /// **'External memory and inner monologue are distilled automatically when compaction triggers or on the first open of each day (zero tool calls, keeping hot-chat prompt cache intact). Tap any section to edit directly.'**
   String get memoryFooter;
 
   /// Dialog title of the tool permission prompt
@@ -7218,8 +7218,20 @@ abstract class AppLocalizations {
   /// No description provided for @aiCompactionAutoFooter.
   ///
   /// In en, this message translates to:
-  /// **'Automatically summarizes older turns into a checkpoint when history nears the model context window.'**
+  /// **'Automatically summarizes older turns when history reaches the trigger threshold, and optionally consolidates chats with enough new messages on the first open of each day.'**
   String get aiCompactionAutoFooter;
+
+  /// No description provided for @aiCompactionDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Consolidate on first open each day'**
+  String get aiCompactionDaily;
+
+  /// No description provided for @aiCompactionDailySub.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact and distill memory once per day for chats with enough new messages'**
+  String get aiCompactionDailySub;
 
   /// No description provided for @aiCompactionFollowActive.
   ///
@@ -7902,7 +7914,7 @@ abstract class AppLocalizations {
   /// No description provided for @memoryMonologueFooter.
   ///
   /// In en, this message translates to:
-  /// **'1-2 quiet first-person sentences reflecting how this persona currently feels after recent chats. Refreshed automatically in the background.'**
+  /// **'1-2 quiet first-person sentences reflecting how this persona currently feels. Refreshed automatically alongside compaction and daily consolidation.'**
   String get memoryMonologueFooter;
 
   /// No description provided for @memoryMonologueEmpty.

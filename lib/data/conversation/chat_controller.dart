@@ -182,6 +182,7 @@ class ChatController {
     runner.stop(c);
     persistence.detach(c);
     chats.remove(c);
+    host.ai?.setCompaction(c.id, null);
     persistence.markDeleted(c.id);
     host.bump();
     persistence.scheduleSave();
@@ -192,6 +193,7 @@ class ChatController {
     c.msgs.clear();
     c.unread = 0;
     c.markedUnread = false;
+    host.ai?.setCompaction(c.id, null);
     persistence.markDirty(c, fullRewrite: true);
     c.touch();
   }

@@ -1741,7 +1741,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get memoryTitle => '记忆';
 
   @override
-  String get memoryFooter => '外部记忆与内心独白会在对话间隙由后台自动整理并注入提示词（零工具往返），随时可点击直接编辑。';
+  String get memoryFooter =>
+      '外部记忆与内心独白会在触发上下文压缩或每日首次打开时自动整理并同步注入提示词（零工具往返、热聊期间不破坏缓存），随时可点击直接编辑。';
 
   @override
   String get toolPermTitle => '允许使用这个工具吗？';
@@ -3771,7 +3772,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiCompactionAutoFooter =>
-      '当历史消息接近模型上下文上限时，自动将早期对话压缩为摘要检查点，避免超长报错。';
+      '当历史消息达到触发阈值时自动压缩早期对话，也可在每日首次打开时对增量足够的会话自动整理并同步更新记忆。';
+
+  @override
+  String get aiCompactionDaily => '每日首次打开时自动整理';
+
+  @override
+  String get aiCompactionDailySub => '每天首次打开时，对增量足够的对话自动压缩并蒸馏记忆';
 
   @override
   String get aiCompactionFollowActive => '跟随当前对话模型';
@@ -4135,7 +4142,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get memoryMonologueFooter =>
-      '角色在最近对话后当下最真实的一两句心理独白，随对话在后台自然更新，取代生硬的好感度数值。';
+      '角色此刻最真实的一两句阶段心境独白，随上下文压缩与每日首次整理同步刷新，取代生硬的好感度数值。';
 
   @override
   String get memoryMonologueEmpty => '还没有独白，聊几句或点下方立即整理即可生成。';
@@ -6006,7 +6013,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get memoryTitle => '記憶';
 
   @override
-  String get memoryFooter => '外部記憶與內心獨白會在對話間隙由背景自動整理並注入提示詞（零工具往返），隨時可點擊直接編輯。';
+  String get memoryFooter =>
+      '外部記憶與內心獨白會在觸發上下文壓縮或每日首次開啟時自動整理並同步注入提示詞（零工具往返、熱聊期間不破壞快取），隨時可點擊直接編輯。';
 
   @override
   String get toolPermTitle => '允許使用這個工具嗎？';
@@ -8036,7 +8044,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get aiCompactionAutoFooter =>
-      '當歷史訊息接近模型上下文上限時，自動將早期對話壓縮為摘要檢查點，避免超長報錯。';
+      '當歷史訊息達到觸發門檻時自動壓縮早期對話，也可於每日首次開啟時對增量足夠的會話自動整理並同步更新記憶。';
+
+  @override
+  String get aiCompactionDaily => '每日首次開啟時自動整理';
+
+  @override
+  String get aiCompactionDailySub => '每天首次開啟時，對增量足夠的對話自動壓縮並蒸餾記憶';
 
   @override
   String get aiCompactionFollowActive => '跟隨目前對話模型';
@@ -8401,7 +8415,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get memoryMonologueFooter =>
-      '角色在最近對話後當下最真實的一兩句心理獨白，隨對話在背景自然更新，取代生硬的好感度數值。';
+      '角色此刻最真實的一兩句階段心境獨白，隨上下文壓縮與每日首次整理同步刷新，取代生硬的好感度數值。';
 
   @override
   String get memoryMonologueEmpty => '還沒有獨白，聊幾句或點下方立即整理即可產生。';

@@ -1800,7 +1800,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memoryFooter =>
-      'External memory and inner monologue are distilled in the background between chats (zero tool calls). Tap any section to edit directly.';
+      'External memory and inner monologue are distilled automatically when compaction triggers or on the first open of each day (zero tool calls, keeping hot-chat prompt cache intact). Tap any section to edit directly.';
 
   @override
   String get toolPermTitle => 'Allow this tool?';
@@ -3974,7 +3974,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiCompactionAutoFooter =>
-      'Automatically summarizes older turns into a checkpoint when history nears the model context window.';
+      'Automatically summarizes older turns when history reaches the trigger threshold, and optionally consolidates chats with enough new messages on the first open of each day.';
+
+  @override
+  String get aiCompactionDaily => 'Consolidate on first open each day';
+
+  @override
+  String get aiCompactionDailySub =>
+      'Compact and distill memory once per day for chats with enough new messages';
 
   @override
   String get aiCompactionFollowActive => 'Follow active model';
@@ -4345,7 +4352,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memoryMonologueFooter =>
-      '1-2 quiet first-person sentences reflecting how this persona currently feels after recent chats. Refreshed automatically in the background.';
+      '1-2 quiet first-person sentences reflecting how this persona currently feels. Refreshed automatically alongside compaction and daily consolidation.';
 
   @override
   String get memoryMonologueEmpty =>

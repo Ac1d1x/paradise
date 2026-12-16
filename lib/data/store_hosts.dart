@@ -5,7 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/speech.dart';
 import 'ai/compaction_types.dart';
 import 'ai/content.dart';
-import 'ai/conversation_model.dart' show ChatTurn;
+import 'ai/conversation_model.dart' show ChatTurn, ModelRef;
+import 'ai/errors.dart' show AiCancel;
 import 'ai/schema.dart' show TtsEngine;
 import 'ai_config.dart';
 import 'backup/backup_host.dart';
@@ -123,6 +124,7 @@ class StoreBackupHost implements BackupHost {
       final incoming = CompactionSettings.fromJson(settings['compaction']);
       final cur = _s.compaction;
       final differs = incoming.enabled != cur.enabled ||
+          incoming.dailyEnabled != cur.dailyEnabled ||
           incoming.providerId != cur.providerId ||
           incoming.modelId != cur.modelId ||
           incoming.targetChars != cur.targetChars ||
@@ -219,10 +221,24 @@ class StoreChatHost implements ChatRuntimeHost {
   @override
   void humanOnUser(Chat chat) => _s.humanOnUser(chat);
   @override
-  String humanDescribeFor(Chat chat, Msg message) =>
-      _s.humanDescribeFor(chat, message);
+  String humanDescribeFor(Chat chat, Msg message, {String? body}) =>
+      _s.humanDescribeFor(chat, message, body: body);
   @override
   String stickerMeaning(String id) => _s.stickerMeaning(id);
+  @override
+  Future<void> onHistoryCompacted(
+    Chat chat,
+    ModelRef? fallback, {
+    AiCancel? cancel,
+  }) async {
+    if (!_s.humanOn) return;
+    await _s.distillMemory(
+      chat,
+      minNewMessages: 2,
+      fallbackModel: fallback,
+      cancel: cancel,
+    );
+  }
   @override
   List<String> splitEditedAssistantText(String text) => splitBubbleText(text);
 
@@ -440,9 +456,6 @@ class _UnifiedReplySession implements ReplySession {
     );
     if (!cancelled && failure == null && delivered > 0 && task == null) {
       _maybeAutoSpeak();
-      if (store.humanOn) {
-        unawaited(store.distillMemory(chat, minNewMessages: 6));
-      }
     }
   }
 

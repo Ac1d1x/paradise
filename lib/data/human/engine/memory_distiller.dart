@@ -47,20 +47,31 @@ class MemoryDistiller {
     final cursor = memory.cursorOf(chat.id);
     if (cursor.isEmpty) return real;
     final idx = real.lastIndexWhere((m) => m.id == cursor);
-    if (idx < 0) return real;
-    return real.sublist(idx + 1);
+    if (idx >= 0) return real.sublist(idx + 1);
+    final updatedAt = memory.updatedAtOf(chat.id);
+    if (updatedAt > 0 && real.any((m) => m.time > 0)) {
+      return [for (final m in real) if (m.time > updatedAt) m];
+    }
+    return real;
   }
 
   bool shouldRun(
     Chat chat,
     ExternalMemory memory, {
     int minNewMessages = 4,
+    int minNewChars = 0,
     bool force = false,
   }) {
     if (_inFlight.contains(chat.id)) return false;
     final delta = pendingMessages(chat, memory);
     if (delta.isEmpty) return false;
-    return force || delta.length >= minNewMessages;
+    if (force) return true;
+    if (delta.length < minNewMessages) return false;
+    if (minNewChars > 0) {
+      final chars = delta.fold<int>(0, (sum, m) => sum + m.text.trim().length);
+      if (chars < minNewChars) return false;
+    }
+    return true;
   }
 
   Future<DistillResult> distill({
@@ -70,6 +81,7 @@ class MemoryDistiller {
     required CompactionSettings compaction,
     required ModelRef? fallbackModel,
     int minNewMessages = 4,
+    int minNewChars = 0,
     bool force = false,
     AiCancel? cancel,
   }) async {
@@ -77,8 +89,20 @@ class MemoryDistiller {
       return const DistillResult(ok: true, updated: false);
     }
     final delta = pendingMessages(chat, memory);
-    if (delta.isEmpty || (!force && delta.length < minNewMessages)) {
+    if (delta.isEmpty) {
       return const DistillResult(ok: true, updated: false);
+    }
+    if (!force) {
+      if (delta.length < minNewMessages) {
+        return const DistillResult(ok: true, updated: false);
+      }
+      if (minNewChars > 0) {
+        final chars =
+            delta.fold<int>(0, (sum, m) => sum + m.text.trim().length);
+        if (chars < minNewChars) {
+          return const DistillResult(ok: true, updated: false);
+        }
+      }
     }
     final target = _resolveModel(aiConfig, compaction, fallbackModel);
     if (target == null) {
@@ -103,7 +127,11 @@ class MemoryDistiller {
       final outcome = await aiConfig.gateway.runDirect(
         provider: target.provider,
         modelId: target.modelId,
-        params: const ModelParams(temperature: 0.3, maxOutput: 1200),
+        params: const ModelParams(
+          temperature: 0.3,
+          maxOutput: 1200,
+          reasoning: ReasoningEffort.off,
+        ),
         kind: 'memory',
         system: _systemPrompt,
         messages: [ChatTurn('user', [textPart(prompt)])],

@@ -2204,7 +2204,7 @@
   "@memoryTitle": {
     "description": "Title of the memory page"
   },
-  "memoryFooter": "External memory and inner monologue are distilled in the background between chats (zero tool calls). Tap any section to edit directly.",
+  "memoryFooter": "External memory and inner monologue are distilled automatically when compaction triggers or on the first open of each day (zero tool calls, keeping hot-chat prompt cache intact). Tap any section to edit directly.",
   "@memoryFooter": {
     "description": "Note at the top of the memory page"
   },
@@ -4517,7 +4517,9 @@
   "extendedToolsFooter": "Skill reading, image generation and speech mount when enabled; manage their call permissions here.",
   "toolDescGenerateImage": "Generate an image from a prompt and send it to the chat",
   "toolDescSpeak": "Speak a short line aloud with an optional voice card",
-  "aiCompactionAutoFooter": "Automatically summarizes older turns into a checkpoint when history nears the model context window.",
+  "aiCompactionAutoFooter": "Automatically summarizes older turns when history reaches the trigger threshold, and optionally consolidates chats with enough new messages on the first open of each day.",
+  "aiCompactionDaily": "Consolidate on first open each day",
+  "aiCompactionDailySub": "Compact and distill memory once per day for chats with enough new messages",
   "aiCompactionFollowActive": "Follow active model",
   "aiCompactionFollowActiveSub": "Use the active conversation model",
   "aiCompactionThreshold": "Trigger threshold",
@@ -4697,7 +4699,7 @@
   "memoryEmptyDoc": "(Empty — tap to write)",
   "memoryTapToEdit": "Tap to view or edit",
   "memoryMonologueHeader": "Inner monologue",
-  "memoryMonologueFooter": "1-2 quiet first-person sentences reflecting how this persona currently feels after recent chats. Refreshed automatically in the background.",
+  "memoryMonologueFooter": "1-2 quiet first-person sentences reflecting how this persona currently feels. Refreshed automatically alongside compaction and daily consolidation.",
   "memoryMonologueEmpty": "No inner monologue yet — chat a little or tap Distill now.",
   "memoryMonologueHint": "1-2 first-person sentences in this persona's voice...",
   "memoryRoleHeader": "Role memory",

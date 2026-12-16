@@ -148,22 +148,39 @@ class ReplyRunner {
     var toolRuns = 0;
     String? failure;
     try {
-      final caps = await session.assembleCapabilities();
+      var caps = await session.assembleCapabilities();
       if (run.cancelled) {
         await session.sink.abort();
         return false;
       }
       final base = context.systemPrompt(chat);
-      final system =
+      var system =
           caps.staticPrompt.isEmpty ? base : '$base\n\n${caps.staticPrompt}';
-      final rawTurns =
-          await context.preparedHistory(chat, system, cancel: run.token);
+      final prepared = await context.prepareHistory(
+        chat,
+        system,
+        cancel: run.token,
+        onCompacting: (node) =>
+            host.onHistoryCompacted(chat, node, cancel: run.token),
+      );
       if (run.cancelled) {
         await session.sink.abort();
         return false;
       }
+      if (prepared.compacted) {
+        // Compaction already resets the prompt cache prefix; rebuild static
+        // capabilities once so newly distilled memory & inner monologue take
+        // effect on this compacted turn instead of busting cache next turn.
+        caps = await session.assembleCapabilities();
+        if (run.cancelled) {
+          await session.sink.abort();
+          return false;
+        }
+        system =
+            caps.staticPrompt.isEmpty ? base : '$base\n\n${caps.staticPrompt}';
+      }
       final turns = session.decorateTurns(
-        rawTurns,
+        prepared.turns,
         hasAnyTools: caps.tools.isNotEmpty,
       );
       final loop = await runReplyPipeline(
@@ -176,8 +193,13 @@ class ReplyRunner {
         sink: session.sink,
         compact: (node) async {
           if (run.cancelled) return null;
-          final rebuilt =
-              await context.compact(chat, node, cancel: run.token);
+          final rebuilt = await context.compact(
+            chat,
+            node,
+            cancel: run.token,
+            onCompacting: (fb) =>
+                host.onHistoryCompacted(chat, fb, cancel: run.token),
+          );
           if (rebuilt == null || run.cancelled) return null;
           return session.decorateTurns(
             rebuilt,

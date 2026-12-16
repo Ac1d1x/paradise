@@ -59,8 +59,9 @@ class HumanModePlugin {
     c.human.noteUser(_nowMs);
   }
 
-  String describeMessage(Msg m, {bool hasAnyTools = true}) =>
-      formatHistoryLine(m, describe, hasAnyTools: hasAnyTools);
+  String describeMessage(Msg m, {bool hasAnyTools = true, String? body}) =>
+      formatHistoryLine(m, body == null ? describe : (_) => body,
+          hasAnyTools: hasAnyTools);
 
   static String shortId(String id) =>
       id.length <= 6 ? id : id.substring(id.length - 6);

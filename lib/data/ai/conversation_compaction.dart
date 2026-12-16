@@ -35,37 +35,62 @@ class ConversationCompaction {
   final List<HistoryItem> Function() _historyItems;
   final Future<List<ChatTurn>> Function() _history;
 
-  Future<List<ChatTurn>> prepare(String system, {AiCancel? cancel}) async {
+  Future<List<ChatTurn>> prepare(String system, {AiCancel? cancel}) async =>
+      (await prepareWithStatus(system, cancel: cancel)).turns;
+
+  Future<({List<ChatTurn> turns, bool compacted})> prepareWithStatus(
+    String system, {
+    AiCancel? cancel,
+    Future<void> Function(ModelRef?)? onCompacting,
+  }) async {
     final turns = await _history();
     final config = _config();
     final cp = _settings();
-    if (config == null || !cp.enabled) return turns;
+    if (config == null || !cp.enabled) {
+      return (turns: turns, compacted: false);
+    }
     final lead = _leadModel();
-    if (lead == null) return turns;
+    if (lead == null) return (turns: turns, compacted: false);
     final window =
         contextWindowOf(config.settings, lead.providerId, lead.modelId);
     if (window <= 0 ||
         !needsCompaction(turns, window, cp.triggerRatio, system: system)) {
-      return turns;
+      return (turns: turns, compacted: false);
     }
-    return await compact(lead, cancel: cancel) ?? turns;
+    final rebuilt =
+        await compact(lead, cancel: cancel, onCompacting: onCompacting);
+    if (rebuilt == null) return (turns: turns, compacted: false);
+    return (turns: rebuilt, compacted: true);
   }
 
-  Future<List<ChatTurn>?> compact(ModelRef? fallback, {AiCancel? cancel}) async {
+  Future<List<ChatTurn>?> compact(
+    ModelRef? fallback, {
+    AiCancel? cancel,
+    Future<void> Function(ModelRef?)? onCompacting,
+  }) async {
     final config = _config();
     if (config == null) return null;
     final resolved = _resolveSummaryTarget(config, fallback);
     if (resolved == null) return null;
+    final items = _historyItems();
+    if (compactableSlice(items, config.compactionOf(_chatId)).isEmpty) {
+      return null;
+    }
+    final sidecar = onCompacting == null
+        ? null
+        : onCompacting(fallback).catchError((_) {});
     try {
       final result = await _compactAndRebuild(
         config,
         resolved.provider,
         resolved.modelId,
-        _historyItems(),
+        items,
         cancel: cancel,
       );
+      if (sidecar != null) await sidecar;
       return result.turns;
     } catch (_) {
+      if (sidecar != null) await sidecar;
       return null;
     }
   }

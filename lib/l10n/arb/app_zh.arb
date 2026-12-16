@@ -2174,7 +2174,7 @@
   "@memoryTitle": {
     "description": "Title of the memory page"
   },
-  "memoryFooter": "外部记忆与内心独白会在对话间隙由后台自动整理并注入提示词（零工具往返），随时可点击直接编辑。",
+  "memoryFooter": "外部记忆与内心独白会在触发上下文压缩或每日首次打开时自动整理并同步注入提示词（零工具往返、热聊期间不破坏缓存），随时可点击直接编辑。",
   "@memoryFooter": {
     "description": "Note at the top of the memory page"
   },
@@ -3643,7 +3643,9 @@
   "extendedToolsFooter": "技能读取、生图与朗读仅在对应模块或角色开启时挂载，可在此统一管控调用权限。",
   "toolDescGenerateImage": "根据提示词生成图片并发送到聊天",
   "toolDescSpeak": "朗读一段短句，并可选附带可重播语音卡片",
-  "aiCompactionAutoFooter": "当历史消息接近模型上下文上限时，自动将早期对话压缩为摘要检查点，避免超长报错。",
+  "aiCompactionAutoFooter": "当历史消息达到触发阈值时自动压缩早期对话，也可在每日首次打开时对增量足够的会话自动整理并同步更新记忆。",
+  "aiCompactionDaily": "每日首次打开时自动整理",
+  "aiCompactionDailySub": "每天首次打开时，对增量足够的对话自动压缩并蒸馏记忆",
   "aiCompactionFollowActive": "跟随当前对话模型",
   "aiCompactionFollowActiveSub": "使用当前回复所选的模型生成摘要",
   "aiCompactionThreshold": "触发阈值",
@@ -3823,7 +3825,7 @@
   "memoryEmptyDoc": "（空白，点击可手动填写）",
   "memoryTapToEdit": "点击查看或编辑",
   "memoryMonologueHeader": "当前内心独白",
-  "memoryMonologueFooter": "角色在最近对话后当下最真实的一两句心理独白，随对话在后台自然更新，取代生硬的好感度数值。",
+  "memoryMonologueFooter": "角色此刻最真实的一两句阶段心境独白，随上下文压缩与每日首次整理同步刷新，取代生硬的好感度数值。",
   "memoryMonologueEmpty": "还没有独白，聊几句或点下方立即整理即可生成。",
   "memoryMonologueHint": "以该角色第一人称写一两句当下的心里话……",
   "memoryRoleHeader": "角色专属记忆",

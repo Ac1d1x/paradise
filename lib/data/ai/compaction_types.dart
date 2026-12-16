@@ -5,6 +5,7 @@ class Compaction {
     required this.upToMessageId,
     required this.reasoningDigest,
     required this.createdAt,
+    this.upToTimestamp = 0,
   });
 
   final String summary;
@@ -12,11 +13,17 @@ class Compaction {
   final String reasoningDigest;
   final int createdAt;
 
+  /// Epoch ms of the [upToMessageId] message. Used as a fallback cut boundary
+  /// when the anchor message is later deleted so summarized history is never
+  /// re-sent alongside [summary].
+  final int upToTimestamp;
+
   Map<String, dynamic> toJson() => {
         'summary': summary,
         'upToMessageId': upToMessageId,
         'reasoningDigest': reasoningDigest,
         'createdAt': createdAt,
+        if (upToTimestamp > 0) 'upToTimestamp': upToTimestamp,
       };
 
   static Compaction fromJson(Map<String, dynamic> j) => Compaction(
@@ -24,6 +31,7 @@ class Compaction {
         upToMessageId: j['upToMessageId'] as String? ?? '',
         reasoningDigest: j['reasoningDigest'] as String? ?? '',
         createdAt: (j['createdAt'] as num?)?.toInt() ?? 0,
+        upToTimestamp: (j['upToTimestamp'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -31,13 +39,15 @@ class Compaction {
 class CompactionSettings {
   const CompactionSettings({
     this.enabled = true,
+    this.dailyEnabled = true,
     this.providerId = '',
     this.modelId = '',
     this.targetChars = 1200,
-    this.triggerRatio = 0.75,
+    this.triggerRatio = 0.70,
   });
 
   final bool enabled;
+  final bool dailyEnabled;
   final String providerId;
   final String modelId;
   final int targetChars;
@@ -45,6 +55,7 @@ class CompactionSettings {
 
   CompactionSettings copyWith({
     bool? enabled,
+    bool? dailyEnabled,
     String? providerId,
     String? modelId,
     int? targetChars,
@@ -52,6 +63,7 @@ class CompactionSettings {
   }) =>
       CompactionSettings(
         enabled: enabled ?? this.enabled,
+        dailyEnabled: dailyEnabled ?? this.dailyEnabled,
         providerId: providerId ?? this.providerId,
         modelId: modelId ?? this.modelId,
         targetChars: targetChars ?? this.targetChars,
@@ -60,6 +72,7 @@ class CompactionSettings {
 
   Map<String, dynamic> toJson() => {
         'enabled': enabled,
+        'dailyEnabled': dailyEnabled,
         'providerId': providerId,
         'modelId': modelId,
         'targetChars': targetChars,
@@ -71,10 +84,11 @@ class CompactionSettings {
     final j = raw.cast<String, dynamic>();
     return CompactionSettings(
       enabled: j['enabled'] as bool? ?? true,
+      dailyEnabled: j['dailyEnabled'] as bool? ?? true,
       providerId: j['providerId'] as String? ?? '',
       modelId: j['modelId'] as String? ?? '',
       targetChars: ((j['targetChars'] as num?)?.toInt() ?? 1200).clamp(200, 8000),
-      triggerRatio: ((j['triggerRatio'] as num?)?.toDouble() ?? 0.75).clamp(0.3, 0.95),
+      triggerRatio: ((j['triggerRatio'] as num?)?.toDouble() ?? 0.70).clamp(0.10, 0.90),
     );
   }
 }

@@ -10,12 +10,18 @@ import 'wire.dart';
 export 'compaction_types.dart';
 
 class HistoryItem {
-  const HistoryItem({required this.id, required this.role, required this.content});
+  const HistoryItem({
+    required this.id,
+    required this.role,
+    required this.content,
+    this.time = 0,
+  });
   final String id;
 
   // 'user' | 'assistant' | 'system'
   final String role;
   final String content;
+  final int time;
 }
 
 const _summaryHeader = 'Below is a compressed summary of your earlier conversation with the user. Use it to stay consistent in character and keep the story continuous:';
@@ -95,13 +101,37 @@ String fitSummaryToBudget(String text, int targetChars) {
   return head.substring(0, last).trim();
 }
 
+/// Index where the uncompacted tail starts in [history], or -1 when
+/// [checkpoint] is absent or no longer matches any message in [history].
+int compactionCutIndex(List<HistoryItem> history, Compaction? checkpoint) {
+  if (checkpoint == null) return -1;
+  final byId = history.indexWhere((m) => m.id == checkpoint.upToMessageId);
+  if (byId >= 0) return byId;
+  if (checkpoint.upToTimestamp <= 0) return -1;
+  final after = history.indexWhere((m) => m.time > checkpoint.upToTimestamp);
+  if (after >= 0) return after;
+  return history.any((m) => m.time > 0) ? history.length : -1;
+}
+
+/// Uncompacted history slice eligible to be folded while keeping the newest
+/// turns verbatim.
+List<HistoryItem> compactableSlice(
+  List<HistoryItem> history,
+  Compaction? previous,
+) {
+  final cutIndex = compactionCutIndex(history, previous);
+  final start = cutIndex >= 0 ? cutIndex : 0;
+  final end = max(start, history.length - _keepTurns);
+  return history.sublist(start, end);
+}
+
 // the visible transcript stays whole
 // the provider only ever sees the checkpoint plus the tail after it
 List<ChatTurn> assembleTurns(List<HistoryItem> history, Compaction? checkpoint) {
-  final cutIndex = checkpoint == null ? -1 : history.indexWhere((m) => m.id == checkpoint.upToMessageId);
+  final cutIndex = compactionCutIndex(history, checkpoint);
   final tail = cutIndex >= 0 ? history.sublist(cutIndex) : history;
   final turns = <ChatTurn>[];
-  final summary = checkpoint?.summary.trim() ?? '';
+  final summary = cutIndex >= 0 ? (checkpoint?.summary.trim() ?? '') : '';
   if (summary.isNotEmpty) {
     turns.add(ChatTurn('user', [textPart('$_summaryHeader\n$summary')]));
   }
@@ -227,7 +257,7 @@ Future<Compaction> compactHistory({
   ModelParams params = ModelParams.none,
   AiCancel? cancel,
 }) async {
-  final cutIndex = previous == null ? -1 : history.indexWhere((m) => m.id == previous.upToMessageId);
+  final cutIndex = compactionCutIndex(history, previous);
   final start = cutIndex >= 0 ? cutIndex : 0;
   final previousSummary = cutIndex >= 0 ? previous!.summary.trim() : '';
   // keep the recent turns verbatim, they carry the live thread
@@ -237,9 +267,11 @@ Future<Compaction> compactHistory({
 
   final parts = _chunk(target, summaryChunkChars(gateway.contextWindowFor(provider.id, modelId)));
 
-  // the summary model answers inside its own budget, whatever the chat model
-  // was configured for
-  final bounded = params.copyWith(maxOutput: summaryTokenBudget(targetChars));
+  // the summary model answers inside its own budget without wasting thinking tokens
+  final bounded = params.copyWith(
+    maxOutput: summaryTokenBudget(targetChars),
+    reasoning: ReasoningEffort.off,
+  );
   Future<String> summarize(String text) => _summarizeOnce(gateway: gateway, system: _summarySystemPrompt, provider: provider, modelId: modelId, params: bounded, cancel: cancel, prompt: '${[..._mapPrompt, _budgetRule(targetChars)].join('\n')}\n\n$text');
   Future<String> merge(String text) => _summarizeOnce(gateway: gateway, system: _summarySystemPrompt, provider: provider, modelId: modelId, params: bounded, cancel: cancel, prompt: '${[..._reducePrompt, _budgetRule(targetChars)].join('\n')}\n\n$text');
 
@@ -276,6 +308,7 @@ Future<Compaction> compactHistory({
   return Compaction(
     summary: summary.isEmpty ? '(earlier conversation compacted)' : summary,
     upToMessageId: target.last.id,
+    upToTimestamp: target.last.time,
     reasoningDigest: digest,
     createdAt: DateTime.now().millisecondsSinceEpoch,
   );

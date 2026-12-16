@@ -20,6 +20,7 @@ import 'conversation/generation_tools.dart';
 import 'conversation/reply_run.dart';
 import 'conversation/reply_tool.dart';
 import 'conversation/trace_store.dart';
+import 'daily_consolidation.dart';
 import 'gen_prefs.dart';
 import 'human/engine/memory_distiller.dart';
 import 'human/engine/proactive_engine.dart';
@@ -135,6 +136,7 @@ class Store extends ChangeNotifier {
     describe: (Msg m) => describeConversationMessage(m, stickerMeaning: stickerMeaning),
   );
   late final MemoryDistiller memoryDistiller = MemoryDistiller(nowMs: () => _nowMs);
+  late final DailyConsolidator _daily = DailyConsolidator(prefs: _sp, nowMs: () => _nowMs, ai: () => _ai, compactionSettings: () => compaction, humanOn: () => humanOn, memory: () => human?.memory, distiller: memoryDistiller, chats: () => chats, isBusy: busy, leadModelFor: _chat.context.leadModelFor, uncompactedSlice: _chat.context.uncompactedSliceFor, compactChat: (c, fb) async => await _chat.context.compact(c, fb) != null, distillChat: (c, fb) async => (await distillMemory(c, minNewMessages: DailyConsolidator.minDistillMessages, minNewChars: DailyConsolidator.minDistillChars, fallbackModel: fb)).updated);
 
   late final ProactiveEngine _proactive = ProactiveEngine(
     hub: () => human,
@@ -358,6 +360,7 @@ class Store extends ChangeNotifier {
     if (value) {
       unawaited(ForegroundLease.touch(nowMs: _nowMs));
       unawaited(humanTick());
+      unawaited(runDailyConsolidation());
     } else {
       unawaited(ForegroundLease.clear());
       unawaited(flush());
@@ -566,7 +569,7 @@ class Store extends ChangeNotifier {
   void humanInterrupt(Chat chat) => _chat.runner.interruptRun(chat);
   void humanOnUser(Chat chat) => humanMode.onUser(chat);
   String humanDescribe(Msg message) => humanMode.describeMessage(message);
-  String humanDescribeFor(Chat chat, Msg message) => humanMode.describeMessage(message, hasAnyTools: humanHasAnyTool(chat));
+  String humanDescribeFor(Chat chat, Msg message, {String? body}) => humanMode.describeMessage(message, hasAnyTools: humanHasAnyTool(chat), body: body);
   Msg humanSay(Chat chat, String text, {MsgKind kind = MsgKind.text, Map<String, dynamic>? data, String? reply, bool proactive = false}) => humanMode.say(chat, text, kind: kind, data: data, reply: reply, proactive: proactive);
   void humanEdit(Chat chat, Msg message, String text) => _chat.editMsg(chat, message, text);
   void humanPin(Chat chat, Msg message, [bool? on]) => _chat.pinMsg(chat, message, on);
@@ -634,12 +637,7 @@ class Store extends ChangeNotifier {
   bool canSeeImages(Chat chat) => _chat.context.capsFor(chat).vision;
 
   WorldContext worldContextFor(Chat c, {List<String>? recentMessages}) => _chat.context.worldContextFor(c, recentMessages: recentMessages);
-  String genPromptFor(Chat c) {
-    final cfg = _ai;
-    final voice = _speech;
-    if (cfg == null || voice == null) return '';
-    return genCapabilityBlock(genPrefsFor(c, cfg.settings, voice, imageGen: _imageGen));
-  }
+  String genPromptFor(Chat c) => _ai == null || _speech == null ? '' : genCapabilityBlock(genPrefsFor(c, _ai!.settings, _speech!, imageGen: _imageGen));
 
   @visibleForTesting
   String worldSystemPromptFor(Chat c) => _chat.context.systemPrompt(c);
@@ -648,14 +646,15 @@ class Store extends ChangeNotifier {
   List<Skill> skillsFor(Chat c) => _chat.context.skillsFor(c);
   String skillFragmentFor(Chat c) => _chat.context.skillFragmentFor(c);
   HTool? skillToolFor(Chat c) => _chat.context.skillToolFor(c);
-  Future<DistillResult> distillMemory(Chat c, {int minNewMessages = 4, bool force = false}) async {
+  Future<DistillResult> distillMemory(Chat c, {int minNewMessages = 4, int minNewChars = 0, ModelRef? fallbackModel, AiCancel? cancel, bool force = false}) async {
     final hh = human, cfg = _ai;
     if (hh == null || cfg == null) return const DistillResult(ok: false);
-    final res = await memoryDistiller.distill(chat: c, memory: hh.memory, aiConfig: cfg, compaction: compaction, fallbackModel: _chat.context.leadModelFor(c), minNewMessages: minNewMessages, force: force);
+    final res = await memoryDistiller.distill(chat: c, memory: hh.memory, aiConfig: cfg, compaction: compaction, fallbackModel: fallbackModel ?? _chat.context.leadModelFor(c), minNewMessages: minNewMessages, minNewChars: minNewChars, force: force, cancel: cancel);
     if (res.updated) hh.changed(memory: true);
     return res;
   }
 
+  Future<DailyConsolidationReport> runDailyConsolidation({bool force = false, int? nowMs}) => _daily.runIfDue(force: force, nowMsOverride: nowMs);
   Future<CompactionReport> compactForTest(Chat chat) => _chat.context.compactForTest(chat);
 
   // ---------------------------------------------------------------- backups

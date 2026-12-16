@@ -227,7 +227,7 @@ Future<_Encoded?> _encoded(String? path, {required bool video}) async {
 List<HistoryItem> conversationHistoryItems(
   Iterable<Msg> messages, {
   required String Function(String) stickerMeaning,
-  String Function(Msg)? describeCompanion,
+  String Function(Msg message, String body)? describeCompanion,
 }) {
   final real = messages
       .where((m) =>
@@ -237,14 +237,21 @@ List<HistoryItem> conversationHistoryItems(
   final budget = _InlineBudget(_inlineFilesTotalChars);
   // spend the allowance newest first: a file in the current turn matters
   // more than one fifty messages back, and the oldest ones drop to their
-  // placeholder line without it
+  // placeholder line without it. Both plain and companion modes share this
+  // budget so inline files cannot bypass the cap when human mode is active.
   final items = <HistoryItem>[
     for (final m in real.reversed)
-      HistoryItem(
+      () {
+        final body = (m.recalled && describeCompanion != null)
+            ? ''
+            : _describe(m, stickerMeaning, budget);
+        return HistoryItem(
           id: m.id,
           role: m.out ? 'user' : 'assistant',
-          content: describeCompanion?.call(m) ??
-              _describe(m, stickerMeaning, budget)),
+          time: m.time,
+          content: describeCompanion != null ? describeCompanion(m, body) : body,
+        );
+      }(),
   ];
   return items.reversed.toList();
 }

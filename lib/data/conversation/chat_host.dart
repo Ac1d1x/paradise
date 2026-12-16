@@ -1,5 +1,6 @@
 import '../ai/content.dart';
-import '../ai/conversation_model.dart' show ChatTurn;
+import '../ai/conversation_model.dart' show ChatTurn, ModelRef;
+import '../ai/errors.dart' show AiCancel;
 import '../ai_config.dart';
 import '../models.dart';
 import 'capability_assembler.dart';
@@ -48,8 +49,16 @@ abstract class ChatRuntimeHost {
   bool get humanOn;
   int get humanInboundDebounceMs;
   void humanOnUser(Chat chat);
-  String humanDescribeFor(Chat chat, Msg message);
+  String humanDescribeFor(Chat chat, Msg message, {String? body});
   String stickerMeaning(String id);
+
+  /// Runs companion-domain side effects (memory & inner monologue distillation)
+  /// alongside a history compaction so prompt prefixes only reset once.
+  Future<void> onHistoryCompacted(
+    Chat chat,
+    ModelRef? fallback, {
+    AiCancel? cancel,
+  });
 
   /// Splits edited assistant text into multiple bubbles when humanized mode is on.
   List<String> splitEditedAssistantText(String text);
