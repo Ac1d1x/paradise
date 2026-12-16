@@ -22,7 +22,7 @@ class CapabilityComposer {
     required CapabilityAsk ask,
     required HTool? sendCard,
     List<HTool> humanTools = const [],
-    String Function(bool hasTools)? humanEnginePrompt,
+    String Function()? humanEnginePrompt,
     List<HTool> workspaceTools = const [],
     required String? workspacePrompt,
     required String? genPrompt,

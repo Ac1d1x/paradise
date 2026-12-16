@@ -33,7 +33,7 @@ String humanAgo(int ms) {
 }
 
 Future<void> humanSleep(ConversationRun run, int ms) {
-  if (ms <= 0 || run.cancelled) return Future.value();
+  if (ms <= 0 || run.interrupted) return Future.value();
   final c = Completer<void>();
   final timer = Timer(Duration(milliseconds: ms), () {
     if (!c.isCompleted) c.complete();
@@ -43,8 +43,12 @@ Future<void> humanSleep(ConversationRun run, int ms) {
     if (!c.isCompleted) c.complete();
   }
 
+  run.pacingWaiters.add(wake);
   run.token.addListener(wake);
-  return c.future.whenComplete(() => run.token.removeListener(wake));
+  return c.future.whenComplete(() {
+    run.pacingWaiters.remove(wake);
+    run.token.removeListener(wake);
+  });
 }
 
 double humanDice(String a, String b) {

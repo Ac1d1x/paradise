@@ -72,7 +72,7 @@ class Store extends ChangeNotifier {
     saveChat: saveChat,
   );
 
-  late final TraceStore _traces = TraceStore(nextId: _id, nowMs: () => _nowMs);
+  late final TraceStore _traces = TraceStore(append: (c,m) => _chat.persistence.appendMsg(c,m), nextId: _id, nowMs: () => _nowMs);
 
   late final ChatController _chat = ChatController(
     prefs: _sp,
@@ -131,7 +131,7 @@ class Store extends ChangeNotifier {
     nextId: _id,
     openChatId: () => openId,
     hapticsEnabled: () => haptics,
-    advance: _chat.runner.advance,
+    append: _chat.persistence.appendMsg,
     service: _chat.runner.service,
     describe: (Msg m) => describeConversationMessage(m, stickerMeaning: stickerMeaning),
   );
@@ -223,21 +223,6 @@ class Store extends ChangeNotifier {
         webEnabled: webConfig.enabled,
       );
 
-  bool humanHasAnyTool(Chat chat) {
-    final switches = capabilitySwitches(chat);
-    if (switches.baseToolsEnabled || switches.webEnabled) return true;
-    if (switches.humanEngineEnabled && switches.humanToolsEnabled && (human?.settings.proactive ?? false)) return true;
-    if (switches.workspaceEnabled && _conversationWorkspace.forChat(chat) != null) return true;
-    if (switches.mcpEnabled && tools.mcpServers.any((s) => s.enabled)) return true;
-    if (switches.skillsEnabled && _chat.context.skillToolFor(chat) != null) return true;
-    final cfg = _ai;
-    final voice = _speech;
-    if (cfg != null && voice != null) {
-      final prefs = genPrefsFor(chat, cfg.settings, voice, imageGen: _imageGen);
-      if (prefs.imageReady || prefs.ttsReady) return true;
-    }
-    return false;
-  }
 
   void setHaptics(bool v) => _settings.setHaptics(v);
   void setCountMuted(bool v) => _settings.setCountMuted(v);
@@ -550,7 +535,7 @@ class Store extends ChangeNotifier {
         kind: MsgKind.poll,
         data: data,
       );
-      chat.msgs.add(message);
+      _chat.persistence.appendMsg(chat, message);
       chat.touch();
     }
     return _traces.waitForPoll(chat, message, run);
@@ -562,7 +547,7 @@ class Store extends ChangeNotifier {
   void humanInterrupt(Chat chat) => _chat.runner.interruptRun(chat);
   void humanOnUser(Chat chat) => humanMode.onUser(chat);
   String humanDescribe(Msg message) => humanMode.describeMessage(message);
-  String humanDescribeFor(Chat chat, Msg message, {String? body}) => humanMode.describeMessage(message, hasAnyTools: humanHasAnyTool(chat), body: body);
+  String humanDescribeFor(Chat chat, Msg message, {String? body}) => humanMode.describeMessage(message, body: body);
   Msg humanSay(Chat chat, String text, {MsgKind kind = MsgKind.text, Map<String, dynamic>? data, String? reply, bool proactive = false}) => humanMode.say(chat, text, kind: kind, data: data, reply: reply, proactive: proactive);
   void humanEdit(Chat chat, Msg message, String text) => _chat.editMsg(chat, message, text);
   void humanPin(Chat chat, Msg message, [bool? on]) => _chat.pinMsg(chat, message, on);

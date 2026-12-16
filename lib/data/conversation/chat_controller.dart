@@ -155,13 +155,12 @@ class ChatController {
     final c = Chat(id: nextId(), persona: persona);
     final greetingText = persona.greeting.trim();
     if (greetingText.isNotEmpty) {
-      c.msgs.add(Msg(
+      persistence.appendMsg(c, Msg(
         id: nextId(),
         out: false,
         text: greetingText,
         time: DateTime.now().millisecondsSinceEpoch,
       ));
-      persistence.markDirty(c, fullRewrite: true);
     }
     persistence.attach(c);
     chats.add(c);
@@ -326,15 +325,16 @@ class ChatController {
   }) {
     if (items.isEmpty) return;
     final active = runs[c.id];
-    final steering = active != null && active.steerable;
-    if (!steering && host.humanOn) runner.interruptRun(c);
+    final steering = active != null && active.steerable &&
+        items.every((item) => item.kind == MsgKind.text && item.text.trim().isNotEmpty);
+    if (!steering && active != null) runner.interruptRun(c);
     host.humanOnUser(c);
     if (steering) {
       final joiner = items
           .map((e) => e.text.trim())
           .where((e) => e.isNotEmpty)
           .join(' ');
-      if (joiner.isNotEmpty) active.steeringQueue.add(joiner);
+      if (joiner.isNotEmpty) active.steer(joiner);
     }
     for (var i = 0; i < items.length; i++) {
       final it = items[i];

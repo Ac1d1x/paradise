@@ -73,7 +73,7 @@ void main() {
   });
 
   test('TraceStore completes a pending ask poll exactly once', () async {
-    final traces = TraceStore(nextId: () => 'm1', nowMs: () => 1);
+    final traces = TraceStore(append: (c,m) => c.msgs.add(m), nextId: () => 'm1', nowMs: () => 1);
     final chat = Chat(id: 'c', persona: Persona(name: 'x', prompt: '', color: 0));
     final message = Msg(id: 'm1', out: false, text: '', time: 1, data: {
       'ask': true,

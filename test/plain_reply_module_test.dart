@@ -37,7 +37,6 @@ void main() {
         chat.msgs.add(message);
         return message;
       },
-      advance: (from, to) {},
       notice: notices.add,
     );
     await runReplyPipeline(

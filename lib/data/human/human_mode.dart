@@ -31,7 +31,7 @@ class HumanModePlugin {
     required this.nextId,
     required this.openChatId,
     required this.hapticsEnabled,
-    required this.advance,
+    required this.append,
     required this.service,
     required this.describe,
   });
@@ -41,7 +41,7 @@ class HumanModePlugin {
   final String Function() nextId;
   final String? Function() openChatId;
   final bool Function() hapticsEnabled;
-  final void Function(Chat chat, int from, int to) advance;
+  final void Function(Chat, Msg) append;
   final void Function(Chat chat, String text) service;
   final String Function(Msg message) describe;
 
@@ -59,9 +59,8 @@ class HumanModePlugin {
     c.human.noteUser(_nowMs);
   }
 
-  String describeMessage(Msg m, {bool hasAnyTools = true, String? body}) =>
-      formatHistoryLine(m, body == null ? describe : (_) => body,
-          hasAnyTools: hasAnyTools);
+  String describeMessage(Msg m, {String? body}) =>
+      formatHistoryLine(m, body == null ? describe : (_) => body);
 
   static String shortId(String id) =>
       id.length <= 6 ? id : id.substring(id.length - 6);
@@ -77,9 +76,7 @@ class HumanModePlugin {
 
   String formatHistoryLine(
     Msg m,
-    String Function(Msg) describe, {
-    required bool hasAnyTools,
-  }) {
+    String Function(Msg) describe,) {
     var body = m.recalled
         ? '(you recalled this message${m.recalledText.isEmpty ? '' : ': ${m.recalledText}'})'
         : describe(m);
@@ -109,12 +106,11 @@ class HumanModePlugin {
       data: data,
       proactive: proactive,
     );
-    c.msgs.add(m);
+    append(c, m);
     c.human.noteAi(m.time);
     final seen = openChatId() == c.id && _foreground;
     if (seen) {
       m.data['seen'] = true;
-      advance(c, St.sent, St.read);
     } else {
       c.unread++;
       hub()?.onNotify?.call(c.id, m.id, c.persona.name, m.preview);
@@ -169,7 +165,6 @@ class HumanModePlugin {
       say: (text, {kind = MsgKind.text, data, reply, proactive = false}) =>
           say(c, text,
               kind: kind, data: data, reply: reply, proactive: proactive),
-      advance: (from, to) => advance(c, from, to),
       service: (text) => service(c, text),
       sleep: (ms) => humanSleep(run, ms),
       noteInterrupted: (note) {
@@ -203,10 +198,10 @@ class HumanModePlugin {
   }) async {
     final hs = hub()!.settings;
     await env.flush();
-    if (env.run.cancelled) return null;
+    if (env.run.interrupted) return null;
     final wait = env.nextAt - _nowMs;
     if (wait > 0) await humanSleep(env.run, wait);
-    if (env.run.cancelled) return null;
+    if (env.run.interrupted) return null;
     final m = say(
       c,
       text,
@@ -227,8 +222,8 @@ class HumanModePlugin {
     return companionRemindTools(chat: c, hub: hh, nowMs: nowMs);
   }
 
-  String staticEnginePrompt(String chatId, {required bool hasTools}) =>
-      humanEngineStaticPrompt(hub()!, chatId: chatId, hasTools: hasTools);
+  String staticEnginePrompt(String chatId) =>
+      humanEngineStaticPrompt(hub()!, chatId: chatId);
 
   List<ChatTurn> decorateTurns(
     Chat c,

@@ -179,8 +179,8 @@ void main() {
             mcpTool: _tool('mcp'),
             skillTool: _tool('read_skill'),
             generationTools: [_tool('generate_image')],
-            humanEnginePrompt: (hasTools) =>
-                humanEngineStaticPrompt(hub, chatId: 'c1', hasTools: hasTools),
+            humanEnginePrompt: () =>
+                humanEngineStaticPrompt(hub, chatId: 'c1'),
             workspacePrompt: '<workspace>static mounts</workspace>',
             skillsPrompt: buildAvailableSkillsFragment(skills),
           ),
@@ -361,15 +361,13 @@ void main() {
     final chat = store.createChat('Companion', 'User');
     final message = Msg(id: 'abcdef123456', out: false, text: 'hi', time: 0);
 
-    expect(store.humanHasAnyTool(chat), isFalse);
     expect(store.humanDescribeFor(chat, message), contains('[m:'));
-    expect(humanEngineStaticPrompt(store.human!, chatId: chat.id, hasTools: false),
+    expect(humanEngineStaticPrompt(store.human!, chatId: chat.id),
         contains('[reply:'));
 
     store.setBaseToolsEnabled(true);
-    expect(store.humanHasAnyTool(chat), isTrue);
     expect(store.humanDescribeFor(chat, message), contains('[m:'));
-    expect(humanEngineStaticPrompt(store.human!, chatId: chat.id, hasTools: true),
+    expect(humanEngineStaticPrompt(store.human!, chatId: chat.id),
         contains('[m:'));
   });
 

@@ -48,7 +48,7 @@ class CapabilityInputs {
   final HTool? skillTool;
   final List<HTool> webTools;
   final List<HTool> generationTools;
-  final String Function(bool hasTools)? humanEnginePrompt;
+  final String Function()? humanEnginePrompt;
   final String? genPrompt;
   final String? workspacePrompt;
   final String? skillsPrompt;
@@ -119,7 +119,7 @@ class CapabilityAssembler {
       blocks.add(baseToolPrompt);
     }
     if (switches.humanEngineEnabled) {
-      final prompt = inputs.humanEnginePrompt?.call(hasTools);
+      final prompt = inputs.humanEnginePrompt?.call();
       if (_present(prompt)) blocks.add(prompt!.trim());
     }
     if (_present(inputs.genPrompt)) {

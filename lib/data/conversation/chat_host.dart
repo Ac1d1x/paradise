@@ -71,7 +71,6 @@ abstract class ChatRuntimeHost {
     required Msg Function(String text,
             {required bool streaming, MsgKind kind, Map<String, dynamic>? data})
         appendPlain,
-    required void Function(int from, int to) advance,
     required void Function(String text) service,
   });
 

@@ -8,7 +8,6 @@ import '../hub.dart';
 String humanEngineStaticPrompt(
   HumanHub hub, {
   required String chatId,
-  required bool hasTools,
 }) {
   final hs = hub.settings;
   final sections = <String>[];

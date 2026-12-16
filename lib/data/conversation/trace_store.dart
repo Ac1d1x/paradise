@@ -10,7 +10,7 @@ import 'reply_run.dart';
 /// and the owning chat. That keeps both the transcript row shapes and the
 /// blocked-tool lifecycle testable on their own.
 class TraceStore {
-  TraceStore({required this.nextId, required this.nowMs});
+  TraceStore({required this.nextId, required this.append, required this.nowMs});
 
   final String Function() nextId;
   final int Function() nowMs;
@@ -21,7 +21,8 @@ class TraceStore {
 
   /// The reasoning row currently being written into, if the last row of this
   /// run is still one.
-  Msg? openThink;
+  final void Function(Chat, Msg) append;
+  final Map<String, Msg> _thinking = {};
 
   /// One step of the model's work, stored as a service message.
   Msg trace(Chat c, Map<String, dynamic> data) {
@@ -34,18 +35,19 @@ class TraceStore {
       kind: MsgKind.trace,
       data: data,
     );
-    c.msgs.add(m);
+    append(c, m);
     return m;
   }
 
   void traceThinking(Chat c, String delta) {
     if (delta.isEmpty) return;
-    final open = openThink;
+    final open = _thinking[c.id];
     if (open == null || c.msgs.isEmpty || !identical(c.msgs.last, open)) {
-      openThink = trace(
+      endThinking(c);
+      _thinking[c.id] = trace(
           c, {'type': 'think', 'body': '', 't0': nowMs(), 'state': 'run'});
     }
-    final row = openThink!;
+    final row = _thinking[c.id]!;
     row.data['body'] = '${row.data['body'] ?? ''}$delta';
     final last = row.data['painted'] as int? ?? 0;
     if (nowMs() - last < 120) return;
@@ -54,8 +56,7 @@ class TraceStore {
   }
 
   void endThinking(Chat c) {
-    final row = openThink;
-    openThink = null;
+    final row = _thinking.remove(c.id);
     if (row == null) return;
     row.data['state'] = 'ok';
     row.data['ms'] = nowMs() - (row.data['t0'] as int? ?? nowMs());

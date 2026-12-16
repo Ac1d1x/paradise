@@ -58,6 +58,28 @@ void main() {
     return (store, ai);
   }
 
+  test('trace updates and human bubbles preserve older SQLite rows', () async {
+    final (store, _) = await boot();
+    final a = store.createChat('a', '');
+    final b = store.createChat('b', '');
+    store.humanSay(a, 'keep');
+    await store.flush();
+    final db = await openDatabase(p.join(dir.path, 'paradise.db'));
+    await db.execute("CREATE TRIGGER guard BEFORE DELETE ON messages WHEN OLD.ord = 0 BEGIN SELECT RAISE(ABORT, 'history rewritten'); END");
+    store.traceThinking(a, 'a');
+    store.traceThinking(b, 'b');
+    await store.flush();
+    store.traceThinking(a, '2');
+    store.endThinking(a);
+    expect(b.msgs.last.data['state'], 'run');
+    store.endThinking(b);
+    store.humanSay(a, 'next');
+    await store.flush();
+    final rows = await db.query('messages', where: 'chat_id = ?',whereArgs:[a.id],orderBy:'ord');
+    expect(rows, hasLength(3));
+    expect(rows[1]['data'], contains('a2'));
+  });
+
   test('missing model fails user message cleanly without leaving an active run',
       () async {
     final (store, _) = await boot(withModel: false);
@@ -265,6 +287,7 @@ void main() {
     protocolOverride = (_) => _ThrowingClient('Halfway text', error);
 
     expect(await store.humanReply(chat), isFalse);
+    expect(chat.msgs.first.state, St.failed);
     final texts = chat.msgs.where((m) => !m.out && !m.service).map((m) => m.text);
     expect(texts, contains('Halfway text'));
     expect(

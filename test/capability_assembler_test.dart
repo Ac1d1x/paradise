@@ -17,7 +17,7 @@ CapabilityInputs _inputs({bool generation = false}) => CapabilityInputs(
       mcpTool: _tool('mcp'),
       skillTool: _tool('read_skill'),
       generationTools: [if (generation) _tool('generate_image')],
-      humanEnginePrompt: (_) => '# How you text',
+      humanEnginePrompt: () => '# How you text',
       workspacePrompt: 'workspace',
       skillsPrompt: 'skills',
     );

@@ -33,14 +33,12 @@ class StreamReplySink implements ReplySink {
     required this.chat,
     required this.cancel,
     required this.append,
-    required this.advance,
     required this.notice,
   });
 
   final Chat chat;
   final AiCancel cancel;
   final Msg Function(String text, {required bool streaming}) append;
-  final void Function(int from, int to) advance;
   final void Function(String notice) notice;
   final _buffer = StreamTextBuffer();
   var _accepted = false;
@@ -69,7 +67,6 @@ class StreamReplySink implements ReplySink {
     _buffer.add(delta);
     if (_live == null) {
       chat.typing = false;
-      advance(St.sent, St.read);
       _live = append(_buffer.value, streaming: true);
       chat.touch();
     } else {
@@ -103,7 +100,6 @@ class StreamReplySink implements ReplySink {
   Future<void> onPassFailure(String failure) async {
     if (_reported) return;
     if (failure.isEmpty) {
-      advance(St.sent, St.read);
       _reported = true;
       notice(L10n.current.errorEmpty);
       return;
@@ -113,14 +109,12 @@ class StreamReplySink implements ReplySink {
       notice(L10n.current.errorStoppedEarly(failure));
       return;
     }
-    advance(St.sending, St.failed);
     _reported = true;
     notice(failure);
   }
 
   @override
   Future<void> onFatalFailure(String failure) async {
-    advance(St.sending, St.failed);
     _reported = true;
     notice(failure);
   }
@@ -139,7 +133,6 @@ class StreamReplySink implements ReplySink {
   Future<void> finish() async {
     _paint(force: true);
     if (!hasDeliveredOutput && !_reported && !cancel.cancelled) {
-      advance(St.sent, St.read);
       notice(L10n.current.errorEmpty);
     }
   }

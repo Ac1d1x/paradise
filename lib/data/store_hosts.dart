@@ -251,7 +251,6 @@ class StoreChatHost implements ChatRuntimeHost {
     required Msg Function(String text,
             {required bool streaming, MsgKind kind, Map<String, dynamic>? data})
         appendPlain,
-    required void Function(int from, int to) advance,
     required void Function(String text) service,
   }) {
     final task = trigger is ScheduledTask ? trigger : null;
@@ -279,7 +278,6 @@ class StoreChatHost implements ChatRuntimeHost {
       cancel: run.token,
       append: (text, {required streaming}) =>
           appendPlain(text, streaming: streaming),
-      advance: advance,
       notice: service,
     );
     return _UnifiedReplySession(
@@ -403,8 +401,8 @@ class _UnifiedReplySession implements ReplySession {
       ),
       humanTools: humanTools,
       humanEnginePrompt: humanEnv != null
-          ? (hasTools) =>
-              store.humanMode.staticEnginePrompt(chat.id, hasTools: hasTools)
+          ? () =>
+              store.humanMode.staticEnginePrompt(chat.id)
           : null,
       workspaceTools: workspaceTools,
       workspacePrompt:

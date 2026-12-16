@@ -53,6 +53,7 @@ class ReplyRunner {
     run.onInterrupt = null;
     host.closeWorkspaceSessions(c.id);
     run.token.cancel();
+    advance(c, St.sending, St.failed);
     if (!identical(runs[c.id], run)) return;
     traces.endThinking(c);
     runs.remove(c.id);
@@ -92,7 +93,6 @@ class ReplyRunner {
       final m = c.msgs[i];
       if (m.out && m.state == from) {
         m.state = to;
-        persistence.markMsgDirty(c, i);
         any = true;
       }
     }
@@ -140,10 +140,8 @@ class ReplyRunner {
       appendPlain: (text, {required streaming, kind = MsgKind.text, data}) =>
           _appendReply(chat, text,
               streaming: streaming, kind: kind, data: data),
-      advance: (from, to) => advance(chat, from, to),
       service: (text) => service(chat, text),
     );
-    advance(chat, St.sending, St.sent);
 
     var toolRuns = 0;
     String? failure;
@@ -153,12 +151,14 @@ class ReplyRunner {
         await session.sink.abort();
         return false;
       }
-      final base = context.systemPrompt(chat);
+      final world = context.worldContextFor(chat);
+      final base = context.systemPrompt(chat, snapshot: world);
       var system =
           caps.staticPrompt.isEmpty ? base : '$base\n\n${caps.staticPrompt}';
       final prepared = await context.prepareHistory(
         chat,
         system,
+        snapshot: world,
         cancel: run.token,
         onCompacting: (node) =>
             host.onHistoryCompacted(chat, node, cancel: run.token),
@@ -196,6 +196,7 @@ class ReplyRunner {
           final rebuilt = await context.compact(
             chat,
             node,
+            snapshot: world,
             cancel: run.token,
             onCompacting: (fb) =>
                 host.onHistoryCompacted(chat, fb, cancel: run.token),
@@ -216,7 +217,9 @@ class ReplyRunner {
         contextWindowTokens: context.contextWindowFor(chat),
         pollSteering: () async {
           if (run.steeringQueue.isEmpty) return null;
-          return run.steeringQueue.removeAt(0);
+          final text = run.steeringQueue.join('\n');
+          run.steeringQueue.clear();
+          return text;
         },
       );
       toolRuns = loop?.toolRuns ?? 0;
@@ -251,7 +254,7 @@ class ReplyRunner {
         toolRuns: toolRuns,
       );
       if (owned) {
-        advance(chat, St.sending, St.sent);
+        advance(chat, St.sending, failure == null && !run.cancelled ? St.read : St.failed);
         chat.touch();
       }
       persistence.saveNow();
@@ -268,9 +271,7 @@ class ReplyRunner {
     final show = settings.showToolCallsFor(chat);
     final server = show ? host.mcpServerFor(chat, call) : '';
     final row = show ? traces.traceTool(chat, call, mcp: server) : null;
-    run.toolRow = row;
-    try {
-      final result = await host.invokeTool(call, tools);
+    final result = await run.withToolRow(row, () => host.invokeTool(call, tools));
       final text = result.result;
       host.logTool(
         '${chat.persona.name}: ${call.name}(${jsonEncode(call.args)}) -> '
@@ -280,9 +281,7 @@ class ReplyRunner {
         traces.endTool(chat, row, result: text, isError: result.isError);
       }
       return result;
-    } finally {
-      run.toolRow = null;
-    }
+
   }
 
   Msg _appendReply(

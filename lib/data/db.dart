@@ -13,9 +13,7 @@ import 'models.dart';
 /// a gigabyte, and the blob was parsed in a try/catch that cleared every chat,
 /// so one record that failed to parse threw away the lot.
 ///
-/// The shape here is deliberately plain. A chat's metadata is one row, and its
-/// messages are rows keyed by a fractional ordinal, so inserting into the middle
-/// of a long history costs one row instead of renumbering everything after it.
+/// Messages use dense zero-based indices. Existing REAL columns accept them too.
 class ChatDb {
   ChatDb._(this._db);
 
@@ -105,7 +103,7 @@ class ChatDb {
         await db.execute('''
           CREATE TABLE messages (
             chat_id TEXT    NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
-            ord     REAL    NOT NULL,
+            ord     INTEGER    NOT NULL,
             data    TEXT    NOT NULL,
             PRIMARY KEY (chat_id, ord)
           )
@@ -216,8 +214,7 @@ class ChatDb {
       // skipping the delete-and-reinsert is the whole point of tracking rows at
       // all: the old code rewrote every message of the chat for a keystroke.
       if (dirty != null && dirty.isEmpty) return;
-      final incremental = dirty != null && dirty.length * 4 < msgs.length;
-      if (incremental) {
+      if (dirty != null) {
         final batch = txn.batch();
         // The full rewrite below keys rows by dense index (0..n-1), so the
         // incremental path has to use the same ordinal or the two would
@@ -226,7 +223,7 @@ class ChatDb {
           if (i < 0 || i >= msgs.length) continue;
           batch.insert(
             'messages',
-            {'chat_id': c.id, 'ord': i.toDouble(), 'data': jsonEncode(msgs[i].toJson())},
+            {'chat_id': c.id, 'ord': i, 'data': jsonEncode(msgs[i].toJson())},
             conflictAlgorithm: ConflictAlgorithm.replace,
           );
         }
@@ -238,7 +235,7 @@ class ChatDb {
       for (var i = 0; i < msgs.length; i++) {
         batch.insert(
           'messages',
-          {'chat_id': c.id, 'ord': i.toDouble(), 'data': jsonEncode(msgs[i].toJson())},
+          {'chat_id': c.id, 'ord': i, 'data': jsonEncode(msgs[i].toJson())},
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
       }
@@ -253,85 +250,5 @@ class ChatDb {
   Future<int> count(String chatId) async {
     final r = await _db.rawQuery('SELECT COUNT(*) AS n FROM messages WHERE chat_id = ?', [chatId]);
     return Sqflite.firstIntValue(r) ?? 0;
-  }
-
-  /// The [limit] messages starting at [from], oldest first.
-  Future<List<Msg>> page(String chatId, int from, int limit) async {
-    final rows = await _db.query(
-      'messages',
-      columns: ['data'],
-      where: 'chat_id = ?',
-      whereArgs: [chatId],
-      orderBy: 'ord ASC',
-      limit: limit,
-      offset: from,
-    );
-    return rows.map((r) => Msg.fromJson(jsonDecode(r['data']! as String) as Map<String, dynamic>)).toList();
-  }
-
-  /// The ordinal the next appended message should take.
-  ///
-  /// Fractional so that inserting between two messages can split the gap rather
-  /// than shift every row after it. A double runs out of room after about 50
-  /// such inserts in the same gap, which [renumber] exists to clean up.
-  Future<double> lastOrd(String chatId) async {
-    final r = await _db.rawQuery('SELECT MAX(ord) AS m FROM messages WHERE chat_id = ?', [chatId]);
-    return (r.first['m'] as num?)?.toDouble() ?? 0;
-  }
-
-  /// The two ordinals bracketing position [from], so a new row can land between
-  /// them. Returns (before, after); the pair is (null, null) on an empty chat and
-  /// (ord, null) when [from] is the end, which is the append case.
-  Future<(double?, double?)> bracket(String chatId, int from) async {
-    final before = await _ordAt(chatId, from - 1);
-    final after = from <= 0 ? await _ordAt(chatId, 0) : await _ordAt(chatId, from);
-    return (before, after);
-  }
-
-  Future<double?> _ordAt(String chatId, int offset) async {
-    // SQLite reads a negative OFFSET as zero, so an insert at the front would
-    // come back bracketed by the first message twice instead of by nothing
-    if (offset < 0) return null;
-    final rows = await _db.rawQuery(
-      'SELECT ord FROM messages WHERE chat_id = ? ORDER BY ord ASC LIMIT 1 OFFSET ?',
-      [chatId, offset],
-    );
-    return rows.isEmpty ? null : (rows.first['ord'] as num).toDouble();
-  }
-
-  Future<void> putMsg(String chatId, double ord, Msg m) async {
-    await _db.insert(
-      'messages',
-      {'chat_id': chatId, 'ord': ord, 'data': jsonEncode(m.toJson())},
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
-  }
-
-  /// Rewrites every ordinal to a dense sequence, which is the answer to a gap
-  /// that has been split too many times to split again.
-  ///
-  /// Two passes, because renumbering in place collides with itself: moving 0.5
-  /// onto 1 fails the primary key while the old 1 is still there. Pushing
-  /// everything negative first moves the whole set clear of the target range, so
-  /// the second pass cannot collide either. Doing it with updates rather than a
-  /// delete and reinsert keeps the message bodies untouched, which at this size
-  /// is the expensive part.
-  Future<void> renumber(String chatId) async {
-    await _db.transaction((txn) async {
-      final rows = await txn.query('messages', columns: ['ord'], where: 'chat_id = ?', whereArgs: [chatId], orderBy: 'ord ASC');
-      if (rows.isEmpty) return;
-      // Shift the whole set above the range the second pass writes into. A
-      // uniform shift keeps the values distinct from each other, and picking it
-      // off the row count keeps the shifted set clear of [0, n) whatever the
-      // ordinals had grown to.
-      final shift = rows.length.toDouble() + 1;
-      await txn.rawUpdate('UPDATE messages SET ord = ord + ? WHERE chat_id = ?', [shift, chatId]);
-      final batch = txn.batch();
-      for (var i = 0; i < rows.length; i++) {
-        final moved = (rows[i]['ord'] as num).toDouble() + shift;
-        batch.update('messages', {'ord': i.toDouble()}, where: 'chat_id = ? AND ord = ?', whereArgs: [chatId, moved]);
-      }
-      await batch.commit(noResult: true);
-    });
   }
 }

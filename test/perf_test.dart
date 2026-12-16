@@ -56,7 +56,7 @@ void main() {
       c.msgs[7].text = 'changed';
       await db.saveChat(c, 0, msgs: c.msgs, dirty: {7});
 
-      final page = await db.page('a', 0, 30);
+      final page = await db.loadMsgs('a');
       expect(page.length, 20, reason: 'the incremental path must not drop rows');
       expect(page[7].text, 'changed');
       expect(page[6].text, 'm6', reason: 'neighbours must be untouched');
@@ -78,7 +78,7 @@ void main() {
       c.msgs[0].text = 'head';
       await db.saveChat(c, 0, msgs: c.msgs, dirty: {0});
 
-      final page = await db.page('a', 0, 30);
+      final page = await db.loadMsgs('a');
       expect(page.length, 5, reason: 'the untouched rows must survive');
       expect(page.first.text, 'head');
       expect(page[1].text, 'm1');
@@ -95,7 +95,7 @@ void main() {
 
       final loaded = await db.loadChats();
       expect(loaded.single.draft, 'second');
-      expect((await db.page('a', 0, 10)).single.text, 'keep');
+      expect((await db.loadMsgs('a')).single.text, 'keep');
     });
 
     test('a null dirty set still rewrites the whole history', () async {
@@ -111,24 +111,22 @@ void main() {
         ..addAll([msg('only')]);
       await db.saveChat(c, 0, msgs: c.msgs);
 
-      expect((await db.page('a', 0, 10)).map((m) => m.text), ['only']);
+      expect((await db.loadMsgs('a')).map((m) => m.text), ['only']);
     });
 
-    test('a large dirty set falls back to the full rewrite', () async {
+    test('large dirty sets persist all modified rows', () async {
       final c = chat('a');
       for (var i = 0; i < 10; i++) {
         c.msgs.add(msg('m$i'));
       }
       await db.saveChat(c, 0, msgs: c.msgs);
 
-      // Every row changed, so the delete-and-reinsert is cheaper than ten
-      // individual upserts; the threshold is 25% of the list.
       for (var i = 0; i < 10; i++) {
         c.msgs[i].text = 'x$i';
       }
       await db.saveChat(c, 0, msgs: c.msgs, dirty: {0, 1, 2, 3, 4, 5, 6, 7, 8, 9});
 
-      final page = await db.page('a', 0, 20);
+      final page = await db.loadMsgs('a');
       expect(page.length, 10);
       expect(page.map((m) => m.text).toList(), [for (var i = 0; i < 10; i++) 'x$i']);
     });

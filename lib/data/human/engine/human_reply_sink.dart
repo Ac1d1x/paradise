@@ -41,7 +41,6 @@ class HumanReplySink implements ReplySink {
     required this.proactive,
     required this.restoreStatus,
     required this.say,
-    required this.advance,
     required this.service,
     required this.sleep,
     required this.noteInterrupted,
@@ -70,7 +69,6 @@ class HumanReplySink implements ReplySink {
   final bool proactive;
   final StatusKind restoreStatus;
   final HumanSay say;
-  final void Function(int from, int to) advance;
   final void Function(String text) service;
   final Future<void> Function(int ms) sleep;
   final void Function(String note) noteInterrupted;
@@ -108,7 +106,7 @@ class HumanReplySink implements ReplySink {
       );
 
   Future<void> _show(String segment, {required int generation}) async {
-    if (generation != _generation || run.cancelled) return;
+    if (generation != _generation || run.interrupted) return;
     final trimmedSeg = segment.trim();
 
     // Zero-roundtrip inline `[sticker: ...]` directive.
@@ -129,18 +127,17 @@ class HumanReplySink implements ReplySink {
       body = body.trimLeft().substring(replyMatch.end);
     }
 
-    advance(St.sent, St.read);
     final hesitate = env.nextAt - _now;
     if (hesitate > 0) await sleep(hesitate);
     final typeMs = typingMs(body, random: rng.raw, spread: settings.jitter);
-    if (!run.cancelled && typeMs > 0) {
+    if (!run.interrupted && typeMs > 0) {
       chat.typing = true;
       state.status = StatusKind.typing;
       chat.touch();
       await sleep(typeMs);
     }
     _queued.remove(segment);
-    if (run.cancelled) return;
+    if (run.interrupted) return;
     final text = _styled(body);
     if (text.isEmpty) return;
     say(
@@ -169,7 +166,7 @@ class HumanReplySink implements ReplySink {
     required String rawSegment,
   }) async {
     _queued.remove(rawSegment);
-    if (generation != _generation || run.cancelled) return;
+    if (generation != _generation || run.interrupted) return;
     if (settings.stickerFreq <= 0.02 || pickSticker == null) return;
     // If sticker-only replies are disallowed, skip when no text was sent and
     // nothing else is queued.
@@ -177,10 +174,9 @@ class HumanReplySink implements ReplySink {
     final sticker = pickSticker!(query, rng);
     if (sticker == null) return;
 
-    advance(St.sent, St.read);
     final hesitate = env.nextAt - _now;
     if (hesitate > 0) await sleep(hesitate);
-    if (run.cancelled) return;
+    if (run.interrupted) return;
     say(
       '',
       kind: MsgKind.sticker,
@@ -289,7 +285,6 @@ class HumanReplySink implements ReplySink {
       return;
     }
     if (!proactive) {
-      advance(St.sending, St.failed);
       service(failure);
     }
     _reported = true;
@@ -301,7 +296,6 @@ class HumanReplySink implements ReplySink {
     _enqueue(splitter.release());
     await _pipeline.catchError((Object _) {});
     if (!proactive) {
-      advance(St.sending, St.failed);
       service(failure);
     }
     _reported = true;
@@ -320,7 +314,6 @@ class HumanReplySink implements ReplySink {
       if (proactive) {
         // Silent proactive runs need no error notice.
       } else {
-        advance(St.sent, St.read);
         service(L10n.current.errorEmpty);
       }
       _reported = true;
@@ -339,8 +332,6 @@ class HumanReplySink implements ReplySink {
     run.onInterrupt = null;
     await _pipeline.catchError((Object _) {});
     if (run.cancelled) return;
-    advance(St.sending, St.sent);
-    advance(St.sent, St.read);
   }
 
   @override

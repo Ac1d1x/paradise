@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/core/ui_kit.dart';
 import 'package:paradise/data/conversation/reply_run.dart';
 import 'package:paradise/data/models.dart';
+import 'package:paradise/data/human/engine/human_pacing.dart';
 import 'package:paradise/data/store.dart';
 import 'package:paradise/l10n/gen/l10n.dart';
 import 'package:paradise/ui/input_bar.dart';
@@ -19,7 +20,9 @@ void main() {
     final run = ConversationRun()..steerable = true;
     store.debugSetActiveRun(chat, run);
 
+    final sleep = humanSleep(run, 60000);
     store.send(chat, 'change of plan');
+    await sleep.timeout(const Duration(seconds: 1));
 
     expect(store.busy(chat), isTrue);
     expect(run.steeringQueue, ['change of plan']);
@@ -28,6 +31,16 @@ void main() {
     expect(chat.msgs.last.state, St.sending);
 
     store.debugSetActiveRun(chat, null);
+  });
+
+  test('parallel tool metadata follows each invocation across awaits', () async {
+    final run = ConversationRun();
+    await Future.wait([for (final id in ['a','b'])
+      run.withToolRow(Msg(id: id, out:false, text:'', time:1), () async {
+        await Future<void>.delayed(Duration.zero);
+        expect(run.toolRow?.id, id);
+      })]);
+    expect(run.toolRow, isNull);
   });
 
   testWidgets('typed text turns the busy stop button into send/steer',

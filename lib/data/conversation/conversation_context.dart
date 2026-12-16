@@ -91,7 +91,7 @@ class ConversationContext {
 
   // ----------------------------------------------------------- system & world
 
-  String systemPrompt(Chat c) {
+  String systemPrompt(Chat c, {WorldContext? snapshot}) {
     final card = personas.personaFor(c);
     final base = buildSystemPrompt(
       PromptInput(
@@ -106,7 +106,7 @@ class ConversationContext {
         userPosition: card.position,
       ),
     );
-    final world = _worldForReply(c);
+    final world = snapshot ?? worldContextFor(c);
     final head = world.staticTextFor(EntryPosition.beforeChar);
     final mid = world.staticTextFor(EntryPosition.afterChar);
     final tail = world.staticTextFor(EntryPosition.bottomNote);
@@ -141,11 +141,6 @@ class ConversationContext {
     }
   }
 
-  /// One world evaluation per request so the system prefix, depth turns and
-  /// dynamic user-tail share one consistent roll.
-  WorldContext _worldForReply(Chat c) {
-    return worldContextFor(c);
-  }
 
   List<String> worldHistoryText(Chat c, {int max = 40}) {
     final real =
@@ -156,8 +151,8 @@ class ConversationContext {
 
   /// Adds keyword-triggered lore to the newest user turn so dynamic hits never
   /// bust the static system prompt cache prefix.
-  List<ChatTurn> _attachWorldTail(Chat chat, List<ChatTurn> turns) {
-    final lore = _worldForReply(chat).dynamicTriggerText().trim();
+  List<ChatTurn> _attachWorldTail(WorldContext world, List<ChatTurn> turns) {
+    final lore = world.dynamicTriggerText().trim();
     if (lore.isEmpty) return turns;
     final block = TextPart('\n\n[WORLD LORE — triggered this turn]\n$lore',
         ephemeral: true);
@@ -175,7 +170,7 @@ class ConversationContext {
     ];
   }
 
-  void _injectDepth(Chat c, List<ChatTurn> turns) {
+  void _injectDepth(Chat c, WorldContext world, List<ChatTurn> turns) {
     final card = personas.personaFor(c);
     if (card.position == PersonaPosition.atDepth) {
       injectPersonaDepth(
@@ -186,7 +181,7 @@ class ConversationContext {
       );
     }
     try {
-      for (final spec in _worldForReply(c).turns()) {
+      for (final spec in world.turns()) {
         injectPersonaDepth(
           turns,
           spec.text,
@@ -240,7 +235,7 @@ class ConversationContext {
             : null,
       );
 
-  Future<List<ChatTurn>> historyFor(Chat chat) {
+  Future<List<ChatTurn>> historyFor(Chat chat, {WorldContext? snapshot}) {
     final config = host.ai;
     return buildConversationTurns(
       items: _historyItems(chat),
@@ -248,19 +243,19 @@ class ConversationContext {
       checkpoint: config?.compactionOf(chat.id),
       capabilities: capsFor(chat),
       historyImages: settings.historyImages,
-      injectDepth: (turns) => _injectDepth(chat, turns),
+      injectDepth: (turns) => _injectDepth(chat, snapshot ?? worldContextFor(chat), turns),
       contextWindow: () => contextWindowFor(chat),
     );
   }
 
-  ConversationCompaction _compactionFor(Chat chat) => ConversationCompaction(
+  ConversationCompaction _compactionFor(Chat chat, [WorldContext? snapshot]) => ConversationCompaction(
         chatId: chat.id,
         config: () => host.ai,
         settings: () => settings.compaction,
         leadModel: () => leadModelFor(chat),
-        systemPrompt: () => systemPrompt(chat),
+        systemPrompt: () => systemPrompt(chat, snapshot: snapshot),
         historyItems: () => _historyItems(chat),
-        history: () => historyFor(chat),
+        history: () => historyFor(chat, snapshot: snapshot),
       );
 
   List<HistoryItem> uncompactedSliceFor(Chat chat) => compactableSlice(
@@ -271,15 +266,17 @@ class ConversationContext {
   Future<({List<ChatTurn> turns, bool compacted})> prepareHistory(
     Chat chat,
     String system, {
+    WorldContext? snapshot,
     AiCancel? cancel,
     Future<void> Function(ModelRef?)? onCompacting,
   }) async {
-    final res = await _compactionFor(chat).prepareWithStatus(
+    final world = snapshot ?? worldContextFor(chat);
+    final res = await _compactionFor(chat, world).prepareWithStatus(
       system,
       cancel: cancel,
       onCompacting: onCompacting,
     );
-    return (turns: _attachWorldTail(chat, res.turns), compacted: res.compacted);
+    return (turns: _attachWorldTail(world, res.turns), compacted: res.compacted);
   }
 
   Future<List<ChatTurn>> preparedHistory(Chat chat, String system,
@@ -289,15 +286,17 @@ class ConversationContext {
   Future<List<ChatTurn>?> compact(
     Chat chat,
     ModelRef? fallback, {
+    WorldContext? snapshot,
     AiCancel? cancel,
     Future<void> Function(ModelRef?)? onCompacting,
   }) async {
-    final turns = await _compactionFor(chat).compact(
+    final world = snapshot ?? worldContextFor(chat);
+    final turns = await _compactionFor(chat, world).compact(
       fallback,
       cancel: cancel,
       onCompacting: onCompacting,
     );
-    return turns == null ? null : _attachWorldTail(chat, turns);
+    return turns == null ? null : _attachWorldTail(world, turns);
   }
 
   Future<CompactionReport> compactForTest(Chat chat) =>

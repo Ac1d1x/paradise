@@ -42,7 +42,7 @@ void main() {
     c.draft = 'typed';
     await db.saveChat(c, 0, msgs: c.msgs, dirty: const <int>{});
 
-    final page = await db.page('a', 0, 30);
+    final page = await db.loadMsgs('a');
     expect(page.length, 5, reason: 'a head-only write must not cascade the messages away');
     expect((await db.loadChats()).single.draft, 'typed');
   });
@@ -57,7 +57,7 @@ void main() {
     c.msgs[2].text = 'changed';
     await db.saveChat(c, 0, msgs: c.msgs, dirty: const {2});
 
-    final page = await db.page('a', 0, 30);
+    final page = await db.loadMsgs('a');
     expect(page.length, 5, reason: 'the chats REPLACE must not cascade the whole history away');
     expect(page[2].text, 'changed');
   });
