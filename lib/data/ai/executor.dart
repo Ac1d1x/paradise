@@ -9,7 +9,6 @@ import 'request_log.dart';
 import 'schema.dart';
 import 'wire.dart';
 
-/// One resolved execution target (provider + model + key pool + params).
 ChatTurn _textOnly(ChatTurn turn) {
   if (!turn.content.any((part) => part is ImagePart)) return turn;
   final content = turn.content.where((part) => part is! ImagePart).toList();
@@ -17,6 +16,7 @@ ChatTurn _textOnly(ChatTurn turn) {
   return ChatTurn(turn.role, content, sourceId: turn.sourceId);
 }
 
+/// One resolved execution target (provider + model + key pool + params).
 class ExecutionTarget {
   const ExecutionTarget({
     required this.provider,

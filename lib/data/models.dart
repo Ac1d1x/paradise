@@ -624,6 +624,7 @@ class Chat extends ChangeNotifier {
 
   /// status, mood, stage, schedule and character card of this conversation
   HumanState human = HumanState();
+  void resetInteraction() => human = HumanState();
 
   /// My persona card locked to this chat, the equivalent of chat_metadata.persona
   /// in SillyTavern. Null means the globally selected card is used.

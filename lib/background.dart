@@ -6,6 +6,7 @@ import 'package:workmanager/workmanager.dart';
 import 'data/ai_config.dart';
 import 'data/human/notifications.dart';
 import 'data/store.dart';
+import 'data/store_lease.dart';
 
 const bgTaskName = 'lib3.proactive.sweep';
 
@@ -13,23 +14,29 @@ const bgTaskName = 'lib3.proactive.sweep';
 @pragma('vm:entry-point')
 void backgroundDispatcher() {
   Workmanager().executeTask((task, input) async {
+    StoreLease? lease;
+    Store? store;
     try {
       WidgetsFlutterBinding.ensureInitialized();
       DartPluginRegistrant.ensureInitialized();
-      // Skip immediately while the foreground UI isolate is alive to prevent
-      // SQLite/SharedPreferences races and duplicate proactive messages.
-      if (await ForegroundLease.isActive()) return true;
+      lease = await StoreLease.acquire(background: true);
+      if (lease == null) return true;
       await Notifier.instance.init();
-      final store = await Store.load();
+      store = await Store.load();
       if (!store.humanOn || !(store.human?.settings.proactive ?? false)) {
         return true;
       }
       final ai = await AiConfig.load();
       store.attachAi(ai);
       await store.runDueHeadless();
-      await store.flush();
     } catch (_) {
       return false;
+    } finally {
+      try {
+        await store?.shutdownForReplace();
+      } finally {
+        await lease?.release();
+      }
     }
     return true;
   });

@@ -26,7 +26,6 @@ import 'human/engine/human_run_state.dart';
 import 'human/engine/proactive_queue.dart';
 import 'human/hub.dart';
 import 'human/human_models.dart';
-import 'image_gen_config.dart';
 import 'models.dart';
 import 'skills/skill_store.dart';
 import 'speech_config.dart';
@@ -53,8 +52,6 @@ class StoreBackupHost implements BackupHost {
   AiConfig? get ai => _s.aiOrNull;
   @override
   SpeechConfig? get speech => _s.speechOrNull;
-  @override
-  ImageGenConfig? get imageGen => _s.imageGenOrNull;
   @override
   WorldStore? get worldBooks => _s.worldBooks;
   @override

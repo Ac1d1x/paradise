@@ -36,15 +36,18 @@ class ToolCenter extends ChangeNotifier {
 
   // MCP endpoints, headers and grants belong to the local device. Only
   // restrictive permissions are portable, never an automatic approval.
-  Map<String,dynamic> exportBackup() => {
-    for(final entry in _perms.entries)
-      if (entry.value != ToolPerm.allow.name) entry.key: entry.value,
-  };
+  Map<String, dynamic> exportBackup() => {
+        for (final entry in _perms.entries)
+          if (entry.value != ToolPerm.allow.name) entry.key: entry.value,
+      };
 
-  bool importBackup(Map<String,dynamic> data, {required bool overwrite}) {
+  bool importBackup(Map<String, dynamic> data, {required bool overwrite}) {
     var changed = false;
     for (final entry in data.entries) {
-      if (entry.value is! String || (!overwrite && _perms.containsKey(entry.key))) continue;
+      if (entry.value is! String ||
+          (!overwrite && _perms.containsKey(entry.key))) {
+        continue;
+      }
       final perm = permOf(entry.value as String);
       if (perm == ToolPerm.allow || _perms[entry.key] == perm.name) continue;
       _perms[entry.key] = perm.name;
@@ -70,7 +73,9 @@ class ToolCenter extends ChangeNotifier {
           }
         }
       }
-    } catch (_) {center.loadReliable = false;}
+    } catch (_) {
+      center.loadReliable = false;
+    }
     try {
       final rawMcp = sp.getString(_mcpKey);
       if (rawMcp != null) {

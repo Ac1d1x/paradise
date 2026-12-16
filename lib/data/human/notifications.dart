@@ -1,7 +1,5 @@
-import 'dart:io';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 const _channel = AndroidNotificationDetails(
@@ -98,52 +96,5 @@ class Notifier {
             UILocalNotificationDateInterpretation.absoluteTime,
       );
     } catch (_) {}
-  }
-}
-
-/// Cross-isolate foreground heartbeat file so background WorkManager sweeps
-/// skip immediately while the UI process is active (preventing SQLite races
-/// and duplicate proactive replies).
-class ForegroundLease {
-  static const _fileName = 'proactive.fg.lock';
-  static const _ttlMs = 45000;
-
-  static Future<File?> _file() async {
-    try {
-      final dir = await getApplicationDocumentsDirectory();
-      return File('${dir.path}/$_fileName');
-    } catch (_) {
-      return null;
-    }
-  }
-
-  static Future<void> touch({int? nowMs}) async {
-    final f = await _file();
-    if (f == null) return;
-    try {
-      await f.writeAsString('${nowMs ?? DateTime.now().millisecondsSinceEpoch}');
-    } catch (_) {}
-  }
-
-  static Future<void> clear() async {
-    final f = await _file();
-    if (f == null) return;
-    try {
-      if (await f.exists()) await f.delete();
-    } catch (_) {}
-  }
-
-  static Future<bool> isActive({int? nowMs}) async {
-    final f = await _file();
-    if (f == null) return false;
-    try {
-      if (!await f.exists()) return false;
-      final raw = (await f.readAsString()).trim();
-      final ts = int.tryParse(raw) ?? 0;
-      final now = nowMs ?? DateTime.now().millisecondsSinceEpoch;
-      return ts > 0 && (now - ts).abs() < _ttlMs;
-    } catch (_) {
-      return false;
-    }
   }
 }

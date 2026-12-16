@@ -96,21 +96,18 @@ class StoreSettings with PreferenceLoad {
     put('bubbleRadius', bubbleRadius, setRadius, 'radius');
     put('haptics', haptics, setHaptics, 'haptics');
     put('countMuted', countMuted, setCountMuted, 'countMuted');
-    put('showProcessDetails', showProcessDetails,
-        setShowProcessDetails, 'showProcessDetails');
+    put('showProcessDetails', showProcessDetails, setShowProcessDetails,
+        'showProcessDetails');
     put('showThinking', showThinking, setShowThinking, 'showThinking');
-    put('showToolCalls', showToolCalls, setShowToolCalls,
-        'showToolCalls');
+    put('showToolCalls', showToolCalls, setShowToolCalls, 'showToolCalls');
     put('baseToolsEnabled', baseToolsEnabled, setBaseToolsEnabled,
         'baseToolsEnabled');
     put('mcpEnabled', mcpEnabled, setMcpEnabled, 'mcpEnabled');
-    put('skillsEnabled', skillsEnabled, setSkillsEnabled,
-        'skillsEnabled');
+    put('skillsEnabled', skillsEnabled, setSkillsEnabled, 'skillsEnabled');
     put('agentMaxPass', agentMaxPass, setAgentMaxPass, 'agentMaxPass');
     put('stripMarkdownInCharacterMode', stripMarkdownInCharacterMode,
         setStripMarkdownInCharacterMode, 'stripMarkdownInCharacterMode');
-    put('historyImages', historyImages, setHistoryImages,
-        'historyImages');
+    put('historyImages', historyImages, setHistoryImages, 'historyImages');
     if (!keep('compaction.settings') && settings['compaction'] is Map) {
       final incoming = CompactionSettings.fromJson(settings['compaction']);
       final cur = compaction;
@@ -140,15 +137,13 @@ class StoreSettings with PreferenceLoad {
       if (!(merge && wallpaper is String && wallpaper.isEmpty)) {
         put('wallpaperPath', wallpaperPath, setWallpaper, 'wallpaper');
       }
-      put('wallpaperBlur', wallpaperBlur, setWallpaperBlur,
-          'wallpaperBlur');
-      put('wallpaperBubbleGrad', wallpaperBubbleGrad,
-          setWallpaperBubbleGrad, 'wallpaperBubbleGrad');
+      put('wallpaperBlur', wallpaperBlur, setWallpaperBlur, 'wallpaperBlur');
+      put('wallpaperBubbleGrad', wallpaperBubbleGrad, setWallpaperBubbleGrad,
+          'wallpaperBubbleGrad');
       final wc = settings['wallpaperColor'];
       final wantedColor = wc is int && wc != 0 ? wc : null;
       if (!keep('wallpaperColor') &&
-          !(merge &&
-              (wantedColor == null || wantedColor == wallpaperColor)) &&
+          !(merge && (wantedColor == null || wantedColor == wallpaperColor)) &&
           (wc is int ||
               (settings.containsKey('wallpaperColor') && wc == null))) {
         setWallpaperColor(wantedColor);
@@ -157,7 +152,6 @@ class StoreSettings with PreferenceLoad {
     }
     return n;
   }
-
 
   void load() {
     haptics = readPref<bool>(prefs, 'haptics') ?? true;
@@ -171,8 +165,9 @@ class StoreSettings with PreferenceLoad {
     agentMaxPass = readPref<int>(prefs, 'agentMaxPass') ?? 8;
     stripMarkdownInCharacterMode =
         readPref<bool>(prefs, 'stripMarkdownInCharacterMode') ?? false;
-    historyImages = (readPref<int>(prefs, 'historyImages') ?? defaultHistoryImages)
-        .clamp(0, maxHistoryImages);
+    historyImages =
+        (readPref<int>(prefs, 'historyImages') ?? defaultHistoryImages)
+            .clamp(0, maxHistoryImages);
     final rawCompaction = readPref<String>(prefs, 'compaction.settings');
     if (rawCompaction != null) {
       try {

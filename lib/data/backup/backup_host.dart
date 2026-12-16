@@ -4,7 +4,6 @@ import 'backup.dart';
 
 import '../ai_config.dart';
 import '../human/hub.dart';
-import '../image_gen_config.dart';
 import '../models.dart';
 import '../skills/skill_store.dart';
 import '../speech_config.dart';
@@ -18,12 +17,11 @@ import '../world_book/world_store.dart';
 /// remains free to change its private layout.
 abstract class BackupHost {
   Iterable<String> get chatIds;
-  List<Map<String,dynamic>> exportChats();
-  List<Map<String,dynamic>> exportPersonas();
+  List<Map<String, dynamic>> exportChats();
+  List<Map<String, dynamic>> exportPersonas();
   HumanHub? get human;
   AiConfig? get ai;
   SpeechConfig? get speech;
-  ImageGenConfig? get imageGen;
   WorldStore? get worldBooks;
   SkillStore? get skills;
   bool get loadReliable;
@@ -40,7 +38,8 @@ abstract class BackupHost {
   void upsertRestoredChat(Chat chat);
 
   /// Persists persona cards after an import.
-  void importPersonas(BackupDoc doc, BackupReport report, {required bool overwrite});
+  void importPersonas(BackupDoc doc, BackupReport report,
+      {required bool overwrite});
 
   /// Marks every chat as changed after a wholesale restore.
   void chatsChanged();

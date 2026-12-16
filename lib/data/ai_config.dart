@@ -64,7 +64,8 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
 
   bool hasAnyKey() => _settings.providers.any((p) => hasUsableKey(p.id));
 
-  Provider? providerOf(String providerId) => findProvider(_settings, providerId);
+  Provider? providerOf(String providerId) =>
+      findProvider(_settings, providerId);
 
   bool get relayEnabled =>
       hasUsableKey(relayProviderId) &&
@@ -85,25 +86,21 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
     }).join('  |  ');
   }
 
-  Map<String,dynamic> exportBackup() => settings.toJson();
-  Map<String,dynamic>? exportSecrets() {
-    final ai = this;
-    Map<String, dynamic>? secretPool;
-    {
-      final pools = <String, dynamic>{};
-      for (final provider in ai.settings.providers) {
-        final keys = ai.keysOf(provider.id);
-        if (keys.isNotEmpty) {
-          pools[provider.id] =
-              keys.map((entry) => entry.toJson(includeId: false)).toList();
-        }
+  Map<String, dynamic> exportBackup() => settings.toJson();
+  Map<String, dynamic>? exportSecrets() {
+    final pools = <String, dynamic>{};
+    for (final provider in settings.providers) {
+      final keys = keysOf(provider.id);
+      if (keys.isNotEmpty) {
+        pools[provider.id] =
+            keys.map((key) => key.toJson(includeId: false)).toList();
       }
-      if (pools.isNotEmpty) secretPool = pools;
     }
-
-    return secretPool;
+    return pools.isEmpty ? null : pools;
   }
-  void importBackup(BackupDoc doc, BackupReport report, {required bool overwrite}) {
+
+  void importBackup(BackupDoc doc, BackupReport report,
+      {required bool overwrite}) {
     final ai = this;
     final aiInitialized = (ai.hasStoredSettings || ai.hasAnyKey());
     final mergeAi = !overwrite && aiInitialized;
@@ -145,8 +142,8 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
         }
       }
     }
-
   }
+
   static Future<AiConfig> load() async {
     final sp = await SharedPreferences.getInstance();
     final c = AiConfig._(sp);
@@ -158,7 +155,8 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
     final raw = c.readPref<String>(sp, _settingsKey);
     if (raw != null) {
       try {
-        c._settings = AiGatewaySettings.fromJson(jsonDecode(raw) as Map<String,dynamic>);
+        c._settings =
+            AiGatewaySettings.fromJson(jsonDecode(raw) as Map<String, dynamic>);
         c._storedSettings = true;
       } catch (_) {
         c.loadReliable = false;
@@ -192,7 +190,9 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
       if (list is! List) throw const FormatException('Invalid key list');
       final entries = _parseKeyList(list, keepIds: true);
       if (entries.isNotEmpty) _keys[providerId] = entries;
-    } catch (_) {loadReliable = false;}
+    } catch (_) {
+      loadReliable = false;
+    }
   }
 
   List<ApiKeyEntry> _parseKeyList(List<dynamic> raw, {required bool keepIds}) {
@@ -213,10 +213,13 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
     for (final key in _sp.getKeys()) {
       if (!key.startsWith(_compactionPrefix)) continue;
       try {
-        final j = jsonDecode(readPref<String>(_sp, key)!) as Map<String, dynamic>;
+        final j =
+            jsonDecode(readPref<String>(_sp, key)!) as Map<String, dynamic>;
         _compactions[key.substring(_compactionPrefix.length)] =
             Compaction.fromJson(j);
-      } catch (_) {loadReliable = false;}
+      } catch (_) {
+        loadReliable = false;
+      }
     }
   }
 
@@ -259,7 +262,10 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
         final exists = s.providers.any((p) => p.id == provider.id);
         return s.copyWith(
           providers: exists
-              ? [for (final p in s.providers) p.id == provider.id ? provider : p]
+              ? [
+                  for (final p in s.providers)
+                    p.id == provider.id ? provider : p
+                ]
               : [...s.providers, provider],
         );
       });
@@ -298,19 +304,21 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
         );
       });
 
-  void removeModel(String providerId, String modelId) => update((s) => s.copyWith(
-        providers: [
-          for (final p in s.providers)
-            p.id == providerId
-                ? p.copyWith(
-                    models: p.models.where((m) => m.id != modelId).toList(),
-                  )
-                : p,
-        ],
-        pool: s.pool
-            .where((e) => !(e.providerId == providerId && e.modelId == modelId))
-            .toList(),
-      ));
+  void removeModel(String providerId, String modelId) =>
+      update((s) => s.copyWith(
+            providers: [
+              for (final p in s.providers)
+                p.id == providerId
+                    ? p.copyWith(
+                        models: p.models.where((m) => m.id != modelId).toList(),
+                      )
+                    : p,
+            ],
+            pool: s.pool
+                .where((e) =>
+                    !(e.providerId == providerId && e.modelId == modelId))
+                .toList(),
+          ));
 
   // ------------------------------------------------------------- key pool CRUD
 
@@ -318,7 +326,9 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
     final trimmed = secret.trim();
     final first = keysOf(providerId).firstOrNull;
     if (first == null) {
-      if (trimmed.isNotEmpty) addKey(providerId, label: 'Default', secret: trimmed);
+      if (trimmed.isNotEmpty) {
+        addKey(providerId, label: 'Default', secret: trimmed);
+      }
     } else if (trimmed.isEmpty) {
       removeKey(providerId, first.id);
     } else {
@@ -540,7 +550,6 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
     }
     return null;
   }
-
 
   Compaction? compactionOf(String chatId) => _compactions[chatId];
 

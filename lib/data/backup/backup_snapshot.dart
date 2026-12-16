@@ -226,8 +226,7 @@ class BackupCoordinator {
     required Map<String, Map<String, Uint8List>> skillFiles,
     required bool overwrite,
   }) async {
-    final picked =
-        selectChats(doc, _host.chatIds, overwrite: overwrite);
+    final picked = selectChats(doc, _host.chatIds, overwrite: overwrite);
     report.warnings.addAll(picked.skipped);
     for (final j in picked.take) {
       try {
@@ -282,14 +281,18 @@ class BackupCoordinator {
     }
     return report;
   }
-
-
 }
 
-Iterable<({Map map, String key, String path})> _visitAssetFields(BackupDoc doc) => mediaFields(
-  settings: doc.settings, chats: doc.chats, personas: doc.personas,
-  stickers: doc.stickers?['items'] is List ? doc.stickers!['items'] as List : const [],
-);
+Iterable<({Map map, String key, String path})> _visitAssetFields(
+        BackupDoc doc) =>
+    mediaFields(
+      settings: doc.settings,
+      chats: doc.chats,
+      personas: doc.personas,
+      stickers: doc.stickers?['items'] is List
+          ? doc.stickers!['items'] as List
+          : const [],
+    );
 
 class _ArchiveBuildRequest {
   const _ArchiveBuildRequest({

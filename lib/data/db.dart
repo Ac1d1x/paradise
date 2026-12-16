@@ -177,6 +177,26 @@ class ChatDb {
     return out;
   }
 
+  /// Migrate the pre-SQLite blob atomically, before discarding its source.
+  Future<void> importLegacy(List<Chat> chats) async {
+    final batch = _db.batch();
+    for (final (index, chat) in chats.indexed) {
+      batch.insert('chats', {
+        'id': chat.id,
+        'ord': index,
+        'head': jsonEncode(chat.toJson(includeMessages: false)),
+      });
+      for (final (ordinal, msg) in chat.msgs.indexed) {
+        batch.insert('messages', {
+          'chat_id': chat.id,
+          'ord': ordinal,
+          'data': jsonEncode(msg.toJson()),
+        });
+      }
+    }
+    await batch.commit(noResult: true);
+  }
+
   /// Writes a chat's metadata, leaving its messages alone.
   ///
   /// With [msgs] set, the whole message list is rewritten in the same

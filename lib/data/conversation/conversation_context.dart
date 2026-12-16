@@ -141,7 +141,6 @@ class ConversationContext {
     }
   }
 
-
   List<String> worldHistoryText(Chat c, {int max = 40}) {
     final real =
         c.msgs.where((m) => !m.service && m.text.trim().isNotEmpty).toList();
@@ -231,7 +230,8 @@ class ConversationContext {
         chat.msgs,
         stickerMeaning: host.stickerMeaning,
         describeCompanion: host.humanOn
-            ? (message, body) => host.humanDescribeFor(chat, message, body: body)
+            ? (message, body) =>
+                host.humanDescribeFor(chat, message, body: body)
             : null,
       );
 
@@ -243,20 +243,24 @@ class ConversationContext {
       checkpoint: config?.compactionOf(chat.id),
       capabilities: capsFor(chat),
       historyImages: settings.historyImages,
-      injectDepth: (turns) => _injectDepth(chat, snapshot ?? worldContextFor(chat), turns),
+      injectDepth: (turns) =>
+          _injectDepth(chat, snapshot ?? worldContextFor(chat), turns),
       contextWindow: () => contextWindowFor(chat),
     );
   }
 
-  ConversationCompaction _compactionFor(Chat chat, [WorldContext? snapshot]) => ConversationCompaction(
-        chatId: chat.id,
-        config: () => host.ai,
-        settings: () => settings.compaction,
-        leadModel: () => leadModelFor(chat),
-        systemPrompt: () => systemPrompt(chat, snapshot: snapshot),
-        historyItems: () => _historyItems(chat),
-        history: () => historyFor(chat, snapshot: snapshot),
-      );
+  ConversationCompaction _compactionFor(Chat chat, [WorldContext? snapshot]) {
+    final interaction = chat.human;
+    return ConversationCompaction(
+      chatId: chat.id,
+      config: () => identical(interaction, chat.human) ? host.ai : null,
+      settings: () => settings.compaction,
+      leadModel: () => leadModelFor(chat),
+      systemPrompt: () => systemPrompt(chat, snapshot: snapshot),
+      historyItems: () => _historyItems(chat),
+      history: () => historyFor(chat, snapshot: snapshot),
+    );
+  }
 
   List<HistoryItem> uncompactedSliceFor(Chat chat) => compactableSlice(
         _historyItems(chat),
@@ -276,11 +280,14 @@ class ConversationContext {
       cancel: cancel,
       onCompacting: onCompacting,
     );
-    return (turns: _attachWorldTail(world, res.turns), compacted: res.compacted);
+    return (
+      turns: _attachWorldTail(world, res.turns),
+      compacted: res.compacted
+    );
   }
 
   Future<List<ChatTurn>> preparedHistory(Chat chat, String system,
-      {AiCancel? cancel}) async =>
+          {AiCancel? cancel}) async =>
       (await prepareHistory(chat, system, cancel: cancel)).turns;
 
   Future<List<ChatTurn>?> compact(

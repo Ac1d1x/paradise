@@ -334,37 +334,41 @@ class Store extends ChangeNotifier {
     hh.onNotify = (chatId, msgId, title, body) => unawaited(Notifier.instance.show(msgId, title, body, payload: chatId));
     hh.onCancelNotify = (msgId) => unawaited(Notifier.instance.cancel(msgId));
     unawaited(tools.refreshMcp());
-    unawaited(ForegroundLease.touch(nowMs: _nowMs));
     _humanTimer = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (_foreground) unawaited(ForegroundLease.touch(nowMs: _nowMs));
       humanTick();
       unawaited(_backup.tick());
     });
     unawaited(humanTick());
   }
 
-  bool _foreground = true;
   void setForeground(bool value) {
-    _foreground = value;
     humanMode.setForeground(value);
     if (value) {
-      unawaited(ForegroundLease.touch(nowMs: _nowMs));
       unawaited(humanTick());
       unawaited(runDailyConsolidation());
     } else {
-      unawaited(ForegroundLease.clear());
       unawaited(flush());
     }
   }
 
-  Future<void> flush() => _chat.flush();
+  Future<void> Function()? releaseWriter;
+  Future<void> Function(String? chatId)? closeTerminals;
+  Future<void> flush() async {
+    await _chat.flush();
+    await human?.flush();
+  }
   Future<void> shutdownForReplace() async {
     _humanTimer?.cancel();
     _humanTimer = null;
-    await ForegroundLease.clear();
+    for (final c in chats.toList()) {
+      _chat.runner.stop(c);
+    }
+    await closeTerminals?.call(null);
     await _backup.waitForWrites();
     await _conversationWorkspace.closeAllExecSessions();
     await _chat.shutdownForReplace();
+    await human?.flush();
+    await releaseWriter?.call();
   }
 
   // ---------------------------------------------------------------- messages
@@ -460,7 +464,12 @@ class Store extends ChangeNotifier {
         ..ttsVoice = ttsVoice
         ..ttsAutoSpeak = ttsAutoSpeak);
 
-  void deleteChat(Chat c) => _chat.deleteChat(c);
+  void deleteChat(Chat c) {
+    if (!chats.contains(c)) return;
+    _chat.deleteChat(c);
+    human?.removeChat(c.id);
+    unawaited(closeTerminals?.call(c.id));
+  }
   void clearHistory(Chat c) => _chat.clearHistory(c);
   void deleteMsg(Chat c, Msg m) => _chat.deleteMsg(c, m);
   void editMsg(Chat c, Msg m, String text) => _chat.editMsg(c, m, text);

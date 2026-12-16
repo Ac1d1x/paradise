@@ -133,13 +133,17 @@ class ReplyRunner {
     runs[chat.id] = run;
     chat.touch();
 
+    Msg? streamingMessage;
     final session = host.beginReplySession(
       chat,
       run,
       trigger: trigger,
-      appendPlain: (text, {required streaming, kind = MsgKind.text, data}) =>
-          _appendReply(chat, text,
-              streaming: streaming, kind: kind, data: data),
+      appendPlain: (text, {required streaming, kind = MsgKind.text, data}) {
+        final message = _appendReply(chat, text,
+            streaming: streaming, kind: kind, data: data);
+        if (streaming) streamingMessage = message;
+        return message;
+      },
       service: (text) => service(chat, text),
     );
 
@@ -236,28 +240,25 @@ class ReplyRunner {
       run.onInterrupt = null;
       final delivered = session.sink.deliveredOutputCount;
       final owned = identical(runs[chat.id], run);
+      if (streamingMessage case final message?) {
+        message.streaming = false;
+        persistence.streams.drop(message.id);
+      }
       if (owned) {
         traces.endThinking(chat);
-        for (var i = 0; i < chat.msgs.length; i++) {
-          final message = chat.msgs[i];
-          if (message.streaming) {
-            message.streaming = false;
-            persistence.streams.drop(message.id);
-            persistence.markMsgDirty(chat, i);
-          }
-        }
         chat.typing = false;
         runs.remove(chat.id);
         host.closeWorkspaceSessions(chat.id);
       }
-      session.finish(
-        cancelled: run.cancelled,
-        failure: failure,
-        delivered: delivered,
-        toolRuns: toolRuns,
-      );
       if (owned) {
-        advance(chat, St.sending, failure == null && !run.cancelled ? St.read : St.failed);
+        session.finish(
+          cancelled: run.cancelled,
+          failure: failure,
+          delivered: delivered,
+          toolRuns: toolRuns,
+        );
+        advance(chat, St.sending,
+            failure == null && !run.cancelled ? St.read : St.failed);
         chat.touch();
       }
       persistence.saveNow();
@@ -274,17 +275,17 @@ class ReplyRunner {
     final show = settings.showToolCallsFor(chat);
     final server = show ? host.mcpServerFor(chat, call) : '';
     final row = show ? traces.traceTool(chat, call, mcp: server) : null;
-    final result = await run.withToolRow(row, () => host.invokeTool(call, tools));
-      final text = result.result;
-      host.logTool(
-        '${chat.persona.name}: ${call.name}(${jsonEncode(call.args)}) -> '
-        '${text.length > 160 ? '${text.substring(0, 160)}…' : text}',
-      );
-      if (row != null) {
-        traces.endTool(chat, row, result: text, isError: result.isError);
-      }
-      return result;
-
+    final result =
+        await run.withToolRow(row, () => host.invokeTool(call, tools));
+    final text = result.result;
+    host.logTool(
+      '${chat.persona.name}: ${call.name}(${jsonEncode(call.args)}) -> '
+      '${text.length > 160 ? '${text.substring(0, 160)}…' : text}',
+    );
+    if (row != null) {
+      traces.endTool(chat, row, result: text, isError: result.isError);
+    }
+    return result;
   }
 
   Msg _appendReply(

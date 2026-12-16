@@ -90,6 +90,7 @@ class MemoryDistiller {
     if (_inFlight.contains(chat.id)) {
       return const DistillResult(ok: true, updated: false);
     }
+    final interaction = chat.human;
     final delta = pendingMessages(chat, memory);
     if (delta.isEmpty) {
       return const DistillResult(ok: true, updated: false);
@@ -117,7 +118,7 @@ class MemoryDistiller {
     _profileWrites = done.future;
     try {
       await previous;
-      if (cancel?.cancelled == true) return const DistillResult(ok:false);
+      if (cancel?.cancelled == true || !identical(interaction, chat.human)) return const DistillResult(ok:false);
       // Bound transcript size so small summary models stay fast and cheap.
       final recent = delta.length > 40 ? delta.sublist(delta.length - 40) : delta;
       final transcript = recent
@@ -148,7 +149,7 @@ class MemoryDistiller {
       if (outcome.error != null) {
         return DistillResult(ok: false, error: outcome.error!.message);
       }
-      if (cancel?.cancelled == true) return const DistillResult(ok:false);
+      if (cancel?.cancelled == true || !identical(interaction, chat.human)) return const DistillResult(ok:false);
       final parsed = _parseResponse(outcome.text);
       if (parsed == null) {
         return const DistillResult(ok: false, error: 'invalid distiller JSON');

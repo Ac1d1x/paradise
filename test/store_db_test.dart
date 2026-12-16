@@ -3,6 +3,10 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/store.dart';
+import 'package:paradise/data/store_lease.dart';
+import 'package:paradise/data/ai_config.dart';
+import 'package:paradise/data/ai/compaction_types.dart';
+import 'package:paradise/data/human/engine/proactive_queue.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -44,6 +48,80 @@ void main() {
         await dir.delete(recursive: true);
       } catch (_) {}
     }
+  });
+
+  test('paused writer excludes work and the next owner reloads both stores',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final path = p.join(device.path, 'writer.db');
+    final db = p.join(device.path, 'paradise.db');
+    final owner = (await StoreLease.acquire(background: false, path: path))!;
+    final live = await Store.load(dbPath: db);
+    live.releaseWriter = owner.release;
+    live.createChat('A', '');
+    live.setForeground(false);
+    expect(await StoreLease.acquire(background: true, path: path), isNull);
+    await live.shutdownForReplace();
+    final worker = (await StoreLease.acquire(background: true, path: path))!;
+    final background = await Store.load(dbPath: db);
+    background.humanSay(background.chats.single, 'from worker',
+        proactive: true);
+    background.human!.memory.setGlobalProfile('saved');
+    background.human!.changed(memory: true);
+    await background.shutdownForReplace();
+    await worker.release();
+    final next = (await StoreLease.acquire(background: false, path: path))!;
+    final resumed = await Store.load(dbPath: db);
+    expect(resumed.chats.single.msgs.single.text, 'from worker');
+    expect(resumed.human!.memory.globalProfile, 'saved');
+    await resumed.shutdownForReplace();
+    await next.release();
+  });
+
+  test('delete cascades and clear resets interaction across restart', () async {
+    final store = await boot({});
+    final ai = await AiConfig.load();
+    store.attachAi(ai);
+    final chat = store.createChat('deleted', '');
+    final kept = store.createChat('kept', '');
+    final hub = store.human!;
+    hub.memory.setRoleNote(chat.id, 'forgotten');
+    hub.memory.setRoleNote(kept.id, 'retained');
+    hub.interruptNotes[chat.id] = 'draft';
+    hub.scheduler.tasks.add(ScheduledTask(
+        id: 'reminder',
+        chatId: chat.id,
+        fireAt: 1,
+        prompt: 'wake',
+        createdAt: 1));
+    final cancelled = <String>[];
+    hub.onCancelNotify = cancelled.add;
+    ai.setCompaction(
+        chat.id,
+        const Compaction(
+            summary: 'old',
+            upToMessageId: 'a',
+            reasoningDigest: '',
+            createdAt: 1));
+    kept.human
+      ..noteUser(100)
+      ..noteAi(101)
+      ..nextCheckinAt = 200;
+    await store.flush();
+    store.clearHistory(kept);
+    store.deleteChat(chat);
+    await store.flush();
+    expect(cancelled, contains('task_reminder'));
+    expect(hub.interruptNotes, isEmpty);
+    expect(ai.compactionOf(chat.id), isNull);
+    final reloaded = await restart();
+    expect(reloaded.chats.single.id, kept.id);
+    expect(reloaded.chats.single.human.lastUserAt, 0);
+    expect(reloaded.chats.single.human.lastAiAt, 0);
+    expect(reloaded.chats.single.human.nextCheckinAt, 0);
+    expect(reloaded.human!.memory.roleNoteOf(chat.id), isEmpty);
+    expect(reloaded.human!.memory.roleNoteOf(kept.id), 'retained');
+    expect(reloaded.human!.scheduler.tasks, isEmpty);
   });
 
   test('edits and incremental appends reach SQLite one chat at a time',
@@ -122,6 +200,25 @@ void main() {
 
     final again = await boot({});
     expect(again.chats.map((e) => e.id), [c1.id, c2.id, c3.id]);
+  });
+
+  test('legacy chats migrate once and stay deleted after restart', () async {
+    final s = await boot({
+      'chats': jsonEncode([
+        {
+          'id': 'legacy',
+          'persona': {'name': 'Legacy', 'prompt': 'x', 'color': 0},
+          'msgs': [
+            {'id': 'm', 'out': true, 'text': 'old', 'time': 1}
+          ]
+        }
+      ])
+    });
+    expect(s.chats.single.msgs.single.text, 'old');
+    final fresh = await restart();
+    fresh.deleteChat(fresh.chats.single);
+    await fresh.flush();
+    expect((await restart()).chats, isEmpty);
   });
 
   test('without a database the prefs fallback path still works', () async {

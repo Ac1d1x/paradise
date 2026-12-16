@@ -76,7 +76,8 @@ class ProactiveEngine {
 
       // 2. Organic per-persona check-ins (only for opted-in, non-empty, unmuted chats).
       now = nowMs();
-      for (final c in chats()) {
+      for (final c in chats().toList()) {
+        if (!chats().contains(c)) continue;
         if (c.muted || activeRuns.containsKey(c.id)) continue;
         _syncTimestamps(c);
         final freq = c.persona.proactiveFreq;
@@ -121,7 +122,9 @@ class ProactiveEngine {
         }
         if (gate.verdict != Verdict.fire) continue;
 
+        final state = c.human;
         final ok = await reply(c, transient);
+        if (!identical(c.human, state) || !chats().contains(c)) continue;
         if (ok) {
           c.human.consecutiveProactive++;
           c.human.nextCheckinAt = 0;
@@ -167,6 +170,7 @@ class ProactiveEngine {
     task.status = TaskStatus.firing;
     unawaited(Notifier.instance.cancel('task_${task.id}'));
     final ok = await reply(c, task);
+    if (!hh.scheduler.tasks.contains(task)) return;
     task.firedAt = nowMs();
     if (ok) {
       task.status = TaskStatus.done;
@@ -206,7 +210,7 @@ class ProactiveEngine {
 
   Future<void> _cancelAllNudges(HumanHub hh) async {
     if (_lastNudgeSig == 'off') return;
-    for (final t in hh.scheduler.tasks) {
+    for (final t in hh.scheduler.tasks.toList()) {
       await Notifier.instance.cancel('task_${t.id}');
     }
     _lastNudgeSig = 'off';
@@ -222,20 +226,22 @@ class ProactiveEngine {
     _lastNudgeSig = sig;
 
     final now = nowMs();
-    for (final t in hh.scheduler.tasks) {
+    for (final t in hh.scheduler.tasks.toList()) {
       final key = 'task_${t.id}';
       if (t.open && t.fireAt > now - 60000) {
         final c = chats().where((e) => e.id == t.chatId).firstOrNull;
         final preview = t.prompt.trim().isNotEmpty
             ? t.prompt.trim()
             : L10n.current.proactiveNotifTap;
+        if (c == null || !hh.scheduler.tasks.contains(t)) continue;
         await Notifier.instance.schedule(
           key,
           max(t.fireAt + 15000, now + 5000),
-          c?.persona.name ?? L10n.current.appTitle,
+          c.persona.name,
           preview,
           payload: t.chatId,
         );
+        if (!hh.scheduler.tasks.contains(t)) await Notifier.instance.cancel(key);
       } else if (t.status != TaskStatus.firing) {
         await Notifier.instance.cancel(key);
       }

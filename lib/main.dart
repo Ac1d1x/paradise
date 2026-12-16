@@ -73,6 +73,7 @@ class _TgAppState extends State<TgApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    unawaited(widget.store.shutdownForReplace());
     super.dispose();
   }
 

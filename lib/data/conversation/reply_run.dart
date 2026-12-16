@@ -18,6 +18,7 @@ class ConversationRun {
       wake();
     }
   }
+
   void Function()? onInterrupt;
 
   /// True while the shared loop is between/inside tool work, where a new user

@@ -82,11 +82,11 @@ class ChatPersistence {
       }
     }
 
-    if (_db == null) {
-      final raw = prefs.getString('chats');
+    if (_db == null || (target.isEmpty && reliable)) {
+      final raw = prefs.get('chats');
       if (raw != null) {
         try {
-          final decoded = jsonDecode(raw);
+          final decoded = jsonDecode(raw as String);
           if (decoded is! List) {
             reliable = false;
           } else {
@@ -109,6 +109,14 @@ class ChatPersistence {
       }
     }
 
+    if (_db != null &&
+        reliable &&
+        prefs.containsKey('chats') &&
+        _chatOrd.isEmpty &&
+        target.isNotEmpty) {
+      await _db!.importLegacy(target);
+      await prefs.remove('chats');
+    }
     _loadReliable = reliable;
     for (var i = 0; i < target.length; i++) {
       _chatOrd.putIfAbsent(target[i].id, () => i);
@@ -137,8 +145,7 @@ class ChatPersistence {
     _hooked.remove(c);
   }
 
-  void watch(Msg m, Chat c, [int? at]) {
-    final i = at ?? c.msgs.indexOf(m);
+  void watch(Msg m, Chat c, int i) {
     m.onChange = (_) => _onMsg(c, m, i);
   }
 
@@ -160,14 +167,18 @@ class ChatPersistence {
     (_dirtyMsgs[c.id] ??= <int>{}).add(idx);
   }
 
-  void markMsgDirty(Chat c, int index) {
-    _dirtyIds.add(c.id);
-    (_dirtyMsgs[c.id] ??= <int>{}).add(index);
-  }
-
-  void markMsg(Chat c, Msg m) {
-    final at = c.msgs.indexOf(m);
-    if (at >= 0) markMsgDirty(c, at);
+  /// Dense indices change on removal or insertion. Detach stale callbacks
+  /// before replacing the transcript so late tool completions stay isolated.
+  void replaceMessages(Chat c, Iterable<Msg> messages) {
+    final next = messages.toList();
+    for (final m in c.msgs) {
+      m.onChange = null;
+    }
+    c.msgs
+      ..clear()
+      ..addAll(next);
+    reindex(c);
+    markDirty(c, fullRewrite: true);
   }
 
   void markDirty(Chat c, {bool fullRewrite = false}) {

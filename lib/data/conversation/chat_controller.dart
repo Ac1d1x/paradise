@@ -122,11 +122,12 @@ class ChatController {
 
   void clearMedia() {
     for (final c in chats) {
-      c.msgs.removeWhere((m) =>
-          m.kind == MsgKind.photo ||
-          m.kind == MsgKind.video ||
-          m.kind == MsgKind.file ||
-          m.kind == MsgKind.music);
+      persistence.replaceMessages(
+          c,
+          c.msgs.where((m) => !(m.kind == MsgKind.photo ||
+              m.kind == MsgKind.video ||
+              m.kind == MsgKind.file ||
+              m.kind == MsgKind.music)));
       c.touch();
     }
   }
@@ -155,12 +156,14 @@ class ChatController {
     final c = Chat(id: nextId(), persona: persona);
     final greetingText = persona.greeting.trim();
     if (greetingText.isNotEmpty) {
-      persistence.appendMsg(c, Msg(
-        id: nextId(),
-        out: false,
-        text: greetingText,
-        time: DateTime.now().millisecondsSinceEpoch,
-      ));
+      persistence.appendMsg(
+          c,
+          Msg(
+            id: nextId(),
+            out: false,
+            text: greetingText,
+            time: DateTime.now().millisecondsSinceEpoch,
+          ));
     }
     persistence.attach(c);
     chats.add(c);
@@ -179,6 +182,8 @@ class ChatController {
 
   void deleteChat(Chat c) {
     runner.stop(c);
+    host.closeWorkspaceSessions(c.id);
+    c.resetInteraction();
     persistence.detach(c);
     chats.remove(c);
     host.ai?.setCompaction(c.id, null);
@@ -189,18 +194,16 @@ class ChatController {
 
   void clearHistory(Chat c) {
     runner.stop(c);
-    c.msgs.clear();
+    c.resetInteraction();
+    persistence.replaceMessages(c, const []);
     c.unread = 0;
     c.markedUnread = false;
     host.ai?.setCompaction(c.id, null);
-    persistence.markDirty(c, fullRewrite: true);
     c.touch();
   }
 
   void deleteMsg(Chat c, Msg m) {
-    c.msgs.remove(m);
-    persistence.markDirty(c, fullRewrite: true);
-    persistence.reindex(c);
+    persistence.replaceMessages(c, c.msgs.where((item) => item != m));
     c.touch();
   }
 
@@ -210,13 +213,15 @@ class ChatController {
     m.edits.add(m.text);
     m.text = t;
     m.edited = true;
-    final at = c.msgs.indexOf(m);
     if (!m.out && host.humanOn) {
       final parts = host.splitEditedAssistantText(t);
       if (parts.length > 1) {
+        final at = c.msgs.indexOf(m);
+        if (at < 0) return;
+        final revised = [...c.msgs];
         m.text = parts.first;
         for (var i = 1; i < parts.length; i++) {
-          c.msgs.insert(
+          revised.insert(
             at + i,
             Msg(
               id: nextId(),
@@ -228,13 +233,8 @@ class ChatController {
             ),
           );
         }
-        persistence.markDirty(c, fullRewrite: true);
-        persistence.reindex(c);
-      } else if (at >= 0) {
-        persistence.markMsgDirty(c, at);
+        persistence.replaceMessages(c, revised);
       }
-    } else if (at >= 0) {
-      persistence.markMsgDirty(c, at);
     }
     c.touch();
     persistence.saveNow();
@@ -242,14 +242,12 @@ class ChatController {
 
   void pinMsg(Chat c, Msg m, [bool? on]) {
     m.pinned = on ?? !m.pinned;
-    persistence.markMsg(c, m);
     c.touch();
     persistence.saveNow();
   }
 
   void acceptTransfer(Chat c, Msg m, {bool accept = true}) {
     m.data['status'] = accept ? 'accepted' : 'declined';
-    persistence.markMsg(c, m);
     c.touch();
     persistence.saveNow();
   }
@@ -258,7 +256,6 @@ class ChatController {
     final trimmed = error.length > 160 ? error.substring(0, 160) : error;
     if ('${m.data['renderError'] ?? ''}' == trimmed) return;
     m.data['renderError'] = trimmed;
-    persistence.markMsg(c, m);
     c.touch();
     if (kDebugMode) {
       debugPrint('ParaStore: canvasRenderFailed [${m.kind.name}] $trimmed');
@@ -325,15 +322,15 @@ class ChatController {
   }) {
     if (items.isEmpty) return;
     final active = runs[c.id];
-    final steering = active != null && active.steerable &&
-        items.every((item) => item.kind == MsgKind.text && item.text.trim().isNotEmpty);
+    final steering = active != null &&
+        active.steerable &&
+        items.every(
+            (item) => item.kind == MsgKind.text && item.text.trim().isNotEmpty);
     if (!steering && active != null) runner.interruptRun(c);
     host.humanOnUser(c);
     if (steering) {
-      final joiner = items
-          .map((e) => e.text.trim())
-          .where((e) => e.isNotEmpty)
-          .join(' ');
+      final joiner =
+          items.map((e) => e.text.trim()).where((e) => e.isNotEmpty).join(' ');
       if (joiner.isNotEmpty) active.steer(joiner);
     }
     for (var i = 0; i < items.length; i++) {
@@ -352,53 +349,51 @@ class ChatController {
   void retry(Chat c, Msg m) {
     if (m.state != St.failed) return;
     m.state = St.sending;
-    persistence.markMsg(c, m);
     c.touch();
     runner.replyTo(c);
   }
 
   void regenerate(Chat c) {
     cancelAskForChat(c.id);
+    final history = [...c.msgs];
     if (host.humanOn) {
       runner.interruptRun(c);
-      while (c.msgs.isNotEmpty &&
-          !c.msgs.last.out &&
-          !c.msgs.last.service &&
-          !c.msgs.last.pinned) {
-        c.msgs.removeLast();
+      while (history.isNotEmpty &&
+          !history.last.out &&
+          !history.last.service &&
+          !history.last.pinned) {
+        history.removeLast();
       }
-    } else if (c.msgs.isNotEmpty &&
-        !c.msgs.last.out &&
-        !c.msgs.last.service) {
-      c.msgs.removeLast();
+    } else if (history.isNotEmpty &&
+        !history.last.out &&
+        !history.last.service) {
+      history.removeLast();
     }
-    while (c.msgs.isNotEmpty && c.msgs.last.service) {
-      c.msgs.removeLast();
+    while (history.isNotEmpty && history.last.service) {
+      history.removeLast();
     }
-    persistence.markDirty(c, fullRewrite: true);
+    persistence.replaceMessages(c, history);
     c.touch();
     runner.replyTo(c);
   }
 
-  void _touchIf(Chat c, Msg m, bool mutated) {
+  void _touchIf(Chat c, bool mutated) {
     if (!mutated) return;
-    persistence.markMsg(c, m);
     c.touch();
   }
 
-  void votePoll(Chat c, Msg m, int idx) =>
-      _touchIf(c, m, traces.votePoll(m, idx));
+  void votePoll(Chat c, Msg m, int idx) => _touchIf(c, traces.votePoll(m, idx));
 
   void setAskCustom(Chat c, Msg m, String text) =>
-      _touchIf(c, m, traces.setAskCustom(m, text));
+      _touchIf(c, traces.setAskCustom(m, text));
 
   bool submitAskPoll(Chat c, Msg m) {
     final ok = traces.submitAskPoll(m);
-    _touchIf(c, m, ok);
+    _touchIf(c, ok);
     return ok;
   }
 
-  void skipAskPoll(Chat c, Msg m) => _touchIf(c, m, traces.skipAskPoll(m));
+  void skipAskPoll(Chat c, Msg m) => _touchIf(c, traces.skipAskPoll(m));
 
   void cancelAskForChat(String chatId) => traces.cancelForChat(chats, chatId);
 }

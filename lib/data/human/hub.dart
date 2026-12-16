@@ -56,33 +56,58 @@ class HumanHub extends ChangeNotifier {
         h.loadReliable = false;
       }
     }
-    loadSlice(_settingsKey, (j) => h.settings = HumanSettings.fromJson(j as Map<String,dynamic>));
+
+    loadSlice(_settingsKey,
+        (j) => h.settings = HumanSettings.fromJson(j as Map<String, dynamic>));
     loadSlice(_memoryKey, (j) {
-      if (j is! Map && j is! List) throw const FormatException('Invalid memory');
-      h.memory.importAny(j, overwrite:true);
+      if (j is! Map && j is! List) {
+        throw const FormatException('Invalid memory');
+      }
+      h.memory.importAny(j, overwrite: true);
     });
-    loadSlice(_stickersKey, (j) => h.stickers.importJson(j as List, overwrite:true));
+    loadSlice(
+        _stickersKey, (j) => h.stickers.importJson(j as List, overwrite: true));
     loadSlice(_tasksKey, (j) => h.scheduler.loadJson(j as List));
     return h;
   }
 
   bool loadReliable = true;
   VoidCallback? onBackupDirty;
+  Future<void> _writes = Future.value();
+  Future<void> flush() => _writes;
+
+  void removeChat(String chatId) {
+    interruptNotes.remove(chatId);
+    memory.clearChat(chatId);
+    for (final task in scheduler.tasks.where((task) => task.chatId == chatId)) {
+      onCancelNotify?.call('task_${task.id}');
+    }
+    scheduler.tasks.removeWhere((task) => task.chatId == chatId);
+    changed(memory: true, tasks: true);
+  }
+
   void _write(String key, Object value) {
     final encoded = jsonEncode(value);
     if (_sp.get(key) == encoded) return;
-    _sp.setString(key, encoded);
+    final write = _sp.setString(key, encoded);
+    _writes = Future.wait([
+      _writes,
+      write.then<void>((saved) {
+        if (!saved) loadReliable = false;
+      })
+    ]).then<void>((_) {}, onError: (Object error) {
+      loadReliable = false;
+    });
     onBackupDirty?.call();
   }
+
   bool get hasStoredSettings => _sp.containsKey(_settingsKey);
 
-  void saveSettings() =>
-      _write(_settingsKey, settings.toJson());
+  void saveSettings() => _write(_settingsKey, settings.toJson());
 
   void saveMemory() => _write(_memoryKey, memory.toJson());
 
-  void saveStickers() =>
-      _write(_stickersKey, stickers.toJson());
+  void saveStickers() => _write(_stickersKey, stickers.toJson());
 
   void saveTasks() => _write(_tasksKey, scheduler.toJson());
 
@@ -114,63 +139,70 @@ class HumanHub extends ChangeNotifier {
 
   // ----------------------------------------------------------------- backup
 
-  ({Map<String,dynamic> settings, Map<String,dynamic> stickers, Map<String,dynamic> memory,List<dynamic> tasks}) exportBackup() => (
-    settings: settings.toJson(), tasks: scheduler.toJson(),
-    stickers: _backupItems('lib3.stickers', stickers.toJson()),
-    memory: {'kind': 'lib3.memory', 'version': 2, ...memory.toJson()},
-  );
-  void importBackup(BackupDoc doc, BackupReport report, {required bool overwrite}) {
-    final h = this;
-      report.stickers = _restoreItems(
-        doc.stickers,
-        'lib3.stickers',
-        h.stickers.items,
-        (item) => item.id,
-        UserSticker.fromJson,
-        report,
-        overwrite: overwrite,
+  ({
+    Map<String, dynamic> settings,
+    Map<String, dynamic> stickers,
+    Map<String, dynamic> memory,
+    List<dynamic> tasks
+  }) exportBackup() => (
+        settings: settings.toJson(),
+        tasks: scheduler.toJson(),
+        stickers: _backupItems('lib3.stickers', stickers.toJson()),
+        memory: {'kind': 'lib3.memory', 'version': 2, ...memory.toJson()},
       );
-      if (doc.memory != null) {
-        if (doc.memory!['kind'] != 'lib3.memory') {
-          report.warnings.add('lib3.memory was not in the expected shape');
-        } else {
-          report.memories =
-              h.memory.importAny(doc.memory, overwrite: overwrite);
-        }
+  void importBackup(BackupDoc doc, BackupReport report,
+      {required bool overwrite}) {
+    final h = this;
+    report.stickers = _restoreItems(
+      doc.stickers,
+      'lib3.stickers',
+      h.stickers.items,
+      (item) => item.id,
+      UserSticker.fromJson,
+      report,
+      overwrite: overwrite,
+    );
+    if (doc.memory != null) {
+      if (doc.memory!['kind'] != 'lib3.memory') {
+        report.warnings.add('lib3.memory was not in the expected shape');
+      } else {
+        report.memories = h.memory.importAny(doc.memory, overwrite: overwrite);
       }
-      var humanTouched = report.stickers > 0 ||
-          report.memories > 0 ||
-          (overwrite && (doc.stickers != null || doc.memory != null));
-      if (doc.human != null) {
-        try {
-          if (overwrite || !_humanInitialized(h)) {
-            h.settings = HumanSettings.fromJson(doc.human!);
-            report.human = true;
-            humanTouched = true;
-          }
-        } catch (_) {
-          report.warnings.add('the assistant settings, could not be read');
-        }
-      }
-      if (doc.tasks != null) {
-        try {
-          if (overwrite) {
-            h.scheduler.loadJson(doc.tasks!);
-            report.tasks = doc.tasks!.length;
-            humanTouched = true;
-          } else {
-            final added = h.scheduler.mergeJson(doc.tasks!);
-            if (added > 0) {
-              report.tasks = added;
-              humanTouched = true;
-            }
-          }
-        } catch (_) {
-          report.warnings.add('the scheduled messages, could not be read');
-        }
-      }
-      if (humanTouched) h.changed();
     }
+    var humanTouched = report.stickers > 0 ||
+        report.memories > 0 ||
+        (overwrite && (doc.stickers != null || doc.memory != null));
+    if (doc.human != null) {
+      try {
+        if (overwrite || !_humanInitialized(h)) {
+          h.settings = HumanSettings.fromJson(doc.human!);
+          report.human = true;
+          humanTouched = true;
+        }
+      } catch (_) {
+        report.warnings.add('the assistant settings, could not be read');
+      }
+    }
+    if (doc.tasks != null) {
+      try {
+        if (overwrite) {
+          h.scheduler.loadJson(doc.tasks!);
+          report.tasks = doc.tasks!.length;
+          humanTouched = true;
+        } else {
+          final added = h.scheduler.mergeJson(doc.tasks!);
+          if (added > 0) {
+            report.tasks = added;
+            humanTouched = true;
+          }
+        }
+      } catch (_) {
+        report.warnings.add('the scheduled messages, could not be read');
+      }
+    }
+    if (humanTouched) h.changed();
+  }
+
   bool _humanInitialized(HumanHub h) {
     if (h.hasStoredSettings) return true;
     final current = Map<String, dynamic>.from(h.settings.toJson());
@@ -178,6 +210,7 @@ class HumanHub extends ChangeNotifier {
     return jsonEncode(current) != jsonEncode(fresh);
   }
 }
+
 Map<String, dynamic> _backupItems(
         String kind, List<Map<String, dynamic>> items) =>
     {'kind': kind, 'version': 1, 'items': items};
@@ -211,6 +244,3 @@ int _restoreItems<Item>(
   target.addAll(imported);
   return imported.length;
 }
-
-/// Yields only known asset fields; a caption or prompt that happens to match a
-/// file path must never be rewritten.

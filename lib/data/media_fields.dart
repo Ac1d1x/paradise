@@ -1,4 +1,8 @@
-Iterable<({Map map, String key, String path})> mediaFields({required Map settings,required Iterable<Map> chats,required Iterable<Map> personas,required Iterable stickers}) sync* {
+Iterable<({Map map, String key, String path})> mediaFields(
+    {required Map settings,
+    required Iterable<Map> chats,
+    required Iterable<Map> personas,
+    required Iterable stickers}) sync* {
   Iterable<({Map map, String key, String path})> fields(
       Object? map, List<String> keys) sync* {
     if (map is! Map) return;
@@ -31,4 +35,3 @@ Iterable<({Map map, String key, String path})> mediaFields({required Map setting
     }
   }
 }
-

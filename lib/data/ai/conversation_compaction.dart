@@ -71,15 +71,15 @@ class ConversationCompaction {
   }) async {
     final config = _config();
     if (config == null) return null;
-    final resolved = config.summaryTarget(_settings(), fallback ?? _leadModel());
+    final resolved =
+        config.summaryTarget(_settings(), fallback ?? _leadModel());
     if (resolved == null) return null;
     final items = _historyItems();
     if (compactableSlice(items, config.compactionOf(_chatId)).isEmpty) {
       return null;
     }
-    final sidecar = onCompacting == null
-        ? null
-        : onCompacting(fallback).catchError((_) {});
+    final sidecar =
+        onCompacting == null ? null : onCompacting(fallback).catchError((_) {});
     try {
       final result = await _compactAndRebuild(
         config,
@@ -105,8 +105,9 @@ class ConversationCompaction {
     final before = await _history();
     final lead = _leadModel();
     final resolved = config?.summaryTarget(cp, lead);
-    final window = config == null || lead == null ? unknownContext :
-        contextWindowOf(config.settings, lead.providerId, lead.modelId);
+    final window = config == null || lead == null
+        ? unknownContext
+        : contextWindowOf(config.settings, lead.providerId, lead.modelId);
     final beforeTokens = estimateRequestTokens(before, system: system);
 
     int elapsedMs() => DateTime.now().difference(started).inMilliseconds;
@@ -139,7 +140,8 @@ class ConversationCompaction {
     }
 
     if (config == null || resolved == null) {
-      return fail(AiError(AiErrorKind.badRequest, L10n.current.aiSummaryNoNodes));
+      return fail(
+          AiError(AiErrorKind.badRequest, L10n.current.aiSummaryNoNodes));
     }
 
     try {
@@ -149,7 +151,8 @@ class ConversationCompaction {
         resolved.modelId,
         items,
       );
-      final folded = compactionCutIndex(items, checkpoint).clamp(0, items.length);
+      final folded =
+          compactionCutIndex(items, checkpoint).clamp(0, items.length);
       return CompactionReport(
         chatId: _chatId,
         ok: true,
@@ -182,7 +185,8 @@ class ConversationCompaction {
   }) async {
     final cp = _settings();
     final existing = config.compactionOf(_chatId);
-    if (existing != null && compactionCutIndex(items, existing) >= 0 &&
+    if (existing != null &&
+        compactionCutIndex(items, existing) >= 0 &&
         compactableSlice(items, existing).isEmpty) {
       return (checkpoint: existing, turns: await _history());
     }
@@ -197,6 +201,9 @@ class ConversationCompaction {
       cancel: cancel,
     );
     if (cancel?.cancelled == true) throw cancel!;
+    if (!identical(_config(), config)) {
+      throw StateError('Conversation was reset');
+    }
     config.setCompaction(_chatId, checkpoint);
     final turns = await _history();
     return (checkpoint: checkpoint, turns: turns);

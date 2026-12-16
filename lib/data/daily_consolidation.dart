@@ -113,8 +113,8 @@ class DailyConsolidator {
 
     final work = <(Chat, bool, bool, ModelRef?)>[];
     for (final chat in snapshot) {
-      final doCompact =
-          (cp.dailyEnabled || cp.enabled) && isWorthCompacting(uncompactedSlice(chat));
+      final doCompact = (cp.dailyEnabled || cp.enabled) &&
+          isWorthCompacting(uncompactedSlice(chat));
       final doDistill = humanEnabled &&
           mem != null &&
           distiller.shouldRun(
@@ -149,19 +149,21 @@ class DailyConsolidator {
         }
         final done = _active[chat.id] = Completer<void>();
         try {
-        final results = await Future.wait<bool>([
-          if (doCompact)
-            compactChat(chat, lead).catchError((_) => false)
-          else
-            Future.value(false),
-          if (doDistill)
-            distillChat(chat, lead).catchError((_) => false)
-          else
-            Future.value(false),
-        ]);
-        if (results[0]) compacted++;
-        if (results[1]) distilled++;
-        if ((doCompact && !results[0]) || (doDistill && !results[1])) completed = false;
+          final results = await Future.wait<bool>([
+            if (doCompact)
+              compactChat(chat, lead).catchError((_) => false)
+            else
+              Future.value(false),
+            if (doDistill)
+              distillChat(chat, lead).catchError((_) => false)
+            else
+              Future.value(false),
+          ]);
+          if (results[0]) compacted++;
+          if (results[1]) distilled++;
+          if ((doCompact && !results[0]) || (doDistill && !results[1])) {
+            completed = false;
+          }
         } finally {
           _active.remove(chat.id);
           done.complete();
