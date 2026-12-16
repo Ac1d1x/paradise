@@ -411,6 +411,31 @@ void main() {
       expect(await fixed.readAsBytes(), [4, 2]);
     });
 
+    test('a malformed imported persona warns and leaves auto backup eligible',
+        () async {
+      final store = await boot();
+      final doc =
+          parseJsonBackupArchive(await store.exportBackupArchive()).document;
+      doc.personas.addAll([
+        {'id': 'broken', 'name': 42},
+        {'id': 'valid', 'name': 'Ada'},
+      ]);
+      final report = await store.importBackupArchive(
+        buildJsonBackupArchive(document: doc),
+        overwrite: true,
+      );
+
+      expect(report.warnings.single, contains('persona card'));
+      expect(report.personas, 1);
+      expect(store.loadReliable, isTrue);
+      final sink = _RecordingSink();
+      store.debugBackupSink = sink;
+      await store.debugAutoBackupTick(DateTime.now());
+      expect(sink.writes, 1);
+      final saved = parseJsonBackupArchive(sink.bytes!).document;
+      expect(saved.personas.single['id'], 'valid');
+    });
+
     test('a healthy empty database is eligible and writes the archive',
         () async {
       final store = await boot();

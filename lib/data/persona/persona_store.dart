@@ -66,7 +66,6 @@ class PersonaStore with PreferenceLoad {
         }
         report.personas++;
       } catch (_) {
-        loadReliable = false;
         report.warnings.add('a persona card, could not be read');
       }
     }
