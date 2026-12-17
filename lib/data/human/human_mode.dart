@@ -29,6 +29,7 @@ import 'tools/companion_schedule_tools.dart';
 class HumanModePlugin {
   HumanModePlugin({
     required this.hub,
+    required this.voiceBubbles,
     required this.nowMs,
     required this.nextId,
     required this.openChatId,
@@ -39,6 +40,7 @@ class HumanModePlugin {
   });
 
   final HumanHub? Function() hub;
+  final bool Function() voiceBubbles;
   final int Function() nowMs;
   final String Function() nextId;
   final String? Function() openChatId;
@@ -148,6 +150,7 @@ class HumanModePlugin {
     )..nextAt = _nowMs + rng.jitter(hs.replyDelayMs, hs.jitter);
 
     sink = HumanReplySink(
+      voiceBubbles: voiceBubbles,
       chat: c,
       run: run,
       settings: hs,
@@ -223,8 +226,8 @@ class HumanModePlugin {
     return companionRemindTools(chat: c, hub: hh, nowMs: nowMs);
   }
 
-  String staticEnginePrompt(String chatId) =>
-      humanEngineStaticPrompt(hub()!, chatId: chatId);
+  String staticEnginePrompt(String chatId) => humanEngineStaticPrompt(hub()!,
+      chatId: chatId, voiceBubbles: voiceBubbles());
 
   List<ChatTurn> decorateTurns(
     Chat c,

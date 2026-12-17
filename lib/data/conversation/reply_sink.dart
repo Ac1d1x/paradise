@@ -25,6 +25,7 @@ abstract interface class ReplySink {
   Future<void> abort();
   bool get hasDeliveredOutput;
   int get deliveredOutputCount;
+  Iterable<Msg> get spokenMessages;
 }
 
 /// The standard, deliberately boring streaming sink: one assistant bubble.
@@ -45,6 +46,8 @@ class StreamReplySink implements ReplySink {
   var _reported = false;
   var _lastPaint = 0;
   Msg? _live;
+  @override
+  List<Msg> get spokenMessages => [if (_live case final message?) message];
 
   @override
   bool get hasDeliveredOutput => _live != null;

@@ -72,6 +72,7 @@ String describeConversationMessage(Msg m,
       }
       return '[File: $name (${fileSize(size)})]$body$cap';
     case MsgKind.music:
+      if (m.isVoice) return '[Voice: ${m.voiceText}]';
       return '[Audio file: ${m.data['name'] ?? 'audio'} (${fileSize((m.data['size'] as num?) ?? 0)})]$cap';
     case MsgKind.location:
       return '[Location: ${m.data['lat']}, ${m.data['lng']}]$cap';

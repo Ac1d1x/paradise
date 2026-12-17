@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/ai/content.dart'
     show ToolCallPart, ToolResultPart, partsToText;
@@ -8,6 +9,7 @@ import 'package:paradise/data/ai/errors.dart';
 import 'package:paradise/data/ai/protocols.dart';
 import 'package:paradise/data/ai/wire.dart';
 import 'package:paradise/data/ai_config.dart';
+import 'package:paradise/data/conversation/conversation_history.dart';
 import 'package:paradise/data/human/engine/bubble_splitter.dart';
 import 'package:paradise/data/human/engine/human_live_context.dart';
 import 'package:paradise/data/human/engine/proactive_queue.dart';
@@ -15,6 +17,7 @@ import 'package:paradise/data/human/human_mode.dart';
 import 'package:paradise/data/human/human_models.dart' show StatusKind;
 import 'package:paradise/data/human/sticker_lib.dart';
 import 'package:paradise/data/models.dart';
+import 'package:paradise/data/speech_config.dart';
 import 'package:paradise/data/store.dart';
 import 'package:paradise/l10n/errors.dart';
 import 'package:paradise/l10n/x.dart';
@@ -58,6 +61,117 @@ void main() {
       ..inboundDebounceMs = 0;
     return (store, ai);
   }
+
+  test('voice lines survive chunks, long lines and single-bubble mode', () {
+    const line = '[voice: A long sentence. A second one!]';
+    for (final enabled in [true, false]) {
+      final splitter = BubbleSplitter(enabled: enabled, autoSplitChars: 12);
+      expect([
+        ...splitter.push('Hi\n[voi'),
+        ...splitter.push(line.substring(4)),
+        ...splitter.push('\nBye\n[voice: ok]'),
+        ...splitter.finish(),
+      ], [
+        'Hi',
+        line,
+        'Bye',
+        '[voice: ok]'
+      ]);
+    }
+    const code = '```text\n[voice: sample]\n```';
+    expect(splitBubbleText(code), [code]);
+    expect(splitBubbleText('see [voice: sample]'), ['see [voice: sample]']);
+  });
+
+  test('voice history is stable before and after audio is cached', () {
+    final m = Msg(
+        id: 'voice',
+        out: false,
+        text: '',
+        time: 1,
+        kind: MsgKind.music,
+        data: {'voice': true, 'text': '晚安啦', 'path': ''});
+    String describe() =>
+        describeConversationMessage(m, stickerMeaning: (_) => '');
+    expect(describe(), '[Voice: 晚安啦]');
+    m.data.addAll({'path': 'voice.mp3', 'size': 42});
+    expect(describe(), '[Voice: 晚安啦]');
+  });
+
+  test('inline voice is one request, lazy, and persists through SQLite',
+      () async {
+    final (store, _) = await boot();
+    final chat = store.createChat('Ada', '');
+    store.addOut(chat, text: 'hi');
+    var calls = 0;
+    String system = '';
+    final adapter = _ScriptedClient([
+      (req) {
+        calls++;
+        system = req.system;
+        return [
+          const StreamChunk.text('[voice: ]\n[voi'),
+          const StreamChunk.text('ce: 晚安啦]')
+        ];
+      },
+    ]);
+    protocolOverride = (_) => adapter;
+    expect(await store.humanReply(chat), isTrue);
+    expect(calls, 1);
+    expect(system, contains('[voice:'));
+    final voice = chat.msgs.last;
+    expect(voice.kind, MsgKind.music);
+    expect(voice.data['durationMs'], greaterThan(0));
+    expect(voice.data['voice'], isTrue);
+    expect(voice.data['text'], '晚安啦');
+    expect(voice.data['path'], '');
+    expect(chat.msgs, hasLength(2));
+    await store.flush();
+    final db = await openDatabase(p.join(dir.path, 'paradise.db'));
+    final rows = await db.query('messages',
+        where: 'chat_id = ?', whereArgs: [chat.id], orderBy: 'ord');
+    expect(rows.last['data'], contains('晚安啦'));
+    store.speechConfig.setVoiceBubbles(false);
+    expect(store.humanMode.staticEnginePrompt(chat.id),
+        isNot(contains('[voice:')));
+  });
+
+  test('voice-only reads the visible bubble once after a successful reply', () async {
+    final (store, _) = await boot();
+    final chat = store.createChat('Ada', '');
+    final spoken = <String>[];
+    final heard = Completer<void>();
+    const channel = MethodChannel('flutter_tts');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'speak') {
+        spoken.add(call.arguments as String);
+        if (!heard.isCompleted) heard.complete();
+      }
+      return 1;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    store.speechConfig.setAutoSpeak(AutoSpeak.voiceOnly);
+    store.openId = chat.id;
+    final client = _ScriptedClient([
+      (_) => [const StreamChunk.text('hello\n[voice: one]')],
+      (_) => [const StreamChunk.text('[voice: two]')],
+      (_) => [const StreamChunk.text('[voice: three]')],
+    ]);
+    protocolOverride = (_) => client;
+    store.addOut(chat, text: 'hi');
+    expect(await store.humanReply(chat), isTrue);
+    await heard.future.timeout(const Duration(seconds: 3));
+    store.setForeground(false);
+    store.addOut(chat, text: 'more');
+    expect(await store.humanReply(chat), isTrue);
+    expect(chat.msgs.last.voiceText, 'two');
+    store.speechConfig.setVoiceBubbles(false);
+    store.addOut(chat, text: 'again');
+    expect(await store.humanReply(chat), isTrue);
+    expect(chat.msgs.last.text, 'three');
+    expect(spoken, ['one']);
+  });
 
   test('trace updates and human bubbles preserve older SQLite rows', () async {
     final (store, _) = await boot();

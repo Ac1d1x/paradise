@@ -5,11 +5,9 @@ import 'persona/persona_store.dart';
 import 'backup/backup.dart';
 import 'workspace/workspace.dart';
 
-import '../core/speech.dart';
 import 'ai/content.dart';
 import 'ai/conversation_model.dart' show ChatTurn, ModelRef;
 import 'ai/errors.dart' show AiCancel;
-import 'ai/schema.dart' show TtsEngine;
 import 'ai_config.dart';
 import 'backup/backup_host.dart';
 import 'capability_composer.dart';
@@ -18,9 +16,7 @@ import 'conversation/card_tool.dart' as cards;
 import 'conversation/chat_host.dart';
 import 'conversation/reply_run.dart';
 import 'conversation/reply_sink.dart';
-import 'conversation/reply_tool.dart';
 import 'conversation/reply_tool_executor.dart';
-import 'gen_prefs.dart';
 import 'human/engine/bubble_splitter.dart';
 import 'human/engine/human_run_state.dart';
 import 'human/engine/proactive_queue.dart';
@@ -253,7 +249,7 @@ class _UnifiedReplySession implements ReplySession {
     required this.humanEnv,
     required this.restoreStatus,
     required this.sendCardMsg,
-  }) : _startMsgCount = chat.msgs.length;
+  });
 
   final Store store;
   final Chat chat;
@@ -264,7 +260,6 @@ class _UnifiedReplySession implements ReplySession {
   final HumanRunState? humanEnv;
   final StatusKind? restoreStatus;
   final GenerationSend sendCardMsg;
-  final int _startMsgCount;
 
   @override
   bool get isProactive => task != null;
@@ -363,54 +358,9 @@ class _UnifiedReplySession implements ReplySession {
       delivered: delivered,
       toolRuns: toolRuns,
     );
-    if (!cancelled && failure == null && delivered > 0 && task == null) {
-      _maybeAutoSpeak();
+    if (!cancelled && failure == null && delivered > 0) {
+      unawaited(store.speech.autoPlay(chat, sink.spokenMessages, store.speechConfig,
+          store.aiOrNull, () => store.humanMode.isViewing(chat)));
     }
-  }
-
-  void _maybeAutoSpeak() {
-    final speech = store.speechOrNull;
-    if (speech == null || !store.humanMode.isViewing(chat) ||
-        speech.autoSpeakFor(chat.persona) != AutoSpeak.all) {
-      return;
-    }
-    final fresh = chat.msgs
-        .skip(_startMsgCount)
-        .where((m) => !m.out && !m.service && !m.recalled)
-        .toList();
-    if (fresh.any((m) => m.kind == MsgKind.music && m.data['voice'] == true)) {
-      return;
-    }
-    final spoken = fresh
-        .where((m) => m.kind == MsgKind.text && m.text.trim().isNotEmpty)
-        .map((m) => m.text.trim())
-        .join('\n');
-    if (spoken.isEmpty) return;
-    unawaited(_speakQuietly(speech, speech.voiceFor(chat.persona), spoken, store.aiConfig));
-  }
-}
-
-Future<void> _speakQuietly(SpeechConfig speech, String voice, String text, AiConfig cfg) async {
-  try {
-    final useApi = speech.engine == TtsEngine.api;
-    final endpoint = useApi
-        ? TtsEndpoint(
-            provider: speech.endpoint,
-            apiKey: speech.apiKey,
-            settings: cfg.settings,
-            gateway: cfg.gateway,
-          )
-        : null;
-    await SpeechService.instance.speak(
-      text,
-      engine: speech.engine,
-      endpoint: endpoint,
-      voice: voice,
-      model: speech.model,
-      speed: speech.speed,
-      instructions: speech.instructions,
-    );
-  } catch (_) {
-    // Auto-speak is best-effort and must never surface errors after a reply.
   }
 }

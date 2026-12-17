@@ -3072,6 +3072,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get speechBubbles => 'Allow AI voice bubbles in companion mode';
 
   @override
+  String get msgLeadVoice => 'Voice message';
+
+  @override
+  String get voiceShowText => 'Show text';
+
+  @override
+  String get voiceHideText => 'Hide text';
+
+  @override
+  String get voiceUnavailable => 'Choose a playback source in Voice settings.';
+
+  @override
+  String get voicePlayFailed =>
+      'Couldn’t play this voice message. Tap to retry.';
+
+  @override
+  String get voiceStop => 'Stop playback';
+
+  @override
+  String get voicePlay => 'Play voice message';
+
+  @override
   String get speechTitle => 'Voice';
 
   @override

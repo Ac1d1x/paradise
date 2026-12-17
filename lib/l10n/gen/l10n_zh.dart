@@ -2929,6 +2929,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get speechBubbles => '拟人模式允许 AI 发语音条';
 
   @override
+  String get msgLeadVoice => '语音消息';
+
+  @override
+  String get voiceShowText => '转文字';
+
+  @override
+  String get voiceHideText => '收起文字';
+
+  @override
+  String get voiceUnavailable => '请在语音设置中配置播放源。';
+
+  @override
+  String get voicePlayFailed => '播放失败，点语音条重试。';
+
+  @override
+  String get voiceStop => '停止播放';
+
+  @override
+  String get voicePlay => '播放语音';
+
+  @override
   String get speechTitle => '语音';
 
   @override
@@ -7157,6 +7178,27 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get speechBubbles => '擬人模式允許 AI 發語音條';
+
+  @override
+  String get msgLeadVoice => '語音訊息';
+
+  @override
+  String get voiceShowText => '轉文字';
+
+  @override
+  String get voiceHideText => '收起文字';
+
+  @override
+  String get voiceUnavailable => '請在語音設定中設定播放來源。';
+
+  @override
+  String get voicePlayFailed => '播放失敗，點語音條重試。';
+
+  @override
+  String get voiceStop => '停止播放';
+
+  @override
+  String get voicePlay => '播放語音';
 
   @override
   String get speechTitle => '語音';

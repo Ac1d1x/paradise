@@ -8,6 +8,7 @@ import '../hub.dart';
 String humanEngineStaticPrompt(
   HumanHub hub, {
   required String chatId,
+  bool voiceBubbles = false,
 }) {
   final hs = hub.settings;
   final sections = <String>[];
@@ -19,6 +20,8 @@ String humanEngineStaticPrompt(
     else
       'Write a single bubble.',
     'Text naturally. Never echo user labels like [1 14:02] or [2], or timestamps.',
+    if (voiceBubbles)
+      'Own line: [voice: short spoken line]. Use sparingly, 1-2 sentences.',
     'Prefix a bubble with [reply:3] only to quote an earlier user message by number, never the latest.',
   ];
   sections.add(style.join('\n'));

@@ -5595,6 +5595,48 @@ abstract class AppLocalizations {
   /// **'Allow AI voice bubbles in companion mode'**
   String get speechBubbles;
 
+  /// No description provided for @msgLeadVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice message'**
+  String get msgLeadVoice;
+
+  /// No description provided for @voiceShowText.
+  ///
+  /// In en, this message translates to:
+  /// **'Show text'**
+  String get voiceShowText;
+
+  /// No description provided for @voiceHideText.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide text'**
+  String get voiceHideText;
+
+  /// No description provided for @voiceUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a playback source in Voice settings.'**
+  String get voiceUnavailable;
+
+  /// No description provided for @voicePlayFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t play this voice message. Tap to retry.'**
+  String get voicePlayFailed;
+
+  /// No description provided for @voiceStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop playback'**
+  String get voiceStop;
+
+  /// No description provided for @voicePlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play voice message'**
+  String get voicePlay;
+
   /// Settings row and page title for the voice module
   ///
   /// In en, this message translates to:

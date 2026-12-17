@@ -6,223 +6,246 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 
-import '../data/ai/errors.dart';
-import '../data/ai/gateway.dart';
 import '../data/ai/schema.dart';
 import '../data/ai/speech.dart';
+import '../data/ai_config.dart';
+import '../data/conversation/message_files.dart';
+import '../data/gen_prefs.dart';
+import '../data/models.dart';
+import '../data/speech_config.dart';
 
-/// The one place the app speaks.
-///
-/// Two engines sit behind one call because the choice is a per character
-/// preference, not a per app one: the offline engine costs nothing and works in
-/// a tunnel, the endpoint carries a cloned voice and costs a request. A caller
-/// asks for a line to be spoken and does not care which one answered, so the
-/// branch lives here rather than in the chat page.
-///
-/// Playback is deliberately serialised. Two characters answering at once, or a
-/// reply that arrives while the previous line is still being read, would
-/// otherwise talk over each other, and there is no sensible way to mix them.
-class SpeechService {
-  SpeechService._();
-
-  static final SpeechService instance = SpeechService._();
-
+/// Native audio operations. Each play future completes on stop or completion.
+class SpeechOutput {
   FlutterTts? _tts;
   AudioPlayer? _player;
+  bool _customVoice = false;
 
-  bool _speaking = false;
-
-  /// True while a line is being spoken or an mp3 is playing.
-  bool get isSpeaking => _speaking;
-
-  /// Notifies on every start and stop so a bubble can show a speaking mark
-  /// without polling.
-  final ValueNotifier<bool> speaking = ValueNotifier<bool>(false);
-
-  FlutterTts _engine() {
-    final existing = _tts;
-    if (existing != null) return existing;
-    final t = FlutterTts();
-    _tts = t;
-    return t;
-  }
-
-  AudioPlayer _audio() {
-    final existing = _player;
-    if (existing != null) return existing;
-    final p = AudioPlayer();
-    _player = p;
-    return p;
-  }
-
-  void _setSpeaking(bool value) {
-    _speaking = value;
-    speaking.value = value;
-  }
-
-  /// Stops whatever is speaking and releases the audio focus.
   Future<void> stop() async {
-    try {
-      await _tts?.stop();
-    } catch (_) {}
-    try {
-      await _player?.stop();
-    } catch (_) {}
-    _setSpeaking(false);
+    await _tts?.stop();
+    await _player?.stop();
   }
 
-  /// Speaks [text] through the phone's own engine.
-  ///
-  /// [voice] is the platform voice name; empty lets the device pick, which is
-  /// the right answer for a phone whose installed voices the user never chose.
-  Future<void> speakSystem(
-    String text, {
-    String voice = '',
-    double speed = 1.0,
-    double pitch = 1.0,
-    String language = '',
-  }) async {
-    final clean = text.trim();
-    if (clean.isEmpty) return;
-    await stop();
-    final t = _engine();
-    try {
-      if (language.trim().isNotEmpty) await t.setLanguage(language.trim());
-      if (voice.trim().isNotEmpty) await t.setVoice({'name': voice.trim()});
-      // the platform range is 0.0 to 1.0 on Android and 0.0 to 2.0 on iOS; the
-      // clamp keeps a stored 1.5 from being rejected outright by Android
-      await t.setSpeechRate(((speed / 2).clamp(0.0, 1.0)).toDouble());
-      await t.setPitch(pitch.clamp(0.5, 2.0).toDouble());
-      _setSpeaking(true);
-      await t.awaitSpeakCompletion(true);
-      await t.speak(clean);
-    } catch (_) {
-      // a device with no TTS engine installed must not take the chat down
-    } finally {
-      _setSpeaking(false);
+  Future<void> prepareSystem(String voice, double speed) async {
+    final tts = _tts ??= FlutterTts();
+    await tts.awaitSpeakCompletion(true);
+    await tts.setSpeechRate((speed / 2).clamp(0.0, 1.0));
+    if (_customVoice) {
+      await tts.clearVoice();
+      _customVoice = false;
     }
-  }
-
-  /// Plays audio that an OpenAI compatible speech endpoint returned.
-  ///
-  /// The bytes are written to a cache file first because both the Android and
-  /// the iOS decoders want a path or a url rather than a buffer, and the file
-  /// is named from the content so replaying the same line reuses it.
-  Future<void> speakBytes(SpeechAudio audio, {String cacheKey = ''}) async {
-    if (audio.bytes.isEmpty) return;
-    await stop();
-    try {
-      final dir = await getTemporaryDirectory();
-      final folder = Directory('${dir.path}/speech');
-      if (!await folder.exists()) await folder.create(recursive: true);
-      final name = cacheKey.isNotEmpty ? cacheKey : _digest(audio.bytes);
-      final file = File('${folder.path}/$name.${audio.extension}');
-      if (!await file.exists()) await file.writeAsBytes(audio.bytes, flush: false);
-      final p = _audio();
-      _setSpeaking(true);
-      await p.setFilePath(file.path);
-      await p.play();
-      // play() returns as soon as playback starts, so the completion has to be
-      // awaited separately or the speaking flag would clear on the first frame
-      await p.processingStateStream.firstWhere(
-        (s) => s == ProcessingState.completed,
-      );
-    } catch (_) {
-      // a codec the device does not have must not take the chat down
-    } finally {
-      _setSpeaking(false);
-    }
-  }
-
-  /// Speaks [text] through whichever engine [engine] names.
-  ///
-  /// This is the entry point a reply uses: it resolves the persona's engine
-  /// choice, asks the right endpoint for audio when that is what was asked for,
-  /// and falls back to the offline engine when the endpoint cannot answer, so a
-  /// character with a broken voice provider still says something instead of
-  /// staying mute with no explanation.
-  Future<void> speak(
-    String text, {
-    required TtsEngine engine,
-    TtsEndpoint? endpoint,
-    String voice = '',
-    String model = '',
-    double speed = 1.0,
-    String instructions = '',
-    String cacheKey = '',
-    String language = '',
-    AiCancel? cancel,
-  }) async {
-    final clean = text.trim();
-    if (engine == TtsEngine.off || clean.isEmpty || (cancel?.cancelled ?? false)) return;
-    if (engine == TtsEngine.api && endpoint != null) {
-      try {
-        final audio = await endpoint.requestAudio(
-          model: model,
-          voice: voice,
-          text: clean,
-          speed: speed,
-          instructions: instructions,
-          cancel: cancel,
-        );
-        await speakBytes(audio, cacheKey: cacheKey);
-        return;
-      } catch (_) {
-        // fall through to the offline engine rather than going silent
+    if (voice.isEmpty) return;
+    final voices = await tts.getVoices as List;
+    for (final entry in voices.whereType<Map>()) {
+      if (entry['name'] == voice) {
+        await tts
+            .setVoice({'name': voice, 'locale': entry['locale'] as String});
+        _customVoice = true;
+        break;
       }
     }
-    if (cancel?.cancelled ?? false) return;
-    await speakSystem(clean, voice: engine == TtsEngine.system ? voice : '', speed: speed, language: language);
   }
 
-  /// Short stable name for a blob, so the same line reuses its cache file.
-  String _digest(List<int> bytes) {
-    var h = 0x811c9dc5;
-    // sampling rather than hashing the whole buffer: the name only has to be
-    // stable and collision unlikely, and a 2 MB mp3 hashed byte by byte on the
-    // ui isolate is a dropped frame for no benefit
-    for (var i = 0; i < bytes.length; i += 7) {
-      h ^= bytes[i];
-      h = (h * 0x01000193) & 0xffffffff;
-    }
-    return 'tts_${bytes.length}_${h.toRadixString(16)}';
+  Future<void> speak(String text) async {
+    if (await _tts!.speak(text) == 0) throw StateError('Speech failed');
   }
 
-  Future<void> dispose() async {
-    await stop();
-    await _tts?.stop();
-    await _player?.dispose();
-    _player = null;
-    _tts = null;
-    speaking.dispose();
+  Future<void> prepareFile(String path) async {
+    final player = _player ??= AudioPlayer();
+    await player.setFilePath(path);
   }
+
+  Future<void> play() => _player!.play();
 }
 
-/// Everything needed to reach a speech endpoint, resolved from the persona and
-/// the global settings before the call, so the service never reads config.
-class TtsEndpoint {
-  const TtsEndpoint({
-    required this.provider,
-    required this.apiKey,
-    this.settings,
-    this.gateway,
-  });
+typedef SpeechPlayback = ({Msg? message, bool loading});
 
-  final HttpEndpoint provider;
-  final String apiKey;
-  final AiGatewaySettings? settings;
-  final AiGateway? gateway;
+class SpeechService {
+  SpeechService(this._output);
+  static final instance = SpeechService(SpeechOutput());
+  final SpeechOutput _output;
+  final playback = ValueNotifier<SpeechPlayback?>(null);
+  final _manuallyPlayed = Expando<bool>();
+  final _pending = <Msg, Future<File>>{};
+  int _generation = 0;
+  Future<void> _stopping = Future.value();
+  Chat? _chat;
 
-  Future<SpeechAudio> requestAudio({
-    required String model,
-    required String voice,
-    required String text,
-    required double speed,
-    required String instructions,
-    AiCancel? cancel,
-  }) {
-    Future<SpeechAudio> request() => synthesize(provider: provider, apiKey: apiKey, model: model, voice: voice,
-      text: text, speed: speed, instructions: instructions, settings: settings, cancel: cancel);
-    return gateway?.trackRequest(kind: 'speech', provider: provider, model: model, secret: apiKey, cancel: cancel, request: request) ?? request();
+  Future<void> stop() {
+    _generation++;
+    _chat = null;
+    playback.value = null;
+    return _stopping =
+        _stopping.then((_) => _output.stop()).catchError((Object _) {});
+  }
+
+  void stopChat(String? id) {
+    if (id != null && _chat?.id == id) unawaited(stop());
+  }
+
+  Future<void> preview(String text, SpeechConfig config, AiConfig? ai) =>
+      _play([Msg(id: 'preview', out: false, text: text, time: 0)], config, ai);
+
+  Future<void> toggle(
+      Chat chat, Msg message, SpeechConfig config, AiConfig? ai) {
+    _manuallyPlayed[message] = true;
+    if (playback.value?.message == message) return stop();
+    return _play([message], config, ai, chat: chat);
+  }
+
+  Future<void> autoPlay(Chat chat, Iterable<Msg> messages, SpeechConfig config,
+      AiConfig? ai, bool Function() viewing) async {
+    bool allowed(Msg message) {
+      if (_manuallyPlayed[message] == true ||
+          !viewing() ||
+          message.out ||
+          message.recalled ||
+          message.service) {
+        return false;
+      }
+      final mode = config.autoSpeakFor(chat.persona);
+      if (message.isVoice) return mode != AutoSpeak.off;
+      return mode == AutoSpeak.all &&
+          message.kind == MsgKind.text &&
+          message.text.trim().isNotEmpty;
+    }
+
+    final lines = messages.where(allowed).toList();
+    if (lines.isEmpty) return;
+    try {
+      await _play(lines, config, ai, chat: chat, allowed: allowed);
+    } catch (_) {
+      // A failed automatic read leaves the delivered bubble available for retry.
+    }
+  }
+
+  Future<void> _play(List<Msg> lines, SpeechConfig config, AiConfig? ai,
+      {Chat? chat, bool Function(Msg)? allowed}) async {
+    if (!config.ready) return;
+    final stopped = stop();
+    final generation = _generation;
+    _chat = chat;
+    bool current() => generation == _generation;
+    try {
+      for (final message in lines) {
+        final engine = config.engine;
+        bool active() =>
+            current() &&
+            config.ready &&
+            config.engine == engine &&
+            (allowed == null || allowed(message)) &&
+            !message.recalled &&
+            (chat == null || message.onChange != null);
+        if (!active()) return;
+        playback.value = (message: message, loading: true);
+        await stopped;
+        if (!active()) return;
+        final text = message.isVoice ? message.voiceText : message.text.trim();
+        final voice = chat == null
+            ? (engine == TtsEngine.api ? config.voice : '')
+            : config.voiceFor(chat.persona);
+        File? temporary;
+        try {
+          if (engine == TtsEngine.system) {
+            await _output.prepareSystem(voice, config.speed);
+          } else {
+            final File file;
+            if (message.isVoice) {
+              file = await _voiceFile(message, config, ai, voice);
+            } else {
+              file = await _synthesize(text, config, ai, voice, cache: false);
+              temporary = file;
+            }
+            if (!active()) return;
+            await _output.prepareFile(file.path);
+          }
+          if (!active()) return;
+          playback.value = (message: message, loading: false);
+          if (engine == TtsEngine.system) {
+            await _output.speak(text);
+          } else {
+            await _output.play();
+          }
+        } finally {
+          if (temporary != null) await _discard(temporary);
+        }
+      }
+    } catch (_) {
+      if (current()) rethrow;
+    } finally {
+      if (current()) {
+        _chat = null;
+        playback.value = null;
+      }
+    }
+  }
+
+  // Switching playback invalidates audio focus, not the in-flight cache fill.
+  Future<File> _voiceFile(
+      Msg message, SpeechConfig config, AiConfig? ai, String voice) {
+    return _pending.putIfAbsent(message, () async {
+      try {
+        final path = message.data['path'] as String? ?? '';
+        if (path.isNotEmpty && await File(path).exists()) return File(path);
+        final file = await _synthesize(message.voiceText, config, ai, voice,
+            cache: true);
+        try {
+          final size = await file.length();
+          if (message.onChange == null || message.recalled) {
+            throw StateError('Voice message was removed');
+          }
+          message.data
+              .addAll({'path': file.path, 'size': size, 'name': 'voice.mp3'});
+          return file;
+        } catch (_) {
+          await _discard(file);
+          rethrow;
+        }
+      } finally {
+        unawaited(_pending.remove(message));
+      }
+    });
+  }
+
+  Future<File> _synthesize(
+      String text, SpeechConfig config, AiConfig? ai, String voice,
+      {required bool cache}) async {
+    final provider = config.endpoint;
+    final key = config.apiKey;
+    final model = config.model;
+    Future<SpeechAudio> request() => synthesize(
+        provider: provider,
+        apiKey: key,
+        model: model,
+        voice: voice,
+        text: text,
+        speed: config.speed,
+        instructions: config.instructions,
+        settings: ai?.settings);
+    final audio = await (ai?.gateway.trackRequest(
+            kind: 'speech',
+            provider: provider,
+            model: model,
+            secret: key,
+            request: request) ??
+        request());
+    final name =
+        'voice_${DateTime.now().microsecondsSinceEpoch}.${audio.extension}';
+    final file = cache
+        ? await chatDocumentFile('ai_voice', name)
+        : File('${(await getTemporaryDirectory()).path}/$name');
+    try {
+      return await file.writeAsBytes(audio.bytes);
+    } catch (_) {
+      await _discard(file);
+      rethrow;
+    }
+  }
+
+  Future<void> _discard(File file) async {
+    try {
+      await file.delete();
+    } on FileSystemException {
+      // The system may have evicted a temporary file already.
+    }
   }
 }

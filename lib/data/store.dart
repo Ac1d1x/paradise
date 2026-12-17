@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/perf.dart';
+import '../core/speech.dart';
 import '../core/theme.dart' show avatarColorCount, themeCtl;
 import 'ai/compaction.dart';
 import 'ai/conversation_model.dart';
@@ -107,6 +108,7 @@ class Store extends ChangeNotifier {
   Future<bool?> Function(WsPendingWrite write, Chat chat)? wsReviewHandler;
 
   AiConfig? _ai;
+  final speech = SpeechService.instance;
   SpeechConfig? _speech;
   ImageGenConfig? _imageGen;
   String? lastServedBy;
@@ -124,6 +126,7 @@ class Store extends ChangeNotifier {
   late final _backup = BackupCoordinator(StoreBackupHost(this, _settings, _personaStore), _sp);
 
   late final HumanModePlugin humanMode = HumanModePlugin(
+    voiceBubbles: () => speechOrNull?.allowsVoiceBubbles ?? false,
     hub: () => human,
     nowMs: () => _nowMs,
     nextId: _id,
@@ -182,7 +185,10 @@ class Store extends ChangeNotifier {
   int get wallpaperBubbleGrad => _settings.wallpaperBubbleGrad;
   set wallpaperBubbleGrad(int v) => _settings.wallpaperBubbleGrad = v;
   String? get openId => _settings.openId;
-  set openId(String? v) => _settings.openId = v;
+  set openId(String? v) {
+    if (v != openId) speech.stopChat(openId);
+    _settings.openId = v;
+  }
   List<String> get recentEmoji => _settings.recentEmoji;
   set recentEmoji(List<String> v) => _settings.recentEmoji = v;
   List<String> get recentSearch => _settings.recentSearch;
@@ -323,7 +329,10 @@ class Store extends ChangeNotifier {
   }
 
   void _onAiChanged() => bump();
-  void _onSpeechChanged() => bump();
+  void _onSpeechChanged() {
+    speech.stopChat(openId);
+    bump();
+  }
   void _onImageGenChanged() => bump();
 
   @override
@@ -356,6 +365,7 @@ class Store extends ChangeNotifier {
 
   void setForeground(bool value) {
     humanMode.setForeground(value);
+    if (!value) speech.stopChat(openId);
     if (value) {
       unawaited(humanTick());
       unawaited(runDailyConsolidation());
@@ -371,6 +381,7 @@ class Store extends ChangeNotifier {
     await human?.flush();
   }
   Future<void> shutdownForReplace() async {
+    speech.stopChat(openId);
     _humanTimer?.cancel();
     _humanTimer = null;
     for (final c in chats.toList()) {
@@ -470,11 +481,15 @@ class Store extends ChangeNotifier {
 
   void deleteChat(Chat c) {
     if (!chats.contains(c)) return;
+    speech.stopChat(c.id);
     _chat.deleteChat(c);
     human?.removeChat(c.id);
     unawaited(closeTerminals?.call(c.id));
   }
-  void clearHistory(Chat c) => _chat.clearHistory(c);
+  void clearHistory(Chat c) {
+    speech.stopChat(c.id);
+    _chat.clearHistory(c);
+  }
   void deleteMsg(Chat c, Msg m) => _chat.deleteMsg(c, m);
   void editMsg(Chat c, Msg m, String text) => _chat.editMsg(c, m, text);
   void pinMsg(Chat c, Msg m, [bool? on]) => _chat.pinMsg(c, m, on);

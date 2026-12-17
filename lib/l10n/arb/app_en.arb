@@ -3659,6 +3659,13 @@
   "speechVoiceOnly": "Voice bubbles only",
   "speechAll": "All replies",
   "speechBubbles": "Allow AI voice bubbles in companion mode",
+  "msgLeadVoice": "Voice message",
+  "voiceShowText": "Show text",
+  "voiceHideText": "Hide text",
+  "voiceUnavailable": "Choose a playback source in Voice settings.",
+  "voicePlayFailed": "Couldn’t play this voice message. Tap to retry.",
+  "voiceStop": "Stop playback",
+  "voicePlay": "Play voice message",
   "speechTitle": "Voice",
   "@speechTitle": {
     "description": "Settings row and page title for the voice module"

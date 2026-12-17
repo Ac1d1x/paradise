@@ -17,6 +17,7 @@ import '../l10n/x.dart';
 import 'canvas_cards.dart';
 import 'code_themes.dart';
 import 'media_bubbles.dart';
+import 'voice_bubble.dart';
 import 'workspace/html_svg_view.dart';
 import 'workspace/preview_kind.dart';
 
@@ -88,8 +89,9 @@ class BubblePainter extends CustomPainter {
 
 // one message bubble text time ticks reply quote and markdown
 class BubbleView extends StatefulWidget {
-  const BubbleView({super.key, required this.msg, required this.tail, required this.topNear, required this.maxWidth, this.replyTo, this.replyName = '', this.senderName = '', this.scroll, this.onLongPress, this.query = '', this.onRetry, this.onVote, this.onPhoto, this.onAction, this.onFileLink, this.onAskVote, this.onAskSubmit, this.onAskSkip, this.onAskCustom});
+  const BubbleView({super.key, required this.msg, required this.tail, required this.topNear, required this.maxWidth, this.chat, this.replyTo, this.replyName = '', this.senderName = '', this.scroll, this.onLongPress, this.query = '', this.onRetry, this.onVote, this.onPhoto, this.onAction, this.onFileLink, this.onAskVote, this.onAskSubmit, this.onAskSkip, this.onAskCustom});
   final Msg msg;
+  final Chat? chat;
   final bool tail;
   final bool topNear;
   final double maxWidth;
@@ -302,7 +304,9 @@ class _BubbleViewState extends State<BubbleView> {
                 ]), textWidthBasis: TextWidthBasis.longestLine),
               ]
             : mdBlocks(context, m.text, base, out ? p.codeOut : p.codeIn, p.accent, spacer, onFileLink: widget.onFileLink);
-    final media = m.kind == MsgKind.text ? null : mediaBody(context, m: m, p: p, width: math.min(widget.maxWidth - 28, 280), out: out, timePill: overlay ? pill : null, onPhoto: widget.onPhoto, onVote: widget.onVote, onAction: widget.onAction, onAskVote: widget.onAskVote, onAskSubmit: widget.onAskSubmit, onAskSkip: widget.onAskSkip, onAskCustom: widget.onAskCustom);
+    final media = m.kind == MsgKind.text ? null : m.isVoice
+        ? VoiceBubble(key: ObjectKey(m), message: m, chat: widget.chat, maxWidth: widget.maxWidth - 28)
+        : mediaBody(context, m: m, p: p, width: math.min(widget.maxWidth - 28, 280), out: out, timePill: overlay ? pill : null, onPhoto: widget.onPhoto, onVote: widget.onVote, onAction: widget.onAction, onAskVote: widget.onAskVote, onAskSubmit: widget.onAskSubmit, onAskSkip: widget.onAskSkip, onAskCustom: widget.onAskCustom);
     final content = Stack(children: [
       Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (widget.replyTo != null) _quote(p, out, base),

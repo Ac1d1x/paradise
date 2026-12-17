@@ -13,6 +13,8 @@ class BubbleSplitter {
   /// newline at all. Zero disables the fallback.
   final int autoSplitChars;
 
+  static final voiceLine =
+      RegExp(r'^\[voice:([^\n\]]*)\]$', caseSensitive: false);
   static final RegExp stickerTokenRe = RegExp(
     r'\[sticker:\s*([^\]]+?)\s*\]',
     caseSensitive: false,
@@ -66,6 +68,12 @@ class BubbleSplitter {
 
     if (_inFence) {
       _appendLine(rawLine);
+      return;
+    }
+
+    if (voiceLine.hasMatch(trimmed)) {
+      _flushBlock(out);
+      out.add(trimmed);
       return;
     }
 
@@ -124,7 +132,10 @@ class BubbleSplitter {
     }
     while (true) {
       final s = _line.toString();
-      if (s.length < autoSplitChars) return;
+      if (s.length < autoSplitChars ||
+          s.trimLeft().toLowerCase().startsWith('[voice:')) {
+        return;
+      }
       if (_isStructuredLine(s) || s.trimLeft().startsWith('```')) return;
       // Don't cut inside an unclosed `[sticker:...]` or inline backtick span.
       if (_hasUnclosedBracketOrCode(s)) return;
@@ -223,7 +234,7 @@ class BubbleSplitter {
     if (_aborted) return const [];
     final out = <String>[];
     if (_line.isNotEmpty) {
-      if (_inFence || !enabled) {
+      if (_inFence) {
         _appendLine(_line.toString());
         _line.clear();
       } else {

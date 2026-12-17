@@ -45,6 +45,7 @@ class HumanReplySink implements ReplySink {
     required this.sleep,
     required this.nowMs,
     required this.noteInterrupted,
+    required this.voiceBubbles,
     this.pickSticker,
     this.resolveReply,
   }) {
@@ -73,9 +74,12 @@ class HumanReplySink implements ReplySink {
   final void Function(String text) service;
   final Future<void> Function(int ms) sleep;
   final void Function(String note) noteInterrupted;
+  final bool Function() voiceBubbles;
   final HumanStickerPicker? pickSticker;
   final HumanReplyResolver? resolveReply;
 
+  @override
+  final List<Msg> spokenMessages = [];
   final List<String> _queued = [];
   Future<void> _pipeline = Future<void>.value();
   var _generation = 0;
@@ -120,7 +124,12 @@ class HumanReplySink implements ReplySink {
     }
 
     // Optional leading `[reply: #shortId]` directive.
-    var body = segment;
+    final voice = BubbleSplitter.voiceLine.firstMatch(trimmedSeg);
+    var body = voice == null ? segment : cleanBubble(voice.group(1)!);
+    if (body.isEmpty) {
+      _queued.remove(segment);
+      return;
+    }
     String? inlineReply;
     final replyMatch = _replyPrefixRe.firstMatch(body.trimLeft());
     if (replyMatch != null) {
@@ -141,14 +150,25 @@ class HumanReplySink implements ReplySink {
     }
     if (run.interrupted || generation != _generation) return;
     _queued.remove(segment);
-    final text = _styled(body);
+    final asVoice = voice != null && voiceBubbles();
+    final text = asVoice ? body : _styled(body);
     if (text.isEmpty) return;
-    say(
-      text,
+    final message = say(
+      asVoice ? '' : text,
+      kind: asVoice ? MsgKind.music : MsgKind.text,
+      data: asVoice
+          ? {
+              'voice': true,
+              'text': text,
+              'durationMs': estimateVoiceMs(text),
+              'path': '',
+            }
+          : null,
       reply: inlineReply ?? env.quote,
       proactive: proactive,
     );
     env.quote = null;
+    if (message.data['seen'] == true) spokenMessages.add(message);
     env.textSent++;
     _delivered++;
     final bubblePause = humanBubblePause(

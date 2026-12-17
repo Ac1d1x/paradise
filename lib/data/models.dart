@@ -322,6 +322,13 @@ int countTurns(Iterable<bool> userRoles) {
   return turns;
 }
 
+int estimateVoiceMs(String text) {
+  // Roughly four CJK characters or twelve Latin characters per second.
+  final ms =
+      text.runes.fold<int>(0, (sum, rune) => sum + (rune < 256 ? 85 : 250));
+  return ms < 1000 ? 1000 : ms;
+}
+
 class Msg implements MessageAnchor {
   Msg({
     required this.id,
@@ -463,6 +470,11 @@ class Msg implements MessageAnchor {
   set read(bool v) => state = v ? St.read : St.sent;
 
   bool get isMedia => kind == MsgKind.photo || kind == MsgKind.video;
+  bool get isVoice => kind == MsgKind.music && data['voice'] == true;
+  String get voiceText => isVoice ? (data['text'] as String? ?? '').trim() : '';
+  int get voiceSeconds =>
+      ((data['durationMs'] as num? ?? estimateVoiceMs(voiceText)) / 1000)
+          .ceil();
   bool get isSticker => kind == MsgKind.sticker;
 
   // one line summary used by dialog rows reply quotes and search. The lead is
@@ -484,7 +496,7 @@ class Msg implements MessageAnchor {
       case MsgKind.file:
         lead = '${data['name'] ?? l.attachFileFallback}';
       case MsgKind.music:
-        lead = '${data['name'] ?? l.msgLeadMusic}';
+        lead = isVoice ? l.msgLeadVoice : '${data['name'] ?? l.msgLeadMusic}';
       case MsgKind.location:
         lead = l.attachLocationTitle;
       case MsgKind.contact:
@@ -527,12 +539,13 @@ class Msg implements MessageAnchor {
         'state': state,
         'service': service,
         'kind': kind.name,
-        'data': data,
+        // Keep persistence callbacks out of the ZIP worker isolate.
+        'data': Map<String, dynamic>.of(data),
         if (recalled) 'recalled': true,
         if (recalledAfterRead) 'recalledAfterRead': true,
         if (recalledText.isNotEmpty) 'recalledText': recalledText,
         if (edited) 'edited': true,
-        if (edits.isNotEmpty) 'edits': edits,
+        if (edits.isNotEmpty) 'edits': edits.toList(),
         if (pinned) 'pinned': true,
         if (proactive) 'proactive': true,
       };

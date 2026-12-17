@@ -76,7 +76,6 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _store = Store.read(context);
-    _store.openId = chat.id;
     chat.unread = 0;
     chat.markedUnread = false;
     _ctl.text = chat.draft;
@@ -95,6 +94,16 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
       }
       if (widget.focusId != null) _reveal(widget.focusId!);
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (ModalRoute.isCurrentOf(context) ?? true) {
+      _store.openId = chat.id;
+    } else if (_store.openId == chat.id) {
+      _store.openId = null;
+    }
   }
 
   @override
@@ -676,6 +685,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
       final replyTo = chat.byId(m.reply);
       Widget bubble({bool ghost = false}) => BubbleView(
             msg: m,
+            chat: chat,
             tail: tail,
             topNear: grouped,
             maxWidth: maxW,

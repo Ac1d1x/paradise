@@ -46,21 +46,21 @@ class SpeechPage extends StatelessWidget {
               TgTextCell(
                 icon: Ic.mute,
                 title: l.profileOff,
-                value: cfg.engine == TtsEngine.off ? l.profileOn : null,
+                value: cfg.engine == TtsEngine.off ? '✓' : null,
                 onTap: () => cfg.setEngine(TtsEngine.off),
               ),
               TgTextCell(
                 icon: Ic.unmute,
                 title: l.speechEngineSystem,
                 subtitle: l.voiceImageEngineSystemSub,
-                value: cfg.engine == TtsEngine.system ? l.profileOn : null,
+                value: cfg.engine == TtsEngine.system ? '✓' : null,
                 onTap: () => cfg.setEngine(TtsEngine.system),
               ),
               TgTextCell(
                 icon: Ic.globe,
                 title: l.speechEngineApi,
                 subtitle: l.voiceImageEngineApiSub,
-                value: cfg.engine == TtsEngine.api ? l.profileOn : null,
+                value: cfg.engine == TtsEngine.api ? '✓' : null,
                 divider: false,
                 onTap: () => cfg.setEngine(TtsEngine.api),
               ),
@@ -316,18 +316,8 @@ class SpeechPage extends StatelessWidget {
     final v = await showTgInput(context, title: l.speechTest, initial: l.speechTestLine, hint: l.speechTestLine);
     if (!context.mounted || v == null || v.trim().isEmpty) return;
     try {
-      await SpeechService.instance.speak(
-        v.trim(),
-        engine: cfg.engine,
-        endpoint: cfg.engine == TtsEngine.api && cfg.baseUrl.isNotEmpty
-            ? TtsEndpoint(provider: cfg.endpoint, apiKey: cfg.apiKey,
-                gateway: context.getInheritedWidgetOfExactType<AiScope>()?.notifier?.gateway)
-            : null,
-        voice: cfg.engine == TtsEngine.api ? cfg.voice : '',
-        model: cfg.model,
-        speed: cfg.speed,
-        instructions: cfg.instructions,
-      );
+      await SpeechService.instance.preview(v.trim(), cfg,
+          context.getInheritedWidgetOfExactType<AiScope>()?.notifier);
     } catch (e) {
       if (context.mounted) showBulletin(context, '${l.speechTestFailed}$e');
     }
