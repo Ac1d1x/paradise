@@ -7,6 +7,7 @@ import 'package:paradise/data/backup/backup_module.dart';
 import 'package:paradise/data/human/sticker_lib.dart';
 import 'package:paradise/data/mcp/mcp_client.dart';
 import 'package:paradise/data/models.dart';
+import 'package:paradise/data/speech_config.dart';
 import 'package:paradise/data/store.dart';
 import 'package:paradise/data/world_book/world_book.dart';
 import 'package:path/path.dart' as p;
@@ -105,6 +106,8 @@ void main() {
     a.tools.upsertServer(McpServerConfig(
         id: 's1', name: 'source MCP', url: 'https://mcp.example'));
     a.speechConfig
+      ..setAutoSpeak(AutoSpeak.voiceOnly)
+      ..setVoiceBubbles(false)
       ..setEngine(TtsEngine.api)
       ..setBaseUrl('https://voice.example.com/v1')
       ..setApiKey('source speech key')
@@ -182,6 +185,8 @@ void main() {
     expect(await b.skills.readSkill(b.skills.skills.single.id),
         contains('Say hello warmly.'));
     expect(b.tools.mcpServers.single.name, 'local MCP');
+    expect(b.speechConfig.autoSpeak, AutoSpeak.voiceOnly);
+    expect(b.speechConfig.voiceBubbles, isFalse);
     expect(b.speechConfig.engine, TtsEngine.api);
     expect(b.speechConfig.voice, 'coral');
     expect(b.speechConfig.speed, 1.4);

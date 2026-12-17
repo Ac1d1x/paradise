@@ -3014,7 +3014,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get voiceImageFooter =>
-      'Each role decides for itself. Turning a channel on gives the model a tool it can call: it draws when it wants to show something, and speaks when a line is worth hearing. The endpoint comes from the global default unless this role overrides it.';
+      'Voice settings follow the global defaults unless overridden here.';
 
   @override
   String get voiceImageDraw => 'Drawing';
@@ -3030,23 +3030,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceImageDrawSize => 'Image size';
 
   @override
-  String get voiceImageSpeak => 'Voice';
-
-  @override
-  String get voiceImageSpeakSub => 'Let this role read lines out loud';
-
-  @override
-  String get voiceImageEngine => 'Engine';
-
-  @override
-  String get voiceImageEngineSystem => 'Device voice';
-
-  @override
   String get voiceImageEngineSystemSub =>
       'The phone\'s own text to speech. Works offline and costs nothing.';
-
-  @override
-  String get voiceImageEngineApi => 'Speech endpoint';
 
   @override
   String get voiceImageEngineApiSub =>
@@ -3059,12 +3044,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceImageAutoSpeak => 'Read replies aloud';
 
   @override
-  String get voiceImageAutoSpeakSub =>
-      'Speak every finished reply without being asked';
-
-  @override
-  String get voiceImageNotConfigured =>
-      'Set a default image and speech endpoint in Settings > AI replies first.';
+  String get voiceImageNotConfigured => 'Choose an image model first.';
 
   @override
   String get aiSettingsVoiceImageSub =>
@@ -3083,17 +3063,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceImageFollowGlobal => 'Follow global';
 
   @override
+  String get speechVoiceOnly => 'Voice bubbles only';
+
+  @override
+  String get speechAll => 'All replies';
+
+  @override
+  String get speechBubbles => 'Allow AI voice bubbles in companion mode';
+
+  @override
   String get speechTitle => 'Voice';
 
   @override
   String get speechSummarySystem => 'Device voice';
 
   @override
-  String get speechEngineHeader => 'Engine';
+  String get speechEngineHeader => 'Playback source';
 
   @override
   String get speechEngineFooter =>
-      'The device voice works offline and costs nothing; an endpoint can carry a cloned voice at the price of a request per line.';
+      'Auto-play only works while viewing the chat. Cloud voices use one request per new line.';
 
   @override
   String get speechEngineSystem => 'Device voice';
@@ -3933,15 +3922,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get extendedToolsFooter =>
-      'Skill reading, image generation and speech mount when enabled; manage their call permissions here.';
+      'Manage permissions for web, skill and image tools.';
 
   @override
   String get toolDescGenerateImage =>
       'Generate an image from a prompt and send it to the chat';
-
-  @override
-  String get toolDescSpeak =>
-      'Speak a short line aloud with an optional voice card';
 
   @override
   String get aiCompactionAutoFooter =>

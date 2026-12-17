@@ -21,7 +21,6 @@ import 'conversation/reply_run.dart';
 import 'conversation/reply_tool.dart';
 import 'conversation/trace_store.dart';
 import 'daily_consolidation.dart';
-import 'gen_prefs.dart';
 import 'human/engine/memory_distiller.dart';
 import 'human/engine/proactive_engine.dart';
 import 'human/engine/proactive_queue.dart' show ScheduledTask;
@@ -405,7 +404,7 @@ class Store extends ChangeNotifier {
           ProactiveFreq proactiveFreq = ProactiveFreq.off,
           List<String>? skillIds, List<String>? worldBookIds,
           bool imageEnabled = false, String imageProvider = '', String imageModel = '', String imageSize = '',
-          bool ttsEnabled = false, TtsEngine? ttsEngine, String ttsBaseUrl = '', String ttsModel = '', String ttsVoice = '', bool ttsAutoSpeak = false}) =>
+          String ttsVoice = '', AutoSpeakOverride ttsAutoSpeak = AutoSpeakOverride.inherit}) =>
       _chat.addChat(Persona(
           name: name,
           prompt: prompt,
@@ -429,10 +428,6 @@ class Store extends ChangeNotifier {
           imageProvider: imageProvider,
           imageModel: imageModel,
           imageSize: imageSize,
-          ttsEnabled: ttsEnabled,
-          ttsEngine: ttsEngine,
-          ttsBaseUrl: ttsBaseUrl,
-          ttsModel: ttsModel,
           ttsVoice: ttsVoice,
           ttsAutoSpeak: ttsAutoSpeak));
 
@@ -463,17 +458,13 @@ class Store extends ChangeNotifier {
 
   void setPersonaSkills(Chat c, List<String>? ids) => _chat.updatePersona(c, (p) => p.skillIds = ids == null ? null : List<String>.from(ids));
 
-  void setPersonaGen(Chat c, {required bool imageEnabled, required String imageProvider, required String imageModel, required String imageSize, required bool ttsEnabled, required TtsEngine? ttsEngine, required String ttsBaseUrl, required String ttsModel, required String ttsVoice, required bool ttsAutoSpeak}) => _chat.updatePersona(
+  void setPersonaGen(Chat c, {required bool imageEnabled, required String imageProvider, required String imageModel, required String imageSize, required String ttsVoice, required AutoSpeakOverride ttsAutoSpeak}) => _chat.updatePersona(
       c,
       (p) => p
         ..imageEnabled = imageEnabled
         ..imageProvider = imageProvider
         ..imageModel = imageModel
         ..imageSize = imageSize
-        ..ttsEnabled = ttsEnabled
-        ..ttsEngine = ttsEngine
-        ..ttsBaseUrl = ttsBaseUrl
-        ..ttsModel = ttsModel
         ..ttsVoice = ttsVoice
         ..ttsAutoSpeak = ttsAutoSpeak);
 
@@ -620,12 +611,11 @@ class Store extends ChangeNotifier {
   void setSetting({String? base, String? key, String? mdl}) =>
       _ai?.configurePrimary(base: base, key: key, mdl: mdl);
 
-  List<HTool> generationToolsFor(Chat chat, {required Future<Msg?> Function(String text, {MsgKind kind, Map<String, dynamic>? data}) send, AiCancel? cancel}) => generationTools(chat, cfg: _ai, voice: _speech, imageGen: _imageGen, send: send, cancel: cancel);
+  List<HTool> generationToolsFor(Chat chat, {required Future<Msg?> Function(String text, {MsgKind kind, Map<String, dynamic>? data}) send, AiCancel? cancel}) => generationTools(chat, cfg: _ai, imageGen: _imageGen, send: send, cancel: cancel);
 
   bool canSeeImages(Chat chat) => _chat.context.capsFor(chat).vision;
 
   WorldContext worldContextFor(Chat c, {List<String>? recentMessages}) => _chat.context.worldContextFor(c, recentMessages: recentMessages);
-  String genPromptFor(Chat c) => _ai == null || _speech == null ? '' : genCapabilityBlock(genPrefsFor(c, _ai!.settings, _speech!, imageGen: _imageGen));
 
   @visibleForTesting
   String worldSystemPromptFor(Chat c) => _chat.context.systemPrompt(c);

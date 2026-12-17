@@ -42,8 +42,13 @@ class SpeechPage extends StatelessWidget {
         children: [
           TgSection(
             header: l.speechEngineHeader,
-            footer: l.speechEngineFooter,
             children: [
+              TgTextCell(
+                icon: Ic.mute,
+                title: l.profileOff,
+                value: cfg.engine == TtsEngine.off ? l.profileOn : null,
+                onTap: () => cfg.setEngine(TtsEngine.off),
+              ),
               TgTextCell(
                 icon: Ic.unmute,
                 title: l.speechEngineSystem,
@@ -58,6 +63,40 @@ class SpeechPage extends StatelessWidget {
                 value: cfg.engine == TtsEngine.api ? l.profileOn : null,
                 divider: false,
                 onTap: () => cfg.setEngine(TtsEngine.api),
+              ),
+            ],
+          ),
+          TgSection(
+            footer: l.speechEngineFooter,
+            children: [
+              TgTextCell(
+                icon: Ic.music,
+                title: l.voiceImageAutoSpeak,
+                value: switch (cfg.autoSpeak) {
+                  AutoSpeak.off => l.profileOff,
+                  AutoSpeak.voiceOnly => l.speechVoiceOnly,
+                  AutoSpeak.all => l.speechAll,
+                },
+                onTap: () async {
+                  final mode = await showAiSelect<AutoSpeak>(
+                    context,
+                    title: l.voiceImageAutoSpeak,
+                    value: cfg.autoSpeak,
+                    options: [
+                      (value: AutoSpeak.off, label: l.profileOff, sub: null),
+                      (value: AutoSpeak.voiceOnly, label: l.speechVoiceOnly, sub: null),
+                      (value: AutoSpeak.all, label: l.speechAll, sub: null),
+                    ],
+                  );
+                  if (mode != null) cfg.setAutoSpeak(mode);
+                },
+              ),
+              TgCheckCell(
+                icon: Ic.unmute,
+                title: l.speechBubbles,
+                value: cfg.voiceBubbles,
+                onChanged: cfg.setVoiceBubbles,
+                divider: false,
               ),
             ],
           ),
@@ -143,11 +182,17 @@ class SpeechPage extends StatelessWidget {
             ],
           ),
           TgExpandable(
-            expanded: cfg.engine != TtsEngine.api,
+            expanded: cfg.engine == TtsEngine.system,
             child: TgSection(
               header: l.speechDeviceHeader,
               footer: l.speechDeviceFooter,
               children: [
+                TgTextCell(
+                  icon: Ic.music,
+                  title: l.speechSpeed,
+                  subtitle: '${cfg.speed}x',
+                  onTap: () => _pickSpeed(context, cfg),
+                ),
                 TgTextCell(
                   icon: Ic.unmute,
                   title: l.speechTest,
@@ -264,6 +309,10 @@ class SpeechPage extends StatelessWidget {
 
   Future<void> _test(BuildContext context, SpeechConfig cfg) async {
     final l = context.l;
+    if (!cfg.ready) {
+      showBulletin(context, l.speechNotReady);
+      return;
+    }
     final v = await showTgInput(context, title: l.speechTest, initial: l.speechTestLine, hint: l.speechTestLine);
     if (!context.mounted || v == null || v.trim().isEmpty) return;
     try {
@@ -274,7 +323,7 @@ class SpeechPage extends StatelessWidget {
             ? TtsEndpoint(provider: cfg.endpoint, apiKey: cfg.apiKey,
                 gateway: context.getInheritedWidgetOfExactType<AiScope>()?.notifier?.gateway)
             : null,
-        voice: cfg.voice,
+        voice: cfg.engine == TtsEngine.api ? cfg.voice : '',
         model: cfg.model,
         speed: cfg.speed,
         instructions: cfg.instructions,

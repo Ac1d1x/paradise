@@ -45,7 +45,7 @@ class ToolCenter extends ChangeNotifier {
   bool importBackup(Map<String, dynamic> data, {required bool overwrite}) {
     var changed = false;
     for (final entry in data.entries) {
-      if (entry.value is! String ||
+      if (entry.key == 'speak' || entry.value is! String ||
           (!overwrite && _perms.containsKey(entry.key))) {
         continue;
       }
@@ -70,6 +70,7 @@ class ToolCenter extends ChangeNotifier {
         if (decoded is! Map) center.loadReliable = false;
         if (decoded is Map) {
           for (final e in decoded.entries) {
+            if (e.key == 'speak') continue;
             center._perms['${e.key}'] = '${e.value}';
           }
         }

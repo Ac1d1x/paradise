@@ -9,7 +9,6 @@ String? toolDescription(AppLocalizations l, String tool) {
     'web_fetch' => l.toolDescWebFetch,
     'read_skill' => l.toolDescReadSkill,
     'generate_image' => l.toolDescGenerateImage,
-    'speak' => l.toolDescSpeak,
     'remind' => l.toolDescRemind,
     'exec_command' => l.wsToolDescExec,
     'write_stdin' => l.wsToolDescStdin,

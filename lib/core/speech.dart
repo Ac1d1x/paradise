@@ -91,7 +91,7 @@ class SpeechService {
       if (voice.trim().isNotEmpty) await t.setVoice({'name': voice.trim()});
       // the platform range is 0.0 to 1.0 on Android and 0.0 to 2.0 on iOS; the
       // clamp keeps a stored 1.5 from being rejected outright by Android
-      await t.setSpeechRate((speed.clamp(0.0, 1.0)).toDouble());
+      await t.setSpeechRate(((speed / 2).clamp(0.0, 1.0)).toDouble());
       await t.setPitch(pitch.clamp(0.5, 2.0).toDouble());
       _setSpeaking(true);
       await t.awaitSpeakCompletion(true);
@@ -154,7 +154,7 @@ class SpeechService {
     AiCancel? cancel,
   }) async {
     final clean = text.trim();
-    if (clean.isEmpty || (cancel?.cancelled ?? false)) return;
+    if (engine == TtsEngine.off || clean.isEmpty || (cancel?.cancelled ?? false)) return;
     if (engine == TtsEngine.api && endpoint != null) {
       try {
         final audio = await endpoint.requestAudio(

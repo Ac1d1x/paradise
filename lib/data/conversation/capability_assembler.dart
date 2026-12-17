@@ -36,7 +36,6 @@ class CapabilityInputs {
     this.webTools = const [],
     this.generationTools = const [],
     this.humanEnginePrompt,
-    this.genPrompt,
     this.workspacePrompt,
     this.skillsPrompt,
   });
@@ -49,7 +48,6 @@ class CapabilityInputs {
   final List<HTool> webTools;
   final List<HTool> generationTools;
   final String Function()? humanEnginePrompt;
-  final String? genPrompt;
   final String? workspacePrompt;
   final String? skillsPrompt;
 }
@@ -119,9 +117,6 @@ class CapabilityAssembler {
     if (switches.humanEngineEnabled) {
       final prompt = inputs.humanEnginePrompt?.call();
       if (_present(prompt)) blocks.add(prompt!.trim());
-    }
-    if (_present(inputs.genPrompt)) {
-      blocks.add(inputs.genPrompt!.trim());
     }
     if (switches.workspaceEnabled && _present(inputs.workspacePrompt)) {
       blocks.add(inputs.workspacePrompt!.trim());

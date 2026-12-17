@@ -44,13 +44,13 @@ String authModeWire(AuthMode m) => switch (m) {
       AuthMode.customHeader => 'custom-header',
     };
 
-/// Voice synthesis engine (used by SpeechConfig and Persona).
-enum TtsEngine { system, api }
+enum TtsEngine { off, system, api }
 
-TtsEngine ttsEngineOf(String? raw) =>
-    raw == 'api' ? TtsEngine.api : TtsEngine.system;
-
-String ttsEngineWire(TtsEngine e) => e == TtsEngine.api ? 'api' : 'system';
+TtsEngine ttsEngineOf(String? raw) => switch (raw) {
+      'api' => TtsEngine.api,
+      'off' => TtsEngine.off,
+      _ => TtsEngine.system,
+    };
 
 enum ModelSource { api, catalog, manual, none }
 

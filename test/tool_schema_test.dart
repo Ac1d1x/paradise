@@ -7,7 +7,6 @@ import 'package:paradise/data/conversation/reply_tool.dart';
 import 'package:paradise/data/human/hub.dart';
 import 'package:paradise/data/human/tools/companion_schedule_tools.dart';
 import 'package:paradise/data/models.dart';
-import 'package:paradise/data/speech_config.dart';
 import 'package:paradise/data/store.dart';
 import 'package:paradise/data/workspace/workspace_tools.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -63,15 +62,13 @@ void main() {
     cfg.addProvider(const Provider(
         id: 'openai', name: 'OpenAI', baseUrl: 'https://api.openai.com/v1'));
     final sp = await SharedPreferences.getInstance();
-    final voice = SpeechConfig.fromPrefs(sp);
     final hub = await HumanHub.load(sp);
     final chat = Chat(
       id: 'schema',
       persona: Persona(name: 'A', prompt: 'Be useful', color: 1)
         ..imageEnabled = true
         ..imageProvider = 'openai'
-        ..imageModel = 'gpt-image-1'
-        ..ttsEnabled = true,
+        ..imageModel = 'gpt-image-1',
     );
     final tools = [
       askQuestionTool((_, __, {required multi}) async => ''),
@@ -83,7 +80,6 @@ void main() {
       ...generationTools(
         chat,
         cfg: cfg,
-        voice: voice,
         send: (_,
                 {MsgKind kind = MsgKind.text,
                 Map<String, dynamic>? data}) async =>
@@ -91,7 +87,8 @@ void main() {
       ),
     ];
     expect(tools.map((tool) => tool.name),
-        containsAll(['ask', 'remind', 'generate_image', 'speak']));
+        containsAll(['ask', 'remind', 'generate_image']));
+    expect(tools.map((tool) => tool.name), isNot(contains('speak')));
     for (final tool in tools) {
       _expectRootSchema(tool);
     }

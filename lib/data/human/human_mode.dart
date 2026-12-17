@@ -49,6 +49,8 @@ class HumanModePlugin {
 
   bool _foreground = true;
 
+  bool isViewing(Chat chat) => _foreground && openChatId() == chat.id;
+
   bool get enabled => hub()?.settings.enabled ?? false;
   int get _nowMs => nowMs();
 
@@ -100,7 +102,7 @@ class HumanModePlugin {
     );
     append(c, m);
     c.human.noteAi(m.time);
-    final seen = openChatId() == c.id && _foreground;
+    final seen = isViewing(c);
     if (seen) {
       m.data['seen'] = true;
     } else {

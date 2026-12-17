@@ -7,6 +7,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ai/schema.dart';
 
+enum AutoSpeak { off, voiceOnly, all }
+
+AutoSpeak _autoSpeakOf(Object? value) => switch (value) {
+      'voiceOnly' => AutoSpeak.voiceOnly,
+      'all' => AutoSpeak.all,
+      _ => AutoSpeak.off,
+    };
+
 /// The voice module's own settings.
 ///
 /// Speech synthesis is deliberately not a provider in the AI list. A chat
@@ -22,6 +30,8 @@ class SpeechConfig extends ChangeNotifier with PreferenceLoad {
     _load();
   }
 
+  static const _kAutoSpeak = 'speech.autoSpeak';
+  static const _kVoiceBubbles = 'speech.voiceBubbles';
   static const _kEngine = 'speech.engine';
   static const _kBaseUrl = 'speech.baseUrl';
   static const _kApiKey = 'speech.apiKey';
@@ -33,6 +43,11 @@ class SpeechConfig extends ChangeNotifier with PreferenceLoad {
 
   final SharedPreferences _sp;
 
+  AutoSpeak _autoSpeak = AutoSpeak.off;
+  bool _voiceBubbles = true;
+  AutoSpeak get autoSpeak => _autoSpeak;
+  bool get voiceBubbles => _voiceBubbles;
+  bool get allowsVoiceBubbles => ready && voiceBubbles;
   TtsEngine _engine = TtsEngine.system;
   String _baseUrl = '';
   String _apiKey = '';
@@ -60,54 +75,64 @@ class SpeechConfig extends ChangeNotifier with PreferenceLoad {
   bool get apiReady => _baseUrl.trim().isNotEmpty;
 
   /// True when the module can speak at all with the current settings.
-  bool get ready => _engine == TtsEngine.system || apiReady;
+  bool get ready =>
+      _engine == TtsEngine.system || (_engine == TtsEngine.api && apiReady);
 
   /// Builds against an already resolved [SharedPreferences]. [Store.load] holds
   /// one, and reusing it keeps the module on the same prefs instance the rest
   /// of the app reads, so a test that mocks prefs sees the voice settings too.
   factory SpeechConfig.fromPrefs(SharedPreferences sp) => SpeechConfig._(sp);
 
-  Map<String,dynamic> exportBackup() => toJson();
+  Map<String, dynamic> exportBackup() => toJson();
   void importBackup(
     Map<String, dynamic>? speech,
     BackupReport report, {
     bool merge = false,
   }) {
-    final voice = this;
     if (speech == null) return;
     if (merge &&
-        (_sp.containsKey('speech.engine') ||
-            _sp.containsKey('speech.baseUrl') ||
-            _sp.containsKey('speech.model') ||
-            _sp.containsKey('speech.voice') ||
-            _sp.containsKey('speech.speed') ||
-            _sp.containsKey('speech.instructions') ||
-            _sp.containsKey('speech.authStyle'))) {
+        const [
+          _kEngine,
+          _kAutoSpeak,
+          _kVoiceBubbles,
+          _kBaseUrl,
+          _kApiKey,
+          _kModel,
+          _kVoice,
+          _kSpeed,
+          _kInstructions,
+          _kAuthStyle,
+        ].any(_sp.containsKey)) {
       return;
     }
     try {
+      setAutoSpeak(_autoSpeakOf(speech['autoSpeak']));
+      setVoiceBubbles(speech['voiceBubbles'] != false);
       if (speech['engine'] case final String value) {
-        voice.setEngine(ttsEngineOf(value));
+        setEngine(ttsEngineOf(value));
       }
-      if (speech['baseUrl'] case final String value) voice.setBaseUrl(value);
-      if (speech['model'] case final String value) voice.setModel(value);
-      if (speech['voice'] case final String value) voice.setVoice(value);
+      if (speech['baseUrl'] case final String value) {
+        setBaseUrl(value);
+      }
+      if (speech['model'] case final String value) setModel(value);
+      if (speech['voice'] case final String value) setVoice(value);
       if (speech['instructions'] case final String value) {
-        voice.setInstructions(value);
+        setInstructions(value);
       }
       if (speech['speed'] case final num value) {
-        voice.setSpeed(value.toDouble());
+        setSpeed(value.toDouble());
       }
       if (speech['authStyle'] case final String value) {
-        voice.setAuthStyle(authModeOf(value));
+        setAuthStyle(authModeOf(value));
       }
     } catch (_) {
       report.warnings.add('voice settings could not be restored');
     }
   }
 
-
   void _load() {
+    _autoSpeak = _autoSpeakOf(readPref<String>(_sp, _kAutoSpeak));
+    _voiceBubbles = readPref<bool>(_sp, _kVoiceBubbles) ?? true;
     _engine = ttsEngineOf(readPref<String>(_sp, _kEngine) ?? 'system');
     _baseUrl = readPref<String>(_sp, _kBaseUrl) ?? '';
     _apiKey = readPref<String>(_sp, _kApiKey) ?? '';
@@ -118,10 +143,24 @@ class SpeechConfig extends ChangeNotifier with PreferenceLoad {
     _authStyle = authModeOf(readPref<String>(_sp, _kAuthStyle) ?? 'bearer');
   }
 
+  void setAutoSpeak(AutoSpeak value) {
+    if (_autoSpeak == value) return;
+    _autoSpeak = value;
+    unawaited(_sp.setString(_kAutoSpeak, value.name));
+    notifyListeners();
+  }
+
+  void setVoiceBubbles(bool value) {
+    if (_voiceBubbles == value) return;
+    _voiceBubbles = value;
+    unawaited(_sp.setBool(_kVoiceBubbles, value));
+    notifyListeners();
+  }
+
   void setEngine(TtsEngine v) {
     if (_engine == v) return;
     _engine = v;
-    unawaited(_sp.setString(_kEngine, ttsEngineWire(v)));
+    unawaited(_sp.setString(_kEngine, v.name));
     notifyListeners();
   }
 
@@ -169,7 +208,9 @@ class SpeechConfig extends ChangeNotifier with PreferenceLoad {
     final t = v.trim();
     if (_instructions == t) return;
     _instructions = t;
-    unawaited(t.isEmpty ? _sp.remove(_kInstructions) : _sp.setString(_kInstructions, t));
+    unawaited(t.isEmpty
+        ? _sp.remove(_kInstructions)
+        : _sp.setString(_kInstructions, t));
     notifyListeners();
   }
 
@@ -180,11 +221,14 @@ class SpeechConfig extends ChangeNotifier with PreferenceLoad {
     notifyListeners();
   }
 
-  HttpEndpoint get endpoint => HttpEndpoint(baseUrl: _baseUrl, authMode: _authStyle);
+  HttpEndpoint get endpoint =>
+      HttpEndpoint(baseUrl: _baseUrl, authMode: _authStyle);
 
   /// Everything the voice module stores, for the backup and for a reset.
   Map<String, dynamic> toJson() => {
-        'engine': ttsEngineWire(_engine),
+        'engine': _engine.name,
+        'autoSpeak': autoSpeak.name,
+        'voiceBubbles': voiceBubbles,
         'baseUrl': _baseUrl,
         'model': _model,
         'voice': _voice,
@@ -196,6 +240,7 @@ class SpeechConfig extends ChangeNotifier with PreferenceLoad {
   /// Wipes the endpoint and the key. The device engine is left selected so the
   /// module still speaks after a reset rather than going silent.
   void clear() {
+    setEngine(TtsEngine.system);
     _baseUrl = '';
     _apiKey = '';
     _instructions = '';
@@ -209,7 +254,9 @@ class SpeechConfig extends ChangeNotifier with PreferenceLoad {
 /// Carried down the widget tree the same way AiConfig is, so a page can read
 /// the voice settings without threading them through every constructor.
 class SpeechScope extends InheritedNotifier<SpeechConfig> {
-  const SpeechScope({super.key, required SpeechConfig config, required super.child}) : super(notifier: config);
+  const SpeechScope(
+      {super.key, required SpeechConfig config, required super.child})
+      : super(notifier: config);
 
   static SpeechConfig of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<SpeechScope>();

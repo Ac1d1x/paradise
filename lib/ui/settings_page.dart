@@ -524,6 +524,7 @@ class SettingsTab extends StatelessWidget {
 /// endpoint it needs has been filled in.
 String speechSummary(BuildContext context, AppLocalizations l) {
   final cfg = SpeechScope.of(context);
+  if (cfg.engine == TtsEngine.off) return l.profileOff;
   if (cfg.engine == TtsEngine.system) return l.speechSummarySystem;
   if (!cfg.apiReady) return l.speechNotReady;
   return '${l.speechEngineApi} · ${cfg.model} · ${cfg.voice}';

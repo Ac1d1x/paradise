@@ -2874,8 +2874,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get voiceImageHeader => '语音与画图';
 
   @override
-  String get voiceImageFooter =>
-      '每个角色单独决定。开启后模型会多一个可调用的工具：想展示什么时会画图，遇到值得听的话时会说话。接口默认跟随全局设置，也可以给这个角色单独指定。';
+  String get voiceImageFooter => '音色和自动朗读默认跟随全局语音设置。';
 
   @override
   String get voiceImageDraw => '画图';
@@ -2890,22 +2889,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get voiceImageDrawSize => '图片尺寸';
 
   @override
-  String get voiceImageSpeak => '语音';
-
-  @override
-  String get voiceImageSpeakSub => '允许这个角色朗读台词';
-
-  @override
-  String get voiceImageEngine => '引擎';
-
-  @override
-  String get voiceImageEngineSystem => '设备语音';
-
-  @override
   String get voiceImageEngineSystemSub => '手机自带的语音合成，离线可用、不消耗额度。';
-
-  @override
-  String get voiceImageEngineApi => '语音接口';
 
   @override
   String get voiceImageEngineApiSub =>
@@ -2918,10 +2902,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get voiceImageAutoSpeak => '自动朗读回复';
 
   @override
-  String get voiceImageAutoSpeakSub => '每条回复完成后自动朗读，无需模型调用工具';
-
-  @override
-  String get voiceImageNotConfigured => '请先在 设置 > AI 回复 里配置默认的画图和语音接口。';
+  String get voiceImageNotConfigured => '请先配置画图模型。';
 
   @override
   String get aiSettingsVoiceImageSub => '需要这些能力的角色使用的默认接口';
@@ -2939,16 +2920,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get voiceImageFollowGlobal => '跟随全局';
 
   @override
+  String get speechVoiceOnly => '仅语音条';
+
+  @override
+  String get speechAll => '全部回复';
+
+  @override
+  String get speechBubbles => '拟人模式允许 AI 发语音条';
+
+  @override
   String get speechTitle => '语音';
 
   @override
   String get speechSummarySystem => '设备语音';
 
   @override
-  String get speechEngineHeader => '引擎';
+  String get speechEngineHeader => '播放源';
 
   @override
-  String get speechEngineFooter => '设备语音离线可用、不消耗额度；语音接口可以使用克隆音色，但每行要消耗一次请求。';
+  String get speechEngineFooter => '仅在前台打开该会话时自动朗读。云端语音首次合成会发起请求。';
 
   @override
   String get speechEngineSystem => '设备语音';
@@ -3733,13 +3723,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get extendedToolsHeader => '扩展工具权限';
 
   @override
-  String get extendedToolsFooter => '技能读取、生图与朗读仅在对应模块或角色开启时挂载，可在此统一管控调用权限。';
+  String get extendedToolsFooter => '管理联网、技能和画图工具的调用权限。';
 
   @override
   String get toolDescGenerateImage => '根据提示词生成图片并发送到聊天';
-
-  @override
-  String get toolDescSpeak => '朗读一段短句，并可选附带可重播语音卡片';
 
   @override
   String get aiCompactionAutoFooter =>
@@ -7117,8 +7104,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get voiceImageHeader => '語音與畫圖';
 
   @override
-  String get voiceImageFooter =>
-      '每個角色單獨決定。開啟後模型會多一個可呼叫的工具：想展示什麼時會畫圖，遇到值得聽的話時會說話。介面預設跟隨全域設定，也可以給這個角色單獨指定。';
+  String get voiceImageFooter => '音色與自動朗讀預設跟隨全域語音設定。';
 
   @override
   String get voiceImageDraw => '畫圖';
@@ -7133,22 +7119,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get voiceImageDrawSize => '圖片尺寸';
 
   @override
-  String get voiceImageSpeak => '語音';
-
-  @override
-  String get voiceImageSpeakSub => '允許這個角色朗讀台詞';
-
-  @override
-  String get voiceImageEngine => '引擎';
-
-  @override
-  String get voiceImageEngineSystem => '裝置語音';
-
-  @override
   String get voiceImageEngineSystemSub => '手機內建的語音合成，離線可用、不消耗額度。';
-
-  @override
-  String get voiceImageEngineApi => '語音介面';
 
   @override
   String get voiceImageEngineApiSub =>
@@ -7161,10 +7132,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get voiceImageAutoSpeak => '自動朗讀回覆';
 
   @override
-  String get voiceImageAutoSpeakSub => '每條回覆完成後自動朗讀，無需模型呼叫工具';
-
-  @override
-  String get voiceImageNotConfigured => '請先在 設定 > AI 回覆 裡設定預設的畫圖和語音介面。';
+  String get voiceImageNotConfigured => '請先設定繪圖模型。';
 
   @override
   String get aiSettingsVoiceImageSub => '需要這些能力的角色使用的預設介面';
@@ -7182,16 +7150,25 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get voiceImageFollowGlobal => '跟隨全域';
 
   @override
+  String get speechVoiceOnly => '僅語音條';
+
+  @override
+  String get speechAll => '全部回覆';
+
+  @override
+  String get speechBubbles => '擬人模式允許 AI 發語音條';
+
+  @override
   String get speechTitle => '語音';
 
   @override
   String get speechSummarySystem => '裝置語音';
 
   @override
-  String get speechEngineHeader => '引擎';
+  String get speechEngineHeader => '播放來源';
 
   @override
-  String get speechEngineFooter => '裝置語音離線可用、不消耗額度；語音介面可以使用克隆音色，但每行要消耗一次請求。';
+  String get speechEngineFooter => '僅在前景開啟該對話時自動朗讀。雲端語音首次合成會發出請求。';
 
   @override
   String get speechEngineSystem => '裝置語音';
@@ -7976,13 +7953,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get extendedToolsHeader => '擴充工具權限';
 
   @override
-  String get extendedToolsFooter => '技能讀取、生圖與朗讀僅在對應模組或角色開啟時掛載，可在此統一控管呼叫權限。';
+  String get extendedToolsFooter => '管理連網、技能和繪圖工具的呼叫權限。';
 
   @override
   String get toolDescGenerateImage => '根據提示詞產生圖片並傳送到對話';
-
-  @override
-  String get toolDescSpeak => '朗讀一段短句，並可選附帶可重播語音卡片';
 
   @override
   String get aiCompactionAutoFooter =>

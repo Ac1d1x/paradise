@@ -5490,7 +5490,7 @@ abstract class AppLocalizations {
   /// Section footer of the per persona voice and drawing section
   ///
   /// In en, this message translates to:
-  /// **'Each role decides for itself. Turning a channel on gives the model a tool it can call: it draws when it wants to show something, and speaks when a line is worth hearing. The endpoint comes from the global default unless this role overrides it.'**
+  /// **'Voice settings follow the global defaults unless overridden here.'**
   String get voiceImageFooter;
 
   /// Row title enabling image generation for this role
@@ -5517,41 +5517,11 @@ abstract class AppLocalizations {
   /// **'Image size'**
   String get voiceImageDrawSize;
 
-  /// Row title enabling speech for this role
-  ///
-  /// In en, this message translates to:
-  /// **'Voice'**
-  String get voiceImageSpeak;
-
-  /// Row subtitle explaining speech
-  ///
-  /// In en, this message translates to:
-  /// **'Let this role read lines out loud'**
-  String get voiceImageSpeakSub;
-
-  /// Row title of the speech engine picker
-  ///
-  /// In en, this message translates to:
-  /// **'Engine'**
-  String get voiceImageEngine;
-
-  /// Speech engine option: the device voice
-  ///
-  /// In en, this message translates to:
-  /// **'Device voice'**
-  String get voiceImageEngineSystem;
-
   /// Speech engine option subtitle for the device voice
   ///
   /// In en, this message translates to:
   /// **'The phone\'s own text to speech. Works offline and costs nothing.'**
   String get voiceImageEngineSystemSub;
-
-  /// Speech engine option: an OpenAI compatible endpoint
-  ///
-  /// In en, this message translates to:
-  /// **'Speech endpoint'**
-  String get voiceImageEngineApi;
 
   /// Speech engine option subtitle for the endpoint
   ///
@@ -5571,16 +5541,10 @@ abstract class AppLocalizations {
   /// **'Read replies aloud'**
   String get voiceImageAutoSpeak;
 
-  /// Row subtitle of the automatic read aloud switch
-  ///
-  /// In en, this message translates to:
-  /// **'Speak every finished reply without being asked'**
-  String get voiceImageAutoSpeakSub;
-
   /// Hint shown when no default endpoint exists yet
   ///
   /// In en, this message translates to:
-  /// **'Set a default image and speech endpoint in Settings > AI replies first.'**
+  /// **'Choose an image model first.'**
   String get voiceImageNotConfigured;
 
   /// Settings row subtitle for the default voice and drawing endpoints
@@ -5613,6 +5577,24 @@ abstract class AppLocalizations {
   /// **'Follow global'**
   String get voiceImageFollowGlobal;
 
+  /// No description provided for @speechVoiceOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice bubbles only'**
+  String get speechVoiceOnly;
+
+  /// No description provided for @speechAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All replies'**
+  String get speechAll;
+
+  /// No description provided for @speechBubbles.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow AI voice bubbles in companion mode'**
+  String get speechBubbles;
+
   /// Settings row and page title for the voice module
   ///
   /// In en, this message translates to:
@@ -5628,13 +5610,13 @@ abstract class AppLocalizations {
   /// Header of the voice engine section
   ///
   /// In en, this message translates to:
-  /// **'Engine'**
+  /// **'Playback source'**
   String get speechEngineHeader;
 
   /// Footer of the voice engine section
   ///
   /// In en, this message translates to:
-  /// **'The device voice works offline and costs nothing; an endpoint can carry a cloned voice at the price of a request per line.'**
+  /// **'Auto-play only works while viewing the chat. Cloud voices use one request per new line.'**
   String get speechEngineFooter;
 
   /// Voice engine option: the phone's own text to speech
@@ -7158,7 +7140,7 @@ abstract class AppLocalizations {
   /// No description provided for @extendedToolsFooter.
   ///
   /// In en, this message translates to:
-  /// **'Skill reading, image generation and speech mount when enabled; manage their call permissions here.'**
+  /// **'Manage permissions for web, skill and image tools.'**
   String get extendedToolsFooter;
 
   /// No description provided for @toolDescGenerateImage.
@@ -7166,12 +7148,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Generate an image from a prompt and send it to the chat'**
   String get toolDescGenerateImage;
-
-  /// No description provided for @toolDescSpeak.
-  ///
-  /// In en, this message translates to:
-  /// **'Speak a short line aloud with an optional voice card'**
-  String get toolDescSpeak;
 
   /// No description provided for @aiCompactionAutoFooter.
   ///

@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../l10n/x.dart';
 import 'ai/compaction_types.dart' show MessageAnchor;
-import 'ai/schema.dart' show ReasoningEffort, TtsEngine, ttsEngineOf, ttsEngineWire;
+import 'ai/schema.dart' show ReasoningEffort;
 import 'human/human_models.dart';
 import 'observable.dart';
 import 'workspace/workspace.dart';
@@ -17,6 +17,8 @@ ProactiveFreq proactiveFreqOf(Object? raw) => switch (raw) {
       'frequent' => ProactiveFreq.frequent,
       _ => ProactiveFreq.off,
     };
+
+enum AutoSpeakOverride { inherit, off, on }
 
 class Persona {
   Persona({
@@ -42,12 +44,8 @@ class Persona {
     this.imageProvider = '',
     this.imageModel = '',
     this.imageSize = '',
-    this.ttsEnabled = false,
-    this.ttsEngine,
-    this.ttsBaseUrl = '',
-    this.ttsModel = '',
     this.ttsVoice = '',
-    this.ttsAutoSpeak = false,
+    this.ttsAutoSpeak = AutoSpeakOverride.inherit,
   });
   String name;
   String prompt;
@@ -131,29 +129,8 @@ class Persona {
   /// default so a gateway that only accepts one size stays working.
   String imageSize;
 
-  /// Whether this role speaks. Off unless turned on, same rule as drawing.
-  bool ttsEnabled;
-
-  /// Which engine speaks for this role. Null follows the voice module's own
-  /// setting, so one character can use the phone's voice while another uses a
-  /// cloned voice on the server.
-  TtsEngine? ttsEngine;
-
-  /// Per role override of the voice module's endpoint and model. Empty follows
-  /// the module, which is the common case: a user with one voice service sets
-  /// it once and every character shares it.
-  String ttsBaseUrl;
-  String ttsModel;
-
-  /// The voice id this role speaks in. This is the field worth setting per
-  /// character: one voice service can carry several characters, and the whole
-  /// point of a cloned voice is that it differs per role.
   String ttsVoice;
-
-  /// Read every finished reply out loud without being asked. Off by default:
-  /// a chat that starts talking on its own the first time a role is imported
-  /// is worse than one that waits to be told.
-  bool ttsAutoSpeak;
+  AutoSpeakOverride ttsAutoSpeak;
 
   Map<String, dynamic> toJson() => {
         'name': name,
@@ -178,12 +155,9 @@ class Persona {
         if (imageProvider.isNotEmpty) 'imageProvider': imageProvider,
         if (imageModel.isNotEmpty) 'imageModel': imageModel,
         if (imageSize.isNotEmpty) 'imageSize': imageSize,
-        if (ttsEnabled) 'ttsEnabled': true,
-        if (ttsEngine != null) 'ttsEngine': ttsEngineWire(ttsEngine!),
-        if (ttsBaseUrl.isNotEmpty) 'ttsBaseUrl': ttsBaseUrl,
-        if (ttsModel.isNotEmpty) 'ttsModel': ttsModel,
         if (ttsVoice.isNotEmpty) 'ttsVoice': ttsVoice,
-        if (ttsAutoSpeak) 'ttsAutoSpeak': true,
+        if (ttsAutoSpeak != AutoSpeakOverride.inherit)
+          'ttsAutoSpeak': ttsAutoSpeak.name,
       };
   factory Persona.fromJson(Map<String, dynamic> j) => Persona(
         name: j['name'] as String,
@@ -218,12 +192,12 @@ class Persona {
         imageProvider: j['imageProvider'] as String? ?? '',
         imageModel: j['imageModel'] as String? ?? '',
         imageSize: j['imageSize'] as String? ?? '',
-        ttsEnabled: j['ttsEnabled'] as bool? ?? false,
-        ttsEngine: j['ttsEngine'] is String ? ttsEngineOf(j['ttsEngine'] as String) : null,
-        ttsBaseUrl: j['ttsBaseUrl'] as String? ?? '',
-        ttsModel: j['ttsModel'] as String? ?? '',
         ttsVoice: j['ttsVoice'] as String? ?? '',
-        ttsAutoSpeak: j['ttsAutoSpeak'] as bool? ?? false,
+        ttsAutoSpeak: switch (j['ttsAutoSpeak']) {
+          true || 'on' => AutoSpeakOverride.on,
+          'off' => AutoSpeakOverride.off,
+          _ => AutoSpeakOverride.inherit,
+        },
       );
 }
 

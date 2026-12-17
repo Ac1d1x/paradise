@@ -38,7 +38,6 @@ const kExtendedTools = [
   'web_fetch',
   'read_skill',
   'generate_image',
-  'speak',
 ];
 
 /// Workspace sandbox tools.

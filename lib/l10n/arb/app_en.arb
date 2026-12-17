@@ -3596,7 +3596,7 @@
   "@voiceImageHeader": {
     "description": "Section header of the per persona voice and drawing section"
   },
-  "voiceImageFooter": "Each role decides for itself. Turning a channel on gives the model a tool it can call: it draws when it wants to show something, and speaks when a line is worth hearing. The endpoint comes from the global default unless this role overrides it.",
+  "voiceImageFooter": "Voice settings follow the global defaults unless overridden here.",
   "@voiceImageFooter": {
     "description": "Section footer of the per persona voice and drawing section"
   },
@@ -3616,29 +3616,9 @@
   "@voiceImageDrawSize": {
     "description": "Row title of the image size override"
   },
-  "voiceImageSpeak": "Voice",
-  "@voiceImageSpeak": {
-    "description": "Row title enabling speech for this role"
-  },
-  "voiceImageSpeakSub": "Let this role read lines out loud",
-  "@voiceImageSpeakSub": {
-    "description": "Row subtitle explaining speech"
-  },
-  "voiceImageEngine": "Engine",
-  "@voiceImageEngine": {
-    "description": "Row title of the speech engine picker"
-  },
-  "voiceImageEngineSystem": "Device voice",
-  "@voiceImageEngineSystem": {
-    "description": "Speech engine option: the device voice"
-  },
   "voiceImageEngineSystemSub": "The phone's own text to speech. Works offline and costs nothing.",
   "@voiceImageEngineSystemSub": {
     "description": "Speech engine option subtitle for the device voice"
-  },
-  "voiceImageEngineApi": "Speech endpoint",
-  "@voiceImageEngineApi": {
-    "description": "Speech engine option: an OpenAI compatible endpoint"
   },
   "voiceImageEngineApiSub": "Any OpenAI compatible audio/speech endpoint. Can carry a cloned voice.",
   "@voiceImageEngineApiSub": {
@@ -3652,11 +3632,7 @@
   "@voiceImageAutoSpeak": {
     "description": "Row title of the automatic read aloud switch"
   },
-  "voiceImageAutoSpeakSub": "Speak every finished reply without being asked",
-  "@voiceImageAutoSpeakSub": {
-    "description": "Row subtitle of the automatic read aloud switch"
-  },
-  "voiceImageNotConfigured": "Set a default image and speech endpoint in Settings > AI replies first.",
+  "voiceImageNotConfigured": "Choose an image model first.",
   "@voiceImageNotConfigured": {
     "description": "Hint shown when no default endpoint exists yet"
   },
@@ -3680,6 +3656,9 @@
   "@voiceImageFollowGlobal": {
     "description": "Value shown when a setting follows the global default"
   },
+  "speechVoiceOnly": "Voice bubbles only",
+  "speechAll": "All replies",
+  "speechBubbles": "Allow AI voice bubbles in companion mode",
   "speechTitle": "Voice",
   "@speechTitle": {
     "description": "Settings row and page title for the voice module"
@@ -3688,11 +3667,11 @@
   "@speechSummarySystem": {
     "description": "Summary of the voice module when the device engine is selected"
   },
-  "speechEngineHeader": "Engine",
+  "speechEngineHeader": "Playback source",
   "@speechEngineHeader": {
     "description": "Header of the voice engine section"
   },
-  "speechEngineFooter": "The device voice works offline and costs nothing; an endpoint can carry a cloned voice at the price of a request per line.",
+  "speechEngineFooter": "Auto-play only works while viewing the chat. Cloud voices use one request per new line.",
   "@speechEngineFooter": {
     "description": "Footer of the voice engine section"
   },
@@ -4481,9 +4460,8 @@
   "imageGenDefaultHeader": "Default Image Model",
   "imageGenClear": "Clear default image config",
   "extendedToolsHeader": "EXTENDED TOOLS",
-  "extendedToolsFooter": "Skill reading, image generation and speech mount when enabled; manage their call permissions here.",
+  "extendedToolsFooter": "Manage permissions for web, skill and image tools.",
   "toolDescGenerateImage": "Generate an image from a prompt and send it to the chat",
-  "toolDescSpeak": "Speak a short line aloud with an optional voice card",
   "aiCompactionAutoFooter": "Automatically summarizes older turns when history reaches the trigger threshold, and optionally consolidates chats with enough new messages on the first open of each day.",
   "aiCompactionDaily": "Consolidate on first open each day",
   "aiCompactionDailySub": "Compact and distill memory once per day for chats with enough new messages",

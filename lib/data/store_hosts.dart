@@ -318,7 +318,6 @@ class _UnifiedReplySession implements ReplySession {
       workspaceTools: workspaceTools,
       workspacePrompt:
           switches.workspaceEnabled ? await store.wsPrompt(chat) : null,
-      genPrompt: store.genPromptFor(chat),
       skillTool: store.skillToolFor(chat),
       skillsPrompt: store.skillFragmentFor(chat),
       webTools: switches.webEnabled
@@ -371,14 +370,10 @@ class _UnifiedReplySession implements ReplySession {
 
   void _maybeAutoSpeak() {
     final speech = store.speechOrNull;
-    if (speech == null) return;
-    final prefs = genPrefsFor(
-      chat,
-      store.aiConfig.settings,
-      speech,
-      imageGen: store.imageGenOrNull,
-    );
-    if (!prefs.ttsReady || !prefs.ttsAutoSpeak) return;
+    if (speech == null || !store.humanMode.isViewing(chat) ||
+        speech.autoSpeakFor(chat.persona) != AutoSpeak.all) {
+      return;
+    }
     final fresh = chat.msgs
         .skip(_startMsgCount)
         .where((m) => !m.out && !m.service && !m.recalled)
@@ -391,29 +386,29 @@ class _UnifiedReplySession implements ReplySession {
         .map((m) => m.text.trim())
         .join('\n');
     if (spoken.isEmpty) return;
-    unawaited(_speakQuietly(prefs, spoken, store.aiConfig));
+    unawaited(_speakQuietly(speech, speech.voiceFor(chat.persona), spoken, store.aiConfig));
   }
 }
 
-Future<void> _speakQuietly(GenPrefs prefs, String text, AiConfig cfg) async {
+Future<void> _speakQuietly(SpeechConfig speech, String voice, String text, AiConfig cfg) async {
   try {
-    final useApi = prefs.ttsEngine == TtsEngine.api;
-    final endpoint = useApi && prefs.ttsBaseUrl.isNotEmpty
+    final useApi = speech.engine == TtsEngine.api;
+    final endpoint = useApi
         ? TtsEndpoint(
-            provider: prefs.ttsEndpoint,
-            apiKey: prefs.ttsApiKey,
+            provider: speech.endpoint,
+            apiKey: speech.apiKey,
             settings: cfg.settings,
             gateway: cfg.gateway,
           )
         : null;
     await SpeechService.instance.speak(
       text,
-      engine: prefs.ttsEngine,
+      engine: speech.engine,
       endpoint: endpoint,
-      voice: prefs.ttsVoice,
-      model: prefs.ttsModel,
-      speed: prefs.ttsSpeed,
-      instructions: prefs.ttsInstructions,
+      voice: voice,
+      model: speech.model,
+      speed: speech.speed,
+      instructions: speech.instructions,
     );
   } catch (_) {
     // Auto-speak is best-effort and must never surface errors after a reply.
