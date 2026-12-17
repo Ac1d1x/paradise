@@ -1142,6 +1142,12 @@ class _ModelEditorSheet extends StatelessWidget {
                       cfg.upsertModel(provider.id, cur.copyWith(vision: v)),
                 ),
                 TgCheckCell(
+                  title: l.provModelPdf,
+                  value: capsOf(cfg.settings, provider.id, cur.id).pdf,
+                  onChanged: (v) =>
+                      cfg.upsertModel(provider.id, cur.copyWith(pdf: v)),
+                ),
+                TgCheckCell(
                   title: l.provModelVideo,
                   value: cur.video,
                   onChanged: (v) =>

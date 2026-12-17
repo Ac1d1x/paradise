@@ -4641,6 +4641,7 @@
   "provModelContextWindow": "Context window",
   "provModelMaxOutput": "Max output",
   "provModelVision": "Vision input",
+  "provModelPdf": "PDF input",
   "provModelVideo": "Video input",
   "provModelReasoning": "Reasoning model",
   "provModelTools": "Tool calling",

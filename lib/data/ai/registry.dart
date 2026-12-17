@@ -59,7 +59,7 @@ class AiRegistryException implements Exception {
 
 /// Bumped whenever the stored shape changes. Caches written by an older shape
 /// are unreadable, so they are discarded instead of being parsed into zeroes.
-const _cacheVersion = 2;
+const _cacheVersion = 3;
 
 ({int at, Catalog data})? _readCache() {
   // cache is injected by the store so this module stays free of shared prefs
@@ -93,9 +93,10 @@ Catalog _normalize(Map raw) {
           m['name'] as String? ?? id,
           (limit is Map ? (limit['context'] as num?)?.toInt() : null) ?? 0,
           (limit is Map ? (limit['output'] as num?)?.toInt() : null) ?? 0,
-          m['attachment'] == true || input.contains('image'),
+          modalities == null ? m['attachment'] == true : input.contains('image'),
           output.contains('image'),
           m['reasoning'] == true,
+          pdf: input.contains('pdf'),
         );
       });
     }
@@ -249,6 +250,7 @@ ModelEntry _toEntry(CatalogModel m, String id, String? name, ModelSource source)
       contextWindow: m.c,
       maxOutput: m.max,
       vision: m.vision,
+      catalogPdf: m.pdf,
       textToImage: m.t2i,
       reasoning: m.r,
       source: source,
@@ -264,6 +266,7 @@ ModelEntry enrich(ModelEntry model, String providerId, {bool crossProvider = tru
     final g = guessFromModelId(model.id);
     return model.copyWith(
       vision: model.vision || (g.vision ?? false),
+      catalogPdf: false,
       reasoning: model.reasoning || (g.reasoning ?? false),
       textToImage: model.textToImage || (g.textToImage ?? false),
     );
@@ -274,6 +277,7 @@ ModelEntry enrich(ModelEntry model, String providerId, {bool crossProvider = tru
     contextWindow: model.contextWindow == 0 ? fromCatalog.contextWindow : model.contextWindow,
     maxOutput: model.maxOutput == 0 ? fromCatalog.maxOutput : model.maxOutput,
     vision: model.vision || fromCatalog.vision,
+    catalogPdf: fromCatalog.pdf,
     textToImage: model.textToImage || fromCatalog.textToImage,
     reasoning: model.reasoning || fromCatalog.reasoning,
   );
@@ -307,6 +311,7 @@ List<ModelEntry> mergeModels(Provider provider, List<ModelEntry> fetched) {
     if (old != null) {
       enriched = enriched.copyWith(
         protocolOverride: old.protocolOverride,
+        pdf: old.pdfOverride,
         tools: old.tools,
         streaming: old.streaming,
       );

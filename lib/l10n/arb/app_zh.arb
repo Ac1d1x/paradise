@@ -3790,6 +3790,7 @@
   "provModelContextWindow": "上下文窗口 (tokens)",
   "provModelMaxOutput": "最大输出 (tokens)",
   "provModelVision": "视觉输入 (Vision)",
+  "provModelPdf": "PDF 输入",
   "provModelVideo": "视频输入 (Video)",
   "provModelReasoning": "思考/推理模型",
   "provModelTools": "工具调用 (Tools)",

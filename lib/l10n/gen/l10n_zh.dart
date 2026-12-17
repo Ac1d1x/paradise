@@ -4090,6 +4090,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get provModelVision => '视觉输入 (Vision)';
 
   @override
+  String get provModelPdf => 'PDF 输入';
+
+  @override
   String get provModelVideo => '视频输入 (Video)';
 
   @override
@@ -8345,6 +8348,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get provModelVision => '視覺輸入 (Vision)';
+
+  @override
+  String get provModelPdf => 'PDF 輸入';
 
   @override
   String get provModelVideo => '影片輸入 (Video)';

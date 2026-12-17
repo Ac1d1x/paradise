@@ -4296,6 +4296,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get provModelVision => 'Vision input';
 
   @override
+  String get provModelPdf => 'PDF input';
+
+  @override
   String get provModelVideo => 'Video input';
 
   @override

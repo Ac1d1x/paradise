@@ -7827,6 +7827,12 @@ abstract class AppLocalizations {
   /// **'Vision input'**
   String get provModelVision;
 
+  /// No description provided for @provModelPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF input'**
+  String get provModelPdf;
+
   /// No description provided for @provModelVideo.
   ///
   /// In en, this message translates to:

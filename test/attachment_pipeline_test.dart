@@ -264,26 +264,62 @@ void main() {
   });
 
   test(
+      'a PDF falls back to the chat path when a pool retries on a vision-only model',
+      () async {
+    final previous = PathProviderPlatform.instance;
+    final docs = await useTempDocsDir('pdf-route');
+    addTearDown(() async {
+      PathProviderPlatform.instance = previous;
+      await docs.delete(recursive: true);
+    });
+    final source = File('${(await AppDirs.attachments()).path}/paper.pdf')
+      ..writeAsStringSync('%PDF-1.7\n%%EOF');
+    final message = Msg(
+        id: 'paper',
+        out: true,
+        time: 1,
+        text: '',
+        kind: MsgKind.file,
+        data: {'path': source.path, 'name': 'paper.pdf'});
+    const settings = AiGatewaySettings(providers: [
+      Provider(id: 'gateway', baseUrl: 'https://api.openai.com/v1', models: [
+        ModelEntry(id: 'reader', pdf: true),
+        ModelEntry(id: 'picture', vision: true),
+      ]),
+    ], pool: [
+      PoolEntry(id: 'a', providerId: 'gateway', modelId: 'reader'),
+      PoolEntry(id: 'b', providerId: 'gateway', modelId: 'picture'),
+    ]);
+    final pool = poolCaps(settings, settings.pool);
+    final turns = await history([message], caps: pool, workspace: 'chat');
+    final pictures = capsOf(settings, 'gateway', 'picture');
+    final fallback = attachmentsForTarget(turns, pictures).single.content;
+    expect(fallback.whereType<PdfPart>(), isEmpty);
+    expect(partsToText(fallback), contains('/chat/attachments/'));
+    expect(partsToText(fallback), contains('workspace tools'));
+    expect(turns.single.content.last, isA<PdfPart>());
+  });
+
+  test(
       'PDF capability follows the route and guards physical size, encryption and recall',
       () async {
     ModelCaps route(ApiProtocol protocol,
-            {bool vision = true, String host = 'api.openai.com'}) =>
+            {bool pdf = false, bool vision = false}) =>
         capsOf(
             AiGatewaySettings(providers: [
               Provider(
                   id: 'p',
-                  baseUrl: 'https://$host/v1',
+                  baseUrl: 'https://other.example/v1',
                   protocol: protocol,
-                  models: [ModelEntry(id: 'custom', vision: vision)])
+                  models: [ModelEntry(id: 'custom', vision: vision, pdf: pdf)])
             ]),
             'p',
             'custom');
     for (final protocol in ApiProtocol.values) {
-      expect(route(protocol).pdf, isTrue);
-      expect(route(protocol, vision: false).pdf, isFalse);
+      expect(route(protocol, pdf: true).pdf, isTrue);
+      expect(route(protocol, vision: true).pdf, isFalse);
     }
-    expect(route(ApiProtocol.openaiChat, host: 'other.example').pdf, isFalse);
-    const caps = ModelCaps(vision: true, pdf: true);
+    final caps = route(ApiProtocol.openaiChat, pdf: true);
     final path = await _file('file.pdf',
         ascii.encode('%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF'));
     addTearDown(() => File(path).delete());
@@ -298,7 +334,10 @@ void main() {
     expect(turn.content.last, isA<PdfPart>());
     expect(estimatePartTokens(turn.content.last), greaterThan(0));
     expect(partsToText(turn.content), isNot(contains('unavailable')));
-    expect(partsToText((await history([message])).single.content),
+    final imagesOnly = route(ApiProtocol.openaiResponses, vision: true);
+    expect(
+        partsToText(
+            (await history([message], caps: imagesOnly)).single.content),
         contains('cannot read'));
     for (final body in [
       '%PDF-1.4 /Encrypt %%EOF',

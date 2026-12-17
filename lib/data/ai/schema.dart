@@ -345,13 +345,16 @@ class ModelEntry {
     this.contextWindow = 0,
     this.maxOutput = 0,
     this.vision = false,
+    bool? pdf,
+    bool catalogPdf = false,
     this.video = false,
     this.reasoning = false,
     this.tools = true,
     this.streaming = true,
     this.textToImage = false,
     this.source = ModelSource.manual,
-  });
+  })  : pdfOverride = pdf,
+        pdf = pdf ?? catalogPdf;
 
   static const _keep = Object();
 
@@ -363,6 +366,11 @@ class ModelEntry {
   final int contextWindow;
   final int maxOutput;
   final bool vision;
+  final bool pdf;
+
+  /// Only an explicit user choice belongs in preferences and backups.
+  /// An absent key follows the current catalog, including capability removals.
+  final bool? pdfOverride;
   final bool video;
   final bool reasoning;
   final bool tools;
@@ -378,6 +386,8 @@ class ModelEntry {
     int? contextWindow,
     int? maxOutput,
     bool? vision,
+    bool? pdf,
+    bool? catalogPdf,
     bool? video,
     bool? reasoning,
     bool? tools,
@@ -394,6 +404,8 @@ class ModelEntry {
         contextWindow: contextWindow ?? this.contextWindow,
         maxOutput: maxOutput ?? this.maxOutput,
         vision: vision ?? this.vision,
+        pdf: pdf ?? pdfOverride,
+        catalogPdf: catalogPdf ?? this.pdf,
         video: video ?? this.video,
         reasoning: reasoning ?? this.reasoning,
         tools: tools ?? this.tools,
@@ -409,6 +421,7 @@ class ModelEntry {
         if (contextWindow > 0) 'contextWindow': contextWindow,
         if (maxOutput > 0) 'maxOutput': maxOutput,
         if (vision) 'vision': true,
+        if (pdfOverride != null) 'pdf': pdfOverride,
         if (video) 'video': true,
         if (reasoning) 'reasoning': true,
         if (!tools) 'tools': false,
@@ -426,6 +439,7 @@ class ModelEntry {
         contextWindow: (j['contextWindow'] as num?)?.toInt() ?? 0,
         maxOutput: (j['maxOutput'] as num?)?.toInt() ?? 0,
         vision: j['vision'] as bool? ?? false,
+        pdf: j['pdf'] as bool?,
         video: j['video'] as bool? ?? false,
         reasoning: j['reasoning'] as bool? ?? false,
         tools: j['tools'] is bool ? j['tools'] as bool : true,
@@ -1024,13 +1038,14 @@ ModelCaps capsOf(
     providerId,
     crossProvider: !(provider?.relay ?? false),
   );
-  // Chat Completions is also the default for generic image-only gateways.
-  // Only the native OpenAI endpoint promises its file envelope.
-  final pdf = enriched.vision && provider != null &&
-      switch (resolveProtocol(provider, model)) {
-        ApiProtocol.openaiChat => Uri.tryParse(provider.baseUrl)?.host == 'api.openai.com',
-        ApiProtocol.openaiResponses || ApiProtocol.anthropic => true,
-      };
+  const pdfProtocols = {
+    ApiProtocol.anthropic,
+    ApiProtocol.openaiResponses,
+    ApiProtocol.openaiChat,
+  };
+  final pdf = enriched.pdf &&
+      provider != null &&
+      pdfProtocols.contains(resolveProtocol(provider, model));
   return ModelCaps(vision: enriched.vision, pdf: pdf);
 }
 
