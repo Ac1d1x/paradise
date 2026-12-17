@@ -49,7 +49,7 @@ import 'workspace/workspace_tools.dart';
 
 export 'conversation/card_tool.dart' show looksLikeTikz;
 export 'conversation/reply_tool.dart' show HTool, ToolPerm, permOf;
-export 'human/engine/human_pacing.dart' show cleanBubble, shortId;
+export 'human/engine/human_pacing.dart' show cleanBubble;
 
 /// Single source of truth for chats and settings, and the UI-facing facade.
 class Store extends ChangeNotifier {
@@ -132,7 +132,7 @@ class Store extends ChangeNotifier {
     hapticsEnabled: () => haptics,
     append: _chat.persistence.appendMsg,
     service: _chat.runner.service,
-    describe: (Msg m) => describeConversationMessage(m, stickerMeaning: stickerMeaning),
+    checkpointOf: (chatId) => _ai?.compactionOf(chatId),
   );
   late final MemoryDistiller memoryDistiller = MemoryDistiller(nowMs: () => _nowMs);
   late final DailyConsolidator _daily = DailyConsolidator(prefs: _sp, nowMs: () => _nowMs, ai: () => _ai, compactionSettings: () => compaction, humanOn: () => humanOn, memory: () => human?.memory, distiller: memoryDistiller, chats: () => chats, isBusy: busy, leadModelFor: _chat.context.leadModelFor, uncompactedSlice: _chat.context.uncompactedSliceFor, compactChat: (c, fb) async => await _chat.context.compact(c, fb) != null, distillChat: (c, fb) async => (await distillMemory(c, minNewMessages: DailyConsolidator.minDistillMessages, minNewChars: DailyConsolidator.minDistillChars, fallbackModel: fb)).updated);
@@ -574,8 +574,7 @@ class Store extends ChangeNotifier {
   bool get humanOn => humanMode.enabled;
   void humanInterrupt(Chat chat) => _chat.runner.interruptRun(chat);
   void humanOnUser(Chat chat) => humanMode.onUser(chat);
-  String humanDescribe(Msg message) => humanMode.describeMessage(message);
-  String humanDescribeFor(Chat chat, Msg message, {String? body}) => humanMode.describeMessage(message, body: body);
+  String humanDescribe(Msg message) => describeConversationMessage(message, stickerMeaning: stickerMeaning);
   Msg humanSay(Chat chat, String text, {MsgKind kind = MsgKind.text, Map<String, dynamic>? data, String? reply, bool proactive = false}) => humanMode.say(chat, text, kind: kind, data: data, reply: reply, proactive: proactive);
   void humanEdit(Chat chat, Msg message, String text) => _chat.editMsg(chat, message, text);
   void humanPin(Chat chat, Msg message, [bool? on]) => _chat.pinMsg(chat, message, on);

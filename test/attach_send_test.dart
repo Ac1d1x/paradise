@@ -244,9 +244,10 @@ void main() {
     final r = rig(s);
     // written straight into the transcript: this is about the report, and
     // twenty real replies would only spend twenty paced seconds getting there
+    // The message bodies alone must span two chunks even without labels.
     for (var i = 0; i < 20; i++) {
-      s.addOut(r.chat, text: 'turn $i, and a good deal more talk than one line ${'padding' * 20}');
-      r.chat.msgs.add(Msg(id: 'a$i', out: false, text: 'answer $i ${'padding' * 20}', time: i));
+      s.addOut(r.chat, text: 'turn $i, and a good deal more talk than one line ${'padding' * 25}');
+      r.chat.msgs.add(Msg(id: 'a$i', out: false, text: 'answer $i ${'padding' * 25}', time: i));
     }
 
     final report = await s.compactForTest(r.chat);

@@ -5,6 +5,13 @@ import 'package:paradise/data/store.dart';
 /// to reach a bubble: a break tag the parser did not understand, and the
 /// [m:abc123 14:02] ids the model copies out of its own history.
 void main() {
+  test('compact user labels are removed at line starts outside code', () {
+    expect(cleanBubble('[1 14:02] Hi\n[2] there'), 'Hi\nthere');
+    expect(cleanBubble('see [3] and [2](url)'), 'see [3] and [2](url)');
+    expect(cleanBubble('[3](url)'), '[3](url)');
+    const code = '```text\n[2] literal\n```';
+    expect(cleanBubble(code), code);
+  });
   group('a bubble is cleaned before anyone sees it', () {
     test('a leaked break tag goes', () {
       expect(cleanBubble('自己是真的<i-br_MS> 下午'), '自己是真的 下午');

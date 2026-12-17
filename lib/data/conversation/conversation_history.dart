@@ -107,8 +107,7 @@ String describeConversationMessage(Msg m,
       final meaning = stickerMeaning('${m.data['sid'] ?? ''}');
       return '[Sticker$sid: ${emoji.isEmpty ? 'image sticker' : emoji}$meaning]';
     case MsgKind.transfer:
-      final label =
-          m.data['kind'] == 'redpacket' ? 'Red packet' : 'Transfer';
+      final label = m.data['kind'] == 'redpacket' ? 'Red packet' : 'Transfer';
       final note = '${m.data['note'] ?? ''}'.trim();
       return '[$label card: ${m.data['amount']}${note.isEmpty ? '' : ', note "$note"'} — ${m.data['status'] ?? 'pending'}]';
     case MsgKind.gift:
@@ -136,6 +135,7 @@ const _imageMimes = {
   'webp': 'image/webp',
   'gif': 'image/gif'
 };
+
 /// Reads a media file, encodes it once, and hands back everything the request
 /// needs from it.
 ///
@@ -172,25 +172,101 @@ Future<_Encoded?> _encoded(String? path) async {
   }
 }
 
-/// Flat transcript used for token estimation and compaction.
+/// Use the same visible rows and checkpoint for labels and inline quotes.
+({List<Msg> rows, int start}) _historyRows(
+    Iterable<Msg> messages, Compaction? checkpoint) {
+  final rows = [
+    for (final m in messages)
+      if (!m.service &&
+          (m.text.isNotEmpty || m.kind != MsgKind.text || m.recalled))
+        m,
+  ];
+  final cut = compactionCutIndex(rows, checkpoint);
+  return (rows: rows, start: cut < 0 ? 0 : cut);
+}
+
+Msg? numberedUserMessage(
+    Iterable<Msg> messages, Compaction? checkpoint, int number) {
+  final (:rows, :start) = _historyRows(messages, checkpoint);
+  final users = rows.skip(start).where((m) => m.out);
+  return users.skip(number - 1).firstOrNull;
+}
+
+bool _plainBubble(Msg m) =>
+    !m.out &&
+    m.kind == MsgKind.text &&
+    !m.edited &&
+    !m.pinned &&
+    !m.recalled &&
+    m.reply == null;
+
+bool _joinsBubble(Msg first, Msg next) {
+  if (!_plainBubble(next) || first.proactive != next.proactive) return false;
+  final group = first.data['bubbleGroup'];
+  if (group != next.data['bubbleGroup']) return false;
+  // Legacy messages predate reply groups. Avoid joining separate check-ins.
+  return group != null ||
+      (!first.proactive &&
+          next.time - first.time < const Duration(minutes: 15).inMilliseconds);
+}
+
+String _companionBody(Msg m, String body, Map<String, int> numbers) {
+  if (m.recalled) {
+    body =
+        '(you recalled this message${m.recalledText.isEmpty ? '' : ': ${m.recalledText}'})';
+  }
+  if (m.edited) body += ' (edited)';
+  if (m.pinned) body += ' (pinned)';
+  final reply = m.reply;
+  if (reply != null) {
+    final legacy =
+        reply.length <= 6 ? reply : reply.substring(reply.length - 6);
+    body = '(replying to #${numbers[reply] ?? legacy}) $body';
+  }
+  return body;
+}
+
+/// Keep checkpoint anchors intact. A combined turn ends at its last bubble,
+/// so advancing a checkpoint never replays part of the summarized reply.
 List<HistoryItem> conversationHistoryItems(
   Iterable<Msg> messages, {
   required String Function(String) stickerMeaning,
-  String Function(Msg message, String body)? describeCompanion,
+  bool companion = false,
+  Compaction? checkpoint,
 }) {
+  final (:rows, :start) = _historyRows(messages, checkpoint);
   final items = <HistoryItem>[];
-  for (final m in messages) {
-    if (m.service || (m.kind == MsgKind.text && m.text.isEmpty && !m.recalled)) {
-      continue;
+  final numbers = <String, int>{};
+  for (var i = 0; i < rows.length; i++) {
+    final m = rows[i];
+    var body = '';
+    if (i >= start && !(companion && m.recalled)) {
+      body = describeConversationMessage(m, stickerMeaning: stickerMeaning);
     }
-    final body = m.recalled && describeCompanion != null
-        ? ''
-        : describeConversationMessage(m, stickerMeaning: stickerMeaning);
+    if (companion && i >= start) {
+      body = _companionBody(m, body, numbers);
+      if (m.out) {
+        final number = numbers.length + 1;
+        numbers[m.id] = number;
+        final showTime = number == 1 ||
+            m.time - rows[i - 1].time >=
+                const Duration(minutes: 15).inMilliseconds ||
+            !sameDay(m.time, rows[i - 1].time);
+        final clock = showTime ? ' ${hm(m.time)}' : '';
+        body = '[$number$clock] $body';
+      } else if (_plainBubble(m)) {
+        final lines = [body];
+        while (i + 1 < rows.length && _joinsBubble(m, rows[i + 1])) {
+          lines.add(rows[++i].text);
+        }
+        body = lines.join('\n');
+      }
+    }
     items.add(HistoryItem(
-      id: m.id,
+      id: rows[i].id,
       role: m.out ? 'user' : 'assistant',
-      time: m.time,
-      content: describeCompanion?.call(m, body) ?? body,
+      time: rows[i].time,
+      content: body,
     ));
   }
   return items;
@@ -208,8 +284,10 @@ Future<List<ChatTurn>> buildConversationTurns({
   if (capabilities.vision) {
     final pictures = {
       for (final m in messages)
-        if (m.out && !m.recalled && (m.kind == MsgKind.photo ||
-            (m.kind == MsgKind.sticker && (m.data['emoji'] ?? '') == '')))
+        if (m.out &&
+            !m.recalled &&
+            (m.kind == MsgKind.photo ||
+                (m.kind == MsgKind.sticker && (m.data['emoji'] ?? '') == '')))
           m.id: m.data['path'] as String?,
     };
     for (var i = 0; i < turns.length; i++) {
@@ -218,11 +296,14 @@ Future<List<ChatTurn>> buildConversationTurns({
       if (path == null) continue;
       final image = await _encoded(path);
       if (image == null) continue;
-      turns[i] = ChatTurn(turn.role, [
-        ...turn.content,
-        ImagePart(image.payload, image.mime,
-            pixelWidth: image.width, pixelHeight: image.height),
-      ], sourceId: turn.sourceId);
+      turns[i] = ChatTurn(
+          turn.role,
+          [
+            ...turn.content,
+            ImagePart(image.payload, image.mime,
+                pixelWidth: image.width, pixelHeight: image.height),
+          ],
+          sourceId: turn.sourceId);
     }
   }
   injectDepth(turns);

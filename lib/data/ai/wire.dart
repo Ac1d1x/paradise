@@ -374,13 +374,25 @@ List<Map<String, dynamic>> openAiMessages(
       });
       continue;
     }
-    final hasImage = turn.content.any((p) => p is ImagePart);
-    final payload = hasImage
-        ? _openAiContentParts(turn.content)
-        : _plainText(turn.content);
-    if (payload is String && payload.isEmpty) continue;
-    if (payload is List && payload.isEmpty) continue;
-    out.add({'role': turn.role, 'content': payload});
+    // Keep the stable message byte-identical when this turn becomes history.
+    final stable = <ContentPart>[];
+    final tail = <String>[];
+    for (final part in turn.content) {
+      if (part is TextPart && part.ephemeral) {
+        if (part.text.isNotEmpty) tail.add(part.text);
+      } else {
+        stable.add(part);
+      }
+    }
+    if (stable.any((p) => p is ImagePart)) {
+      out.add({'role': turn.role, 'content': _openAiContentParts(stable)});
+    } else {
+      final text = _plainText(stable);
+      if (text.isNotEmpty) out.add({'role': turn.role, 'content': text});
+    }
+    if (tail.isNotEmpty) {
+      out.add({'role': turn.role, 'content': tail.join('\n')});
+    }
   }
   return out;
 }

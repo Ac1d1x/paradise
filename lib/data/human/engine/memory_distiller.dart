@@ -63,16 +63,17 @@ class MemoryDistiller {
     int minNewChars = 0,
     bool force = false,
   }) {
-    if (_inFlight.contains(chat.id)) return false;
-    final delta = pendingMessages(chat, memory);
+    return !_inFlight.contains(chat.id) &&
+        _eligible(
+            pendingMessages(chat, memory), minNewMessages, minNewChars, force);
+  }
+
+  bool _eligible(List<Msg> delta, int minTurns, int minChars, bool force) {
     if (delta.isEmpty) return false;
     if (force) return true;
-    if (delta.length < minNewMessages) return false;
-    if (minNewChars > 0) {
-      final chars = delta.fold<int>(0, (sum, m) => sum + m.text.trim().length);
-      if (chars < minNewChars) return false;
-    }
-    return true;
+    if (countTurns(delta.map((m) => m.out)) < minTurns) return false;
+    return minChars <= 0 ||
+        delta.fold<int>(0, (sum, m) => sum + m.text.trim().length) >= minChars;
   }
 
   Future<DistillResult> distill({
@@ -91,20 +92,8 @@ class MemoryDistiller {
     }
     final interaction = chat.human;
     final delta = pendingMessages(chat, memory);
-    if (delta.isEmpty) {
+    if (!_eligible(delta, minNewMessages, minNewChars, force)) {
       return const DistillResult(ok: true, updated: false);
-    }
-    if (!force) {
-      if (delta.length < minNewMessages) {
-        return const DistillResult(ok: true, updated: false);
-      }
-      if (minNewChars > 0) {
-        final chars =
-            delta.fold<int>(0, (sum, m) => sum + m.text.trim().length);
-        if (chars < minNewChars) {
-          return const DistillResult(ok: true, updated: false);
-        }
-      }
     }
     final target = aiConfig.summaryTarget(compaction, fallbackModel);
     if (target == null) {

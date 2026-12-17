@@ -9,6 +9,7 @@ import 'package:paradise/data/ai/protocols.dart';
 import 'package:paradise/data/ai/wire.dart';
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/human/engine/bubble_splitter.dart';
+import 'package:paradise/data/human/engine/human_live_context.dart';
 import 'package:paradise/data/human/engine/proactive_queue.dart';
 import 'package:paradise/data/human/human_mode.dart';
 import 'package:paradise/data/human/human_models.dart' show StatusKind;
@@ -253,8 +254,52 @@ void main() {
     expect(systems, hasLength(2));
     expect(systems[0], isNot(contains('Current time')));
     expect(systems[1], systems[0]);
-    expect(lastTurns[0], contains('LIVE CONTEXT'));
-    expect(lastTurns[1], contains('LIVE CONTEXT'));
+    expect(lastTurns[0], contains('[Now:'));
+    expect(lastTurns[1], contains('[Now:'));
+  });
+
+  test('live clock expands only for gaps, quiet hours, reminders, drafts and wakes', () async {
+    final (store, _) = await boot();
+    final chat = store.createChat('Ada', '');
+    final hub = store.human!;
+    var now = DateTime(2026, 12, 17, 14, 3).millisecondsSinceEpoch;
+    final live = HumanLiveContext(hub: hub, nowMs: () => now);
+    String build([ScheduledTask? task]) => live.build(chat, task: task,
+        remindEnabled: true, hasAnyTools: false);
+    chat.human.noteAi(now - 14 * 60000);
+    chat.human.noteUser(now);
+    expect(build(), '[Now: 2026-12-17 14:03 Thu]');
+    now += 60000;
+    expect(build(), '[Now: 2026-12-17 14:04 Thu | gap: 15m]');
+    hub.interruptNotes[chat.id] = 'unsent';
+    final task = hub.scheduler.schedule(chatId: chat.id, delayMs: 60000,
+        prompt: 'tea', now: now);
+    expect(build(), allOf(contains('tea'), contains('unsent')));
+    expect(build(), isNot(contains('unsent')));
+    task.status = TaskStatus.firing;
+    expect(build(task), allOf(contains('tea'), contains('Quiet'), contains('Nobody')));
+    now = DateTime(2026, 12, 17, 23, 3).millisecondsSinceEpoch;
+    expect(build(), contains('Quiet'));
+  });
+
+  test('local sticker cooldown counts replies and inline numbers resolve', () async {
+    final (store, _) = await boot();
+    final chat = store.createChat('Ada', '');
+    store.human!.settings.stickerFreq = 0.5;
+    store.human!.stickers.items.add(UserSticker(id: 'smile',
+        kind: StickerKind.emoji, value: '🙂', emotion: 'smile'));
+    final client = _ScriptedClient([
+      for (var i = 0; i < 3; i++)
+        (_) => [const StreamChunk.text('[reply:1] text\n[sticker: smile]\n[sticker: smile]')],
+    ]);
+    protocolOverride = (_) => client;
+    final first = store.addOut(chat, text: 'earlier');
+    for (final count in [1, 1, 2]) {
+      store.addOut(chat, text: 'more');
+      await store.humanReply(chat);
+      expect(chat.msgs.where((m) => m.kind == MsgKind.sticker), hasLength(count));
+      expect(chat.msgs.lastWhere((m) => !m.out && m.kind == MsgKind.text).reply, first.id);
+    }
   });
 
   test('proactive task silence completes cleanly without error rows', () async {

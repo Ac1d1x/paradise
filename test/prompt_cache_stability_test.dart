@@ -4,6 +4,8 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/ai/content.dart';
+import 'package:paradise/data/ai/compaction_types.dart';
+import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/ai/conversation_model.dart';
 import 'package:paradise/data/ai/executor.dart';
 import 'package:paradise/data/ai/prompt.dart';
@@ -125,6 +127,31 @@ class _UsageAdapter implements ProtocolClient {
 }
 
 void main() {
+  test('reply groups, quotes and attachments keep independent boundaries', () async {
+    final dir = await Directory.systemTemp.createTemp('bubble_groups');
+    addTearDown(() => dir.delete(recursive: true));
+    final image = File('${dir.path}/photo.png')..writeAsBytesSync([1, 2, 3]);
+    final rows = [
+      for (final id in ['a', 'b', 'c'])
+        Msg(id: id, out: false, time: 1, text: id, proactive: true,
+            data: {'bubbleGroup': id == 'c' ? 'second' : 'first'}),
+      Msg(id: 'pic', out: true, time: 2, text: 'photo', kind: MsgKind.photo,
+          data: {'path': image.path}),
+      Msg(id: 'quote', out: false, time: 3, text: 'hello', reply: 'pic'),
+    ];
+    final turns = await buildConversationTurns(
+      items: conversationHistoryItems(rows, stickerMeaning: (_) => '', companion: true),
+      messages: rows,
+      checkpoint: null,
+      capabilities: const ModelCaps(vision: true),
+      injectDepth: (_) {},
+    );
+    expect(turns.map((t) => t.sourceId), ['b', 'c', 'pic', 'quote']);
+    expect(partsToText(turns.first.content), 'a\nb');
+    expect(turns[2].content.whereType<ImagePart>().single.data, 'AQID');
+    expect(partsToText(turns.last.content), '(replying to #1) hello');
+  });
+
   test('appending images and files preserves every earlier wire byte', () async {
     final dir = await Directory.systemTemp.createTemp('history_prefix');
     addTearDown(() => dir.delete(recursive: true));
@@ -370,7 +397,34 @@ void main() {
     }
   });
 
-  test('zero-tool companion history and system agree on [m: ids', () async {
+  test('OpenAI Chat keeps stable user bytes across text, vision and tool loops', () {
+    for (final image in [false, true]) {
+      final parts = <ContentPart>[
+        const TextPart('hello'),
+        if (image) const ImagePart('AQID', 'image/png'),
+      ];
+      final current = openAiMessages('', [
+        ChatTurn('user', [...parts,
+          const TextPart('lore', ephemeral: true),
+          const TextPart('clock', ephemeral: true),
+        ]),
+        const ChatTurn('assistant', [ToolCallPart(id: 'a', name: 'ask', args: {})]),
+        const ChatTurn('user', [ToolResultPart(callId: 'a', name: 'ask', result: 'ok')]),
+        const ChatTurn('user', [TextPart('wrap up', ephemeral: true)]),
+      ]);
+      final history = openAiMessages('', [
+        ChatTurn('user', parts),
+        const ChatTurn('assistant', [TextPart('hi')]),
+        const ChatTurn('user', [TextPart('again'), TextPart('new clock', ephemeral: true)]),
+      ]);
+      expect(jsonEncode(current.first), jsonEncode(history.first));
+      expect(current.map((m) => m['role']), ['user', 'user', 'assistant', 'tool', 'user']);
+      expect(current[1]['content'], 'lore\nclock');
+      expect(current.last['content'], 'wrap up');
+    }
+  });
+
+  test('checkpoint-local user numbers and assistant bubbles stay stable', () async {
     SharedPreferences.setMockInitialValues({});
     final dir = await Directory.systemTemp.createTemp('prompt_cache_store');
     addTearDown(() async {
@@ -389,16 +443,48 @@ void main() {
       ..enabled = true
       ..toolsEnabled = false;
     final chat = store.createChat('Companion', 'User');
-    final message = Msg(id: 'abcdef123456', out: false, text: 'hi', time: 0);
-
-    expect(store.humanDescribeFor(chat, message), contains('[m:'));
-    expect(humanEngineStaticPrompt(store.human!, chatId: chat.id),
-        contains('[reply:'));
-
+    final ai = await AiConfig.load();
+    store.attachAi(ai);
+    final start = DateTime(2026, 12, 17, 23, 35).millisecondsSinceEpoch;
+    Msg row(String id, bool out, int min, {bool service = false, String? reply,
+        bool proactive = false}) => Msg(id: id, out: out, text: id,
+            time: start + min * 60000, service: service, reply: reply, proactive: proactive);
+    chat.msgs.addAll([
+      row('old', true, -1),
+      row('abcdef123456', true, 0),
+      row('one', false, 1),
+      row('two', false, 2),
+      row('trace', false, 16, service: true),
+      row('next', true, 16),
+    ]);
+    ai.setCompaction(chat.id, const Compaction(summary: 'past', upToMessageId: 'old',
+        reasoningDigest: '', createdAt: 1));
+    Future<List<String>> history() async => [
+      for (final turn in (await store.worldPreparedHistoryFor(chat)).skip(1))
+        partsToText(turn.content),
+    ];
+    final before = await history();
+    expect(before, ['[1 23:35] abcdef123456', 'one\ntwo', '[2] next']);
     store.setBaseToolsEnabled(true);
-    expect(store.humanDescribeFor(chat, message), contains('[m:'));
-    expect(humanEngineStaticPrompt(store.human!, chatId: chat.id),
-        contains('[m:'));
+    chat.msgs.addAll([
+      row('midnight', true, 25),
+      row('trace2', false, 39, service: true),
+      row('later', true, 40),
+      row('reply', false, 41, reply: 'next'),
+      row('separate', false, 42),
+      row('checkin', false, 43, proactive: true),
+    ]);
+    expect(await history(), [...before, '[3 00:00] midnight', '[4 00:15] later',
+      '(replying to #2) reply', 'separate', 'checkin']);
+    expect(store.humanMode.findMsg(chat, '1')?.id, 'abcdef123456');
+    expect(store.humanMode.findMsg(chat, '#2')?.id, 'next');
+    expect(store.humanMode.findMsg(chat, '123456')?.id, 'abcdef123456');
+    expect(store.humanMode.findMsg(chat, 'old')?.id, 'old');
+    final prompt = humanEngineStaticPrompt(store.human!, chatId: chat.id);
+    expect(prompt, contains('[reply:3]'));
+    expect(prompt, isNot(contains('[m:')));
+    store.human!.settings.punct = 2;
+    expect(humanEngineStaticPrompt(store.human!, chatId: chat.id), prompt);
   });
 
   test('all three protocols parse usage into StreamChunk.usage', () async {

@@ -230,10 +230,8 @@ class ConversationContext {
   List<HistoryItem> _historyItems(Chat chat) => conversationHistoryItems(
         chat.msgs,
         stickerMeaning: host.stickerMeaning,
-        describeCompanion: host.humanOn
-            ? (message, body) =>
-                host.humanDescribeFor(chat, message, body: body)
-            : null,
+        companion: host.humanOn,
+        checkpoint: host.ai?.compactionOf(chat.id),
       );
 
   Future<List<ChatTurn>> historyFor(Chat chat, {WorldContext? snapshot}) {

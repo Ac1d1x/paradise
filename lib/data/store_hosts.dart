@@ -136,9 +136,6 @@ class StoreChatHost implements ChatRuntimeHost {
   @override
   void humanOnUser(Chat chat) => _s.humanOnUser(chat);
   @override
-  String humanDescribeFor(Chat chat, Msg message, {String? body}) =>
-      _s.humanDescribeFor(chat, message, body: body);
-  @override
   String stickerMeaning(String id) => _s.stickerMeaning(id);
   @override
   Future<void> onHistoryCompacted(

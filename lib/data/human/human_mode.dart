@@ -3,8 +3,10 @@ import 'dart:math';
 
 import 'package:flutter/services.dart' show HapticFeedback;
 
+import '../ai/compaction_types.dart' show Compaction;
 import '../ai/content.dart' show TextPart;
 import '../ai/conversation_model.dart' show ChatTurn;
+import '../conversation/conversation_history.dart' show numberedUserMessage;
 import '../conversation/reply_run.dart';
 import '../conversation/reply_tool.dart';
 import '../models.dart';
@@ -33,7 +35,7 @@ class HumanModePlugin {
     required this.hapticsEnabled,
     required this.append,
     required this.service,
-    required this.describe,
+    required this.checkpointOf,
   });
 
   final HumanHub? Function() hub;
@@ -43,7 +45,7 @@ class HumanModePlugin {
   final bool Function() hapticsEnabled;
   final void Function(Chat, Msg) append;
   final void Function(Chat chat, String text) service;
-  final String Function(Msg message) describe;
+  final Compaction? Function(String chatId) checkpointOf;
 
   bool _foreground = true;
 
@@ -59,33 +61,23 @@ class HumanModePlugin {
     c.human.noteUser(_nowMs);
   }
 
-  String describeMessage(Msg m, {String? body}) =>
-      formatHistoryLine(m, body == null ? describe : (_) => body);
-
   static String shortId(String id) =>
       id.length <= 6 ? id : id.substring(id.length - 6);
 
   Msg? findMsg(Chat c, String query) {
     final q = query.trim().replaceFirst(RegExp(r'^#'), '');
     if (q.isEmpty) return null;
-    for (final m in c.msgs.reversed) {
-      if (m.id == q || m.id.endsWith(q)) return m;
+    final number = int.tryParse(q);
+    if (number != null && number > 0 && q == number.toString()) {
+      final target = numberedUserMessage(c.msgs, checkpointOf(c.id), number);
+      if (target != null) return target;
     }
-    return null;
-  }
-
-  String formatHistoryLine(
-    Msg m,
-    String Function(Msg) describe,) {
-    var body = m.recalled
-        ? '(you recalled this message${m.recalledText.isEmpty ? '' : ': ${m.recalledText}'})'
-        : describe(m);
-    if (m.edited) body += ' (edited)';
-    if (m.pinned) body += ' (pinned)';
-    if (m.reply != null) body = '(replying to #${shortId(m.reply!)}) $body';
-    // Always include short id when human mode is active so inline `[reply:id]`
-    // works even with zero tools mounted.
-    return '[m:${shortId(m.id)} ${hm(m.time)}] $body';
+    Msg? suffix;
+    for (final m in c.msgs.reversed) {
+      if (m.id == q) return m;
+      if (m.id.endsWith(q)) suffix ??= m;
+    }
+    return suffix;
   }
 
   Msg say(
@@ -144,6 +136,7 @@ class HumanModePlugin {
     c.typing = false;
 
     late final HumanReplySink sink;
+    final bubbleGroup = nextId();
     final env = HumanRunState(
       chat: c,
       run: run,
@@ -162,9 +155,14 @@ class HumanModePlugin {
       env: env,
       proactive: proactive,
       restoreStatus: restore,
-      say: (text, {kind = MsgKind.text, data, reply, proactive = false}) =>
-          say(c, text,
-              kind: kind, data: data, reply: reply, proactive: proactive),
+      say: (text, {kind = MsgKind.text, data, reply, proactive = false}) => say(
+          c, text,
+          kind: kind,
+          data: kind == MsgKind.text
+              ? {...?data, 'bubbleGroup': bubbleGroup}
+              : data,
+          reply: reply,
+          proactive: proactive),
       service: (text) => service(c, text),
       nowMs: nowMs,
       sleep: (ms) => humanSleep(run, ms),

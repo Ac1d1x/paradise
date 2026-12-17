@@ -20,8 +20,6 @@ int typingMs(String text, {Random? random, double spread = 0.2}) {
   return min(12000, max(500, (w / 8 * f * 1000).round()));
 }
 
-String shortId(String id) => id.length <= 6 ? id : id.substring(id.length - 6);
-
 String humanAgo(int ms) {
   if (ms < 0) return 'just now';
   final m = ms ~/ 60000;
@@ -77,6 +75,8 @@ int humanBubblePause(
 final _strayBreakTag =
     RegExp(r'<i-br(?:[_\s/-]*(?:ms|\d{1,12}))*\s*/?>', caseSensitive: false);
 
+final _historyLabel = RegExp(r'^[ \t]*\[\d+(?: \d{2}:\d{2})?\](?:[ \t]+|$)');
+
 /// Cleans stray history id prefixes or hallucinated break tags before display.
 String cleanBubble(String text) {
   final lines = text
@@ -96,10 +96,11 @@ String cleanBubble(String text) {
       out.add(line.trim());
       continue;
     }
-    out.add(inCode ? line : line.replaceAll(RegExp(r'[ \t]{2,}'), ' '));
+    out.add(inCode
+        ? line
+        : line
+            .replaceFirst(_historyLabel, '')
+            .replaceAll(RegExp(r'[ \t]{2,}'), ' '));
   }
-  return out
-      .join('\n')
-      .replaceAll(RegExp(r'\n{3,}'), '\n\n')
-      .trim();
+  return out.join('\n').replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
 }

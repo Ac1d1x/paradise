@@ -9,18 +9,20 @@ import 'wire.dart';
 
 export 'compaction_types.dart';
 
-class HistoryItem {
+class HistoryItem implements MessageAnchor {
   const HistoryItem({
     required this.id,
     required this.role,
     required this.content,
     this.time = 0,
   });
+  @override
   final String id;
 
   // 'user' | 'assistant' | 'system'
   final String role;
   final String content;
+  @override
   final int time;
 }
 
@@ -103,7 +105,7 @@ String fitSummaryToBudget(String text, int targetChars) {
 
 /// Index where the uncompacted tail starts in [history], or -1 when
 /// [checkpoint] is absent or no longer matches any message in [history].
-int compactionCutIndex(List<HistoryItem> history, Compaction? checkpoint) {
+int compactionCutIndex(List<MessageAnchor> history, Compaction? checkpoint) {
   if (checkpoint == null) return -1;
   final byId = history.indexWhere((m) => m.id == checkpoint.upToMessageId);
   if (byId >= 0) return byId + 1;

@@ -50,7 +50,6 @@ abstract class ChatRuntimeHost {
   bool get humanOn;
   int get humanInboundDebounceMs;
   void humanOnUser(Chat chat);
-  String humanDescribeFor(Chat chat, Msg message, {String? body});
   String stickerMeaning(String id);
 
   /// Runs companion-domain side effects (memory & inner monologue distillation)

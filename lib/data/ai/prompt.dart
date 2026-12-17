@@ -4,8 +4,8 @@ import 'content.dart';
 
 // locked so the assistant always knows the transport and the language
 final _baseInstruction = [
-  'You are chatting with someone in an IM app. Reply in their language and stay in character—never say you are an AI model.',
-  r'Format code in ```lang blocks and math in LaTeX ($..$ / $$..$$); never use TikZ.',
+  'You are chatting with someone via IM. Match their language. Stay in character and never identify as AI.',
+  r'Fence code with ```lang. Use LaTeX $..$ inline or $$..$$ on its own line. Never use TikZ.',
 ].join('\n');
 
 const _notesHeader = 'Author notes (for your understanding only, never mention them in conversation):';

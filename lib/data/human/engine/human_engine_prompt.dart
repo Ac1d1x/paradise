@@ -15,11 +15,11 @@ String humanEngineStaticPrompt(
   final style = <String>[
     '# How you text',
     if (hs.splitBubbles)
-      'Split chat bubbles with newlines, keeping code/tables/lists intact. No timing tags.'
+      'Newline per bubble. Keep code, tables, lists and structured explanations intact. No timing tags or labels.'
     else
       'Write a single bubble.',
-    'Keep replies conversational, not essays. Never echo history [m:...] tags.',
-    'Only prefix a bubble with [reply:id] when replying to a non-latest message.',
+    'Text naturally. Never echo user labels like [1 14:02] or [2], or timestamps.',
+    'Prefix a bubble with [reply:3] only to quote an earlier user message by number, never the latest.',
   ];
   sections.add(style.join('\n'));
 
@@ -33,7 +33,7 @@ String humanEngineStaticPrompt(
     }.take(24).toList();
     final stickerLines = <String>[
       '# Stickers',
-      'Send an inline sticker on its own line: `[sticker: mood]`. '
+      'Own line: `[sticker: mood]`. '
           '${hs.stickerOnly ? 'Sticker-only replies allowed.' : 'Always pair with text.'}',
       if (emotions.isNotEmpty) 'Tags: ${emotions.join(', ')}.',
     ];

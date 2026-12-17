@@ -154,6 +154,27 @@ void main() {
       expect(texts.last, 'body 9');
     });
 
+    test('merged bubbles advance the checkpoint through the last persisted row', () async {
+      final (store, ai) = await boot();
+      final chat = store.createChat('Ada', '');
+      final client = _RecordingClient((_) => 'summary');
+      protocolOverride = (_) => client;
+      chat.msgs.addAll([
+        Msg(id: 'q', out: true, text: 'question', time: 1),
+        Msg(id: 'first', out: false, text: 'part one', time: 2),
+        Msg(id: 'last', out: false, text: 'part two', time: 3),
+        for (var i = 0; i < 6; i++)
+          Msg(id: 'live$i', out: i.isEven, text: 'live$i', time: i + 4),
+      ]);
+      final report = await store.compactForTest(chat);
+      expect(report.ok, isTrue);
+      expect(ai.compactionOf(chat.id)?.upToMessageId, 'last');
+      final turns = await store.worldPreparedHistoryFor(chat);
+      expect(turns.skip(1).map((turn) => turn.sourceId),
+          [for (var i = 0; i < 6; i++) 'live$i']);
+      expect(store.humanMode.findMsg(chat, '1')?.id, 'live0');
+    });
+
     test('clearHistory and deleteChat clear persisted compaction checkpoints',
         () async {
       final (store, ai) = await boot();
@@ -237,8 +258,7 @@ void main() {
       final humanItems = conversationHistoryItems(
         chat.msgs,
         stickerMeaning: store.stickerMeaning,
-        describeCompanion: (m, body) =>
-            store.humanDescribeFor(chat, m, body: body),
+        companion: true,
       );
       // Plain mode
       final plainItems = conversationHistoryItems(
@@ -261,6 +281,25 @@ void main() {
   });
 
   group('Compaction-synced distillation & daily first-open consolidation', () {
+    test('one long multi-bubble reply counts as two turns for both gates', () async {
+      final (store, _) = await boot();
+      final chat = store.createChat('Ada', '');
+      chat.msgs.add(Msg(id: 'q', out: true, text: 'hello', time: 1));
+      for (var i = 0; i < 15; i++) {
+        chat.msgs.add(Msg(id: 'a$i', out: false, text: 'x' * 120, time: i + 2));
+      }
+      final memory = store.human!.memory;
+      expect(store.memoryDistiller.shouldRun(chat, memory), isFalse);
+      expect((await store.distillMemory(chat)).updated, isFalse);
+      final items = conversationHistoryItems(chat.msgs, stickerMeaning: (_) => '');
+      expect(DailyConsolidator.isWorthCompacting(items), isFalse);
+      chat.msgs.addAll([
+        Msg(id: 'q2', out: true, text: 'more', time: 30),
+        Msg(id: 'a2b', out: false, text: 'done', time: 31),
+      ]);
+      expect(store.memoryDistiller.shouldRun(chat, memory), isTrue);
+    });
+
     test('normal replies do not run background distillation or mutate system prefix',
         () async {
       final (store, _) = await boot(contextWindow: 128000);

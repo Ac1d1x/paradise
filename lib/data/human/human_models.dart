@@ -268,6 +268,9 @@ class HumanState {
   int lastAiAt = 0;
   int lastReadAt = 0;
 
+  /// Transient sticker throttle state, intentionally excluded from backups.
+  double stickerCredit = 1;
+
   /// Number of consecutive proactive turns sent without a user reply.
   /// Incremented once per proactive turn (not per split bubble).
   int consecutiveProactive = 0;

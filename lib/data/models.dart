@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../l10n/x.dart';
+import 'ai/compaction_types.dart' show MessageAnchor;
 import 'ai/schema.dart' show ReasoningEffort, TtsEngine, ttsEngineOf, ttsEngineWire;
 import 'human/human_models.dart';
 import 'observable.dart';
@@ -336,7 +337,18 @@ class St {
 /// still living in the chat json where the user can scroll back and open them.
 enum MsgKind { text, photo, video, file, music, location, contact, poll, sticker, transfer, gift, html, latex, trace }
 
-class Msg {
+/// Number of conversational turns, independent of bubble splitting.
+int countTurns(Iterable<bool> userRoles) {
+  bool? previous;
+  var turns = 0;
+  for (final user in userRoles) {
+    if (user != previous) turns++;
+    previous = user;
+  }
+  return turns;
+}
+
+class Msg implements MessageAnchor {
   Msg({
     required this.id,
     required this.out,
@@ -381,8 +393,10 @@ class Msg {
   /// expected to coalesce rather than write on every call.
   void Function(Msg msg)? onChange;
 
+  @override
   final String id;
   final bool out;
+  @override
   final int time;
   final String? reply;
   final bool service;

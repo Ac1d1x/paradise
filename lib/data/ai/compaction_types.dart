@@ -1,5 +1,11 @@
 import 'schema.dart' show ReasoningEffort;
 
+/// Both stored bubbles and assembled history can locate the same checkpoint.
+abstract interface class MessageAnchor {
+  String get id;
+  int get time;
+}
+
 /// Persisted compaction checkpoint for one conversation.
 class Compaction {
   const Compaction({

@@ -171,9 +171,12 @@ class HumanReplySink implements ReplySink {
     _queued.remove(rawSegment);
     if (generation != _generation || run.interrupted) return;
     if (settings.stickerFreq <= 0.02 || pickSticker == null) return;
-    // If sticker-only replies are disallowed, skip when no text was sent and
-    // nothing else is queued.
-    if (!settings.stickerOnly && env.textSent == 0 && _queued.isEmpty) return;
+    if (state.stickerCredit < 1 - 1e-9) return;
+    if (!settings.stickerOnly &&
+        env.textSent == 0 &&
+        !_queued.any((segment) => _styled(segment).isNotEmpty)) {
+      return;
+    }
     final sticker = pickSticker!(query, rng);
     if (sticker == null) return;
 
@@ -195,6 +198,7 @@ class HumanReplySink implements ReplySink {
     );
     env.quote = null;
     _delivered++;
+    state.stickerCredit = 0;
     env.nextAt = _now + _pause(350);
     if (!run.cancelled) {
       state.status = restoreStatus;
@@ -236,7 +240,8 @@ class HumanReplySink implements ReplySink {
     return tidied == null || tidied.isEmpty ? trimmed : tidied;
   }
 
-  bool _inFence(String text) => RegExp(r'^\s*```', multiLine: true).hasMatch(text);
+  bool _inFence(String text) =>
+      RegExp(r'^\s*```', multiLine: true).hasMatch(text);
 
   @override
   Future<void> onPassStart({bool isWrapUp = false}) async {
@@ -330,7 +335,11 @@ class HumanReplySink implements ReplySink {
     _finished = true;
     run.onInterrupt = null;
     await _pipeline.catchError((Object _) {});
-    if (run.cancelled) return;
+    // One refill per delivered reply, independent of tool passes and bubbles.
+    if (_delivered > 0) {
+      state.stickerCredit =
+          (state.stickerCredit + settings.stickerFreq).clamp(0.0, 1.0);
+    }
   }
 
   @override

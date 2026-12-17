@@ -82,9 +82,9 @@ class DailyConsolidator {
   }
 
   static bool isWorthCompacting(List<HistoryItem> slice) {
-    if (slice.isEmpty) return false;
-    if (slice.length >= minCompactMessagesForce) return true;
-    if (slice.length < minCompactMessages) return false;
+    final turns = countTurns(slice.map((item) => item.role == 'user'));
+    if (turns >= minCompactMessagesForce) return true;
+    if (turns < minCompactMessages) return false;
     final chars = slice.fold<int>(0, (sum, item) => sum + item.content.length);
     return chars >= minCompactChars;
   }
