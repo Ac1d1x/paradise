@@ -2911,7 +2911,7 @@
   "speechBubbles": "擬人模式允許 AI 發語音條",
   "msgLeadVoice": "語音訊息",
   "voiceShowText": "轉文字",
-  "voiceHideText": "收起文字",
+  "voiceHideText": "收起",
   "voiceUnavailable": "請在語音設定中設定播放來源。",
   "voicePlayFailed": "播放失敗，點語音條重試。",
   "voiceStop": "停止播放",

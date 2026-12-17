@@ -3081,10 +3081,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get msgLeadVoice => 'Voice message';
 
   @override
-  String get voiceShowText => 'Show text';
+  String get voiceShowText => 'Transcribe';
 
   @override
-  String get voiceHideText => 'Hide text';
+  String get voiceHideText => 'Collapse';
 
   @override
   String get voiceUnavailable => 'Choose a playback source in Voice settings.';

@@ -5616,13 +5616,13 @@ abstract class AppLocalizations {
   /// No description provided for @voiceShowText.
   ///
   /// In en, this message translates to:
-  /// **'Show text'**
+  /// **'Transcribe'**
   String get voiceShowText;
 
   /// No description provided for @voiceHideText.
   ///
   /// In en, this message translates to:
-  /// **'Hide text'**
+  /// **'Collapse'**
   String get voiceHideText;
 
   /// No description provided for @voiceUnavailable.

@@ -39,7 +39,7 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({'chats': '[]'}));
   tearDown(() => httpClientFactory = null);
 
-  testWidgets('voice duration, show and hide text through the chat bubble',
+  testWidgets('voice duration, external transcript control, and inline text',
       (t) async {
     final store = await Store.load();
     final chat = store.createChat('Ada', '');
@@ -70,14 +70,66 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('3"'), findsOneWidget);
     expect(find.text('晚安啦'), findsNothing);
-    await t.tap(find.text('Show text'));
+    final pill = find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is BubblePainter);
+    final toggle = find.byKey(const ValueKey('voice-transcript-toggle'));
+    expect(t.getSize(pill).height, lessThanOrEqualTo(40));
+    expect(t.getRect(toggle).left, greaterThanOrEqualTo(t.getRect(pill).right));
+    final collapsed = t.getSize(find.byType(BubbleView)).height;
+    await t.tap(find.text('Transcribe'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 75));
+    final midway = t.getSize(find.byType(BubbleView)).height;
+    expect(midway, greaterThan(collapsed));
     await t.pumpAndSettle();
+    expect(t.getSize(find.byType(BubbleView)).height, greaterThan(midway));
     expect(find.text('晚安啦'), findsOneWidget);
-    await t.tap(find.text('Hide text'));
+    expect(
+        find.descendant(of: pill, matching: find.text('晚安啦')), findsOneWidget);
+    await t.tap(find.text('Collapse'));
     await t.pumpAndSettle();
     expect(find.text('晚安啦'), findsNothing);
     expect(requests, 0);
     expect(message.data['path'], '');
+    await store.shutdownForReplace();
+  });
+
+  testWidgets('outgoing voice keeps the transcript control beside the pill',
+      (t) async {
+    final store = await Store.load();
+    final chat = store.createChat('Ada', '');
+    final message = Msg(
+      id: 'outgoing-voice',
+      out: true,
+      text: '',
+      time: DateTime.now().millisecondsSinceEpoch,
+      kind: MsgKind.music,
+      data: {'voice': true, 'text': 'A long transcript', 'durationMs': 42000},
+    );
+    await t.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: StoreScope(
+        store: store,
+        child: Scaffold(
+          body: BubbleView(
+            msg: message,
+            chat: chat,
+            tail: true,
+            topNear: false,
+            maxWidth: 220,
+          ),
+        ),
+      ),
+    ));
+    await t.pumpAndSettle();
+    final pill = find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is BubblePainter);
+    final toggle = find.byKey(const ValueKey('voice-transcript-toggle'));
+    expect(t.getRect(toggle).right, lessThanOrEqualTo(t.getRect(pill).left));
+    expect(t.getRect(pill).width + t.getRect(toggle).width,
+        lessThanOrEqualTo(220));
+    expect(t.takeException(), isNull);
     await store.shutdownForReplace();
   });
 

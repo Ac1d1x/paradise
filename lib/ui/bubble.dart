@@ -130,6 +130,7 @@ class BubbleView extends StatefulWidget {
 
 class _BubbleViewState extends State<BubbleView> {
   final GlobalKey _gk = GlobalKey();
+  bool _voiceExpanded = false;
 
   /// This bubble's own revision counter, while it is the one being streamed.
   ///
@@ -177,6 +178,7 @@ class _BubbleViewState extends State<BubbleView> {
   @override
   void didUpdateWidget(covariant BubbleView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.msg != widget.msg) _voiceExpanded = false;
     _syncRev();
   }
 
@@ -305,15 +307,15 @@ class _BubbleViewState extends State<BubbleView> {
               ]
             : mdBlocks(context, m.text, base, out ? p.codeOut : p.codeIn, p.accent, spacer, onFileLink: widget.onFileLink);
     final media = m.kind == MsgKind.text ? null : m.isVoice
-        ? VoiceBubble(key: ObjectKey(m), message: m, chat: widget.chat, maxWidth: widget.maxWidth - 28)
+        ? VoiceBubble(message: m, chat: widget.chat, expanded: _voiceExpanded, time: time, style: base)
         : mediaBody(context, m: m, p: p, width: math.min(widget.maxWidth - 28, 280), out: out, timePill: overlay ? pill : null, onPhoto: widget.onPhoto, onVote: widget.onVote, onAction: widget.onAction, onAskVote: widget.onAskVote, onAskSubmit: widget.onAskSubmit, onAskSkip: widget.onAskSkip, onAskCustom: widget.onAskCustom);
     final content = Stack(children: [
       Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (widget.replyTo != null) _quote(p, out, base),
         if (media != null) Padding(padding: EdgeInsets.only(bottom: hasText ? 6 : 0), child: media),
-        if (hasText) ...textBlocks else if (!overlay && m.kind != MsgKind.poll && m.kind != MsgKind.transfer) const SizedBox(height: 16),
+        if (hasText) ...textBlocks else if (!overlay && !m.isVoice && m.kind != MsgKind.poll && m.kind != MsgKind.transfer) const SizedBox(height: 16),
       ]),
-      if (!overlay) Positioned(right: 0, bottom: 0, child: time),
+      if (!overlay && !m.isVoice) Positioned(right: 0, bottom: 0, child: time),
     ]);
     final body = Padding(
       // bubblePath draws the fill 2px in on the left and 6px in on the right, so
@@ -356,7 +358,36 @@ class _BubbleViewState extends State<BubbleView> {
         child: painted,
       ),
     );
-    return wrap(sized);
+    if (!m.isVoice || m.voiceText.isEmpty) return wrap(sized);
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: widget.maxWidth),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        textDirection: out ? TextDirection.rtl : TextDirection.ltr,
+        children: [
+          Flexible(child: wrap(sized)),
+          Semantics(
+            button: true,
+            expanded: _voiceExpanded,
+            child: GestureDetector(
+              key: const ValueKey('voice-transcript-toggle'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => _voiceExpanded = !_voiceExpanded),
+              child: Container(
+                constraints: BoxConstraints(maxWidth: widget.maxWidth * .36),
+                padding: const EdgeInsets.fromLTRB(6, 12, 6, 7),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(_voiceExpanded ? context.l.voiceHideText : context.l.voiceShowText,
+                      style: TextStyle(color: p.accent, fontSize: 13, fontWeight: FontWeight.w500)),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _quote(Pal p, bool out, TextStyle base) {

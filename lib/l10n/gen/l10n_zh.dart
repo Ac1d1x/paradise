@@ -2941,7 +2941,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get voiceShowText => '转文字';
 
   @override
-  String get voiceHideText => '收起文字';
+  String get voiceHideText => '收起';
 
   @override
   String get voiceUnavailable => '请在语音设置中配置播放源。';
@@ -7198,7 +7198,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get voiceShowText => '轉文字';
 
   @override
-  String get voiceHideText => '收起文字';
+  String get voiceHideText => '收起';
 
   @override
   String get voiceUnavailable => '請在語音設定中設定播放來源。';

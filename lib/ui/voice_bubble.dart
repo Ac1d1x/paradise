@@ -10,25 +10,22 @@ import '../data/models.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
 
-class VoiceBubble extends StatefulWidget {
+class VoiceBubble extends StatelessWidget {
   const VoiceBubble(
       {super.key,
       required this.message,
       required this.chat,
-      required this.maxWidth});
+      required this.expanded,
+      required this.time,
+      required this.style});
   final Msg message;
   final Chat? chat;
-  final double maxWidth;
+  final bool expanded;
+  final Widget time;
+  final TextStyle style;
 
-  @override
-  State<VoiceBubble> createState() => _VoiceBubbleState();
-}
-
-class _VoiceBubbleState extends State<VoiceBubble> {
-  bool _expanded = false;
-
-  Future<void> _toggle() async {
-    final chat = widget.chat;
+  Future<void> _toggle(BuildContext context) async {
+    final chat = this.chat;
     if (chat == null) return;
     final store = Store.read(context);
     final config = store.speechConfig;
@@ -37,82 +34,79 @@ class _VoiceBubbleState extends State<VoiceBubble> {
       return;
     }
     try {
-      await store.speech.toggle(chat, widget.message, config, store.aiOrNull);
+      await store.speech.toggle(chat, message, config, store.aiOrNull);
     } catch (_) {
-      if (mounted) showBulletin(context, context.l.voicePlayFailed);
+      if (context.mounted) showBulletin(context, context.l.voicePlayFailed);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final m = widget.message;
+    final m = message;
     final p = context.p;
     final l = context.l;
     final ink = m.out ? p.textOut : p.textIn;
     final accent = m.out ? p.lineOut : p.lineIn;
     final seconds = m.voiceSeconds;
-    final width = math.min(widget.maxWidth, 106.0 + math.min(seconds, 24) * 6);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ValueListenableBuilder<SpeechPlayback?>(
-          valueListenable: Store.read(context).speech.playback,
-          builder: (context, state, _) {
-            final active = state?.message == m;
-            return Semantics(
-              button: true,
-              label: active ? l.voiceStop : l.voicePlay,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: widget.chat == null ? null : _toggle,
-                child: SizedBox(
-                    width: width,
-                    height: 44,
-                    child: Row(
-                      textDirection:
-                          m.out ? TextDirection.rtl : TextDirection.ltr,
-                      children: [
-                        if (active && state!.loading)
-                          CupertinoActivityIndicator(color: accent)
-                        else
-                          _Waveform(playing: active, color: ink),
-                        const Spacer(),
-                        Text('$seconds"',
-                            style: TextStyle(
-                                color: ink,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600)),
-                      ],
-                    )),
-              ),
-            );
-          },
-        ),
-        if (m.voiceText.isNotEmpty) ...[
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => setState(() => _expanded = !_expanded),
-            child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 7),
-                child: Text(
-                  _expanded ? l.voiceHideText : l.voiceShowText,
-                  style: TextStyle(
-                      color: accent, fontSize: 14, fontWeight: FontWeight.w500),
-                )),
-          ),
-          if (_expanded)
+    return SizedBox(
+      width: 132.0 + seconds.clamp(0, 24) * 6,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            Expanded(
+                child: ValueListenableBuilder<SpeechPlayback?>(
+              valueListenable: Store.read(context).speech.playback,
+              builder: (context, state, _) {
+                final active = state?.message == m;
+                return Semantics(
+                  button: true,
+                  label: active ? l.voiceStop : l.voicePlay,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: chat == null ? null : () => _toggle(context),
+                    child: SizedBox(
+                      height: MediaQuery.textScalerOf(context)
+                              .scale(style.fontSize!) *
+                          style.height!,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: m.out
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
+                        child: Row(
+                          textDirection:
+                              m.out ? TextDirection.rtl : TextDirection.ltr,
+                          children: [
+                            if (active && state!.loading)
+                              CupertinoActivityIndicator(color: accent)
+                            else
+                              _Waveform(playing: active, color: ink),
+                            const SizedBox(width: 6),
+                            Text('$seconds"',
+                                style: style.copyWith(
+                                    fontSize: 15, fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            )),
+            const SizedBox(width: 6),
+            Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: time)),
+          ]),
+          if (expanded && m.voiceText.isNotEmpty) ...[
             Container(
-              constraints: BoxConstraints(maxWidth: widget.maxWidth),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                  color: ink.withAlpha(14),
-                  borderRadius: BorderRadius.circular(10)),
-              child: Text(m.voiceText,
-                  style: TextStyle(color: ink, fontSize: 16, height: 1.35)),
-            ),
+                height: 1,
+                margin: const EdgeInsets.symmetric(vertical: 6),
+                color: ink.withAlpha(35)),
+            Text(m.voiceText, style: style.copyWith(color: ink.withAlpha(224))),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
