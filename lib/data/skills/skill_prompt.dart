@@ -15,15 +15,9 @@ String buildAvailableSkillsFragment(List<Skill> skills) {
   final selected = skillPage(skills, 1);
   final buf = StringBuffer()
     ..writeln('<available_skills>')
-    ..writeln(
-      'Use a skill when the task matches its description: call read_skill '
-      'with its id first and follow the returned instructions. '
-      'Only read the skills you actually need.',
-    );
+    ..writeln('Call read_skill(skill: id) when a task matches.');
   if (skills.length > availableSkillsCap) {
-    buf.writeln(
-        'More skills available. Call read_skill with page 2 for the next '
-        'page or page 1 and sort "usage" for frequently used skills.');
+    buf.writeln('More: read_skill(page: 2) or sort "usage".');
   }
   for (final skill in selected) {
     final description =

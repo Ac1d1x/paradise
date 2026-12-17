@@ -43,10 +43,7 @@ List<HTool> companionRemindTools({
   return [
     HTool(
       'remind',
-      'Schedule or cancel a future reminder or check-in message for this chat. '
-          'Use action set with either at (local time like "2026-12-16 08:30" or '
-          '"08:30") or in_minutes (integer minutes from now) plus note. '
-          'Use action cancel with id to call off a pending reminder.',
+      'Set (at or in_minutes + note) or cancel (id) a future reminder for this chat.',
       {
         'action': {
           'type': 'string',
@@ -55,25 +52,23 @@ List<HTool> companionRemindTools({
         },
         'at': {
           'type': 'string',
-          'description':
-              'Local target time, e.g. "2026-12-16 08:30" or "21:00".',
+          'description': 'Local time ("YYYY-MM-DD HH:MM" or "HH:MM").',
         },
         'in_minutes': {
           'type': 'integer',
-          'description': 'Minutes from now (e.g. 30, 120), alternative to at.',
+          'description': 'Minutes from now (alternative to at).',
         },
         'note': {
           'type': 'string',
-          'description': 'What to remind the user about or follow up on.',
+          'description': 'Reminder content.',
         },
         'urgent': {
           'type': 'boolean',
-          'description':
-              'Set true only for time-critical reminders that may pass quiet hours.',
+          'description': 'Bypass quiet hours (time-critical only).',
         },
         'id': {
           'type': 'string',
-          'description': 'Pending reminder id, for action cancel.',
+          'description': 'Reminder id (for cancel).',
         },
       },
       (args) async {

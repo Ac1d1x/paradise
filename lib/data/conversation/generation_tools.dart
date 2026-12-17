@@ -39,19 +39,13 @@ List<HTool> generationTools(
   if (prefs.imageReady) {
     tools.add(HTool(
       'generate_image',
-      'Draw a picture from a text prompt and send it to the user as an image card. '
-          'Write the prompt in english, describing subject, style, lighting and framing: '
-          'the image model reads it literally and has no memory of this conversation. '
-          'Use it when the user asks to see something, or when a picture carries the answer '
-          'better than words. For a diagram, a chart, a mockup or anything with text in it, '
-          'prefer send_card with kind "svg" or "html": an image model cannot spell.',
+      'Generate an image from a self-contained English prompt (no chat memory). '
+          'For charts, diagrams, or text-heavy visuals, use send_card (svg/html) instead.',
       {
-        'prompt': _p(
-            'string', 'A detailed english description of the picture to draw.'),
-        'caption':
-            _p('string', 'Short line to send with the picture. May be empty.'),
+        'prompt': _p('string', 'Detailed English visual description.'),
+        'caption': _p('string', 'Optional caption.'),
         'size': _p('string',
-            'Pixel size such as 1024x1024, 1536x1024 or 1024x1536. Empty uses the configured default.'),
+            'Optional size (e.g. 1024x1024, 1536x1024); empty uses default.'),
       },
       (a) async {
         final prompt = _str(a, 'prompt').trim();
@@ -144,18 +138,12 @@ List<HTool> generationTools(
   if (prefs.ttsReady) {
     tools.add(HTool(
       'speak',
-      'Say a line out loud in your own voice. The audio plays on the user device '
-          'immediately and, when attach is true, also lands in the transcript as a voice '
-          'card the user can replay. Use it for a short line worth hearing — a greeting, a '
-          'tease, a goodnight — not for a normal reply: reading a whole answer aloud is '
-          'slow, and the user can always ask for it themselves.',
+      'Speak a short line aloud (1-2 sentences, e.g. greeting/goodnight—not full replies). '
+          'Set attach=true to also send a replayable voice card.',
       {
-        'text':
-            _p('string', 'What to say. Keep it short, one or two sentences.'),
-        'voice': _p('string',
-            'Voice id overriding your configured voice for this line. Usually empty.'),
-        'attach': _p('boolean',
-            'true also leaves a replayable voice card in the chat. Default false.'),
+        'text': _p('string', 'Short line to speak.'),
+        'voice': _p('string', 'Optional voice id override.'),
+        'attach': _p('boolean', 'Also send a voice card (default false).'),
       },
       (a) async {
         final text = _str(a, 'text').trim();

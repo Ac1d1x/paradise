@@ -92,18 +92,7 @@ GenPrefs genPrefsFor(
   );
 }
 
-String genCapabilityBlock(GenPrefs prefs) {
-  final lines = <String>[];
-  if (prefs.imageReady) {
-    lines.add(
-      'You can draw: call generate_image with a detailed english prompt.',
-    );
-  }
-  if (prefs.ttsReady) {
-    lines.add(prefs.ttsEngine == TtsEngine.api
-        ? 'You can speak: call speak to have a line read aloud in your own voice.'
-        : 'You can speak: call speak to have a line read aloud by the device voice.');
-  }
-  if (lines.isEmpty) return '';
-  return lines.join('\n');
-}
+/// Kept empty: `generate_image` and `speak` already carry their own tool
+/// schemas and descriptions, so duplicating them in the system prompt only
+/// burns tokens.
+String genCapabilityBlock(GenPrefs prefs) => '';

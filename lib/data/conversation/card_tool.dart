@@ -43,16 +43,10 @@ HTool sendCardTool({
   if (readBytes != null) kinds.add('image');
   if (transfer != null) kinds.add('transfer');
   final description = [
-    'Send one rich card into the chat. Use kind html for a sandboxed page,',
-    'svg for a vector drawing, latex for math, file for a text document,',
-    if (readBytes != null) 'image for a picture read from a workspace path,',
-    if (transfer != null)
-      'transfer for a pretend transfer or red packet card.',
-    'Never invent a network image or video url: a card comes from text you',
-    if (readBytes != null)
-      'write or a workspace file you actually read.'
-    else
-      'write yourself.',
+    'Send a rich card: html (sandboxed page/canvas), svg (vector/chart), latex (math), file (text),',
+    if (readBytes != null) 'image (workspace file),',
+    if (transfer != null) 'transfer (pretend transfer/redpacket).',
+    'Never invent external media URLs.',
   ].join(' ');
 
   return HTool(
@@ -61,41 +55,41 @@ HTool sendCardTool({
     {
       'kind': {
         'type': 'string',
-        'description': 'What the card renders.',
+        'description': 'Card type.',
         'enum': kinds,
       },
       'content': {
         'type': 'string',
         'description': readBytes != null
-            ? 'Markup, LaTeX source or file body. Not used with path.'
-            : 'Markup, LaTeX source or file body.',
+            ? 'Card source/body (omit when using path).'
+            : 'Card source/body.',
       },
       if (readBytes != null)
         'path': {
           'type': 'string',
-          'description': 'Workspace path to read for kind file or image.',
+          'description': 'Workspace path for file or image.',
         },
       'name': {
         'type': 'string',
-        'description': 'File or image name with its extension.',
+        'description': 'Filename with extension.',
       },
       'caption': {
         'type': 'string',
-        'description': 'Short line shown with the card.',
+        'description': 'Optional caption.',
       },
       'align': {
         'type': 'string',
-        'description': 'Horizontal placement for html and latex cards.',
+        'description': 'Alignment for html/latex.',
         'enum': ['left', 'center', 'right'],
       },
       if (transfer != null) ...{
         'amount': {
           'type': 'number',
-          'description': 'Amount to offer, for kind transfer only.',
+          'description': 'Transfer amount.',
         },
         'note': {
           'type': 'string',
-          'description': 'Message shown on the transfer.',
+          'description': 'Transfer note.',
         },
         'transfer_kind': {
           'type': 'string',

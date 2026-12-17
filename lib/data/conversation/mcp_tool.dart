@@ -74,36 +74,32 @@ HTool? progressiveMcpTool({
 
   return HTool(
     'mcp',
-    'Discover and call tools hosted by the connected MCP servers through one '
-        'progressive entry point. Use action "list" with an optional query or '
-        'server to see what exists, action "inspect" with a tool key to read '
-        'its compacted argument schema, and action "call" to run one tool. '
-        'Remote calls keep their own permission rule.$serverNote',
+    'Discover and call MCP tools progressively: "list", "inspect" (schema), or "call".$serverNote',
     {
       'action': {
         'type': 'string',
-        'description': 'list, inspect or call.',
+        'description': 'list, inspect, or call.',
         'enum': ['list', 'inspect', 'call'],
       },
       'query': {
         'type': 'string',
-        'description': 'Words to match against keys, names and descriptions.',
+        'description': 'Filter keywords for list.',
       },
       'server': {
         'type': 'string',
-        'description': 'Only list tools from this server id or name.',
+        'description': 'Filter by server id or name.',
       },
       'limit': {
         'type': 'integer',
-        'description': 'How many tools list may return, 1-50, default 12.',
+        'description': 'Max tools to list (1-50, default 12).',
       },
       'tool': {
         'type': 'string',
-        'description': 'The tool key returned by list, for inspect or call.',
+        'description': 'Tool key from list (for inspect/call).',
       },
       'arguments': {
         'type': 'object',
-        'description': 'Arguments object passed to the remote tool.',
+        'description': 'Arguments for call.',
       },
     },
     (args) async {

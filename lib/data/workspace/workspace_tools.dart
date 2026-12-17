@@ -155,20 +155,14 @@ class WorkspaceTools {
     required bool managed,
   }) {
     final b = StringBuffer('<workspace>\n');
-    b.writeln('Workspace "$name".');
-    b.writeln(
-        'Mounts: /workspace, /chat, /skills, /tmp. Treat /skills as read only. PRoot binds allow shell writes, so copy any skill files to /workspace before editing.');
-    b.writeln(
-        'Linux: Alpine 3.23 with musl libc and BusyBox ash. Use apk, not apt; bash is not preinstalled.');
-    if (!managed) {
-      b.writeln(
-          'This is a linked folder. Commands cannot write it and exec_command is not available.');
-    } else {
-      b.writeln(
-          'This is a managed workspace. exec_command and write_stdin are available when the Linux runtime is ready.');
+    b.writeln(managed
+        ? 'Workspace "$name" (managed).'
+        : 'Workspace "$name" (linked; exec_command is not available).');
+    b.writeln('Mounts: /workspace, /chat, /skills (read-only), /tmp.');
+    if (managed) {
+      b.writeln('Linux: Alpine 3.23 (BusyBox ash, apk; no bash).');
     }
-    b.writeln(
-        r'Cite a produced file as [name](paradise://workspace/relative/path).');
+    b.writeln(r'Cite files as [name](paradise://workspace/relative/path).');
     b.write('</workspace>');
     return b.toString();
   }
@@ -427,24 +421,18 @@ class WorkspaceTools {
         'exec_command' => {
             'type': 'object',
             'properties': {
-              'cmd': {
-                'type': 'string',
-                'description':
-                    'Shell command to run. It runs through BusyBox ash.'
-              },
+              'cmd': {'type': 'string', 'description': 'BusyBox ash command.'},
               'workdir': {
                 'type': 'string',
-                'description': 'Working directory, default /workspace.'
+                'description': 'Working dir (default /workspace).'
               },
               'yield_time_ms': {
                 'type': 'integer',
-                'description':
-                    'Wait this long for the command to exit, 250-30000 ms. Default 10000.'
+                'description': 'Wait ms for exit (250-30000, default 10000).'
               },
               'max_output_tokens': {
                 'type': 'integer',
-                'description':
-                    'Returned output budget, default and maximum 4000 tokens.'
+                'description': 'Output token cap (max/default 4000).'
               },
             },
             'required': ['cmd'],
@@ -459,18 +447,15 @@ class WorkspaceTools {
               'chars': {
                 'type': 'string',
                 'enum': ['', '\u0003'],
-                'description':
-                    'Send \\u0003 to stop the process. Other input is unavailable. Omit to poll output.'
+                'description': 'Omit to poll; "\\u0003" to stop.'
               },
               'yield_time_ms': {
                 'type': 'integer',
-                'description':
-                    'Wait 250-60000 ms for output or exit.'
+                'description': 'Wait ms (250-60000).'
               },
               'max_output_tokens': {
                 'type': 'integer',
-                'description':
-                    'Returned output budget, default and maximum 4000 tokens.'
+                'description': 'Output token cap (max/default 4000).'
               },
             },
             'required': ['session_id'],
@@ -481,7 +466,7 @@ class WorkspaceTools {
               'patch': {
                 'type': 'string',
                 'description':
-                    'A *** Begin Patch block with Add, Update, Move or Delete file operations.'
+                    'Patch block: "*** Begin Patch" ... "*** Add/Update/Delete File: path" (optional "*** Move to: path", @@ hunks) ... "*** End Patch".'
               },
             },
             'required': ['patch'],
@@ -491,8 +476,7 @@ class WorkspaceTools {
             'properties': {
               'path': {
                 'type': 'string',
-                'description':
-                    'Image path under /workspace, /chat, /tmp or a mount.'
+                'description': 'Image path in workspace mounts.'
               },
             },
             'required': ['path'],
@@ -502,13 +486,13 @@ class WorkspaceTools {
 
   static String descriptionFor(String tool) => switch (tool) {
         'exec_command' =>
-          'Run a command in the bundled Alpine Linux environment. Long-running commands return a session_id for write_stdin. The working directory must stay inside the workspace zones.',
+          'Run a shell command in Alpine Linux. Long runs return session_id for write_stdin.',
         'write_stdin' =>
-          'Poll new output and the exit status of an exec_command session. Model commands do not provide a pseudo-terminal.',
+          'Poll output or stop (\\u0003) a running exec_command session. Non-interactive.',
         'apply_patch' =>
-          'Apply one or more file additions, updates, moves and deletes atomically. All changes are checked together and the user reviews one combined diff.',
+          'Atomically add, update, move, or delete workspace files with one combined user diff.',
         'view_image' =>
-          'Open a PNG, JPEG, GIF or WebP from a workspace zone. Vision models receive the actual image; every model also receives an in-app preview link.',
+          'Open a PNG/JPEG/GIF/WebP from workspace (vision models see pixels; all get a preview link).',
         _ => '',
       };
 

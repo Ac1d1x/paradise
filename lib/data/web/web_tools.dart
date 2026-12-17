@@ -16,17 +16,15 @@ List<HTool> buildWebTools({
   return [
     HTool(
       'web_search',
-      'Search the live web for up-to-date facts, news, documentation, or '
-          'links. Returns concise titles, URLs, and snippets. Follow up with '
-          'web_fetch only when you need the full text of a specific page.',
+      'Search the web for current info. Returns titles, URLs, and snippets; use web_fetch for full text.',
       {
         'query': {
           'type': 'string',
-          'description': 'Focused search query.',
+          'description': 'Search query.',
         },
         'max_results': {
           'type': 'integer',
-          'description': 'Number of results to return (1–8, default 5).',
+          'description': 'Max results (1-8, default 5).',
         },
       },
       (args) async {
@@ -62,12 +60,11 @@ List<HTool> buildWebTools({
     ),
     HTool(
       'web_fetch',
-      'Fetch and extract the main readable Markdown content from an http(s) '
-          'web page URL. Use after web_search or when the user shares a link.',
+      'Fetch readable Markdown from an http(s) URL.',
       {
         'url': {
           'type': 'string',
-          'description': 'Full http:// or https:// URL to read.',
+          'description': 'http(s) URL.',
         },
       },
       (args) async {

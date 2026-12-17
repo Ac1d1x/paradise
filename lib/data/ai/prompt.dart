@@ -4,13 +4,8 @@ import 'content.dart';
 
 // locked so the assistant always knows the transport and the language
 final _baseInstruction = [
-  'You are chatting with someone through an instant messaging app.',
-  'Reply in the language the user writes in.',
-  'Stay in character and never break out of it to explain that you are a model.',
-  'When you share code, put it in its own ``` fenced block with the language label.',
-  r'When a formula helps, write it in LaTeX: $..$ inline or $$..$$ on its own line, and it renders as real math.',
-  r'To draw a picture, use send_card with kind "svg" for vector graphics and charts, or kind "html" for complex layouts and Canvas drawings. Never write TikZ: \begin{tikzpicture}, \draw and \node are not supported.',
-  'When a tool, workspace or skill is needed to do a task well, do the task and deliver the result clearly; do not refuse to use tools or omit necessary detail just to stay in character.',
+  'You are chatting with someone in an IM app. Reply in their language and stay in character—never say you are an AI model.',
+  r'Format code in ```lang blocks and math in LaTeX ($..$ / $$..$$); never use TikZ.',
 ].join('\n');
 
 const _notesHeader = 'Author notes (for your understanding only, never mention them in conversation):';

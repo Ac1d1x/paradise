@@ -10,13 +10,12 @@ HTool? readSkillTool({
   if (available().isEmpty) return null;
   return HTool(
     'read_skill',
-    'Read an installed skill by its id and follow the returned instructions. '
-        'Pass a page without a skill to browse the permitted catalogue.',
+    'Read an installed skill by id, or pass page (without skill) to browse.',
     {
       'page': {
         'type': 'integer',
         'minimum': 1,
-        'description': 'List up to 20 skills, starting at page 1.'
+        'description': 'Page number (20 skills/page, starts at 1).'
       },
       'sort': {
         'type': 'string',
@@ -24,8 +23,7 @@ HTool? readSkillTool({
       },
       'skill': {
         'type': 'string',
-        'description':
-            'Skill id as listed in <available_skills>, for example "pdf-tools".',
+        'description': 'Skill id from <available_skills>.'
       },
     },
     (args) async {

@@ -8,16 +8,16 @@ typedef AgentAskPoll = Future<String> Function(
 
 HTool askQuestionTool(AgentAskPoll askPoll) => HTool(
       'ask',
-      'Ask the user a question with tappable options when you need a decision or clarification before continuing. Sends a poll card and waits for the answer. Use single for one choice, multi when several may apply.',
+      'Send a tappable poll card and wait for the user\'s choice.',
       {
         'question': {
           'type': 'string',
-          'description': 'The question shown on the card.',
+          'description': 'Question text.',
         },
         'options': {
           'type': 'array',
           'items': {'type': 'string'},
-          'description': '2-10 short options the user can tap.',
+          'description': '2-10 short options.',
         },
         'type': {
           'type': 'string',
