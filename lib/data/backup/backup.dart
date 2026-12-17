@@ -58,6 +58,7 @@ class BackupDoc {
     required this.tasks,
     required this.settings,
     required this.ai,
+    this.recall,
     this.speech,
     this.worldBooks,
     this.skills,
@@ -71,6 +72,7 @@ class BackupDoc {
   final List<Map<String, dynamic>> personas;
   final Map<String, dynamic>? stickers;
   final Map<String, dynamic>? memory;
+  final Map<String, dynamic>? recall;
   final Map<String, dynamic>? human;
   final List<dynamic>? tasks;
   final Map<String, dynamic> settings;

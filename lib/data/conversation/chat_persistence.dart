@@ -5,9 +5,13 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/perf.dart';
+import '../ai/compaction_types.dart';
 import '../db.dart';
+import '../recall/recall_models.dart';
+import '../recall/recall_store.dart';
 import '../models.dart';
 import 'chat_host.dart';
+import 'chat_storage_load.dart';
 
 /// SQLite persistence, dirty tracking, and debounced serialized writes for the
 /// chat list.
@@ -25,6 +29,87 @@ class ChatPersistence {
   final StreamBus streams = StreamBus();
 
   ChatDb? _db;
+  RecallStore? get recall => _db?.recall;
+  final _resetHistory = <String, Object>{};
+  bool owns(Chat chat) =>
+      _chatListeners.containsKey(chat) && _chats().contains(chat);
+
+  /// Recall commits share the same serial tail as chat writes. A failed flush
+  /// prevents the dependent operation from observing an older transcript.
+  Future<T> committed<T>(Future<T> Function() operation) async {
+    await flush();
+    final job = _writes.then((_) => operation());
+    _writes = job.then<void>((_) {}, onError: (Object _) {});
+    return job;
+  }
+
+  Future<bool> commitCheckpoint(
+      Chat chat, Compaction? expected, Compaction? next,
+      {required bool Function() valid}) async {
+    try {
+      return await committed(() async {
+        final store = recall;
+        if (store == null) return false;
+        final result = await store.commitCheckpoint(chat.id, expected, next,
+            valid: () => owns(chat) && !_resetHistory.containsKey(chat.id) && valid());
+        if (result) {
+          host.backupDirty();
+          host.bump();
+        }
+        return result;
+      });
+    } on RecallConflict {
+      return false;
+    }
+  }
+
+  Compaction? checkpoint(String chatId) =>
+      _resetHistory.containsKey(chatId) || !_chats().any((c) => c.id == chatId)
+          ? null
+          : recall?.checkpoint(chatId);
+
+  void resetHistory(Chat chat) {
+    _resetHistory[chat.id] = Object();
+    replaceMessages(chat, const []);
+  }
+
+  Future<({List<Map<String, dynamic>> chats, Map<String, dynamic>? recall})>
+      exportBackup() async {
+    final db = _db;
+    if (db == null) {
+      return (chats: [for (final c in _chats()) c.toJson()], recall: null);
+    }
+    return committed(() async {
+      void corrupt(Object error) => throw error;
+      final chats = await db.loadChats(onSkipped: corrupt);
+      for (final chat in chats) {
+        chat.msgs.addAll(await db.loadMsgs(chat.id, onSkipped: corrupt));
+      }
+      return (
+        chats: [for (final c in chats) c.toJson()],
+        recall: {
+          globalRecallScope: db.recall.exportScope(globalRecallScope),
+          for (final c in chats) c.id: db.recall.exportScope(c.id),
+        }
+      );
+    });
+  }
+
+  Future<void> restoreChat(Chat chat, Object? data, void Function() install) =>
+      committed(() async {
+        final db = _db;
+        if (db != null) {
+          final scope = db.recall.readScope(chat.id, data, chat: chat);
+          final ord = _chatOrd[chat.id] ?? maxOrd + 1;
+          await db.saveChat(chat, ord, msgs: chat.msgs, restore: scope);
+          _chatOrd[chat.id] = ord;
+          _resetHistory.remove(chat.id);
+        }
+        install();
+        if (db == null) markDirty(chat, fullRewrite: true);
+        host.bump();
+      });
+
   final Set<String> _dirtyIds = {};
   final Map<String, Set<int>> _dirtyMsgs = {};
   final Set<String> _dirtyIdsFallback = {};
@@ -45,83 +130,11 @@ class ChatPersistence {
   Future<void> _writes = Future<void>.value();
   final Set<Future<void>> _pendingWrites = {};
 
-  /// Loads chats from SQLite, or falls back to the SharedPreferences `'chats'`
-  /// JSON blob when SQLite is unavailable (e.g. non-FFI widget tests).
   Future<void> load(List<Chat> target, {String? dbPath}) async {
-    var reliable = true;
-    try {
-      _db = await ChatDb.open(path: dbPath);
-    } catch (_) {
-      _db = null;
-      reliable = false;
-    }
-
-    if (_db != null) {
-      try {
-        target.addAll(await _db!.loadChats(onSkipped: (_) => reliable = false));
-        try {
-          _chatOrd.addAll(await _db!.chatOrds());
-        } catch (_) {
-          reliable = false;
-        }
-        for (var i = 0; i < target.length; i++) {
-          _chatOrd.putIfAbsent(target[i].id, () => i);
-        }
-        for (final c in target) {
-          try {
-            c.msgs.addAll(
-                await _db!.loadMsgs(c.id, onSkipped: (_) => reliable = false));
-          } catch (_) {
-            reliable = false;
-          }
-        }
-      } catch (_) {
-        _db = null;
-        target.clear();
-        _chatOrd.clear();
-        reliable = false;
-      }
-    }
-
-    if (_db == null || (target.isEmpty && reliable)) {
-      final raw = prefs.get('chats');
-      if (raw != null) {
-        try {
-          final decoded = jsonDecode(raw as String);
-          if (decoded is! List) {
-            reliable = false;
-          } else {
-            for (final j in decoded) {
-              if (j is! Map) {
-                reliable = false;
-                continue;
-              }
-              try {
-                target.add(Chat.fromJson(j.cast<String, dynamic>()));
-              } catch (_) {
-                reliable = false;
-              }
-            }
-          }
-        } catch (_) {
-          target.clear();
-          reliable = false;
-        }
-      }
-    }
-
-    if (_db != null &&
-        reliable &&
-        prefs.containsKey('chats') &&
-        _chatOrd.isEmpty &&
-        target.isNotEmpty) {
-      await _db!.importLegacy(target);
-      await prefs.remove('chats');
-    }
-    _loadReliable = reliable;
-    for (var i = 0; i < target.length; i++) {
-      _chatOrd.putIfAbsent(target[i].id, () => i);
-    }
+    final loaded = await loadChatStorage(prefs, target, dbPath: dbPath);
+    _db = loaded.db;
+    _chatOrd.addAll(loaded.orders);
+    _loadReliable = loaded.reliable;
     for (final c in target) {
       attach(c);
     }
@@ -241,6 +254,7 @@ class ChatPersistence {
     do {
       _saveNow();
       await Future.wait(_pendingWrites.toList());
+      await _writes;
     } while (_pendingWrites.isNotEmpty || _dirtyIds.isNotEmpty);
   }
 
@@ -267,11 +281,14 @@ class ChatPersistence {
     });
   }
 
-  Future<void> _writeBatch(List<String> ids,
-      Map<String, Set<int>> dirty, Set<String> fallback) async {
+  Future<void> _writeBatch(List<String> ids, Map<String, Set<int>> dirty,
+      Set<String> fallback) async {
     final list = _chats();
     final db = _db;
     if (db == null) {
+      for (final id in ids) {
+        _resetHistory.remove(id);
+      }
       final saved = await prefs.setString(
           'chats', jsonEncode(list.map((e) => e.toJson()).toList()));
       if (!saved) throw StateError('Chat write failed');
@@ -280,13 +297,18 @@ class ChatPersistence {
     for (final id in ids) {
       final at = list.indexWhere((e) => e.id == id);
       if (at < 0) {
-        _chatOrd.remove(id);
         await db.deleteChat(id);
+        _chatOrd.remove(id);
+        _resetHistory.remove(id);
       } else {
         final c = list[at];
         _chatOrd[id] ??= maxOrd + 1;
-        final rows = fallback.contains(id) ? null : (dirty[id] ?? const <int>{});
-        await db.saveChat(c, _chatOrd[id]!, msgs: c.msgs, dirty: rows);
+        final rows =
+            fallback.contains(id) ? null : (dirty[id] ?? const <int>{});
+        final reset = _resetHistory[id];
+        await db.saveChat(c, _chatOrd[id]!, msgs: c.msgs, dirty: rows,
+            resetHistory: reset != null);
+        if (identical(_resetHistory[id], reset)) _resetHistory.remove(id);
       }
     }
   }

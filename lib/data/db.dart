@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 
 import 'models.dart';
+import 'recall/recall_store.dart';
 
 /// Message history on SQLite.
 ///
@@ -18,9 +19,10 @@ class ChatDb {
   ChatDb._(this._db);
 
   final Database _db;
+  late final recall = RecallStore(_db);
 
   static const _file = 'paradise.db';
-  static const _version = 1;
+  static const _version = 2;
 
   /// Pages SQLite keeps in the write-ahead log before it checkpoints back into
   /// the database file. Kelivo pins the same 1000-page cadence explicitly
@@ -92,6 +94,9 @@ class ChatDb {
           } catch (_) {}
         }
       },
+      onUpgrade: (db, from, _) async {
+        if (from < 2) await RecallStore.create(db);
+      },
       onCreate: (db, _) async {
         await db.execute('''
           CREATE TABLE chats (
@@ -108,6 +113,7 @@ class ChatDb {
             PRIMARY KEY (chat_id, ord)
           )
         ''');
+        await RecallStore.create(db);
       },
     );
     return ChatDb._(db);
@@ -213,7 +219,7 @@ class ChatDb {
   /// changed rather than the conversation. A null [dirty] keeps the old
   /// whole-list behaviour, which is still the right answer for a restore, a
   /// migration or a reorder, where every row is genuinely new.
-  Future<void> saveChat(Chat c, int ord, {List<Msg>? msgs, Set<int>? dirty}) async {
+  Future<void> saveChat(Chat c, int ord, {List<Msg>? msgs, Set<int>? dirty, bool resetHistory = false, RecallScope? restore}) async {
     final head = c.toJson(includeMessages: false);
     await _db.transaction((txn) async {
       // UPSERT, not INSERT OR REPLACE. `replace` resolves an id conflict by
@@ -228,6 +234,11 @@ class ChatDb {
         'ON CONFLICT(id) DO UPDATE SET ord = excluded.ord, head = excluded.head',
         [c.id, ord, jsonEncode(head)],
       );
+      if (restore != null) {
+        await RecallStore.writeScope(txn, c.id, restore);
+      } else if (resetHistory) {
+        await RecallStore.clearHistory(txn, c.id);
+      }
       if (msgs == null) return;
       // An explicitly empty set means "the head changed, the messages did not"
       // (a draft keystroke, a mute toggle). There is nothing to write, and
@@ -261,9 +272,20 @@ class ChatDb {
       }
       await batch.commit(noResult: true);
     });
+    if (restore != null) {
+      recall.publishScope(c.id, restore);
+    } else if (resetHistory) {
+      recall.historyCleared(c.id);
+    }
   }
 
-  Future<void> deleteChat(String id) => _db.delete('chats', where: 'id = ?', whereArgs: [id]);
+  Future<void> deleteChat(String id) async {
+    await _db.transaction((txn) async {
+      await RecallStore.deleteScope(txn, id);
+      await txn.delete('chats', where: 'id = ?', whereArgs: [id]);
+    });
+    recall.scopeDeleted(id);
+  }
 
   // ---- messages ----------------------------------------------------------
 

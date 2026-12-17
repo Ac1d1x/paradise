@@ -17,6 +17,7 @@ import '../world_book/injector.dart';
 import '../world_book/world_book.dart';
 import '../world_book/world_store.dart';
 import 'chat_host.dart';
+import 'chat_persistence.dart';
 import 'conversation_history.dart';
 import 'reply_tool.dart';
 import 'skill_tool.dart';
@@ -31,6 +32,7 @@ class ConversationContext {
     required this.skills,
     required this.worldBooks,
     required this.host,
+    required this.persistence,
   });
 
   final PersonaStore personas;
@@ -38,6 +40,7 @@ class ConversationContext {
   final SkillStore skills;
   final WorldStore worldBooks;
   final ChatRuntimeHost host;
+  final ChatPersistence persistence;
 
   // ------------------------------------------------------------------ models
 
@@ -227,42 +230,42 @@ class ConversationContext {
 
   // ----------------------------------------------------- history & compaction
 
-  List<HistoryItem> _historyItems(Chat chat) => conversationHistoryItems(
-        chat.msgs,
-        stickerMeaning: host.stickerMeaning,
-        companion: host.humanOn,
-        checkpoint: host.ai?.compactionOf(chat.id),
-      );
+  List<HistoryItem> _historyItems(Chat chat, Compaction? checkpoint) =>
+      conversationHistoryItems(chat.msgs, stickerMeaning: host.stickerMeaning,
+        companion: host.humanOn, checkpoint: checkpoint);
 
-  Future<List<ChatTurn>> historyFor(Chat chat, {WorldContext? snapshot}) {
-    final config = host.ai;
-    return buildConversationTurns(
-      items: _historyItems(chat),
+  Future<List<ChatTurn>> historyFor(Chat chat, {WorldContext? snapshot}) =>
+      _renderHistory(chat, persistence.checkpoint(chat.id), snapshot);
+
+  Future<List<ChatTurn>> _renderHistory(Chat chat, Compaction? checkpoint, WorldContext? snapshot) =>
+    buildConversationTurns(
+      items: _historyItems(chat, checkpoint),
       messages: chat.msgs,
-      checkpoint: config?.compactionOf(chat.id),
+      checkpoint: checkpoint,
       capabilities: capsFor(chat),
       workspaceChatId: host.workspaceActive(chat) ? chat.id : null,
       injectDepth: (turns) =>
           _injectDepth(chat, snapshot ?? worldContextFor(chat), turns),
     );
-  }
 
   ConversationCompaction _compactionFor(Chat chat, [WorldContext? snapshot]) {
     final interaction = chat.human;
     return ConversationCompaction(
       chatId: chat.id,
-      config: () => identical(interaction, chat.human) ? host.ai : null,
+      config: () => persistence.owns(chat) && identical(interaction, chat.human) ? host.ai : null,
       settings: () => settings.compaction,
       leadModel: () => leadModelFor(chat),
       systemPrompt: () => systemPrompt(chat, snapshot: snapshot),
-      historyItems: () => _historyItems(chat),
-      history: () => historyFor(chat, snapshot: snapshot),
+      checkpoint: () => persistence.checkpoint(chat.id),
+      commit: (expected, next, valid) => persistence.commitCheckpoint(chat, expected, next, valid: valid),
+      historyItems: () => _historyItems(chat, persistence.checkpoint(chat.id)),
+      history: (checkpoint) => _renderHistory(chat, checkpoint, snapshot),
     );
   }
 
   List<HistoryItem> uncompactedSliceFor(Chat chat) => compactableSlice(
-        _historyItems(chat),
-        host.ai?.compactionOf(chat.id),
+        _historyItems(chat, persistence.checkpoint(chat.id)),
+        persistence.checkpoint(chat.id),
       );
 
   Future<({List<ChatTurn> turns, bool compacted})> prepareHistory(
@@ -270,13 +273,11 @@ class ConversationContext {
     String system, {
     WorldContext? snapshot,
     AiCancel? cancel,
-    Future<void> Function(ModelRef?)? onCompacting,
   }) async {
     final world = snapshot ?? worldContextFor(chat);
     final res = await _compactionFor(chat, world).prepareWithStatus(
       system,
       cancel: cancel,
-      onCompacting: onCompacting,
     );
     return (
       turns: _fitHistory(chat, world, res.turns, system),
@@ -300,13 +301,11 @@ class ConversationContext {
     String system = '',
     WorldContext? snapshot,
     AiCancel? cancel,
-    Future<void> Function(ModelRef?)? onCompacting,
   }) async {
     final world = snapshot ?? worldContextFor(chat);
     final turns = await _compactionFor(chat, world).compact(
       fallback,
       cancel: cancel,
-      onCompacting: onCompacting,
     );
     return turns == null ? null : _fitHistory(chat, world, turns, system);
   }

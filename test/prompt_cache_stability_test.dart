@@ -458,8 +458,9 @@ void main() {
       row('trace', false, 16, service: true),
       row('next', true, 16),
     ]);
-    ai.setCompaction(chat.id, const Compaction(summary: 'past', upToMessageId: 'old',
-        reasoningDigest: '', createdAt: 1));
+    const cp = Compaction(summary: 'past', upToMessageId: 'old',
+        reasoningDigest: '', createdAt: 1);
+    await store.restoreChatState(chat, {'checkpoint': cp.toJson()}, () {});
     Future<List<String>> history() async => [
       for (final turn in (await store.worldPreparedHistoryFor(chat)).skip(1))
         partsToText(turn.content),

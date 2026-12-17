@@ -153,6 +153,7 @@ Uint8List buildJsonBackupArchive({
   if (document.stickers case final stickers?) {
     addJson('stickers.json', stickers);
   }
+  if (document.recall case final recall?) addJson('recall.json', recall);
   if (document.memory case final memory?) addJson('memory.json', memory);
   final human = {
     if (document.human case final settings?)
@@ -296,6 +297,7 @@ ParsedBackupArchive parseJsonBackupArchive(List<int> bytes) {
     speech: _object(human?['speech']),
     stickers: section('stickers.json'),
     memory: section('memory.json'),
+    recall: section('recall.json'),
   );
 
   final assets = <String, Uint8List>{};

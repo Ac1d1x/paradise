@@ -90,7 +90,7 @@ void main() {
 
     test('compactHistory and MemoryDistiller both force ReasoningEffort.off',
         () async {
-      final (store, ai) = await boot();
+      final (store, _) = await boot();
       final client = _RecordingClient((req) {
         if (req.system.contains('JSON')) {
           return '{"global_profile":"- Likes tea","role_memory":"- Friendly","inner_monologue":"Calm."}';
@@ -118,7 +118,7 @@ void main() {
       for (final req in client.requests) {
         expect(req.params.reasoning, ReasoningEffort.off);
       }
-      expect(ai.compactionOf(chat.id)?.upToTimestamp, 4000);
+      expect(store.compactionOf(chat.id), isNull);
     });
   });
 
@@ -155,7 +155,7 @@ void main() {
     });
 
     test('merged bubbles advance the checkpoint through the last persisted row', () async {
-      final (store, ai) = await boot();
+      final (store, _) = await boot();
       final chat = store.createChat('Ada', '');
       final client = _RecordingClient((_) => 'summary');
       protocolOverride = (_) => client;
@@ -168,7 +168,12 @@ void main() {
       ]);
       final report = await store.compactForTest(chat);
       expect(report.ok, isTrue);
-      expect(ai.compactionOf(chat.id)?.upToMessageId, 'last');
+      expect(store.compactionOf(chat.id), isNull);
+      expect(report.folded, 2);
+      expect(report.kept, 6);
+      const cp = Compaction(summary: 'summary', upToMessageId: 'last',
+        upToTimestamp: 3, reasoningDigest: '', createdAt: 4);
+      await store.restoreChatState(chat, {'checkpoint': cp.toJson()}, () {});
       final turns = await store.worldPreparedHistoryFor(chat);
       expect(turns.skip(1).map((turn) => turn.sourceId),
           [for (var i = 0; i < 6; i++) 'live$i']);
@@ -177,7 +182,7 @@ void main() {
 
     test('clearHistory and deleteChat clear persisted compaction checkpoints',
         () async {
-      final (store, ai) = await boot();
+      final (store, _) = await boot();
       final c1 = store.createChat('Ada', 'be kind');
       final c2 = store.createChat('Bea', 'be kind');
       const cp = Compaction(
@@ -187,14 +192,17 @@ void main() {
         reasoningDigest: '',
         createdAt: 2000,
       );
-      ai.setCompaction(c1.id, cp);
-      ai.setCompaction(c2.id, cp);
+      for (final c in [c1, c2]) {
+        c.msgs.add(Msg(id: 'm1', out: true, text: 'anchor', time: 1000));
+        await store.restoreChatState(c, {'checkpoint': cp.toJson()}, () {});
+        expect(store.compactionOf(c.id), isNotNull);
+      }
 
       store.clearHistory(c1);
-      expect(ai.compactionOf(c1.id), isNull);
+      expect(store.compactionOf(c1.id), isNull);
 
       store.deleteChat(c2);
-      expect(ai.compactionOf(c2.id), isNull);
+      expect(store.compactionOf(c2.id), isNull);
     });
   });
 
@@ -214,7 +222,7 @@ void main() {
     });
 
     test('compaction sees image tiles before fallback truncation', () async {
-      final (store, ai) = await boot(contextWindow: 5000);
+      final (store, _) = await boot(contextWindow: 5000);
       final chat = store.createChat('Ada', 'be kind');
       final client = _RecordingClient((_) => 'photo summary');
       protocolOverride = (_) => client;
@@ -227,7 +235,7 @@ void main() {
             kind: MsgKind.photo, data: {'path': image.path}));
       }
       final turns = await store.worldPreparedHistoryFor(chat);
-      expect(ai.compactionOf(chat.id)?.upToMessageId, 'p21');
+      expect(store.compactionOf(chat.id)?.upToMessageId, 'p21');
       expect(turns.first.content.whereType<TextPart>().single.text,
           contains('photo summary'));
       expect(turns.expand((t) => t.content).whereType<ImagePart>(), hasLength(6));
@@ -324,9 +332,9 @@ void main() {
       expect(store.human!.memory.globalProfile, isEmpty);
     });
 
-    test('threshold compaction distills memory concurrently and refreshes system on the same turn',
+    test('threshold compaction continues without running memory distillation',
         () async {
-      final (store, ai) = await boot(contextWindow: 1800);
+      final (store, _) = await boot(contextWindow: 1800);
       store.setCompaction(store.compaction.copyWith(triggerRatio: 0.20));
       final chat = store.createChat('Ada', 'be kind');
 
@@ -360,17 +368,15 @@ void main() {
 
       expect(await store.humanReply(chat), isTrue);
       expect(compactCalls, 1);
-      expect(distillCalls, 1);
-      expect(ai.compactionOf(chat.id)?.summary, contains('Earlier summary'));
-      // The newly distilled memory & monologue are already present in the
-      // compacted turn's system prompt so the next turn hits cache cleanly.
-      expect(mainReplySystem, contains('Loves black coffee'));
-      expect(mainReplySystem, contains('Glad we talked so deeply.'));
+      expect(distillCalls, 0);
+      expect(store.compactionOf(chat.id)?.summary, contains('Earlier summary'));
+      expect(mainReplySystem, isNot(contains('Loves black coffee')));
+      expect(mainReplySystem, isNot(contains('Glad we talked so deeply.')));
     });
 
     test('daily first-open consolidation skips tiny deltas, runs once per day, and skips already compacted chats',
         () async {
-      final (store, ai) = await boot(contextWindow: 128000);
+      final (store, _) = await boot(contextWindow: 128000);
 
       // Chat 1: tiny 2-message chat -> should be skipped completely.
       final tiny = store.createChat('Tiny', 'short chat');
@@ -413,8 +419,8 @@ void main() {
       expect(r1.distilledChats, 1);
       expect(compactCalls, 1);
       expect(distillCalls, 1);
-      expect(ai.compactionOf(tiny.id), isNull);
-      expect(ai.compactionOf(rich.id)?.summary, 'Daily summary of rich chat.');
+      expect(store.compactionOf(tiny.id), isNull);
+      expect(store.compactionOf(rich.id)?.summary, 'Daily summary of rich chat.');
       expect(store.human!.memory.monologueOf(rich.id),
           'Looking forward to today.');
 

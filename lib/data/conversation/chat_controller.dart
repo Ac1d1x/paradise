@@ -26,14 +26,12 @@ class ChatController {
     required WorldStore worldBooks,
     required this.host,
     required this.nextId,
-  })  : _prefs = prefs,
-        context = ConversationContext(
-          personas: personas,
-          settings: settings,
-          skills: skills,
-          worldBooks: worldBooks,
-          host: host,
-        );
+  }) : _prefs = prefs {
+    context = ConversationContext(
+      personas: personas, settings: settings, skills: skills,
+      worldBooks: worldBooks, host: host, persistence: persistence,
+    );
+  }
 
   final SharedPreferences _prefs;
   final StoreSettings settings;
@@ -48,7 +46,7 @@ class ChatController {
     host: host,
     chats: () => chats,
   );
-  final ConversationContext context;
+  late final ConversationContext context;
   late final ReplyRunner runner = ReplyRunner(
     settings: settings,
     traces: traces,
@@ -186,7 +184,6 @@ class ChatController {
     c.resetInteraction();
     persistence.detach(c);
     chats.remove(c);
-    host.ai?.setCompaction(c.id, null);
     persistence.markDeleted(c.id);
     host.bump();
     persistence.scheduleSave();
@@ -195,10 +192,9 @@ class ChatController {
   void clearHistory(Chat c) {
     runner.stop(c);
     c.resetInteraction();
-    persistence.replaceMessages(c, const []);
+    persistence.resetHistory(c);
     c.unread = 0;
     c.markedUnread = false;
-    host.ai?.setCompaction(c.id, null);
     c.touch();
   }
 

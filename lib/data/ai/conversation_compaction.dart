@@ -19,14 +19,19 @@ class ConversationCompaction {
     required ModelRef? Function() leadModel,
     required String Function() systemPrompt,
     required List<HistoryItem> Function() historyItems,
-    required Future<List<ChatTurn>> Function() history,
+    required Future<List<ChatTurn>> Function(Compaction?) history,
+    required Compaction? Function() checkpoint,
+    required Future<bool> Function(Compaction?, Compaction, bool Function())
+        commit,
   })  : _chatId = chatId,
         _config = config,
         _settings = settings,
         _leadModel = leadModel,
         _systemPrompt = systemPrompt,
         _historyItems = historyItems,
-        _history = history;
+        _history = history,
+        _checkpoint = checkpoint,
+        _commit = commit;
 
   final String _chatId;
   final AiConfig? Function() _config;
@@ -34,7 +39,9 @@ class ConversationCompaction {
   final ModelRef? Function() _leadModel;
   final String Function() _systemPrompt;
   final List<HistoryItem> Function() _historyItems;
-  final Future<List<ChatTurn>> Function() _history;
+  final Future<List<ChatTurn>> Function(Compaction?) _history;
+  final Compaction? Function() _checkpoint;
+  final Future<bool> Function(Compaction?, Compaction, bool Function()) _commit;
 
   Future<List<ChatTurn>> prepare(String system, {AiCancel? cancel}) async =>
       (await prepareWithStatus(system, cancel: cancel)).turns;
@@ -42,9 +49,8 @@ class ConversationCompaction {
   Future<({List<ChatTurn> turns, bool compacted})> prepareWithStatus(
     String system, {
     AiCancel? cancel,
-    Future<void> Function(ModelRef?)? onCompacting,
   }) async {
-    final turns = await _history();
+    final turns = await _history(_checkpoint());
     final config = _config();
     final cp = _settings();
     if (config == null || !cp.enabled) {
@@ -58,8 +64,7 @@ class ConversationCompaction {
         !needsCompaction(turns, window, cp.triggerRatio, system: system)) {
       return (turns: turns, compacted: false);
     }
-    final rebuilt =
-        await compact(lead, cancel: cancel, onCompacting: onCompacting);
+    final rebuilt = await compact(lead, cancel: cancel);
     if (rebuilt == null) return (turns: turns, compacted: false);
     return (turns: rebuilt, compacted: true);
   }
@@ -67,31 +72,42 @@ class ConversationCompaction {
   Future<List<ChatTurn>?> compact(
     ModelRef? fallback, {
     AiCancel? cancel,
-    Future<void> Function(ModelRef?)? onCompacting,
   }) async {
     final config = _config();
     if (config == null) return null;
     final resolved =
         config.summaryTarget(_settings(), fallback ?? _leadModel());
     if (resolved == null) return null;
+    final previous = _checkpoint();
     final items = _historyItems();
-    if (compactableSlice(items, config.compactionOf(_chatId)).isEmpty) {
-      return null;
+    if (compactableSlice(items, previous).isEmpty) return null;
+
+    bool valid() {
+      if (cancel?.cancelled == true || !identical(_config(), config)) {
+        return false;
+      }
+      final current = _historyItems();
+      if (current.length != items.length) return false;
+      for (var i = 0; i < items.length; i++) {
+        final a = items[i];
+        final b = current[i];
+        if (a.id != b.id ||
+            a.time != b.time ||
+            a.role != b.role ||
+            a.content != b.content) {
+          return false;
+        }
+      }
+      return true;
     }
-    final sidecar =
-        onCompacting == null ? null : onCompacting(fallback).catchError((_) {});
+
     try {
-      final result = await _compactAndRebuild(
-        config,
-        resolved.provider,
-        resolved.modelId,
-        items,
-        cancel: cancel,
-      );
-      if (sidecar != null) await sidecar;
-      return result.turns;
+      final checkpoint = await _summarize(
+          config, resolved.provider, resolved.modelId, items, previous,
+          cancel: cancel);
+      if (!await _commit(previous, checkpoint, valid)) return null;
+      return await _history(checkpoint);
     } catch (_) {
-      if (sidecar != null) await sidecar;
       return null;
     }
   }
@@ -102,7 +118,8 @@ class ConversationCompaction {
     final cp = _settings();
     final system = _systemPrompt();
     final items = _historyItems();
-    final before = await _history();
+    final previous = _checkpoint();
+    final before = await _history(previous);
     final lead = _leadModel();
     final resolved = config?.summaryTarget(cp, lead);
     final window = config == null || lead == null
@@ -145,12 +162,12 @@ class ConversationCompaction {
     }
 
     try {
-      final (:checkpoint, turns: after) = await _compactAndRebuild(
-        config,
-        resolved.provider,
-        resolved.modelId,
-        items,
-      );
+      final checkpoint =
+          compactableSlice(items, previous).isEmpty && previous != null
+              ? previous
+              : await _summarize(
+                  config, resolved.provider, resolved.modelId, items, previous);
+      final after = await _history(checkpoint);
       final folded =
           compactionCutIndex(items, checkpoint).clamp(0, items.length);
       return CompactionReport(
@@ -176,38 +193,19 @@ class ConversationCompaction {
     }
   }
 
-  Future<({Compaction checkpoint, List<ChatTurn> turns})> _compactAndRebuild(
-    AiConfig config,
-    Provider provider,
-    String modelId,
-    List<HistoryItem> items, {
-    AiCancel? cancel,
-  }) async {
-    final cp = _settings();
-    final existing = config.compactionOf(_chatId);
-    if (existing != null &&
-        compactionCutIndex(items, existing) >= 0 &&
-        compactableSlice(items, existing).isEmpty) {
-      return (checkpoint: existing, turns: await _history());
-    }
-    final checkpoint = await compactHistory(
-      gateway: config.gateway,
-      history: items,
-      previous: config.compactionOf(_chatId),
-      provider: provider,
-      modelId: modelId,
-      targetChars: cp.targetChars,
-      params: ModelParams(reasoning: cp.reasoning),
-      cancel: cancel,
-    );
-    if (cancel?.cancelled == true) throw cancel!;
-    if (!identical(_config(), config)) {
-      throw StateError('Conversation was reset');
-    }
-    config.setCompaction(_chatId, checkpoint);
-    final turns = await _history();
-    return (checkpoint: checkpoint, turns: turns);
-  }
+  Future<Compaction> _summarize(AiConfig config, Provider provider,
+          String modelId, List<HistoryItem> items, Compaction? previous,
+          {AiCancel? cancel}) =>
+      compactHistory(
+        gateway: config.gateway,
+        history: items,
+        previous: previous,
+        provider: provider,
+        modelId: modelId,
+        targetChars: _settings().targetChars,
+        params: ModelParams(reasoning: _settings().reasoning),
+        cancel: cancel,
+      );
 
   static int _transcriptChars(List<ChatTurn> turns) {
     var total = 0;

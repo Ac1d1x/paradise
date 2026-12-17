@@ -6,7 +6,6 @@ import '../core/ui_kit.dart';
 import '../data/ai/compaction.dart';
 import '../data/ai/errors.dart';
 import '../data/ai/tokenizer.dart';
-import '../data/ai_config.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import '../l10n/errors.dart';
@@ -52,12 +51,11 @@ class _CompactionTestPageState extends State<CompactionTestPage> {
 
   /// Drops the checkpoint and runs again, which is the only way back to a chat
   /// that has already been summarized once.
-  Future<void> _clear(Store st, AiConfig cfg) async {
+  Future<void> _clear(Store st) async {
     final id = _report?.chatId;
     if (id == null) return;
-    cfg.setCompaction(id, null);
     final chat = st.chats.where((e) => e.id == id).firstOrNull;
-    if (chat != null) await _run(st, chat);
+    if (chat != null && await st.resetCompaction(chat) && mounted) await _run(st, chat);
   }
 
   @override
@@ -84,14 +82,14 @@ class _CompactionTestPageState extends State<CompactionTestPage> {
                       TgTextCell(title: l.aiCompactTestNoChats, divider: false)
                     else
                       for (var i = 0; i < chats.length; i++)
-                        _chatRow(st, cfg, chats[i], running: _running == chats[i].id, busy: _running != null, last: i == chats.length - 1),
+                        _chatRow(st, chats[i], running: _running == chats[i].id, busy: _running != null, last: i == chats.length - 1),
                   ],
                 ),
                 TgExpandable.list(
                   expanded: _report != null,
                   children: _report == null
                       ? const <Widget>[]
-                      : _reportSection(st, cfg, _report!),
+                      : _reportSection(st, _report!),
                 ),
               ],
             );
@@ -101,11 +99,11 @@ class _CompactionTestPageState extends State<CompactionTestPage> {
     );
   }
 
-  Widget _chatRow(Store st, AiConfig cfg, Chat c, {required bool running, required bool busy, required bool last}) {
+  Widget _chatRow(Store st, Chat c, {required bool running, required bool busy, required bool last}) {
     final l = context.l;
     final p = context.p;
     final real = c.msgs.where((m) => !m.service && m.text.isNotEmpty).length;
-    final done = cfg.compactionOf(c.id) != null;
+    final done = st.compactionOf(c.id) != null;
     return TgTextCell(
       title: c.persona.name,
       icon: Ic.user,
@@ -117,7 +115,7 @@ class _CompactionTestPageState extends State<CompactionTestPage> {
     );
   }
 
-  List<Widget> _reportSection(Store st, AiConfig cfg, CompactionReport r) {
+  List<Widget> _reportSection(Store st, CompactionReport r) {
     final l = context.l;
     final p = context.p;
     // the picture the whole feature exists for: what the window cost before,
@@ -169,7 +167,7 @@ class _CompactionTestPageState extends State<CompactionTestPage> {
               icon: Ic.trash,
               iconColor: p.danger,
               divider: false,
-              onTap: _running == null ? () => _clear(st, cfg) : null,
+              onTap: _running == null ? () => _clear(st) : null,
             ),
           ],
         ),

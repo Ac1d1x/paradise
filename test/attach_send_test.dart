@@ -64,6 +64,7 @@ void main() {
   ({Store store, Chat chat}) rig(Store s) {
     final chat = Chat(id: 'c1', persona: Persona(name: 'Her', prompt: 'x', color: 0));
     s.chats.add(chat);
+    s.listenChat(chat);
     return (store: s, chat: chat);
   }
 
@@ -263,10 +264,11 @@ void main() {
     expect(rec.requests.first.texts.single, contains('within 1200 characters'), reason: 'the budget reaches the model');
     expect(rec.requests.last.texts.single, contains('partial summaries'), reason: 'and the halves are merged by the other prompt');
 
-    // and the chat now carries the checkpoint the next reply would use
+    // Repeat the diagnostic against the same committed history.
     final again = await s.compactForTest(r.chat);
     expect(again.ok, isTrue);
-    expect(again.beforeTokens, lessThan(report.beforeTokens), reason: 'the second run starts from the compacted window');
+    expect(again.beforeTokens, report.beforeTokens);
+    expect(s.compactionOf(r.chat.id), isNull);
   });
 }
 

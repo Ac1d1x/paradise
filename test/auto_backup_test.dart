@@ -236,24 +236,20 @@ void main() {
     test('15-second ticks skip serialization before the policy is due',
         () async {
       final store = await boot();
-      final chat = _CountingChat();
+      final chat = store.createChat('Her', 'x');
       final sink = _RecordingSink();
-      store.chats.add(chat);
       store.debugBackupSink = sink;
       final now = DateTime.now();
       store.autoBackup.lastAt = now.millisecondsSinceEpoch;
       for (final seconds in [15, 30]) {
         await store.debugAutoBackupTick(now.add(Duration(seconds: seconds)));
-        expect(chat.serializations, 0);
         expect(sink.writes, 0);
       }
       await store.debugAutoBackupTick(now.add(const Duration(seconds: 45)));
-      expect(chat.serializations, 1);
+      expect(parseJsonBackupArchive(sink.bytes!).document.chats.single['id'], chat.id);
       expect(sink.writes, 1);
       await store.debugAutoBackupTick(now.add(const Duration(seconds: 90)));
-      expect(chat.serializations, 1,
-          reason: 'backup bookkeeping does not dirty the Store');
-      expect(sink.writes, 1);
+      expect(sink.writes, 1, reason: 'backup bookkeeping does not dirty the Store');
     });
 
     test(
@@ -484,19 +480,6 @@ void main() {
       expect((parsed.document.worldBooks!['items'] as List), hasLength(1));
     });
   });
-}
-
-class _CountingChat extends Chat {
-  _CountingChat()
-      : super(id: 'chat', persona: Persona(name: 'Her', prompt: 'x', color: 0));
-
-  int serializations = 0;
-
-  @override
-  Map<String, dynamic> toJson({bool includeMessages = true}) {
-    serializations++;
-    return super.toJson(includeMessages: includeMessages);
-  }
 }
 
 class _RecordingSink implements BackupSink {

@@ -85,6 +85,7 @@ void main() {
         kind: MsgKind.gift,
         data: {'item': 'energy', 'title': '能量饮料', 'effect': '+30'}));
     a.chats.add(chat);
+    a.chatsChanged();
     a.setWallpaper(wallPath);
     a.human!.stickers.add(
         kind: StickerKind.image,
@@ -203,6 +204,7 @@ void main() {
             prompt: 'x',
             color: 0,
             avatarPath: '/gone/avatar.png')));
+    a.chatsChanged();
     final bytes = await a.exportBackupArchive();
     final parsed = parseJsonBackupArchive(bytes);
     expect(parsed.missing, ['/gone/avatar.png']);

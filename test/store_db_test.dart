@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/store.dart';
 import 'package:paradise/data/store_lease.dart';
 import 'package:paradise/data/ai_config.dart';
-import 'package:paradise/data/ai/compaction_types.dart';
 import 'package:paradise/data/human/engine/proactive_queue.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -96,13 +95,6 @@ void main() {
         createdAt: 1));
     final cancelled = <String>[];
     hub.onCancelNotify = cancelled.add;
-    ai.setCompaction(
-        chat.id,
-        const Compaction(
-            summary: 'old',
-            upToMessageId: 'a',
-            reasoningDigest: '',
-            createdAt: 1));
     kept.human
       ..noteUser(100)
       ..noteAi(101)
@@ -113,7 +105,7 @@ void main() {
     await store.flush();
     expect(cancelled, contains('task_reminder'));
     expect(hub.interruptNotes, isEmpty);
-    expect(ai.compactionOf(chat.id), isNull);
+    expect(store.compactionOf(chat.id), isNull);
     final reloaded = await restart();
     expect(reloaded.chats.single.id, kept.id);
     expect(reloaded.chats.single.human.lastUserAt, 0);

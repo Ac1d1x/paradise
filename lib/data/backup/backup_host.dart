@@ -17,7 +17,7 @@ import '../world_book/world_store.dart';
 /// remains free to change its private layout.
 abstract class BackupHost {
   Iterable<String> get chatIds;
-  List<Map<String, dynamic>> exportChats();
+  Future<({List<Map<String, dynamic>> chats, Map<String, dynamic>? recall})> exportChats();
   List<Map<String, dynamic>> exportPersonas();
   HumanHub? get human;
   AiConfig? get ai;
@@ -35,7 +35,9 @@ abstract class BackupHost {
   int applySettings(Map<String, dynamic> settings, {required bool merge});
 
   /// Replaces or adds a restored chat and wires its change listener.
-  void upsertRestoredChat(Chat chat);
+  Future<void> upsertRestoredChat(Chat chat, Object? recall);
+
+  Future<void> restoreGlobalRecall(Object recall, {required bool overwrite});
 
   /// Persists persona cards after an import.
   void importPersonas(BackupDoc doc, BackupReport report,

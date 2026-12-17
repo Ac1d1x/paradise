@@ -83,10 +83,12 @@ void main() {
   }
 
   Future<void> exportFromStorage(WidgetTester tester) async {
-    await tester.runAsync(() async {
-      await tester.tap(find.text('Export'));
-      await picker.saved.future.timeout(const Duration(seconds: 10));
-    });
+    await tester.tap(find.text('Export'));
+    for (var i = 0; i < 40 && !picker.saved.isCompleted; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+      await tester.pump();
+    }
+    expect(picker.saved.isCompleted, isTrue);
     await settleBulletin(tester);
   }
 

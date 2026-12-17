@@ -93,11 +93,13 @@ class BackupCoordinator {
         if (entry.id.isNotEmpty) entry.id: entry.files,
     };
 
+    final snapshot = await _host.exportChats();
     final document = BackupDoc(
       version: backupArchiveVersion,
       appVersion: appVersion,
       exportedAt: DateTime.now(),
-      chats: _host.exportChats(),
+      chats: snapshot.chats,
+      recall: snapshot.recall,
       personas: _host.exportPersonas(),
       settings: exportSettings(),
       ai: ai?.exportBackup(),
@@ -231,7 +233,7 @@ class BackupCoordinator {
     for (final j in picked.take) {
       try {
         final c = Chat.fromJson(j);
-        _host.upsertRestoredChat(c);
+        await _host.upsertRestoredChat(c, doc.recall?[c.id]);
         report.chats++;
         report.messages += c.msgs.length;
       } catch (_) {
@@ -239,6 +241,13 @@ class BackupCoordinator {
       }
     }
 
+    if (doc.recall?['global'] case final global?) {
+      try {
+        await _host.restoreGlobalRecall(global, overwrite: overwrite);
+      } catch (_) {
+        report.warnings.add('global recall could not be restored');
+      }
+    }
     _host.importPersonas(doc, report, overwrite: overwrite);
     _host.human?.importBackup(doc, report, overwrite: overwrite);
     if (doc.worldBooks != null && _host.worldBooks != null) {

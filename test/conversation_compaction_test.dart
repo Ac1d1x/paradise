@@ -41,10 +41,12 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late AiConfig config;
   late List<HistoryItem> items;
+  Compaction? saved;
   late _Summarizer summarizer;
   var settings = const CompactionSettings();
 
   setUp(() async {
+    saved = null;
     SharedPreferences.setMockInitialValues({});
     config = await AiConfig.load();
     addTearDown(config.dispose);
@@ -81,12 +83,12 @@ void main() {
     addTearDown(() => protocolOverride = null);
   });
 
-  Future<List<ChatTurn>> rebuild() async =>
-      assembleTurns(items, config.compactionOf(_chatId));
+  Future<List<ChatTurn>> rebuild(Compaction? checkpoint) async =>
+      assembleTurns(items, checkpoint);
 
   ConversationCompaction session({
     ModelRef? lead = _lead,
-    Future<List<ChatTurn>> Function()? history,
+    Future<List<ChatTurn>> Function(Compaction?)? history,
   }) =>
       ConversationCompaction(
         chatId: _chatId,
@@ -96,6 +98,12 @@ void main() {
         systemPrompt: () => _personaSystem,
         historyItems: () => items,
         history: history ?? rebuild,
+        checkpoint: () => saved,
+        commit: (expected, next, valid) async {
+          if (!identical(expected, saved) || !valid()) return false;
+          saved = next;
+          return true;
+        },
       );
 
   test('prepare uses the routed window and a neutral summary system',
@@ -107,7 +115,7 @@ void main() {
     settings = settings.copyWith(enabled: false);
     await compaction.prepare(fullSystem);
     expect(summarizer.requests, isEmpty);
-    expect(config.compactionOf(_chatId), isNull);
+    expect(saved, isNull);
 
     settings = settings.copyWith(enabled: true);
     final cancel = AiCancel();
@@ -119,7 +127,7 @@ void main() {
     expect(request.system, isNot(contains('persona')));
     expect(request.cancel, same(cancel));
     expect(request.effectiveMaxOutput, _targetChars);
-    expect(config.compactionOf(_chatId)?.upToMessageId, 'message-3');
+    expect(saved?.upToMessageId, 'message-3');
     expect(partsToText(turns.first.content), contains(_summary));
     expect(turns.last.sourceId, items.last.id);
     expect(config.requestLog.entries.single.kind, 'compact');
@@ -133,12 +141,12 @@ void main() {
       reasoningDigest: '',
       createdAt: 0,
     );
-    config.setCompaction(_chatId, checkpoint);
+    saved = checkpoint;
     final compaction = session();
     final stopped = AiCancel()..cancel();
     expect(await compaction.compact(_fallback, cancel: stopped), isNull);
     expect(summarizer.requests, isEmpty);
-    expect(config.compactionOf(_chatId), same(checkpoint));
+    expect(saved, same(checkpoint));
 
     final rebuilt = await compaction.compact(_fallback);
     final request = summarizer.requests.single;
@@ -146,14 +154,14 @@ void main() {
     expect(request.modelId, _fallback.modelId);
     expect(prompt, isNot(contains('User: message 0')));
     expect(prompt, isNot(contains('Assistant: message 1')));
-    expect(config.compactionOf(_chatId)?.summary, _summary);
+    expect(saved?.summary, _summary);
     expect(partsToText(rebuilt!.first.content), contains(_summary));
   });
 
-  test('inspect reports saved checkpoint, lead window and real costs',
+  test('inspect previews a checkpoint, lead window and real costs',
       () async {
-    Future<List<ChatTurn>> historyWithMedia() async => [
-          ...await rebuild(),
+    Future<List<ChatTurn>> historyWithMedia(Compaction? checkpoint) async => [
+          ...await rebuild(checkpoint),
           const ChatTurn('user', [
             TextPart('attached'),
             ImagePart('payload', 'image/png',
@@ -161,9 +169,12 @@ void main() {
           ]),
         ];
 
-    final before = await historyWithMedia();
+    final before = await historyWithMedia(null);
     final report = await session(history: historyWithMedia).inspect();
-    final after = await historyWithMedia();
+    final after = await historyWithMedia(Compaction(
+      summary: report.summary, upToMessageId: 'message-3',
+      reasoningDigest: '', createdAt: 0,
+    ));
 
     expect(report.ok, isTrue);
     expect(report.chatId, _chatId);
@@ -184,17 +195,17 @@ void main() {
     expect(report.summary, _summary);
     expect(report.summaryChars, _summary.length);
     expect(report.summaryTokens, estimateTokens(_summary));
-    expect(config.compactionOf(_chatId)?.upToMessageId, 'message-3');
+    expect(saved, isNull);
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('ai.compaction.$_chatId'), contains(_summary));
+    expect(prefs.getString('ai.compaction.$_chatId'), isNull);
   });
 
-  test('inspect reports rebuild errors without rolling back the checkpoint',
+  test('inspect reports preview errors without saving a checkpoint',
       () async {
     final failure = StateError('history cannot be rebuilt');
-    final report = await session(history: () {
-      if (config.compactionOf(_chatId) != null) throw failure;
-      return rebuild();
+    final report = await session(history: (checkpoint) {
+      if (checkpoint != null) throw failure;
+      return rebuild(checkpoint);
     }).inspect();
 
     expect(report.ok, isFalse);
@@ -203,7 +214,7 @@ void main() {
     expect(report.beforeChars, report.afterChars);
     expect(report.folded, 0);
     expect(report.kept, items.length);
-    expect(config.compactionOf(_chatId)?.summary, _summary);
+    expect(saved, isNull);
   });
 
   test('inspect reports a missing route without attempting a summary',
@@ -223,6 +234,6 @@ void main() {
     expect(report.model, isEmpty);
     expect(report.wouldFire, isFalse);
     expect(summarizer.requests, isEmpty);
-    expect(config.compactionOf(_chatId), isNull);
+    expect(saved, isNull);
   });
 }

@@ -15,10 +15,9 @@ import 'ai/schema.dart';
 
 const _settingsKey = 'ai.gateway.v1';
 const _keyPrefix = 'ai.keys.v1.';
-const _compactionPrefix = 'ai.compaction.';
 
 /// Owns modern AI gateway configuration: providers, multi-key pools,
-/// weighted model pool, retry/timeout settings, and per-chat compaction checkpoints.
+/// weighted model pool, retry/timeout settings, and summary model routing.
 class AiConfig extends ChangeNotifier with PreferenceLoad {
   AiConfig._(this._sp);
 
@@ -26,7 +25,6 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
 
   AiGatewaySettings _settings = defaultGatewaySettings();
   final Map<String, List<ApiKeyEntry>> _keys = {};
-  final Map<String, Compaction> _compactions = {};
   late final RequestLog requestLog = RequestLog(secrets: () => allSecrets);
   late final AiGateway gateway = AiGateway(this);
   int _seq = 0;
@@ -35,7 +33,6 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
   bool get hasStoredSettings => _storedSettings;
 
   AiGatewaySettings get settings => _settings;
-  Map<String, Compaction> get compactions => Map.unmodifiable(_compactions);
 
   List<ApiKeyEntry> keysOf(String providerId) =>
       List.unmodifiable(_keys[providerId] ?? const <ApiKeyEntry>[]);
@@ -170,7 +167,6 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
     for (final p in c._settings.providers) {
       c._loadKeys(p.id);
     }
-    c._loadCompactions();
     return c;
   }
 
@@ -209,19 +205,6 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
     return out;
   }
 
-  void _loadCompactions() {
-    for (final key in _sp.getKeys()) {
-      if (!key.startsWith(_compactionPrefix)) continue;
-      try {
-        final j =
-            jsonDecode(readPref<String>(_sp, key)!) as Map<String, dynamic>;
-        _compactions[key.substring(_compactionPrefix.length)] =
-            Compaction.fromJson(j);
-      } catch (_) {
-        loadReliable = false;
-      }
-    }
-  }
 
   Future<bool> _save() {
     _storedSettings = true;
@@ -568,17 +551,6 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
     return null;
   }
 
-  Compaction? compactionOf(String chatId) => _compactions[chatId];
-
-  void setCompaction(String chatId, Compaction? value) {
-    if (value == null) {
-      _compactions.remove(chatId);
-      _sp.remove('$_compactionPrefix$chatId');
-    } else {
-      _compactions[chatId] = value;
-      _sp.setString('$_compactionPrefix$chatId', jsonEncode(value.toJson()));
-    }
-  }
 
   @override
   void dispose() {

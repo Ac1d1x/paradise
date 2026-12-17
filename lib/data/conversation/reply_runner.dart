@@ -153,38 +153,24 @@ class ReplyRunner {
       final pending = host.pendingConsolidation(chat);
       if (pending != null) await pending;
       if (run.cancelled) return false;
-      var caps = await session.assembleCapabilities();
+      final caps = await session.assembleCapabilities();
       if (run.cancelled) {
         await session.sink.abort();
         return false;
       }
       final world = context.worldContextFor(chat);
       final base = context.systemPrompt(chat, snapshot: world);
-      var system =
+      final system =
           caps.staticPrompt.isEmpty ? base : '$base\n\n${caps.staticPrompt}';
       final prepared = await context.prepareHistory(
         chat,
         system,
         snapshot: world,
         cancel: run.token,
-        onCompacting: (node) =>
-            host.onHistoryCompacted(chat, node, cancel: run.token),
       );
       if (run.cancelled) {
         await session.sink.abort();
         return false;
-      }
-      if (prepared.compacted) {
-        // Compaction already resets the prompt cache prefix; rebuild static
-        // capabilities once so newly distilled memory & inner monologue take
-        // effect on this compacted turn instead of busting cache next turn.
-        caps = await session.assembleCapabilities();
-        if (run.cancelled) {
-          await session.sink.abort();
-          return false;
-        }
-        system =
-            caps.staticPrompt.isEmpty ? base : '$base\n\n${caps.staticPrompt}';
       }
       final turns = session.decorateTurns(
         prepared.turns,
@@ -206,8 +192,6 @@ class ReplyRunner {
             system: system,
             snapshot: world,
             cancel: run.token,
-            onCompacting: (fb) =>
-                host.onHistoryCompacted(chat, fb, cancel: run.token),
           );
           if (rebuilt == null || run.cancelled) return null;
           return session.decorateTurns(

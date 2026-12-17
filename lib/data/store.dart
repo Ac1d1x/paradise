@@ -129,7 +129,7 @@ class Store extends ChangeNotifier {
     hapticsEnabled: () => haptics,
     append: _chat.persistence.appendMsg,
     service: _chat.runner.service,
-    checkpointOf: (chatId) => _ai?.compactionOf(chatId),
+    checkpointOf: compactionOf,
   );
   late final MemoryDistiller memoryDistiller = MemoryDistiller(nowMs: () => _nowMs);
   late final DailyConsolidator _daily = DailyConsolidator(prefs: _sp, nowMs: () => _nowMs, ai: () => _ai, compactionSettings: () => compaction, humanOn: () => humanOn, memory: () => human?.memory, distiller: memoryDistiller, chats: () => chats, isBusy: busy, leadModelFor: _chat.context.leadModelFor, uncompactedSlice: _chat.context.uncompactedSliceFor, compactChat: (c, fb) async => await _chat.context.compact(c, fb) != null, distillChat: (c, fb) async => (await distillMemory(c, minNewMessages: DailyConsolidator.minDistillMessages, minNewChars: DailyConsolidator.minDistillChars, fallbackModel: fb)).updated);
@@ -517,6 +517,15 @@ class Store extends ChangeNotifier {
 
   void saveChat(Chat c) => _chat.saveChat(c);
   void setChatWallpaper(Chat c, String? path) => _chat.setChatWallpaper(c, path);
+  Future<({List<Map<String, dynamic>> chats, Map<String, dynamic>? recall})> exportChatState() =>
+      _chat.persistence.exportBackup();
+  Future<void> restoreChatState(Chat chat, Object? recall, void Function() install) =>
+      _chat.persistence.restoreChat(chat, recall, install);
+  Future<void> restoreGlobalRecall(Object recall, {required bool overwrite}) =>
+      _chat.persistence.committed(() async {
+        await _chat.persistence.recall?.restoreGlobal(recall, overwrite: overwrite);
+        bump();
+      });
   void chatsChanged() => _chat.chatsChanged();
   void savePersonas() => _personaStore.savePersonas();
   void listenChat(Chat c) => _chat.listenChat(c);
@@ -643,6 +652,9 @@ class Store extends ChangeNotifier {
 
   Future<void>? pendingConsolidation(Chat c) => _daily.pending(c.id);
   Future<DailyConsolidationReport> runDailyConsolidation({bool force = false, int? nowMs}) => _daily.runIfDue(force: force, nowMsOverride: nowMs);
+  Compaction? compactionOf(String id) => _chat.persistence.checkpoint(id);
+  Future<bool> resetCompaction(Chat chat) => _chat.persistence.commitCheckpoint(
+    chat, compactionOf(chat.id), null, valid: () => !busy(chat));
   Future<CompactionReport> compactForTest(Chat chat) => _chat.context.compactForTest(chat);
 
   // ---------------------------------------------------------------- backups

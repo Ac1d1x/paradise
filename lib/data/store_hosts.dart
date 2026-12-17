@@ -6,8 +6,7 @@ import 'backup/backup.dart';
 import 'workspace/workspace.dart';
 
 import 'ai/content.dart';
-import 'ai/conversation_model.dart' show ChatTurn, ModelRef;
-import 'ai/errors.dart' show AiCancel;
+import 'ai/conversation_model.dart' show ChatTurn;
 import 'ai_config.dart';
 import 'backup/backup_host.dart';
 import 'capability_composer.dart';
@@ -39,7 +38,7 @@ class StoreBackupHost implements BackupHost {
   @override
   Iterable<String> get chatIds => _s.chats.map((c) => c.id);
   @override
-  List<Map<String,dynamic>> exportChats() => [for (final c in _s.chats) c.toJson()];
+  Future<({List<Map<String, dynamic>> chats, Map<String, dynamic>? recall})> exportChats() => _s.exportChatState();
   @override
   List<Map<String,dynamic>> exportPersonas() => cardsStore.exportBackup();
   @override
@@ -82,10 +81,19 @@ class StoreBackupHost implements BackupHost {
   }
 
   @override
-  void upsertRestoredChat(Chat chat) {
+  Future<void> upsertRestoredChat(Chat chat, Object? recall) {
     if (_s.workspace.byId(chat.ws.workspaceId) == null) chat.ws = WorkspaceBinding();
+    return _s.restoreChatState(chat, recall, () => _installRestoredChat(chat));
+  }
+
+  @override
+  Future<void> restoreGlobalRecall(Object recall, {required bool overwrite}) =>
+      _s.restoreGlobalRecall(recall, overwrite: overwrite);
+
+  void _installRestoredChat(Chat chat) {
     final at = _s.chats.indexWhere((e) => e.id == chat.id);
     if (at >= 0) {
+      _s.stop(_s.chats[at]);
       _s.unlistenChat(_s.chats[at]);
       _s.chats[at] = chat;
     } else {
@@ -125,20 +133,6 @@ class StoreChatHost implements ChatRuntimeHost {
   void humanOnUser(Chat chat) => _s.humanOnUser(chat);
   @override
   String stickerMeaning(String id) => _s.stickerMeaning(id);
-  @override
-  Future<void> onHistoryCompacted(
-    Chat chat,
-    ModelRef? fallback, {
-    AiCancel? cancel,
-  }) async {
-    if (!_s.humanOn) return;
-    await _s.distillMemory(
-      chat,
-      minNewMessages: 2,
-      fallbackModel: fallback,
-      cancel: cancel,
-    );
-  }
   @override
   List<String> splitEditedAssistantText(String text) => splitBubbleText(text);
 
