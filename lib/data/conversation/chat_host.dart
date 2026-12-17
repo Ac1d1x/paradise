@@ -8,12 +8,6 @@ import 'reply_run.dart';
 import 'reply_sink.dart';
 import 'reply_tool.dart';
 
-typedef GenerationSend = Future<Msg?> Function(
-  String text, {
-  MsgKind kind,
-  Map<String, dynamic>? data,
-});
-
 /// Per-reply presentation and context hooks supplied by the composition layer.
 ///
 /// Keeps `ChatController` as the single reply pipeline while staying decoupled

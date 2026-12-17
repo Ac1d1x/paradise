@@ -2,9 +2,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/store.dart';
+import 'package:paradise/data/tool_center.dart' show kBaseTools;
 import 'package:paradise/l10n/gen/l10n_en.dart';
 import 'package:paradise/main.dart';
-import 'package:paradise/ui/human_widgets.dart';
 import 'package:paradise/ui/tool_descriptions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

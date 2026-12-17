@@ -10,7 +10,6 @@ import '../core/overlays.dart';
 import '../core/theme.dart';
 import '../core/ui_kit.dart';
 import '../data/ai/schema.dart';
-import '../data/image_gen_config.dart';
 import '../data/models.dart';
 import '../data/picked_files.dart';
 import '../data/store.dart';
@@ -114,10 +113,6 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
   late List<String>? _skillIds = widget.chat?.persona.skillIds == null ? null : [...widget.chat!.persona.skillIds!];
   // world books this role plays with, an explicit list (empty means no world)
   late List<String> _worldBookIds = [...? widget.chat?.persona.worldBookIds];
-  late bool _imageOn = widget.chat?.persona.imageEnabled ?? false;
-  late String _imageProvider = widget.chat?.persona.imageProvider ?? '';
-  late String _imageModel = widget.chat?.persona.imageModel ?? '';
-  late String _imageSize = widget.chat?.persona.imageSize ?? '';
   late String _ttsVoice = widget.chat?.persona.ttsVoice ?? '';
   late AutoSpeakOverride _ttsAutoSpeak =
       widget.chat?.persona.ttsAutoSpeak ?? AutoSpeakOverride.inherit;
@@ -250,12 +245,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
           proactiveFreq: _proactiveFreq,
           skillIds: _skillIds == null ? null : [..._skillIds!],
           worldBookIds: [..._worldBookIds],
-          clearSkillIds: _skillIds == null);
-      st.setPersonaGen(widget.chat!,
-          imageEnabled: _imageOn,
-          imageProvider: _imageProvider,
-          imageModel: _imageModel,
-          imageSize: _imageSize,
+          clearSkillIds: _skillIds == null,
           ttsVoice: _ttsVoice,
           ttsAutoSpeak: _ttsAutoSpeak);
       Navigator.of(context).pop(widget.chat);
@@ -276,10 +266,6 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
           proactiveFreq: _proactiveFreq,
           skillIds: _skillIds == null ? null : [..._skillIds!],
           worldBookIds: [..._worldBookIds],
-          imageEnabled: _imageOn,
-          imageProvider: _imageProvider,
-          imageModel: _imageModel,
-          imageSize: _imageSize,
           ttsVoice: _ttsVoice,
           ttsAutoSpeak: _ttsAutoSpeak));
     }
@@ -340,10 +326,6 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
         _proactiveFreq != c.proactiveFreq ||
         !_sameSkills(_skillIds, c.skillIds) ||
         !_sameBooks(_worldBookIds, c.worldBookIds) ||
-        _imageOn != c.imageEnabled ||
-        _imageProvider != c.imageProvider ||
-        _imageModel != c.imageModel ||
-        _imageSize != c.imageSize ||
         _ttsVoice != c.ttsVoice ||
         _ttsAutoSpeak != c.ttsAutoSpeak;
   }
@@ -465,7 +447,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
                   _modelSection(p),
                   _replySection(),
                   _proactiveSection(),
-                  _voiceImageSection(p),
+                  _voiceSection(),
                   _skillsSection(),
                   _worldBookSection(),
                 ],
@@ -911,74 +893,24 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
     setState(() => _worldBookIds = picked);
   }
 
-  // Drawing and speaking for this role alone.
-  //
-  Widget _voiceImageSection(Pal p) {
+  Widget _voiceSection() {
     final l = context.l;
-    final cfg = AiScope.read(context);
-    final settings = cfg.settings;
-    final imageGen = ImageGenScope.read(context);
-
-    final globalImage = imageGen.configured;
-
-    String pair(String id, String model, String fallbackLabel) {
-      if (id.trim().isEmpty && model.trim().isEmpty) return fallbackLabel;
-      final pv = findProvider(settings, id);
-      final name = pv?.name ?? id;
-      return model.trim().isEmpty ? name : '$name · ${model.trim()}';
-    }
-
-    final imageReady = _imageOn &&
-        (globalImage || (_imageProvider.trim().isNotEmpty && _imageModel.trim().isNotEmpty));
     return TgSection(
-      header: l.voiceImageHeader,
-      footer: l.voiceImageFooter,
+      header: l.speechTitle,
+      footer: l.speechPersonaFooter,
       children: [
-        TgCheckCell(
-          icon: Ic.image,
-          title: l.voiceImageDraw,
-          subtitle: l.voiceImageDrawSub,
-          value: _imageOn,
-          divider: _imageOn,
-          onChanged: (v) => setState(() => _imageOn = v),
-        ),
-        if (_imageOn) ...[
-          TgTextCell(
-            icon: Ic.ai,
-            title: l.voiceImageDrawModel,
-            subtitle: pair(_imageProvider, _imageModel,
-                globalImage ? l.voiceImageFollowGlobal : l.voiceImageNotConfigured),
-            value: l.personaModelChange,
-            onTap: () => _pickGenModel(forImage: true),
-          ),
-          TgTextCell(
-            icon: Ic.image,
-            title: l.voiceImageDrawSize,
-            subtitle: _imageSize.trim().isEmpty ? imageGen.size : _imageSize.trim(),
-            value: l.personaModelChange,
-            divider: false,
-            onTap: _pickImageSize,
-          ),
-          if (!imageReady)
-            TgTextCell(
-              icon: Ic.info,
-              title: l.voiceImageNotConfigured,
-              color: p.danger,
-              divider: false,
-            ),
-        ],
         TgTextCell(
           icon: Ic.unmute,
-          title: l.voiceImageVoice,
-          subtitle: _ttsVoice.isEmpty ? l.voiceImageFollowGlobal : _ttsVoice,
+          title: l.speechVoice,
+          subtitle: _ttsVoice.isEmpty ? l.personaReplyFollowGlobal : _ttsVoice,
           value: l.personaModelChange,
           onTap: _pickVoice,
         ),
         TgTextCell(
           icon: Ic.music,
-          title: l.voiceImageAutoSpeak,
+          title: l.speechAutoSpeak,
           value: switch (_ttsAutoSpeak) {
-            AutoSpeakOverride.inherit => l.voiceImageFollowGlobal,
+            AutoSpeakOverride.inherit => l.personaReplyFollowGlobal,
             AutoSpeakOverride.off => l.profileOff,
             AutoSpeakOverride.on => l.profileOn,
           },
@@ -989,53 +921,19 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
     );
   }
 
-  /// Picks the image endpoint. The picker's follow row clears both halves
-  /// back to the global default, which is the empty string.
-  Future<void> _pickGenModel({required bool forImage}) async {
-    final cfg = AiScope.read(context);
-    final l = context.l;
-    final picked = await showAiModelPicker(
-      context,
-      cfg: cfg,
-      title: l.voiceImageDrawModel,
-      allowFollowChain: true,
-      followTitle: l.voiceImageFollowGlobal,
-      followSubtitle: l.personaModelFollowsSettings,
-      purpose: ModelPurpose.image,
-    );
-    if (picked == null || !mounted) return;
-    setState(() {
-      _imageProvider = picked.providerId;
-      _imageModel = picked.modelId;
-    });
-  }
-
   Future<void> _pickAutoSpeak() async {
     final l = context.l;
     final value = await showAiSelect<AutoSpeakOverride>(
       context,
-      title: l.voiceImageAutoSpeak,
+      title: l.speechAutoSpeak,
       value: _ttsAutoSpeak,
       options: [
-        (value: AutoSpeakOverride.inherit, label: l.voiceImageFollowGlobal, sub: null),
+        (value: AutoSpeakOverride.inherit, label: l.personaReplyFollowGlobal, sub: null),
         (value: AutoSpeakOverride.off, label: l.profileOff, sub: null),
         (value: AutoSpeakOverride.on, label: l.profileOn, sub: l.speechAll),
       ],
     );
     if (value != null && mounted) setState(() => _ttsAutoSpeak = value);
-  }
-
-  Future<void> _pickImageSize() async {
-    final l = context.l;
-    const sizes = ['1024x1024', '1536x1024', '1024x1536', '1792x1024', '1024x1792', '512x512'];
-    final v = await showAiSelect<String>(
-      context,
-      title: l.voiceImageDrawSize,
-      value: _imageSize.trim().isEmpty ? '1024x1024' : _imageSize.trim(),
-      options: [for (final s in sizes) (value: s, label: s, sub: null)],
-    );
-    if (v == null || !mounted) return;
-    setState(() => _imageSize = v);
   }
 
   /// The voice id is free text: a gateway with cloned voices takes ids no fixed
@@ -1044,9 +942,9 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
     final l = context.l;
     final v = await showTgInput(
       context,
-      title: l.voiceImageVoice,
+      title: l.speechVoice,
       initial: _ttsVoice,
-      hint: l.voiceImageFollowGlobal,
+      hint: l.personaReplyFollowGlobal,
     );
     if (v == null || !mounted) return;
     setState(() => _ttsVoice = v.trim());

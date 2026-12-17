@@ -5493,101 +5493,29 @@ abstract class AppLocalizations {
   /// **'What\'s new'**
   String get whatsNewEntry;
 
-  /// Section header of the per persona voice and drawing section
-  ///
-  /// In en, this message translates to:
-  /// **'Voice and drawing'**
-  String get voiceImageHeader;
-
-  /// Section footer of the per persona voice and drawing section
+  /// Footer for the voice settings on a persona card
   ///
   /// In en, this message translates to:
   /// **'Voice settings follow the global defaults unless overridden here.'**
-  String get voiceImageFooter;
-
-  /// Row title enabling image generation for this role
-  ///
-  /// In en, this message translates to:
-  /// **'Drawing'**
-  String get voiceImageDraw;
-
-  /// Row subtitle explaining image generation
-  ///
-  /// In en, this message translates to:
-  /// **'Let this role generate pictures with an OpenAI compatible image endpoint'**
-  String get voiceImageDrawSub;
-
-  /// Row title of the image model override
-  ///
-  /// In en, this message translates to:
-  /// **'Image model'**
-  String get voiceImageDrawModel;
-
-  /// Row title of the image size override
-  ///
-  /// In en, this message translates to:
-  /// **'Image size'**
-  String get voiceImageDrawSize;
+  String get speechPersonaFooter;
 
   /// Speech engine option subtitle for the device voice
   ///
   /// In en, this message translates to:
   /// **'The phone\'s own text to speech. Works offline and costs nothing.'**
-  String get voiceImageEngineSystemSub;
+  String get speechEngineSystemSub;
 
   /// Speech engine option subtitle for the endpoint
   ///
   /// In en, this message translates to:
   /// **'Any OpenAI compatible audio/speech endpoint. Can carry a cloned voice.'**
-  String get voiceImageEngineApiSub;
-
-  /// Row title of the voice id override
-  ///
-  /// In en, this message translates to:
-  /// **'Voice id'**
-  String get voiceImageVoice;
+  String get speechEngineApiSub;
 
   /// Row title of the automatic read aloud switch
   ///
   /// In en, this message translates to:
   /// **'Read replies aloud'**
-  String get voiceImageAutoSpeak;
-
-  /// Hint shown when no default endpoint exists yet
-  ///
-  /// In en, this message translates to:
-  /// **'Choose an image model first.'**
-  String get voiceImageNotConfigured;
-
-  /// Settings row subtitle for the default voice and drawing endpoints
-  ///
-  /// In en, this message translates to:
-  /// **'Default endpoints for the roles that ask for them'**
-  String get aiSettingsVoiceImageSub;
-
-  /// Row title of the default image provider
-  ///
-  /// In en, this message translates to:
-  /// **'Image endpoint'**
-  String get aiSettingsImageProvider;
-
-  /// Row title of the default image model
-  ///
-  /// In en, this message translates to:
-  /// **'Image model'**
-  String get aiSettingsImageModel;
-
-  /// Row title of the default image size
-  ///
-  /// In en, this message translates to:
-  /// **'Image size'**
-  String get aiSettingsImageSize;
-
-  /// Value shown when a setting follows the global default
-  ///
-  /// In en, this message translates to:
-  /// **'Follow global'**
-  String get voiceImageFollowGlobal;
+  String get speechAutoSpeak;
 
   /// No description provided for @speechVoiceOnly.
   ///
@@ -7167,24 +7095,6 @@ abstract class AppLocalizations {
   /// **'Global profile'**
   String get memoryGlobalProfile;
 
-  /// No description provided for @imageGenTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Image Generation'**
-  String get imageGenTitle;
-
-  /// No description provided for @imageGenDefaultHeader.
-  ///
-  /// In en, this message translates to:
-  /// **'Default Image Model'**
-  String get imageGenDefaultHeader;
-
-  /// No description provided for @imageGenClear.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear default image config'**
-  String get imageGenClear;
-
   /// No description provided for @extendedToolsHeader.
   ///
   /// In en, this message translates to:
@@ -7194,14 +7104,8 @@ abstract class AppLocalizations {
   /// No description provided for @extendedToolsFooter.
   ///
   /// In en, this message translates to:
-  /// **'Manage permissions for web, skill and image tools.'**
+  /// **'Manage permissions for web and skill tools.'**
   String get extendedToolsFooter;
-
-  /// No description provided for @toolDescGenerateImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Generate an image from a prompt and send it to the chat'**
-  String get toolDescGenerateImage;
 
   /// No description provided for @aiCompactionAutoFooter.
   ///
@@ -7785,12 +7689,6 @@ abstract class AppLocalizations {
   /// **'Models path'**
   String get provModelsPathTitle;
 
-  /// No description provided for @provImagesPathTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Images path'**
-  String get provImagesPathTitle;
-
   /// No description provided for @provModelDisplayName.
   ///
   /// In en, this message translates to:
@@ -7856,12 +7754,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Streaming (SSE)'**
   String get provModelStreaming;
-
-  /// No description provided for @provModelTextToImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Image generation'**
-  String get provModelTextToImage;
 
   /// No description provided for @provModelDelete.
   ///

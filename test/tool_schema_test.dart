@@ -1,8 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paradise/data/ai/schema.dart' show Provider;
-import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/conversation/ask_tool.dart';
-import 'package:paradise/data/conversation/generation_tools.dart';
+import 'package:paradise/data/conversation/card_tool.dart';
 import 'package:paradise/data/conversation/reply_tool.dart';
 import 'package:paradise/data/human/hub.dart';
 import 'package:paradise/data/human/tools/companion_schedule_tools.dart';
@@ -54,40 +52,26 @@ void main() {
     }
   });
 
-  test('shared base, remind, and generation tools all expose root schemas',
+  test('base and reminder tools expose root schemas',
       () async {
     SharedPreferences.setMockInitialValues({});
-    final cfg = await AiConfig.load();
-    addTearDown(cfg.dispose);
-    cfg.addProvider(const Provider(
-        id: 'openai', name: 'OpenAI', baseUrl: 'https://api.openai.com/v1'));
     final sp = await SharedPreferences.getInstance();
     final hub = await HumanHub.load(sp);
     final chat = Chat(
       id: 'schema',
-      persona: Persona(name: 'A', prompt: 'Be useful', color: 1)
-        ..imageEnabled = true
-        ..imageProvider = 'openai'
-        ..imageModel = 'gpt-image-1',
+      persona: Persona(name: 'A', prompt: 'Be useful', color: 1),
     );
     final tools = [
       askQuestionTool((_, __, {required multi}) async => ''),
+      sendCardTool(send: (_, {kind = MsgKind.text, data}) async => null),
       ...companionRemindTools(
         chat: chat,
         hub: hub,
         nowMs: () => DateTime(2026, 12, 15, 10).millisecondsSinceEpoch,
       ),
-      ...generationTools(
-        chat,
-        cfg: cfg,
-        send: (_,
-                {MsgKind kind = MsgKind.text,
-                Map<String, dynamic>? data}) async =>
-            null,
-      ),
     ];
     expect(tools.map((tool) => tool.name),
-        containsAll(['ask', 'remind', 'generate_image']));
+        containsAll(['ask', 'remind', 'send_card']));
     expect(tools.map((tool) => tool.name), isNot(contains('speak')));
     for (final tool in tools) {
       _expectRootSchema(tool);

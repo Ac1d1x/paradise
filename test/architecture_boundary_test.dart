@@ -121,31 +121,6 @@ void main() {
     });
   });
 
-  test('generation tools stay in the shared layer without back edges', () {
-    final file = File(
-        p.join(root.path, 'lib/data/conversation/generation_tools.dart'));
-    expect(file.existsSync(), isTrue,
-        reason: 'generation tools belong to the conversation layer');
-    expect(
-        File(p.join(root.path, 'lib/data/human/generation_tools.dart'))
-            .existsSync(),
-        isFalse,
-        reason: 'generation tools must not be duplicated in the human domain');
-    for (final edge in references(file)) {
-      for (final blocked in const [
-        'lib/ui',
-        'lib/data/store.dart',
-        'lib/data/human',
-        'lib/data/agent',
-        'lib/data/workspace',
-        'lib/data/backup',
-      ]) {
-        expect(edge == blocked || edge.startsWith('$blocked/'), isFalse,
-            reason: 'generation_tools.dart imports $edge');
-      }
-    }
-  });
-
   test('ToolCenter stays decoupled from human and UI domains', () {
     final file = File(p.join(root.path, 'lib/data/tool_center.dart'));
     expect(file.existsSync(), isTrue);
@@ -258,7 +233,6 @@ void main() {
       'loop_events.dart',
       'loop_compaction.dart',
       'tool_concurrency.dart',
-      'generation_tools.dart',
       'reply_pipeline.dart',
       'reply_sink.dart',
     ]) {

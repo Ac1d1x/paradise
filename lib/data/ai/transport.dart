@@ -639,8 +639,6 @@ ModelEntry _parseModelEntry(
       hasImage(metaMod?['input']);
   final reasoning =
       (caps?['reasoning'] == true) || (meta?['reasoning'] == true);
-  final t2i =
-      hasImage(arch?['output_modalities']) || hasImage(metaMod?['output']);
 
   return enrich(
     ModelEntry(
@@ -649,7 +647,6 @@ ModelEntry _parseModelEntry(
       contextWindow: context,
       maxOutput: maxOut,
       vision: vision,
-      textToImage: t2i,
       reasoning: reasoning,
       source: ModelSource.api,
     ),

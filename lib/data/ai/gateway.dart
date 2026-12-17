@@ -437,14 +437,11 @@ class AiGateway {
     return _config.usableKeys(provider.id);
   }
 
-  /// Tracks auxiliary media requests (image generation, TTS) in [RequestLog].
-  Future<T> trackRequest<T>({
-    required String kind,
+  /// Tracks speech requests in [RequestLog].
+  Future<T> trackSpeechRequest<T>({
     required HttpEndpoint provider,
     required String model,
-    String keyLabel = '',
-    String secret = '',
-    AiCancel? cancel,
+    required String secret,
     required Future<T> Function() request,
   }) async {
     final at = DateTime.now();
@@ -452,29 +449,19 @@ class AiGateway {
     final allSecrets = [..._config.allSecrets, secret];
     AiError? error;
     try {
-      if (cancel?.cancelled == true) {
-        throw AiError(AiErrorKind.aborted, L10n.current.errorAborted);
-      }
-      final result = await request();
-      if (cancel?.cancelled == true) {
-        throw AiError(AiErrorKind.aborted, L10n.current.errorAborted);
-      }
-      return result;
+      return await request();
     } catch (cause) {
-      final failure = cancel?.cancelled == true
-          ? AiError(AiErrorKind.aborted, L10n.current.errorAborted)
-          : toAiError(cause).redacted(allSecrets);
-      error = failure;
-      throw failure;
+      error = toAiError(cause).redacted(allSecrets);
+      throw error;
     } finally {
       if (_config.settings.requestLogEnabled) {
         log.add(
           RequestLogEntry(
             at: at,
-            kind: kind,
+            kind: 'speech',
             providerName: provider.name,
             model: model,
-            keyLabel: keyLabel,
+            keyLabel: '',
             protocol: protocolWire(provider.protocol),
             outcome:
                 error == null ? 'ok' : (error.isAborted ? 'stopped' : 'error'),

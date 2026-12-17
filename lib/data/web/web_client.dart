@@ -2,7 +2,6 @@ import '../ai/errors.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'web_config.dart';
 import 'web_html.dart';
@@ -366,42 +365,6 @@ class WebClient {
       if (guardSsrf) await _assertPublicHost(uri.host);
       return _get(uri, headers: headers);
     }
-    return _publicGet(
-        uri,
-        headers,
-        (resp, current) async => WebHttpResponse(
-            status: resp.statusCode,
-            body: await _readBounded(resp),
-            contentType: resp.headers.contentType?.mimeType ?? '',
-            finalUrl: current.toString()));
-  }
-
-  Future<Uint8List> download(Uri uri, {required int maxBytes}) =>
-      _publicGet(uri, const {}, (resp, _) async {
-        if (resp.statusCode != 200) {
-          throw AiError(
-              AiErrorKind.network, 'Image download failed', resp.statusCode);
-        }
-        if (resp.contentLength > maxBytes) {
-          throw const WebSearchException('Image too large');
-        }
-        return collectBytes(resp.timeout(_timeout), maxBytes);
-      });
-
-  static Future<Uint8List> collectBytes(
-      Stream<List<int>> stream, int limit) async {
-    final bytes = BytesBuilder(copy: false);
-    await for (final chunk in stream) {
-      if (bytes.length + chunk.length > limit) {
-        throw const WebSearchException('Image too large');
-      }
-      bytes.add(chunk);
-    }
-    return bytes.takeBytes();
-  }
-
-  Future<T> _publicGet<T>(Uri uri, Map<String, String> headers,
-      Future<T> Function(HttpClientResponse, Uri) consume) async {
     var current = uri;
     for (var hop = 0; hop <= _maxRedirects; hop++) {
       _checkCancelled();
@@ -431,8 +394,12 @@ class WebClient {
           current = current.resolve(location);
           continue;
         }
-        return await consume(resp, current)
-            .timeout(const Duration(seconds: 60));
+        return WebHttpResponse(
+          status: resp.statusCode,
+          body: await _readBounded(resp).timeout(const Duration(seconds: 60)),
+          contentType: resp.headers.contentType?.mimeType ?? '',
+          finalUrl: current.toString(),
+        );
       } catch (_) {
         _checkCancelled();
         rethrow;

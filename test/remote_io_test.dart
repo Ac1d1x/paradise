@@ -1,8 +1,6 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/backup/backup_remote.dart';
-import 'package:paradise/data/ai/image_gen.dart';
-import 'package:paradise/data/ai/errors.dart';
 
 void main() {
   late HttpServer server;
@@ -23,9 +21,7 @@ void main() {
     server.listen((req) async {
       await req.drain<void>();
       requests.add(req);
-      if (req.uri.path == '/image') {
-        req.response.write('bytes');
-      } else if (req.method == 'GET') {
+      if (req.method == 'GET') {
         final next = req.uri.queryParameters['continuation-token'] == 'a+b=';
         req.response.write(
             '<ListBucketResult><Contents><Key>docs-old/wrong</Key></Contents>'
@@ -46,12 +42,5 @@ void main() {
     expect((await remote.test()).ok, isTrue);
     expect(requests.map((r) => r.method), ['PUT', 'DELETE']);
     expect(requests.last.uri.path, requests.first.uri.path);
-  });
-  test('image URLs must be public HTTP endpoints', () async {
-    await expectLater(downloadImage('http://127.0.0.1:${server.port}/image'),
-        throwsA(isA<AiError>()));
-    await expectLater(
-        downloadImage('file://host/image'), throwsA(isA<AiError>()));
-    expect(requests, isEmpty);
   });
 }

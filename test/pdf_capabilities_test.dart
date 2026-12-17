@@ -160,7 +160,7 @@ void main() {
     }
     for (final id in [
       'auto',
-      'gpt-image-1',
+      'qwen/qwen3-vl-30b-a3b-instruct',
       'gemini-2.5-flash-image',
       'gpt-5-unknown'
     ]) {

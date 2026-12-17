@@ -40,10 +40,6 @@ class Persona {
     this.proactiveFreq = ProactiveFreq.off,
     this.skillIds,
     this.worldBookIds,
-    this.imageEnabled = false,
-    this.imageProvider = '',
-    this.imageModel = '',
-    this.imageSize = '',
     this.ttsVoice = '',
     this.ttsAutoSpeak = AutoSpeakOverride.inherit,
   });
@@ -114,21 +110,6 @@ class Persona {
   /// binding it was saved with.
   List<String>? worldBookIds;
 
-  /// Whether this role may draw. Off unless the role turns it on: there is no
-  /// app wide switch to inherit from, and a character that quietly starts
-  /// spending the user's image credits the moment it is imported is a
-  /// surprise worth avoiding.
-  bool imageEnabled;
-
-  /// Image endpoint override. Empty follows the global default, which is
-  /// what every persona written before this field wants.
-  String imageProvider;
-  String imageModel;
-
-  /// Pixel size for this role, e.g. `1024x1024`. Empty follows the global
-  /// default so a gateway that only accepts one size stays working.
-  String imageSize;
-
   String ttsVoice;
   AutoSpeakOverride ttsAutoSpeak;
 
@@ -151,10 +132,6 @@ class Persona {
         if (proactiveFreq != ProactiveFreq.off) 'proactiveFreq': proactiveFreq.name,
         if (skillIds != null) 'skillIds': skillIds,
         if (worldBookIds != null) 'worldBookIds': worldBookIds,
-        if (imageEnabled) 'imageEnabled': true,
-        if (imageProvider.isNotEmpty) 'imageProvider': imageProvider,
-        if (imageModel.isNotEmpty) 'imageModel': imageModel,
-        if (imageSize.isNotEmpty) 'imageSize': imageSize,
         if (ttsVoice.isNotEmpty) 'ttsVoice': ttsVoice,
         if (ttsAutoSpeak != AutoSpeakOverride.inherit)
           'ttsAutoSpeak': ttsAutoSpeak.name,
@@ -188,10 +165,6 @@ class Persona {
         // every one of these is optional: a persona saved before the
         // field existed has no key and follows the global setting, the
         // same rule the two reply switches already follow
-        imageEnabled: j['imageEnabled'] as bool? ?? false,
-        imageProvider: j['imageProvider'] as String? ?? '',
-        imageModel: j['imageModel'] as String? ?? '',
-        imageSize: j['imageSize'] as String? ?? '',
         ttsVoice: j['ttsVoice'] as String? ?? '',
         ttsAutoSpeak: switch (j['ttsAutoSpeak']) {
           true || 'on' => AutoSpeakOverride.on,

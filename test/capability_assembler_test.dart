@@ -5,7 +5,7 @@ import 'package:paradise/data/human/human_models.dart';
 
 HTool _tool(String name) => HTool(name, '', {}, (_) async => name);
 
-CapabilityInputs _inputs({bool generation = false}) => CapabilityInputs(
+CapabilityInputs _inputs() => CapabilityInputs(
       baseTools: [
         _tool('send_card'),
         _tool('ask'),
@@ -16,7 +16,6 @@ CapabilityInputs _inputs({bool generation = false}) => CapabilityInputs(
       workspaceTools: [_tool('exec_command'), _tool('view_image')],
       mcpTool: _tool('mcp'),
       skillTool: _tool('read_skill'),
-      generationTools: [if (generation) _tool('generate_image')],
       humanEnginePrompt: () => '# How you text',
       workspacePrompt: 'workspace',
       skillsPrompt: 'skills',
@@ -25,7 +24,7 @@ CapabilityInputs _inputs({bool generation = false}) => CapabilityInputs(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('all five modules off and no generation tools gives a pure chat', () {
+  test('disabling all tools gives a pure chat', () {
     final caps = const CapabilityAssembler().assemble(
       switches: const CapabilitySwitches(
         baseToolsEnabled: false,

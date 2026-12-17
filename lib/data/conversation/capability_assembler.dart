@@ -34,7 +34,6 @@ class CapabilityInputs {
     this.mcpTool,
     this.skillTool,
     this.webTools = const [],
-    this.generationTools = const [],
     this.humanEnginePrompt,
     this.workspacePrompt,
     this.skillsPrompt,
@@ -46,7 +45,6 @@ class CapabilityInputs {
   final HTool? mcpTool;
   final HTool? skillTool;
   final List<HTool> webTools;
-  final List<HTool> generationTools;
   final String Function()? humanEnginePrompt;
   final String? workspacePrompt;
   final String? skillsPrompt;
@@ -103,9 +101,6 @@ class CapabilityAssembler {
       for (final tool in inputs.webTools) {
         add(tool);
       }
-    }
-    for (final tool in inputs.generationTools) {
-      add(tool);
     }
     tools.sort((a, b) => a.name.compareTo(b.name));
     final hasTools = tools.isNotEmpty;

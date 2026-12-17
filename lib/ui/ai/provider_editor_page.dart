@@ -875,7 +875,6 @@ class _ProviderEditorPageState extends State<ProviderEditorPage> {
           sub: prov.chatPath.isEmpty ? defaultChatPath(prov.protocol) : prov.chatPath,
         ),
         (value: 'models', label: 'Models', sub: prov.modelsPath),
-        (value: 'images', label: 'Images', sub: prov.imagesPath),
       ],
     );
     if (target == null || !context.mounted) return;
@@ -899,16 +898,6 @@ class _ProviderEditorPageState extends State<ProviderEditorPage> {
         );
         if (v != null) {
           cfg.patchProvider(prov.id, (x) => x.copyWith(modelsPath: v.trim()));
-        }
-      case 'images':
-        final v = await showTgInput(
-          context,
-          title: l.provImagesPathTitle,
-          initial: prov.imagesPath,
-          hint: '/images/generations',
-        );
-        if (v != null) {
-          cfg.patchProvider(prov.id, (x) => x.copyWith(imagesPath: v.trim()));
         }
     }
   }
@@ -1170,14 +1159,6 @@ class _ModelEditorSheet extends StatelessWidget {
                   value: cur.streaming,
                   onChanged: (v) =>
                       cfg.upsertModel(provider.id, cur.copyWith(streaming: v)),
-                ),
-                TgCheckCell(
-                  title: l.provModelTextToImage,
-                  value: cur.textToImage,
-                  onChanged: (v) => cfg.upsertModel(
-                    provider.id,
-                    cur.copyWith(textToImage: v),
-                  ),
                 ),
                 TgTextCell(
                   icon: Ic.trash,

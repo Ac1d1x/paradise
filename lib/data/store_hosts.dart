@@ -61,7 +61,6 @@ class StoreBackupHost implements BackupHost {
   Map<String,dynamic> exportSettings() => {
     ...settings.exportBackup(),
     'userBio': cardsStore.userBio,
-    if (_s.imageGenOrNull != null) 'imageGen': _s.imageGenOrNull!.exportBackup(),
     'web': _s.webConfig.exportBackup(),
     'tools': _s.tools.exportBackup(),
   };
@@ -69,13 +68,6 @@ class StoreBackupHost implements BackupHost {
   @override
   int applySettings(Map<String,dynamic> settings, {required bool merge}) {
     var n = this.settings.importBackup(settings, merge: merge);
-    if (settings['imageGen'] is Map && _s.imageGenOrNull != null) {
-      final changed = _s.imageGenOrNull!.importBackup(
-        (settings['imageGen'] as Map).cast<String, dynamic>(),
-        merge: merge,
-      );
-      if (changed) n++;
-    }
     if (settings['web'] is Map) {
       final changed = _s.webConfig.importBackup(
         (settings['web'] as Map).cast<String, dynamic>(),
@@ -261,7 +253,7 @@ class _UnifiedReplySession implements ReplySession {
   final ScheduledTask? task;
   final HumanRunState? humanEnv;
   final StatusKind? restoreStatus;
-  final GenerationSend sendCardMsg;
+  final cards.CardSend sendCardMsg;
 
   @override
   bool get isProactive => task != null;
@@ -286,11 +278,6 @@ class _UnifiedReplySession implements ReplySession {
               return (id: id, amount: double.parse(amount.toStringAsFixed(2)));
             }
           : null,
-    );
-    final generationTools = store.generationToolsFor(
-      chat,
-      send: sendCardMsg,
-      cancel: run.token,
     );
     final humanTools = humanEnv != null && switches.humanToolsEnabled
         ? store.humanMode.buildTools(chat)
@@ -320,7 +307,6 @@ class _UnifiedReplySession implements ReplySession {
       webTools: switches.webEnabled
           ? buildWebTools(config: store.webConfig, cancel: run.token)
           : const [],
-      generationTools: generationTools,
     );
   }
 

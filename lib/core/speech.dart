@@ -10,7 +10,6 @@ import '../data/ai/schema.dart';
 import '../data/ai/speech.dart';
 import '../data/ai_config.dart';
 import '../data/conversation/message_files.dart';
-import '../data/gen_prefs.dart';
 import '../data/models.dart';
 import '../data/speech_config.dart';
 
@@ -221,8 +220,7 @@ class SpeechService {
         speed: config.speed,
         instructions: config.instructions,
         settings: ai?.settings);
-    final audio = await (ai?.gateway.trackRequest(
-            kind: 'speech',
+    final audio = await (ai?.gateway.trackSpeechRequest(
             provider: provider,
             model: model,
             secret: key,

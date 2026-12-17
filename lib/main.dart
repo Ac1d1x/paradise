@@ -8,7 +8,6 @@ import 'app_bootstrap.dart';
 import 'core/theme.dart';
 import 'data/ai_config.dart';
 import 'data/human/notifications.dart';
-import 'data/image_gen_config.dart';
 import 'data/speech_config.dart';
 import 'data/store.dart';
 import 'l10n/x.dart';
@@ -96,9 +95,7 @@ class _TgAppState extends State<TgApp> with WidgetsBindingObserver {
         config: ai,
         child: SpeechScope(
           config: store.speechConfig,
-          child: ImageGenScope(
-            config: store.imageGenConfig,
-            child: ThemeScope(
+          child: ThemeScope(
             controller: themeCtl,
             child: Builder(builder: (context) {
               // Both dependencies have to be taken here, and neither of them is
@@ -140,7 +137,6 @@ class _TgAppState extends State<TgApp> with WidgetsBindingObserver {
               );
             }),
           ),
-        ),
         ),
       ),
     );

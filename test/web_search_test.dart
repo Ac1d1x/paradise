@@ -95,19 +95,6 @@ void main() {
     expect(res.markdown, isNot(contains('alert')));
   });
 
-  test('download enforces the byte limit across chunks without a length header',
-      () async {
-    await expectLater(
-        WebClient.collectBytes(
-            Stream.fromIterable([
-              [1, 2],
-              [3]
-            ]),
-            2),
-        throwsA(isA<WebSearchException>()));
-    expect(await WebClient.collectBytes(Stream.value([1, 2]), 2), [1, 2]);
-  });
-
   test('malformed MCP JSON becomes a web error', () async {
     final client = WebClient(
         post: (uri, {required headers, required body}) async =>

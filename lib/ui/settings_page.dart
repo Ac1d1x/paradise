@@ -32,7 +32,6 @@ import 'ai_model_picker.dart';
 import 'ai_reply_page.dart';
 import 'ai_settings_page.dart';
 import 'capability_pages.dart';
-import 'image_gen_page.dart';
 import 'speech_page.dart';
 import 'web_search_page.dart';
 import 'human_pages.dart' show openHumanSettings;
@@ -121,13 +120,6 @@ class SettingsTab extends StatelessWidget {
                 ListenableBuilder(
                   listenable: st.skills,
                   builder: (_, __) => TgSettingsCell(icon: Ic.fileCode, colors: _purple, title: l.skillTitle, sub: skillSettingsSummary(st, l), onTap: () => openSkillsSettings(context)),
-                ),
-                TgSettingsCell(
-                  icon: Ic.image,
-                  colors: _orange,
-                  title: l.imageGenTitle,
-                  sub: imageGenSummary(context, l),
-                  onTap: () => openImageGenSettings(context),
                 ),
                 TgSettingsCell(icon: Ic.unmute, colors: _cyan, title: l.speechTitle, sub: speechSummary(context, l), last: true, onTap: () => openSpeechSettings(context)),
               ]),

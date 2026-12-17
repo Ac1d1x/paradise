@@ -12,8 +12,6 @@ import 'human_widgets.dart';
 import 'sticker_widgets.dart';
 import 'tg_cells.dart';
 
-export 'human_widgets.dart'
-    show kBaseTools, kBuiltinTools, kCompanionTools, kExtendedTools, kWorkspaceTools;
 export 'memory_page.dart' show MemoryPage;
 
 // ---------------------------------------------------------------- stickers

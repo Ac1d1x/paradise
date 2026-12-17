@@ -21,40 +21,6 @@ TextStyle hStyle(Pal palette,
         height: 1.25,
         decoration: TextDecoration.none);
 
-/// Base tools controlled by `baseToolsEnabled`.
-const kBaseTools = [
-  'send_card',
-  'ask',
-];
-
-/// Companion tools mounted when human mode + companion tools + proactive are on.
-const kCompanionTools = [
-  'remind',
-];
-
-/// Feature-mounted non-workspace tools (web, skills, generation).
-const kExtendedTools = [
-  'web_search',
-  'web_fetch',
-  'read_skill',
-  'generate_image',
-];
-
-/// Workspace sandbox tools.
-const kWorkspaceTools = {
-  'exec_command',
-  'write_stdin',
-  'apply_patch',
-  'view_image',
-};
-
-const kBuiltinTools = [
-  ...kBaseTools,
-  ...kExtendedTools,
-  ...kCompanionTools,
-  ...kWorkspaceTools,
-];
-
 class HLive extends StatelessWidget {
   const HLive({super.key, required this.builder});
   final Widget Function(BuildContext context, HumanHub hub, Pal palette)

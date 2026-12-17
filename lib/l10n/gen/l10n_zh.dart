@@ -2877,53 +2877,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get whatsNewEntry => '更新说明';
 
   @override
-  String get voiceImageHeader => '语音与画图';
+  String get speechPersonaFooter => '音色和自动朗读默认跟随全局语音设置。';
 
   @override
-  String get voiceImageFooter => '音色和自动朗读默认跟随全局语音设置。';
+  String get speechEngineSystemSub => '手机自带的语音合成，离线可用、不消耗额度。';
 
   @override
-  String get voiceImageDraw => '画图';
+  String get speechEngineApiSub => '任意 OpenAI 兼容的 audio/speech 接口，可以使用克隆音色。';
 
   @override
-  String get voiceImageDrawSub => '允许这个角色用 OpenAI 兼容的画图接口生成图片';
-
-  @override
-  String get voiceImageDrawModel => '画图模型';
-
-  @override
-  String get voiceImageDrawSize => '图片尺寸';
-
-  @override
-  String get voiceImageEngineSystemSub => '手机自带的语音合成，离线可用、不消耗额度。';
-
-  @override
-  String get voiceImageEngineApiSub =>
-      '任意 OpenAI 兼容的 audio/speech 接口，可以使用克隆音色。';
-
-  @override
-  String get voiceImageVoice => '音色';
-
-  @override
-  String get voiceImageAutoSpeak => '自动朗读回复';
-
-  @override
-  String get voiceImageNotConfigured => '请先配置画图模型。';
-
-  @override
-  String get aiSettingsVoiceImageSub => '需要这些能力的角色使用的默认接口';
-
-  @override
-  String get aiSettingsImageProvider => '画图接口';
-
-  @override
-  String get aiSettingsImageModel => '画图模型';
-
-  @override
-  String get aiSettingsImageSize => '图片尺寸';
-
-  @override
-  String get voiceImageFollowGlobal => '跟随全局';
+  String get speechAutoSpeak => '自动朗读回复';
 
   @override
   String get speechVoiceOnly => '仅语音条';
@@ -3738,22 +3701,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get memoryGlobalProfile => '全局画像';
 
   @override
-  String get imageGenTitle => '图片生成';
-
-  @override
-  String get imageGenDefaultHeader => '默认生图渠道';
-
-  @override
-  String get imageGenClear => '清空默认生图配置';
-
-  @override
   String get extendedToolsHeader => '扩展工具权限';
 
   @override
-  String get extendedToolsFooter => '管理联网、技能和画图工具的调用权限。';
-
-  @override
-  String get toolDescGenerateImage => '根据提示词生成图片并发送到聊天';
+  String get extendedToolsFooter => '管理联网和技能工具的调用权限。';
 
   @override
   String get aiCompactionAutoFooter =>
@@ -4069,9 +4020,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get provModelsPathTitle => 'Models 路径';
 
   @override
-  String get provImagesPathTitle => 'Images 路径';
-
-  @override
   String get provModelDisplayName => '显示别名';
 
   @override
@@ -4103,9 +4051,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get provModelStreaming => '流式输出 (Streaming)';
-
-  @override
-  String get provModelTextToImage => '支持生图 (Text to Image)';
 
   @override
   String get provModelDelete => '删除模型';
@@ -7137,53 +7082,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get whatsNewEntry => '更新說明';
 
   @override
-  String get voiceImageHeader => '語音與畫圖';
+  String get speechPersonaFooter => '音色與自動朗讀預設跟隨全域語音設定。';
 
   @override
-  String get voiceImageFooter => '音色與自動朗讀預設跟隨全域語音設定。';
+  String get speechEngineSystemSub => '手機內建的語音合成，離線可用、不消耗額度。';
 
   @override
-  String get voiceImageDraw => '畫圖';
+  String get speechEngineApiSub => '任意 OpenAI 相容的 audio/speech 介面，可以使用克隆音色。';
 
   @override
-  String get voiceImageDrawSub => '允許這個角色用 OpenAI 相容的畫圖介面生成圖片';
-
-  @override
-  String get voiceImageDrawModel => '畫圖模型';
-
-  @override
-  String get voiceImageDrawSize => '圖片尺寸';
-
-  @override
-  String get voiceImageEngineSystemSub => '手機內建的語音合成，離線可用、不消耗額度。';
-
-  @override
-  String get voiceImageEngineApiSub =>
-      '任意 OpenAI 相容的 audio/speech 介面，可以使用克隆音色。';
-
-  @override
-  String get voiceImageVoice => '音色';
-
-  @override
-  String get voiceImageAutoSpeak => '自動朗讀回覆';
-
-  @override
-  String get voiceImageNotConfigured => '請先設定繪圖模型。';
-
-  @override
-  String get aiSettingsVoiceImageSub => '需要這些能力的角色使用的預設介面';
-
-  @override
-  String get aiSettingsImageProvider => '畫圖介面';
-
-  @override
-  String get aiSettingsImageModel => '畫圖模型';
-
-  @override
-  String get aiSettingsImageSize => '圖片尺寸';
-
-  @override
-  String get voiceImageFollowGlobal => '跟隨全域';
+  String get speechAutoSpeak => '自動朗讀回覆';
 
   @override
   String get speechVoiceOnly => '僅語音條';
@@ -7998,22 +7906,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get memoryGlobalProfile => '全域畫像';
 
   @override
-  String get imageGenTitle => '圖片產生';
-
-  @override
-  String get imageGenDefaultHeader => '預設生圖管道';
-
-  @override
-  String get imageGenClear => '清除預設生圖設定';
-
-  @override
   String get extendedToolsHeader => '擴充工具權限';
 
   @override
-  String get extendedToolsFooter => '管理連網、技能和繪圖工具的呼叫權限。';
-
-  @override
-  String get toolDescGenerateImage => '根據提示詞產生圖片並傳送到對話';
+  String get extendedToolsFooter => '管理連網和技能工具的呼叫權限。';
 
   @override
   String get aiCompactionAutoFooter =>
@@ -8329,9 +8225,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get provModelsPathTitle => 'Models 路徑';
 
   @override
-  String get provImagesPathTitle => 'Images 路徑';
-
-  @override
   String get provModelDisplayName => '顯示別名';
 
   @override
@@ -8363,9 +8256,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get provModelStreaming => '串流輸出 (Streaming)';
-
-  @override
-  String get provModelTextToImage => '支援生圖 (Text to Image)';
 
   @override
   String get provModelDelete => '刪除模型';

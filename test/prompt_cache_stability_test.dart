@@ -237,7 +237,6 @@ void main() {
             workspaceTools: [_tool('exec_command'), _tool('view_image')],
             mcpTool: _tool('mcp'),
             skillTool: _tool('read_skill'),
-            generationTools: [_tool('generate_image')],
             humanEnginePrompt: () =>
                 humanEngineStaticPrompt(hub, chatId: 'c1'),
             workspacePrompt: '<workspace>static mounts</workspace>',

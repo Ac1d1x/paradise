@@ -11,8 +11,6 @@ final _reasoningRe = RegExp(
   r'\b(thinking|reasoner|reasoning|r1|r2|qwq|deepseek-r|o1|o3|o4|gpt-[56]|gpt-oss|kimi-k2|kimi-k3|max-thinking|seed-thinking|hunyuan-a13b)',
 );
 
-final _t2iRe = RegExp(r'\b(t2i|image-gen|text-to-image|dall-e|imagen|flux|sdxl|stable-diffusion|kolors|qwen-image|seedream|wanx|hidream|ernie-image)');
-
 // extended thinking is the default from these versions onward
 const _thinkingFloor = {'claude': (3, 7), 'gemini': (2, 5)};
 
@@ -30,15 +28,13 @@ final _versionNumber = RegExp(r'^\d{1,7}$');
 }
 
 class IdGuess {
-  const IdGuess({this.vision, this.reasoning, this.textToImage});
+  const IdGuess({this.vision, this.reasoning});
   final bool? vision;
   final bool? reasoning;
-  final bool? textToImage;
 
   IdGuess merge(IdGuess other) => IdGuess(
         vision: vision == true || other.vision == true,
         reasoning: reasoning == true || other.reasoning == true,
-        textToImage: textToImage == true || other.textToImage == true,
       );
 }
 
@@ -48,7 +44,6 @@ IdGuess guessFromModelId(String id) {
   final family = tokens.isEmpty ? '' : tokens.first;
   var vision = false;
   var reasoning = _reasoningRe.hasMatch(n);
-  var t2i = false;
   if (_visionRe.hasMatch(n) || _vendorVision.contains(family)) vision = true;
   final floor = _thinkingFloor[family];
   if (!reasoning && floor != null) {
@@ -56,6 +51,5 @@ IdGuess guessFromModelId(String id) {
     final (floorMajor, floorMinor) = floor;
     reasoning = major > floorMajor || (major == floorMajor && minor >= floorMinor);
   }
-  if (_t2iRe.hasMatch(n)) t2i = true;
-  return IdGuess(vision: vision, reasoning: reasoning, textToImage: t2i);
+  return IdGuess(vision: vision, reasoning: reasoning);
 }

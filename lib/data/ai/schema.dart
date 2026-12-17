@@ -351,7 +351,6 @@ class ModelEntry {
     this.reasoning = false,
     this.tools = true,
     this.streaming = true,
-    this.textToImage = false,
     this.source = ModelSource.manual,
   })  : pdfOverride = pdf,
         pdf = pdf ?? catalogPdf;
@@ -375,7 +374,6 @@ class ModelEntry {
   final bool reasoning;
   final bool tools;
   final bool streaming;
-  final bool textToImage;
   final ModelSource source;
 
   String get displayName => name.trim().isNotEmpty ? name.trim() : id;
@@ -392,7 +390,6 @@ class ModelEntry {
     bool? reasoning,
     bool? tools,
     bool? streaming,
-    bool? textToImage,
     ModelSource? source,
   }) =>
       ModelEntry(
@@ -410,7 +407,6 @@ class ModelEntry {
         reasoning: reasoning ?? this.reasoning,
         tools: tools ?? this.tools,
         streaming: streaming ?? this.streaming,
-        textToImage: textToImage ?? this.textToImage,
         source: source ?? this.source,
       );
 
@@ -426,7 +422,6 @@ class ModelEntry {
         if (reasoning) 'reasoning': true,
         if (!tools) 'tools': false,
         if (!streaming) 'streaming': false,
-        if (textToImage) 'textToImage': true,
         'source': modelSourceWire(source),
       };
 
@@ -444,7 +439,6 @@ class ModelEntry {
         reasoning: j['reasoning'] as bool? ?? false,
         tools: j['tools'] is bool ? j['tools'] as bool : true,
         streaming: j['streaming'] is bool ? j['streaming'] as bool : true,
-        textToImage: j['textToImage'] as bool? ?? false,
         source: modelSourceOf(j['source'] as String? ?? 'manual'),
       );
 }
@@ -533,7 +527,6 @@ class Provider extends HttpEndpoint {
     super.baseUrl,
     this.chatPath = '',
     this.modelsPath = '/models',
-    this.imagesPath = '/images/generations',
     super.speechPath,
     super.authMode,
     super.authHeader,
@@ -556,7 +549,6 @@ class Provider extends HttpEndpoint {
   final String id;
   final String chatPath;
   final String modelsPath;
-  final String imagesPath;
   final Map<String, dynamic> extraBody;
   final List<ModelEntry> models;
   final int modelsFetchedAt;
@@ -572,7 +564,6 @@ class Provider extends HttpEndpoint {
     String? baseUrl,
     String? chatPath,
     String? modelsPath,
-    String? imagesPath,
     String? speechPath,
     AuthMode? authMode,
     String? authHeader,
@@ -596,7 +587,6 @@ class Provider extends HttpEndpoint {
         baseUrl: baseUrl ?? this.baseUrl,
         chatPath: chatPath ?? this.chatPath,
         modelsPath: modelsPath ?? this.modelsPath,
-        imagesPath: imagesPath ?? this.imagesPath,
         speechPath: speechPath ?? this.speechPath,
         authMode: authMode ?? this.authMode,
         authHeader: authHeader ?? this.authHeader,
@@ -623,7 +613,6 @@ class Provider extends HttpEndpoint {
         'baseUrl': baseUrl,
         if (chatPath.isNotEmpty) 'chatPath': chatPath,
         'modelsPath': modelsPath,
-        'imagesPath': imagesPath,
         'speechPath': speechPath,
         'authMode': authModeWire(authMode),
         if (authHeader.isNotEmpty) 'authHeader': authHeader,
@@ -649,7 +638,6 @@ class Provider extends HttpEndpoint {
         baseUrl: j['baseUrl'] as String? ?? '',
         chatPath: j['chatPath'] as String? ?? '',
         modelsPath: j['modelsPath'] as String? ?? '/models',
-        imagesPath: j['imagesPath'] as String? ?? '/images/generations',
         speechPath: j['speechPath'] as String? ?? '/audio/speech',
         authMode: authModeOf(j['authMode'] as String?),
         authHeader: j['authHeader'] as String? ?? '',
@@ -728,7 +716,7 @@ class PoolEntry {
       );
 }
 
-/// Pure AI gateway configuration (no UI pacing, markdown, compaction, or image prefs).
+/// Pure AI gateway configuration (no UI pacing, markdown, or compaction).
 class AiGatewaySettings {
   static const schemaVersion = 1;
 

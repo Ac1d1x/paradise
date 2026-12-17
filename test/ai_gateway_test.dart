@@ -9,7 +9,6 @@ import 'package:paradise/data/ai/protocols.dart';
 import 'package:paradise/data/ai/schema.dart';
 import 'package:paradise/data/ai/wire.dart';
 import 'package:paradise/data/ai_config.dart';
-import 'package:paradise/data/image_gen_config.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Scripted implements ProtocolClient {
@@ -451,18 +450,6 @@ void main() {
       final id = config.keysOf('p').last.id;
       config.moveKey('p', id, -2);
       expect(config.keysOf('p').map((k) => k.secret), ['k3', 'k1', 'k2']);
-    });
-
-    test('ImageGenConfig persists independently and merges cleanly', () async {
-      final sp = await SharedPreferences.getInstance();
-      final img = ImageGenConfig.fromPrefs(sp);
-      img.setTarget(providerId: 'p', modelId: 'gpt-image-1');
-      img.setSize('1536x1024');
-      final reloaded = ImageGenConfig.fromPrefs(sp);
-      expect(reloaded.providerId, 'p');
-      expect(reloaded.modelId, 'gpt-image-1');
-      expect(reloaded.size, '1536x1024');
-      expect(reloaded.importBackup(reloaded.toJson(), merge: true), isFalse);
     });
   });
 }

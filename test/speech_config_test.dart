@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/ai/schema.dart';
-import 'package:paradise/data/gen_prefs.dart';
 import 'package:paradise/data/models.dart';
+import 'package:paradise/data/store.dart';
 import 'package:paradise/data/tool_center.dart';
 import 'package:paradise/data/backup/backup.dart';
 import 'package:paradise/data/speech_config.dart';
@@ -28,15 +28,36 @@ void main() {
     expect(restored.exportBackup(), containsPair('voiceBubbles', false));
     expect(restored.exportBackup(), isNot(contains('apiKey')));
   });
+
+  test('editing a persona preserves voice settings across unrelated edits', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await Store.load();
+    addTearDown(store.dispose);
+    final chat = store.createChat('A', 'Hello',
+        ttsVoice: 'first', ttsAutoSpeak: AutoSpeakOverride.off);
+    expect(store.speechConfig.voiceFor(chat.persona), 'first');
+    expect(store.speechConfig.autoSpeakFor(chat.persona), AutoSpeak.off);
+    store.editPersona(chat, 'A', 'Hello',
+        ttsVoice: 'second', ttsAutoSpeak: AutoSpeakOverride.on);
+    store.editPersona(chat, 'B', 'Welcome');
+    final restored = Persona.fromJson(chat.persona.toJson());
+    expect(store.speechConfig.voiceFor(restored), 'second');
+    expect(store.speechConfig.autoSpeakFor(restored), AutoSpeak.all);
+  });
+
   test('legacy permissions are discarded on load and import', () async {
     SharedPreferences.setMockInitialValues(
         {'tools.perms.v1': '{"speak":"ask"}'});
     final tools = ToolCenter.load(await SharedPreferences.getInstance());
     expect(tools.loadReliable, isTrue);
     expect(tools.perms, isEmpty);
-    tools.importBackup({'speak': 'ask', 'generate_image': 'ask'},
-        overwrite: true);
-    expect(tools.exportBackup(), {'generate_image': 'ask'});
+    tools.importBackup({
+      'speak': 'ask',
+      'retired_tool': 'deny',
+      'send_card': 'ask',
+      'mcp_docs_read': 'deny',
+    }, overwrite: true);
+    expect(tools.exportBackup(), {'send_card': 'ask', 'mcp_docs_read': 'deny'});
   });
 
   test(

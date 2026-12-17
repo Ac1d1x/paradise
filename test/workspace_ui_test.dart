@@ -9,11 +9,10 @@ import 'package:paradise/data/store.dart';
 import 'package:paradise/l10n/gen/l10n_en.dart';
 import 'package:paradise/data/workspace/workspace_metadata.dart';
 import 'package:paradise/l10n/x.dart';
-import 'package:paradise/ui/human_data_pages.dart';
 import 'package:paradise/ui/tool_descriptions.dart';
 import 'package:paradise/ui/trace_view.dart';
 import 'package:paradise/data/workspace/workspace_tools.dart';
-import 'package:paradise/ui/human_data_pages.dart'
+import 'package:paradise/data/tool_center.dart'
     show kBuiltinTools, kWorkspaceTools;
 import 'package:paradise/ui/workspace/preview_file_type.dart';
 import 'package:paradise/ui/workspace/preview_kind.dart';

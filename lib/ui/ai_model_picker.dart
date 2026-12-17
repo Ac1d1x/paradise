@@ -28,8 +28,6 @@ extension AiScopeExt on BuildContext {
   AiConfig get ai => AiScope.of(this);
 }
 
-enum ModelPurpose { chat, image }
-
 class PickedModel {
   const PickedModel({required this.providerId, required this.modelId});
   final String providerId;
@@ -137,7 +135,6 @@ Future<PickedModel?> showAiModelPicker(
   BuildContext context, {
   required AiConfig cfg,
   required String title,
-  ModelPurpose purpose = ModelPurpose.chat,
   bool allowFollowChain = false,
   String? followTitle,
   String? followSubtitle,
@@ -147,7 +144,6 @@ Future<PickedModel?> showAiModelPicker(
       (_) => _ModelPickerSheet(
         cfg: cfg,
         title: title,
-        purpose: purpose,
         allowFollow: allowFollowChain,
         followTitle: followTitle,
         followSubtitle: followSubtitle,
@@ -158,7 +154,6 @@ class _ModelPickerSheet extends StatefulWidget {
   const _ModelPickerSheet({
     required this.cfg,
     required this.title,
-    required this.purpose,
     required this.allowFollow,
     this.followTitle,
     this.followSubtitle,
@@ -166,7 +161,6 @@ class _ModelPickerSheet extends StatefulWidget {
 
   final AiConfig cfg;
   final String title;
-  final ModelPurpose purpose;
   final bool allowFollow;
   final String? followTitle;
   final String? followSubtitle;
@@ -208,15 +202,6 @@ class _ModelPickerSheetState extends State<_ModelPickerSheet> {
             model: const ModelEntry(id: 'auto', name: 'auto'),
           ));
         }
-      }
-    }
-
-    if (widget.purpose == ModelPurpose.image && q.isEmpty) {
-      final imageOnly = rows.where((r) => r.model.textToImage).toList();
-      if (imageOnly.isNotEmpty) {
-        rows
-          ..clear()
-          ..addAll(imageOnly);
       }
     }
 

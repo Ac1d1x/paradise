@@ -52,14 +52,14 @@ class SpeechPage extends StatelessWidget {
               TgTextCell(
                 icon: Ic.unmute,
                 title: l.speechEngineSystem,
-                subtitle: l.voiceImageEngineSystemSub,
+                subtitle: l.speechEngineSystemSub,
                 value: cfg.engine == TtsEngine.system ? '✓' : null,
                 onTap: () => cfg.setEngine(TtsEngine.system),
               ),
               TgTextCell(
                 icon: Ic.globe,
                 title: l.speechEngineApi,
-                subtitle: l.voiceImageEngineApiSub,
+                subtitle: l.speechEngineApiSub,
                 value: cfg.engine == TtsEngine.api ? '✓' : null,
                 divider: false,
                 onTap: () => cfg.setEngine(TtsEngine.api),
@@ -71,7 +71,7 @@ class SpeechPage extends StatelessWidget {
             children: [
               TgTextCell(
                 icon: Ic.music,
-                title: l.voiceImageAutoSpeak,
+                title: l.speechAutoSpeak,
                 value: switch (cfg.autoSpeak) {
                   AutoSpeak.off => l.profileOff,
                   AutoSpeak.voiceOnly => l.speechVoiceOnly,
@@ -80,7 +80,7 @@ class SpeechPage extends StatelessWidget {
                 onTap: () async {
                   final mode = await showAiSelect<AutoSpeak>(
                     context,
-                    title: l.voiceImageAutoSpeak,
+                    title: l.speechAutoSpeak,
                     value: cfg.autoSpeak,
                     options: [
                       (value: AutoSpeak.off, label: l.profileOff, sub: null),

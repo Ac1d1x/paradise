@@ -15,9 +15,8 @@ import 'ai_config.dart';
 import 'backup/backup_module.dart';
 import 'conversation/capability_assembler.dart';
 import 'conversation/chat_controller.dart';
-import 'conversation/chat_host.dart' show GenerationSend;
+import 'conversation/card_tool.dart' show CardSend;
 import 'conversation/conversation_history.dart';
-import 'conversation/generation_tools.dart';
 import 'conversation/reply_run.dart';
 import 'conversation/reply_tool.dart';
 import 'conversation/trace_store.dart';
@@ -29,7 +28,6 @@ import 'human/hub.dart';
 import 'human/human_mode.dart';
 import 'human/notifications.dart';
 import 'human/sticker_lib.dart';
-import 'image_gen_config.dart';
 import 'models.dart';
 import 'persona/persona_store.dart';
 import 'settings/store_settings.dart';
@@ -110,15 +108,12 @@ class Store extends ChangeNotifier {
   AiConfig? _ai;
   final speech = SpeechService.instance;
   SpeechConfig? _speech;
-  ImageGenConfig? _imageGen;
   String? lastServedBy;
 
   AiConfig get aiConfig => _ai!;
   SpeechConfig get speechConfig => _speech!;
-  ImageGenConfig get imageGenConfig => _imageGen!;
   AiConfig? get aiOrNull => _ai;
   SpeechConfig? get speechOrNull => _speech;
-  ImageGenConfig? get imageGenOrNull => _imageGen;
   SharedPreferences get prefs => _sp;
 
   Timer? _humanTimer;
@@ -162,7 +157,7 @@ class Store extends ChangeNotifier {
       skills.loadReliable && _settings.loadReliable && _personaStore.loadReliable &&
       workspace.loadReliable && tools.loadReliable && webConfig.loadReliable &&
       (human?.loadReliable ?? true) && (_ai?.loadReliable ?? true) &&
-      (_speech?.loadReliable ?? true) && (_imageGen?.loadReliable ?? true);
+      (_speech?.loadReliable ?? true);
 
   // ------------------------------------------------------------ settings API
 
@@ -302,7 +297,6 @@ class Store extends ChangeNotifier {
     s.worldBooks.addListener(s.markBackupDirty);
     s.skills.addListener(s.markBackupDirty);
     s.attachSpeech(SpeechConfig.fromPrefs(s._sp));
-    s.attachImageGen(ImageGenConfig.fromPrefs(s._sp));
     themeCtl.setDark(s.dark, animate: false);
     return s;
   }
@@ -316,12 +310,6 @@ class Store extends ChangeNotifier {
     config.addListener(_onSpeechChanged);
   }
 
-  void attachImageGen(ImageGenConfig config) {
-    _imageGen?.removeListener(_onImageGenChanged);
-    _imageGen = config;
-    config.addListener(_onImageGenChanged);
-  }
-
   void attachAi(AiConfig config) {
     _ai?.removeListener(_onAiChanged);
     _ai = config;
@@ -333,7 +321,6 @@ class Store extends ChangeNotifier {
     speech.stopChat(openId);
     bump();
   }
-  void _onImageGenChanged() => bump();
 
   @override
   void dispose() {
@@ -341,7 +328,6 @@ class Store extends ChangeNotifier {
     human?.syncNudges = null;
     _ai?.removeListener(_onAiChanged);
     _speech?.removeListener(_onSpeechChanged);
-    _imageGen?.removeListener(_onImageGenChanged);
     webConfig.removeListener(markBackupDirty);
     worldBooks.removeListener(markBackupDirty);
     skills.removeListener(markBackupDirty);
@@ -414,7 +400,6 @@ class Store extends ChangeNotifier {
           bool? thinking, bool? processDetails, bool? showToolCalls,
           ProactiveFreq proactiveFreq = ProactiveFreq.off,
           List<String>? skillIds, List<String>? worldBookIds,
-          bool imageEnabled = false, String imageProvider = '', String imageModel = '', String imageSize = '',
           String ttsVoice = '', AutoSpeakOverride ttsAutoSpeak = AutoSpeakOverride.inherit}) =>
       _chat.addChat(Persona(
           name: name,
@@ -435,15 +420,31 @@ class Store extends ChangeNotifier {
           proactiveFreq: proactiveFreq,
           skillIds: skillIds,
           worldBookIds: worldBookIds,
-          imageEnabled: imageEnabled,
-          imageProvider: imageProvider,
-          imageModel: imageModel,
-          imageSize: imageSize,
           ttsVoice: ttsVoice,
           ttsAutoSpeak: ttsAutoSpeak));
 
   static const _keep = Object();
-  void editPersona(Chat c, String name, String prompt, {String? bio, String? greeting, String? emoji, String? examples, String? avatarPath, int? color, String? modelProvider, String? modelId, bool? modelFallback, Object? modelReasoning = _keep, Object? thinking = _keep, Object? processDetails = _keep, Object? showToolCalls = _keep, ProactiveFreq? proactiveFreq, List<String>? skillIds, List<String>? worldBookIds, bool clearSkillIds = false}) => _chat.updatePersona(c, (p) {
+  void editPersona(Chat c, String name, String prompt, {
+    String? bio,
+    String? greeting,
+    String? emoji,
+    String? examples,
+    String? avatarPath,
+    int? color,
+    String? modelProvider,
+    String? modelId,
+    bool? modelFallback,
+    Object? modelReasoning = _keep,
+    Object? thinking = _keep,
+    Object? processDetails = _keep,
+    Object? showToolCalls = _keep,
+    ProactiveFreq? proactiveFreq,
+    List<String>? skillIds,
+    List<String>? worldBookIds,
+    bool clearSkillIds = false,
+    String? ttsVoice,
+    AutoSpeakOverride? ttsAutoSpeak,
+  }) => _chat.updatePersona(c, (p) {
         p
           ..name = name
           ..prompt = prompt
@@ -461,6 +462,8 @@ class Store extends ChangeNotifier {
           ..processDetails = identical(processDetails, _keep) ? p.processDetails : processDetails as bool?
           ..showToolCalls = identical(showToolCalls, _keep) ? p.showToolCalls : showToolCalls as bool?
           ..proactiveFreq = proactiveFreq ?? p.proactiveFreq
+          ..ttsVoice = ttsVoice ?? p.ttsVoice
+          ..ttsAutoSpeak = ttsAutoSpeak ?? p.ttsAutoSpeak
           ..worldBookIds = worldBookIds ?? p.worldBookIds;
         if (clearSkillIds)
           p.skillIds = null;
@@ -468,16 +471,6 @@ class Store extends ChangeNotifier {
       });
 
   void setPersonaSkills(Chat c, List<String>? ids) => _chat.updatePersona(c, (p) => p.skillIds = ids == null ? null : List<String>.from(ids));
-
-  void setPersonaGen(Chat c, {required bool imageEnabled, required String imageProvider, required String imageModel, required String imageSize, required String ttsVoice, required AutoSpeakOverride ttsAutoSpeak}) => _chat.updatePersona(
-      c,
-      (p) => p
-        ..imageEnabled = imageEnabled
-        ..imageProvider = imageProvider
-        ..imageModel = imageModel
-        ..imageSize = imageSize
-        ..ttsVoice = ttsVoice
-        ..ttsAutoSpeak = ttsAutoSpeak);
 
   void deleteChat(Chat c) {
     if (!chats.contains(c)) return;
@@ -543,7 +536,7 @@ class Store extends ChangeNotifier {
     String question,
     List<String> options, {
     required bool multi,
-    GenerationSend? send,
+    CardSend? send,
   }) async {
     final data = <String, dynamic>{
       'q': question,
@@ -625,8 +618,6 @@ class Store extends ChangeNotifier {
 
   void setSetting({String? base, String? key, String? mdl}) =>
       _ai?.configurePrimary(base: base, key: key, mdl: mdl);
-
-  List<HTool> generationToolsFor(Chat chat, {required Future<Msg?> Function(String text, {MsgKind kind, Map<String, dynamic>? data}) send, AiCancel? cancel}) => generationTools(chat, cfg: _ai, imageGen: _imageGen, send: send, cancel: cancel);
 
   bool canSeeImages(Chat chat) => _chat.context.capsFor(chat).vision;
 

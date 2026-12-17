@@ -5,6 +5,7 @@ import '../core/ui_kit.dart';
 import '../data/conversation/reply_tool.dart' show ToolPerm;
 import '../data/human/human_models.dart';
 import '../data/store.dart';
+import '../data/tool_center.dart' show kCompanionTools;
 import '../l10n/x.dart';
 import 'human_data_pages.dart';
 import 'human_widgets.dart';

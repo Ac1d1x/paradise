@@ -11,7 +11,7 @@ import '../data/mcp/mcp_client.dart';
 import '../data/store.dart';
 import '../data/tool_center.dart';
 import '../l10n/x.dart';
-import 'human_widgets.dart' show hOpen, kBaseTools, kExtendedTools;
+import 'human_widgets.dart' show hOpen;
 import 'tg_cells.dart';
 import 'tool_descriptions.dart';
 

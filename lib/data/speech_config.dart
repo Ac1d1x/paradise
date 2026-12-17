@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ai/schema.dart';
+import 'models.dart' show AutoSpeakOverride, Persona;
 
 enum AutoSpeak { off, voiceOnly, all }
 
@@ -248,6 +249,26 @@ class SpeechConfig extends ChangeNotifier with PreferenceLoad {
     _sp.remove(_kApiKey);
     _sp.remove(_kInstructions);
     notifyListeners();
+  }
+}
+
+extension PersonaSpeech on SpeechConfig {
+  AutoSpeak autoSpeakFor(Persona persona) {
+    if (!ready) return AutoSpeak.off;
+    return switch (persona.ttsAutoSpeak) {
+      AutoSpeakOverride.inherit => autoSpeak,
+      AutoSpeakOverride.on => AutoSpeak.all,
+      AutoSpeakOverride.off => AutoSpeak.off,
+    };
+  }
+
+  String voiceFor(Persona persona) {
+    final custom = persona.ttsVoice.trim();
+    return custom.isNotEmpty
+        ? custom
+        : engine == TtsEngine.api
+            ? voice
+            : '';
   }
 }
 

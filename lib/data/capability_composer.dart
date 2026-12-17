@@ -28,7 +28,6 @@ class CapabilityComposer {
     required HTool? skillTool,
     required String? skillsPrompt,
     List<HTool> webTools = const [],
-    List<HTool> generationTools = const [],
   }) {
     final baseTools = <HTool>[
       if (sendCard != null) sendCard,
@@ -44,7 +43,6 @@ class CapabilityComposer {
         mcpTool: _mcpTool(),
         skillTool: skillTool,
         webTools: webTools,
-        generationTools: generationTools,
         humanEnginePrompt: humanEnginePrompt,
         workspacePrompt: workspacePrompt,
         skillsPrompt: skillsPrompt,

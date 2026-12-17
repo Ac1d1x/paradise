@@ -3016,57 +3016,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whatsNewEntry => 'What\'s new';
 
   @override
-  String get voiceImageHeader => 'Voice and drawing';
-
-  @override
-  String get voiceImageFooter =>
+  String get speechPersonaFooter =>
       'Voice settings follow the global defaults unless overridden here.';
 
   @override
-  String get voiceImageDraw => 'Drawing';
-
-  @override
-  String get voiceImageDrawSub =>
-      'Let this role generate pictures with an OpenAI compatible image endpoint';
-
-  @override
-  String get voiceImageDrawModel => 'Image model';
-
-  @override
-  String get voiceImageDrawSize => 'Image size';
-
-  @override
-  String get voiceImageEngineSystemSub =>
+  String get speechEngineSystemSub =>
       'The phone\'s own text to speech. Works offline and costs nothing.';
 
   @override
-  String get voiceImageEngineApiSub =>
+  String get speechEngineApiSub =>
       'Any OpenAI compatible audio/speech endpoint. Can carry a cloned voice.';
 
   @override
-  String get voiceImageVoice => 'Voice id';
-
-  @override
-  String get voiceImageAutoSpeak => 'Read replies aloud';
-
-  @override
-  String get voiceImageNotConfigured => 'Choose an image model first.';
-
-  @override
-  String get aiSettingsVoiceImageSub =>
-      'Default endpoints for the roles that ask for them';
-
-  @override
-  String get aiSettingsImageProvider => 'Image endpoint';
-
-  @override
-  String get aiSettingsImageModel => 'Image model';
-
-  @override
-  String get aiSettingsImageSize => 'Image size';
-
-  @override
-  String get voiceImageFollowGlobal => 'Follow global';
+  String get speechAutoSpeak => 'Read replies aloud';
 
   @override
   String get speechVoiceOnly => 'Voice bubbles only';
@@ -3937,24 +3899,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get memoryGlobalProfile => 'Global profile';
 
   @override
-  String get imageGenTitle => 'Image Generation';
-
-  @override
-  String get imageGenDefaultHeader => 'Default Image Model';
-
-  @override
-  String get imageGenClear => 'Clear default image config';
-
-  @override
   String get extendedToolsHeader => 'EXTENDED TOOLS';
 
   @override
   String get extendedToolsFooter =>
-      'Manage permissions for web, skill and image tools.';
-
-  @override
-  String get toolDescGenerateImage =>
-      'Generate an image from a prompt and send it to the chat';
+      'Manage permissions for web and skill tools.';
 
   @override
   String get aiCompactionAutoFooter =>
@@ -4275,9 +4224,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get provModelsPathTitle => 'Models path';
 
   @override
-  String get provImagesPathTitle => 'Images path';
-
-  @override
   String get provModelDisplayName => 'Display name';
 
   @override
@@ -4309,9 +4255,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get provModelStreaming => 'Streaming (SSE)';
-
-  @override
-  String get provModelTextToImage => 'Image generation';
 
   @override
   String get provModelDelete => 'Delete model';

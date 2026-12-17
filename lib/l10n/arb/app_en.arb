@@ -3594,69 +3594,21 @@
   "@whatsNewEntry": {
     "description": "Settings row that reopens the current version highlights"
   },
-  "voiceImageHeader": "Voice and drawing",
-  "@voiceImageHeader": {
-    "description": "Section header of the per persona voice and drawing section"
+  "speechPersonaFooter": "Voice settings follow the global defaults unless overridden here.",
+  "@speechPersonaFooter": {
+    "description": "Footer for the voice settings on a persona card"
   },
-  "voiceImageFooter": "Voice settings follow the global defaults unless overridden here.",
-  "@voiceImageFooter": {
-    "description": "Section footer of the per persona voice and drawing section"
-  },
-  "voiceImageDraw": "Drawing",
-  "@voiceImageDraw": {
-    "description": "Row title enabling image generation for this role"
-  },
-  "voiceImageDrawSub": "Let this role generate pictures with an OpenAI compatible image endpoint",
-  "@voiceImageDrawSub": {
-    "description": "Row subtitle explaining image generation"
-  },
-  "voiceImageDrawModel": "Image model",
-  "@voiceImageDrawModel": {
-    "description": "Row title of the image model override"
-  },
-  "voiceImageDrawSize": "Image size",
-  "@voiceImageDrawSize": {
-    "description": "Row title of the image size override"
-  },
-  "voiceImageEngineSystemSub": "The phone's own text to speech. Works offline and costs nothing.",
-  "@voiceImageEngineSystemSub": {
+  "speechEngineSystemSub": "The phone's own text to speech. Works offline and costs nothing.",
+  "@speechEngineSystemSub": {
     "description": "Speech engine option subtitle for the device voice"
   },
-  "voiceImageEngineApiSub": "Any OpenAI compatible audio/speech endpoint. Can carry a cloned voice.",
-  "@voiceImageEngineApiSub": {
+  "speechEngineApiSub": "Any OpenAI compatible audio/speech endpoint. Can carry a cloned voice.",
+  "@speechEngineApiSub": {
     "description": "Speech engine option subtitle for the endpoint"
   },
-  "voiceImageVoice": "Voice id",
-  "@voiceImageVoice": {
-    "description": "Row title of the voice id override"
-  },
-  "voiceImageAutoSpeak": "Read replies aloud",
-  "@voiceImageAutoSpeak": {
+  "speechAutoSpeak": "Read replies aloud",
+  "@speechAutoSpeak": {
     "description": "Row title of the automatic read aloud switch"
-  },
-  "voiceImageNotConfigured": "Choose an image model first.",
-  "@voiceImageNotConfigured": {
-    "description": "Hint shown when no default endpoint exists yet"
-  },
-  "aiSettingsVoiceImageSub": "Default endpoints for the roles that ask for them",
-  "@aiSettingsVoiceImageSub": {
-    "description": "Settings row subtitle for the default voice and drawing endpoints"
-  },
-  "aiSettingsImageProvider": "Image endpoint",
-  "@aiSettingsImageProvider": {
-    "description": "Row title of the default image provider"
-  },
-  "aiSettingsImageModel": "Image model",
-  "@aiSettingsImageModel": {
-    "description": "Row title of the default image model"
-  },
-  "aiSettingsImageSize": "Image size",
-  "@aiSettingsImageSize": {
-    "description": "Row title of the default image size"
-  },
-  "voiceImageFollowGlobal": "Follow global",
-  "@voiceImageFollowGlobal": {
-    "description": "Value shown when a setting follows the global default"
   },
   "speechVoiceOnly": "Voice bubbles only",
   "speechAll": "All replies",
@@ -4465,12 +4417,8 @@
   "humanTransferCardsSub": "Offer the pretty card without any fake balance.",
   "memoryFilter": "Showing",
   "memoryGlobalProfile": "Global profile",
-  "imageGenTitle": "Image Generation",
-  "imageGenDefaultHeader": "Default Image Model",
-  "imageGenClear": "Clear default image config",
   "extendedToolsHeader": "EXTENDED TOOLS",
-  "extendedToolsFooter": "Manage permissions for web, skill and image tools.",
-  "toolDescGenerateImage": "Generate an image from a prompt and send it to the chat",
+  "extendedToolsFooter": "Manage permissions for web and skill tools.",
   "aiCompactionAutoFooter": "Automatically summarizes older turns when history reaches the trigger threshold, and optionally consolidates chats with enough new messages on the first open of each day.",
   "aiCompactionDaily": "Consolidate on first open each day",
   "aiCompactionDailySub": "Compact and distill memory once per day for chats with enough new messages",
@@ -4634,7 +4582,6 @@
   "provAuthPrefix": "Value prefix (optional)",
   "provChatPathTitle": "Chat path (blank = protocol default)",
   "provModelsPathTitle": "Models path",
-  "provImagesPathTitle": "Images path",
   "provModelDisplayName": "Display name",
   "provModelProtocolOverride": "Protocol override",
   "provModelInheritProvider": "Inherit",
@@ -4646,7 +4593,6 @@
   "provModelReasoning": "Reasoning model",
   "provModelTools": "Tool calling",
   "provModelStreaming": "Streaming (SSE)",
-  "provModelTextToImage": "Image generation",
   "provModelDelete": "Delete model",
   "toolDescRemind": "Schedule or cancel a future reminder using local clock time or minutes",
   "memoryGlobalFooter": "Shared across every persona: your name, routine, preferences and boundaries. Automatically refined in the background.",

@@ -51,9 +51,6 @@ void main() {
     await t.tap(find.text('Settings').last);
     await _settle(t);
 
-    // Independent Image Generation entry is present under Capabilities
-    expect(find.text('Image Generation'), findsOneWidget);
-
     // Open AI settings -> 2-tab layout (Model Pool / Providers)
     await t.tap(find.text('AI'));
     await _settle(t);
@@ -80,7 +77,7 @@ void main() {
     expect(find.text('Models (1)'), findsOneWidget);
   });
 
-  testWidgets('Image Generation page and Dialogue & Reply misc settings work',
+  testWidgets('Voice and Dialogue & Reply settings open from Settings',
       (t) async {
     t.view.physicalSize = const Size(1080, 2400);
     t.view.devicePixelRatio = 2.5;
@@ -94,18 +91,15 @@ void main() {
     await t.tap(find.text('Settings').last);
     await _settle(t);
 
-    // Open standalone Image Generation page
-    await t.tap(find.text('Image Generation'));
+    final l = AppLocalizationsEn();
+    await t.tap(find.text(l.speechTitle));
     await _settle(t);
-    expect(find.text('Default Image Model'), findsOneWidget);
-    expect(find.text('1024x1024'), findsOneWidget);
-
-    // Navigate back to Settings and open Dialogue & Reply
+    expect(find.text(l.speechEngineHeader), findsOneWidget);
+    expect(find.text(l.speechAutoSpeak), findsOneWidget);
     appNav.currentState!.pop();
     await _settle(t);
 
     // Dialogue & Reply holds history images + context compaction
-    final l = AppLocalizationsEn();
     expect(find.text(l.aiReplyTitle), findsOneWidget);
     await t.tap(find.text(l.aiReplyTitle));
     await _settle(t);

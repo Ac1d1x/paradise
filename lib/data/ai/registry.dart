@@ -87,14 +87,12 @@ Catalog _normalize(Map raw) {
         if (m is! Map) return;
         final modalities = m['modalities'];
         final input = modalities is Map && modalities['input'] is List ? (modalities['input'] as List).cast<String>() : const <String>[];
-        final output = modalities is Map && modalities['output'] is List ? (modalities['output'] as List).cast<String>() : const <String>[];
         final limit = m['limit'];
         models[id as String] = CatalogModel(
           m['name'] as String? ?? id,
           (limit is Map ? (limit['context'] as num?)?.toInt() : null) ?? 0,
           (limit is Map ? (limit['output'] as num?)?.toInt() : null) ?? 0,
           modalities == null ? m['attachment'] == true : input.contains('image'),
-          output.contains('image'),
           m['reasoning'] == true,
           pdf: input.contains('pdf'),
         );
@@ -251,7 +249,6 @@ ModelEntry _toEntry(CatalogModel m, String id, String? name, ModelSource source)
       maxOutput: m.max,
       vision: m.vision,
       catalogPdf: m.pdf,
-      textToImage: m.t2i,
       reasoning: m.r,
       source: source,
     );
@@ -268,7 +265,6 @@ ModelEntry enrich(ModelEntry model, String providerId, {bool crossProvider = tru
       vision: model.vision || (g.vision ?? false),
       catalogPdf: false,
       reasoning: model.reasoning || (g.reasoning ?? false),
-      textToImage: model.textToImage || (g.textToImage ?? false),
     );
   }
   final fromCatalog = _toEntry(hit, model.id, model.name, model.source == ModelSource.manual ? ModelSource.catalog : model.source);
@@ -278,7 +274,6 @@ ModelEntry enrich(ModelEntry model, String providerId, {bool crossProvider = tru
     maxOutput: model.maxOutput == 0 ? fromCatalog.maxOutput : model.maxOutput,
     vision: model.vision || fromCatalog.vision,
     catalogPdf: fromCatalog.pdf,
-    textToImage: model.textToImage || fromCatalog.textToImage,
     reasoning: model.reasoning || fromCatalog.reasoning,
   );
 }
