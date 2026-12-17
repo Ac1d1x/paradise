@@ -15,7 +15,7 @@ class RecallEngine {
 
   String staticMemory(Chat chat) {
     final access = chat.persona.memoryAccess;
-    if (!access.readsRole) return '';
+    if (!store.settings.enabled || !access.readsRole) return '';
     final sections = <String>[];
     final roleProfile = store.profile(chat.id);
     final role = roleProfile.core.trim();
@@ -42,80 +42,89 @@ class RecallEngine {
       {Set<String> alreadyInjected = const {},
       Iterable<WorldHit> worldHits = const []}) {
     final access = chat.persona.memoryAccess;
-    if (!access.readsRole || query.trim().isEmpty) return const [];
-    final candidates = <RecallAtom>[
-      ...store.atoms(chat.id),
-      if (access.readsGlobal) ...store.atoms(globalRecallScope),
-    ];
-    final picked = <RecallAtom>[];
-    for (final atom
-        in _scorer.rank(query, candidates.where((a) => !a.alwaysOn))) {
-      if (!alreadyInjected.contains('atom:${atom.id}') &&
-          !picked.any((item) => item.id == atom.id)) {
-        picked.add(atom);
+    final settings = store.settings;
+    final text = query.trim();
+    if (!settings.enabled || !access.readsRole || text.isEmpty) return const [];
+    final seen = {...alreadyInjected};
+    final snapshot = <Map<String, dynamic>>[];
+    var remaining = settings.budgetChars;
+    bool fits(String id, String content) {
+      final size = content.runes.length;
+      if (size > remaining || !seen.add(id)) return false;
+      remaining -= size;
+      return true;
+    }
+
+    if (text.runes.length >= settings.minQueryChars) {
+      final candidates = [
+        ...store.atoms(chat.id),
+        if (access.readsGlobal) ...store.atoms(globalRecallScope),
+      ];
+      // Apply Top-K only after skipping visible cards and oversized results.
+      final ranked = _scorer.rank(
+        text,
+        candidates.where((a) => !a.alwaysOn),
+        limit: null,
+        minScore: settings.minScore,
+        triggerBoost: settings.triggerBoost,
+      );
+      for (final atom in ranked) {
+        if (!fits(atom.id, atom.text)) continue;
+        snapshot.add({'id': atom.id, 'scope': atom.scope, 'text': atom.text});
+        if (snapshot.length == settings.topK) return snapshot;
       }
     }
-    final snapshot = [
-      for (final atom in picked.take(4))
-        {'id': atom.id, 'scope': atom.scope, 'text': atom.text}
-    ];
-    var chars = snapshot.fold<int>(
-        0, (sum, item) => sum + (item['text'] as String).length);
+    if (!settings.absorbWorldLore) return snapshot;
     for (final hit in worldHits) {
+      final content = hit.entry.content.trim();
       if (hit.constant ||
           hit.entry.inclusionGroup.trim().isNotEmpty ||
           hit.entry.position == EntryPosition.atDepth ||
-          hit.entry.content.trim().isEmpty) {
+          content.isEmpty) {
         continue;
       }
       final id = 'world:${hit.book.id}:${hit.entry.id}';
-      if (alreadyInjected.contains(id) ||
-          snapshot.length >= 4 ||
-          chars + hit.entry.content.length > 1000) {
-        continue;
-      }
+      if (!fits(id, content)) continue;
       snapshot.add({
         'id': id,
         'scope': chat.id,
-        'text': hit.entry.content.trim(),
+        'text': content,
         'bookId': hit.book.id,
         'entryId': hit.entry.id,
       });
-      chars += hit.entry.content.length;
+      if (snapshot.length == settings.topK) break;
     }
     return snapshot;
   }
 
-  List<Map<String, dynamic>> visibleSnapshots(Chat chat) {
+  /// Replay and deduplication must use exactly the same permission checks.
+  Iterable<({String id, String text})> replay(Chat chat, Msg message) sync* {
     final access = chat.persona.memoryAccess;
-    if (!access.readsRole) return const [];
-    final visible = <Map<String, dynamic>>[];
-    final checkpoint = store.checkpoint(chat.id);
-    var afterCheckpoint = checkpoint == null;
-    for (final message in chat.msgs) {
-      if (!afterCheckpoint) {
-        if (message.id == checkpoint!.upToMessageId) afterCheckpoint = true;
+    if (!store.settings.enabled ||
+        !access.readsRole ||
+        !message.out ||
+        message.service ||
+        message.recalled ||
+        message.edited) {
+      return;
+    }
+    final raw = message.data['recallSnapshot'];
+    if (raw is! List) return;
+    for (final item in raw.whereType<Map>()) {
+      final id = item['id'];
+      final text = item['text'];
+      final scope = item['scope'];
+      if (id is! String || text is! String) continue;
+      if (scope != chat.id &&
+          !(scope == globalRecallScope && access.readsGlobal)) {
         continue;
       }
-      if (message.out &&
-          !message.service &&
-          !message.recalled &&
-          !message.edited) {
-        final raw = message.data['recallSnapshot'];
-        if (raw is List) {
-          for (final item in raw.whereType<Map>()) {
-            final value = item.cast<String, dynamic>();
-            if ((value['scope'] == chat.id ||
-                    (value['scope'] == globalRecallScope &&
-                        access.readsGlobal)) &&
-                value['id'] is String &&
-                value['text'] is String) {
-              visible.add(value);
-            }
-          }
-        }
+      if (id.startsWith('world:')) {
+        if (!store.settings.absorbWorldLore || scope != chat.id) continue;
+      } else if (store.atom(id)?.scope != scope) {
+        continue;
       }
+      yield (id: id, text: text);
     }
-    return visible;
   }
 }

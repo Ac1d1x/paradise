@@ -1,12 +1,14 @@
-import '../preference_load.dart';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme.dart';
 import '../ai/compaction_types.dart';
 import '../models.dart';
+import '../preference_load.dart';
+import '../recall/recall_settings.dart';
 
 /// User preferences and transient UI selection detached from the Store facade.
 ///
@@ -51,6 +53,8 @@ class StoreSettings with PreferenceLoad {
   int agentMaxPass = 8;
   bool stripMarkdownInCharacterMode = false;
   CompactionSettings compaction = const CompactionSettings();
+  static const _recallKey = 'recall.settings';
+  RecallSettings recall = const RecallSettings();
   bool onboarded = false;
   String? localeTag;
   String skippedRelease = '';
@@ -70,6 +74,7 @@ class StoreSettings with PreferenceLoad {
         'agentMaxPass': agentMaxPass,
         'stripMarkdownInCharacterMode': stripMarkdownInCharacterMode,
         'compaction': compaction.toJson(),
+        'recall': recall.toJson(),
         'locale': localeTag,
         'wallpaperPath': wallpaperPath,
         'wallpaperBlur': wallpaperBlur,
@@ -120,6 +125,14 @@ class StoreSettings with PreferenceLoad {
         if (differs) n++;
       }
     }
+    if (!keep(_recallKey) && settings['recall'] is Map) {
+      final incoming = _readRecall(settings['recall']);
+      if (incoming != null) {
+        final differs = !mapEquals(incoming.toJson(), recall.toJson());
+        if (!merge || differs) setRecall(incoming);
+        if (differs) n++;
+      }
+    }
     final locale = settings['locale'];
     final wantedLocale = locale is String && locale.isNotEmpty ? locale : null;
     if (!keep('locale') &&
@@ -162,6 +175,12 @@ class StoreSettings with PreferenceLoad {
     agentMaxPass = readPref<int>(prefs, 'agentMaxPass') ?? 8;
     stripMarkdownInCharacterMode =
         readPref<bool>(prefs, 'stripMarkdownInCharacterMode') ?? false;
+    final rawRecall = readPref<String>(prefs, _recallKey);
+    if (rawRecall != null) {
+      final loaded = _readRecall(rawRecall);
+      if (loaded == null) loadReliable = false;
+      recall = loaded ?? const RecallSettings();
+    }
     final rawCompaction = readPref<String>(prefs, 'compaction.settings');
     if (rawCompaction != null) {
       try {
@@ -269,6 +288,21 @@ class StoreSettings with PreferenceLoad {
     if (stripMarkdownInCharacterMode == v) return;
     stripMarkdownInCharacterMode = v;
     prefs.setBool('stripMarkdownInCharacterMode', v);
+    notify();
+  }
+
+  RecallSettings? _readRecall(Object? raw) {
+    try {
+      final data = raw is String ? jsonDecode(raw) : raw;
+      return RecallSettings.fromJson(data as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void setRecall(RecallSettings value) {
+    recall = value.copyWith();
+    prefs.setString(_recallKey, jsonEncode(recall.toJson()));
     notify();
   }
 

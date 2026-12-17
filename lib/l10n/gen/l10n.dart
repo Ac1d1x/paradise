@@ -8108,6 +8108,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Off'**
   String get personaMemoryOff;
+
+  /// No description provided for @recallTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory & Recall'**
+  String get recallTitle;
+
+  /// No description provided for @recallEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable memory'**
+  String get recallEnabled;
+
+  /// No description provided for @recallEnabledHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use and update memories in chats'**
+  String get recallEnabledHint;
+
+  /// No description provided for @recallManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage cards'**
+  String get recallManage;
+
+  /// No description provided for @recallDefaultAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'New role access'**
+  String get recallDefaultAccess;
+
+  /// No description provided for @recallEngineGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrieval & budget'**
+  String get recallEngineGroup;
+
+  /// No description provided for @recallBackend.
+  ///
+  /// In en, this message translates to:
+  /// **'Backend'**
+  String get recallBackend;
+
+  /// No description provided for @recallTopK.
+  ///
+  /// In en, this message translates to:
+  /// **'Top-K'**
+  String get recallTopK;
+
+  /// No description provided for @recallTopKHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum results per turn'**
+  String get recallTopKHint;
+
+  /// No description provided for @recallBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'Recall Budget'**
+  String get recallBudget;
+
+  /// No description provided for @recallBudgetHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Characters per turn, including lore'**
+  String get recallBudgetHint;
+
+  /// No description provided for @recallMinScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Min Score'**
+  String get recallMinScore;
+
+  /// No description provided for @recallMinScoreHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip matches below this score'**
+  String get recallMinScoreHint;
+
+  /// No description provided for @recallBoost.
+  ///
+  /// In en, this message translates to:
+  /// **'Trigger Boost'**
+  String get recallBoost;
+
+  /// No description provided for @recallBoostHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Weight of explicit trigger matches'**
+  String get recallBoostHint;
+
+  /// No description provided for @recallQuery.
+  ///
+  /// In en, this message translates to:
+  /// **'Min Query Chars'**
+  String get recallQuery;
+
+  /// No description provided for @recallQueryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip shorter queries · 0 disables'**
+  String get recallQueryHint;
+
+  /// No description provided for @recallPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'World books & distillation'**
+  String get recallPolicy;
+
+  /// No description provided for @recallLore.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep triggered lore across turns'**
+  String get recallLore;
+
+  /// No description provided for @recallLoreHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ungrouped hits outside @D share the budget'**
+  String get recallLoreHint;
+
+  /// No description provided for @recallAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Distill after compaction'**
+  String get recallAuto;
+
+  /// No description provided for @recallAutoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Update cards in the background'**
+  String get recallAutoHint;
+
+  /// No description provided for @recallBatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Distill Batch'**
+  String get recallBatch;
+
+  /// No description provided for @recallBatchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages per batch'**
+  String get recallBatchHint;
+
+  /// No description provided for @recallRoleCap.
+  ///
+  /// In en, this message translates to:
+  /// **'Role Atom Cap'**
+  String get recallRoleCap;
+
+  /// No description provided for @recallGlobalCap.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared Atom Cap'**
+  String get recallGlobalCap;
+
+  /// No description provided for @recallCapacityReached.
+  ///
+  /// In en, this message translates to:
+  /// **'Capacity reached'**
+  String get recallCapacityReached;
 }
 
 class _AppLocalizationsDelegate

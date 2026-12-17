@@ -3,10 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/core/overlays.dart';
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/human/human_models.dart';
+import 'package:paradise/data/models.dart';
 import 'package:paradise/data/store.dart';
 import 'package:paradise/data/recall/recall_models.dart';
 import 'package:paradise/main.dart';
 import 'package:paradise/ui/human_data_pages.dart';
+import 'package:paradise/ui/recall_settings_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -33,6 +35,51 @@ Future<Store> boot(WidgetTester t) async {
 }
 
 void main() {
+  testWidgets('RecallSettingsPage controls retrieval and opens the card manager', (t) async {
+    final store = await boot(t);
+    await t.runAsync(() => store.saveRecallAtom(const RecallAtom(
+        id: 'card', scope: 'global', kind: RecallKind.fact, text: 'Favorite tea',
+        createdAt: 1, updatedAt: 1)));
+    Future<void> tap(String label) async {
+      final target = find.text(label).last;
+      await Scrollable.ensureVisible(t.element(target), alignment: 0.5);
+      await settle(t, 250);
+      await t.tap(target);
+      await settle(t);
+    }
+
+    await tap('Settings');
+    expect(find.text('BM25 · Top-4 · 1000'), findsOneWidget);
+    await tap('Memory & Recall');
+    expect(find.byType(RecallSettingsPage), findsOneWidget);
+    expect(find.text('BM25 · CJK Bi-gram'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    await tap('New role access');
+    await tap('Role only');
+    expect(store.recallSettings.defaultAccess, MemoryAccess.isolated);
+    await tap('Top-K');
+    await tap('6');
+    expect(store.recallSettings.topK, 6);
+    await tap('Keep triggered lore across turns');
+    await tap('Distill after compaction');
+    expect(store.recallSettings.absorbWorldLore, isFalse);
+    expect(store.recallSettings.autoDistillOnCompact, isFalse);
+    await tap('Enable memory');
+    expect(store.recallSettings.enabled, isFalse);
+    expect(find.text('Top-K'), findsNothing);
+    await tap('Manage cards');
+    expect(find.byType(MemoryPage), findsOneWidget);
+    expect(find.text('Favorite tea'), findsOneWidget);
+    final nav = t.state<NavigatorState>(find.byType(Navigator).first);
+    nav.pop();
+    await settle(t);
+    await tap('Enable memory');
+    nav.pop();
+    await settle(t);
+    expect(find.text('BM25 · Top-6 · 1000'), findsOneWidget);
+    await t.runAsync(() => store.shutdownForReplace());
+  });
+
   testWidgets('the first human settings screen is presets plus a few switches',
       (t) async {
     final store = await boot(t);

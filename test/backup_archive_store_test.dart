@@ -7,6 +7,7 @@ import 'package:paradise/data/backup/backup_module.dart';
 import 'package:paradise/data/human/sticker_lib.dart';
 import 'package:paradise/data/mcp/mcp_client.dart';
 import 'package:paradise/data/models.dart';
+import 'package:paradise/data/recall/recall_settings.dart';
 import 'package:paradise/data/speech_config.dart';
 import 'package:paradise/data/store.dart';
 import 'package:paradise/data/world_book/world_book.dart';
@@ -53,6 +54,41 @@ void main() {
     await f.writeAsBytes(bytes, flush: true);
     return f.path;
   }
+
+  test('Recall settings survive restart, ZIP merge and overwrite', () async {
+    const settings = RecallSettings(
+      enabled: false,
+      defaultAccess: MemoryAccess.readGlobal,
+      topK: 6,
+      budgetChars: 2400,
+      minScore: 1.5,
+      triggerBoost: 4,
+      minQueryChars: 0,
+      absorbWorldLore: false,
+      autoDistillOnCompact: false,
+      distillBatchLimit: 70,
+      roleAtomCap: 300,
+      globalAtomCap: 500,
+    );
+    final source = await boot('source', 'source');
+    source.setRecallSettings(settings);
+    final restarted = await boot('restart', 'restart');
+    expect(restarted.recallSettings.toJson(), settings.toJson());
+    expect(restarted.loadReliable, isTrue);
+    final bytes = await restarted.exportBackupArchive();
+    SharedPreferences.setMockInitialValues({'chats': '[]'});
+    final target = await boot('target', 'target');
+    expect(target.recallSettings.enabled, isTrue);
+    await target.importBackupArchive(bytes, overwrite: false);
+    expect(target.recallSettings.toJson(), settings.toJson());
+    target.setRecallSettings(const RecallSettings(topK: 2));
+    await target.importBackupArchive(bytes, overwrite: false);
+    expect(target.recallSettings.topK, 2);
+    await target.importBackupArchive(bytes, overwrite: true);
+    expect(target.recallSettings.toJson(), settings.toJson());
+    final restored = await boot('restored', 'restored');
+    expect(restored.recallSettings.toJson(), settings.toJson());
+  });
 
   test('export packs assets, world books & skills; default excludes API keys',
       () async {

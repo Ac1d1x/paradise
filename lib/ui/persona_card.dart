@@ -18,6 +18,7 @@ import 'ai_model_picker.dart';
 import 'ai_widgets.dart';
 import 'skills_page.dart' show pickRoleSkills, openSkillsSettings;
 import 'world_book_page.dart';
+import 'recall_settings_page.dart' show MemoryAccessCell;
 import 'tg_cells.dart';
 
 /// Emoji, the one line pitch the user sees and the system prompt that goes to
@@ -117,7 +118,8 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
   late AutoSpeakOverride _ttsAutoSpeak =
       widget.chat?.persona.ttsAutoSpeak ?? AutoSpeakOverride.inherit;
   late MemoryAccess _memoryAccess =
-      widget.chat?.persona.memoryAccess ?? MemoryAccess.full;
+      widget.chat?.persona.memoryAccess ??
+      Store.read(context).recallSettings.defaultAccess;
   int _preset = -1;
 
   bool get _editing => widget.chat != null;
@@ -312,7 +314,8 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
           _bio.text.trim().isNotEmpty ||
           _prompt.text.trim().isNotEmpty ||
           _greet.text.trim().isNotEmpty ||
-          _skillIds != null;
+          _skillIds != null ||
+          _memoryAccess != Store.read(context).recallSettings.defaultAccess;
     return _name.text != c.name ||
         _bio.text != c.bio ||
         _prompt.text != c.prompt ||
@@ -895,34 +898,13 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
 
   Widget _memoryAccessSection() {
     final l = context.l;
-    final label = switch (_memoryAccess) {
-      MemoryAccess.full => l.personaMemoryFull,
-      MemoryAccess.readGlobal => l.personaMemoryReadGlobal,
-      MemoryAccess.isolated => l.personaMemoryIsolated,
-      MemoryAccess.off => l.personaMemoryOff,
-    };
     return TgSection(
       header: l.personaMemoryAccess,
       children: [
-        TgTextCell(
-          icon: Ic.lock,
+        MemoryAccessCell(
           title: l.personaMemoryAccess,
-          value: label,
-          divider: false,
-          onTap: () async {
-            final value = await showAiSelect<MemoryAccess>(
-              context,
-              title: l.personaMemoryAccess,
-              value: _memoryAccess,
-              options: [
-                (value: MemoryAccess.full, label: l.personaMemoryFull, sub: null),
-                (value: MemoryAccess.readGlobal, label: l.personaMemoryReadGlobal, sub: null),
-                (value: MemoryAccess.isolated, label: l.personaMemoryIsolated, sub: null),
-                (value: MemoryAccess.off, label: l.personaMemoryOff, sub: null),
-              ],
-            );
-            if (value != null && mounted) setState(() => _memoryAccess = value);
-          },
+          value: _memoryAccess,
+          onChanged: (value) => setState(() => _memoryAccess = value),
         ),
       ],
     );

@@ -5,12 +5,20 @@ import 'package:sqflite/sqflite.dart';
 import '../ai/compaction_types.dart';
 import '../models.dart';
 import 'recall_models.dart';
+import 'recall_settings.dart';
 
 /// SQLite owns the committed recall state. The in-memory view is published
 /// only after a transaction succeeds, while ChatPersistence serializes writes.
 class RecallStore {
   RecallStore(this._db);
   final Database _db;
+  RecallSettings Function() readSettings = () => const RecallSettings();
+  RecallSettings get settings => readSettings();
+  int get atomCount => _atoms.length;
+  int remaining(String scope) {
+    final limit = settings.atomCap(scope);
+    return (limit - atoms(scope).length).clamp(0, limit);
+  }
 
   final _checkpoints = <String, Compaction>{};
   final _profiles = <String, RecallProfile>{};
@@ -141,7 +149,7 @@ class RecallStore {
       final count = Sqflite.firstIntValue(await txn.rawQuery(
           'SELECT COUNT(*) FROM recall_atoms WHERE scope = ?', [atom.scope]));
       if (!_atoms.containsKey(atom.id) &&
-          count! >= RecallAtom.limit(atom.scope)) {
+          count! >= settings.atomCap(atom.scope)) {
         throw StateError('Recall scope is full');
       }
       await txn.delete('recall_atoms', where: 'id = ?', whereArgs: [atom.id]);
@@ -202,8 +210,9 @@ class RecallStore {
         }
       }
       for (final key in scopes) {
-        final count = atoms(key).length - expectedAtoms.where((a) => a.scope == key).length + nextAtoms.where((a) => a.scope == key).length;
-        if (count > RecallAtom.limit(key)) return false;
+        final growth = nextAtoms.where((a) => a.scope == key).length -
+            expectedAtoms.where((a) => a.scope == key).length;
+        if (growth > remaining(key)) return false;
       }
       for (final atom in expectedAtoms) {
         if (nextAtoms.contains(atom)) continue;
@@ -298,8 +307,8 @@ class RecallStore {
       for (final value in json['atoms'] as List? ?? [])
         RecallAtom.fromJson(_object(value))
     ];
-    if (atoms.length > RecallAtom.limit(scope) ||
-        atoms.any((a) => a.scope != scope) ||
+    // Restored cards can predate a capacity reduction. Only new writes are capped.
+    if (atoms.any((a) => a.scope != scope) ||
         atoms.map((a) => a.id).toSet().length != atoms.length ||
         atoms.any((a) => (_atoms[a.id]?.scope ?? scope) != scope)) {
       throw const FormatException('Invalid recall scope');
@@ -357,7 +366,7 @@ class RecallStore {
             atoms: [
               ...current,
               ...incoming.atoms.where((a) => !existing.contains(a.id))
-            ].take(RecallAtom.limit(scope)).toList(),
+            ],
             profile: _profiles[scope] ?? incoming.profile,
           );
     await _db.transaction((txn) => writeScope(txn, scope, data));

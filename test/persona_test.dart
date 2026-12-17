@@ -753,8 +753,12 @@ group('card persistence shape', () {    test('an unknown position or role falls 
 
     await t.tap(find.text('Settings').last);
     await settle(t, 700);
-    await t.tap(find.text('My Account'));
+    final account = find.text('My Account');
+    await Scrollable.ensureVisible(t.element(account), alignment: 0.5);
+    await settle(t, 300);
+    await t.tap(account);
     await settle(t, 800);
+    expect(find.text(AppLocalizationsEn().cardEmptyTitle), findsOneWidget);
     expect(find.text('Provider'), findsNothing);
     expect(find.text('Model'), findsNothing);
   });

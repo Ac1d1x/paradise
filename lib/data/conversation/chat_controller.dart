@@ -65,8 +65,10 @@ class ChatController {
   int get maxOrd => persistence.maxOrd;
   void scheduleSave() => persistence.scheduleSave();
 
-  Future<void> loadChats({String? dbPath}) =>
-      persistence.load(chats, dbPath: dbPath);
+  Future<void> loadChats({String? dbPath}) async {
+    await persistence.load(chats, dbPath: dbPath);
+    persistence.recall?.readSettings = () => settings.recall;
+  }
 
   Future<void> flush() => persistence.flush();
 

@@ -22,18 +22,21 @@ class MemoryGardener {
   final int Function() nowMs;
   final String Function() nextId;
   final Future<bool> Function(Future<bool> Function()) commit;
-  final _running = <String>{};
-  final _tokens = <String, AiCancel>{};
+  final _jobs = <String, ({AiCancel token, bool manual})>{};
   final _completions = <String, Completer<void>>{};
   bool _accepting = true;
 
-  bool isRunning(String chatId) => _running.contains(chatId);
+  bool isRunning(String chatId) => _jobs.containsKey(chatId);
+
+  void cancelJobs({required bool includeManual}) {
+    for (final job in _jobs.values) {
+      if (includeManual || !job.manual) job.token.cancel();
+    }
+  }
 
   Future<void> stopAndDrain() async {
     _accepting = false;
-    for (final token in _tokens.values) {
-      token.cancel();
-    }
+    cancelJobs(includeManual: true);
     await Future.wait(
         [for (final completion in _completions.values) completion.future]);
   }
@@ -80,14 +83,17 @@ class MemoryGardener {
     if (!_accepting ||
         !access.readsRole ||
         !store.loadReliable ||
-        !_running.add(chat.id)) {
+        isRunning(chat.id)) {
       return false;
     }
-    final token = _tokens[chat.id] = cancel ?? AiCancel();
+    final token = cancel ?? AiCancel();
+    _jobs[chat.id] = (token: token, manual: manual);
     final completion = _completions[chat.id] = Completer<void>();
     var updated = false;
     bool valid() =>
         _accepting &&
+        store.settings.enabled &&
+        (manual || store.settings.autoDistillOnCompact) &&
         !token.cancelled &&
         owns() &&
         access == chat.persona.memoryAccess;
@@ -97,7 +103,7 @@ class MemoryGardener {
         if (target == null) break;
         List<(String, bool, String)> slice() =>
             pending(chat, throughCheckpoint: !manual)
-                .take(40)
+                .take(store.settings.distillBatchLimit)
                 .map((m) => (m.id, m.out, m.text))
                 .toList();
         final batch = slice();
@@ -122,10 +128,10 @@ class MemoryGardener {
         ].join(' ').runes.take(600);
         final prompt = '''
 Role scope: ${chat.id}. Current core: ${role.core}
-${global == null ? '' : 'Global scope: global. Current globalCore: ${global.core}'}
+${global == null ? '' : 'Global scope: global. Current globalCore: ${global.core}. Global capacity left: ${store.remaining(globalRecallScope)}.'}
 Writable cards: ${jsonEncode(cards.map((a) => a.toJson()).toList())}
 Only return changed fields. Optional core${global == null ? '' : ' and globalCore'} up to 250 characters each.
-Required atoms array (empty for no changes). Each change has id (existing or "new"), scope, kind (fact/preference/event/relation), text (1-200 characters), triggers (up to 12 strings, each <=60 characters), alwaysOn (pin only essential facts), or delete:true for an existing id. Prefer merging. Role capacity left: ${150 - store.atoms(chat.id).length}.
+Required atoms array (empty for no changes). Each change has id (existing or "new"), scope, kind (fact/preference/event/relation), text (1-200 characters), triggers (up to 12 strings, each <=60 characters), alwaysOn (pin only essential facts), or delete:true for an existing id. Prefer merging. Role capacity left: ${store.remaining(chat.id)}.
 ${monologueEnabled ? 'Include monologue, 1-2 first-person sentences under 200 characters in this persona’s voice: ${String.fromCharCodes(persona)}' : ''}
 Transcript:
 $transcript''';
@@ -193,8 +199,7 @@ $transcript''';
     } catch (_) {
       // Invalid proposals and failed requests leave this batch pending.
     } finally {
-      _running.remove(chat.id);
-      _tokens.remove(chat.id);
+      _jobs.remove(chat.id);
       _completions.remove(chat.id);
       completion.complete();
     }

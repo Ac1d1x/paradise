@@ -268,6 +268,22 @@ void main() {
         .join('\n');
     expect(firstTail, isNot(contains('[WORLD LORE — triggered this turn]')));
     expect(firstTail, isNot(contains('Dragons sleep under the north road.')));
+    chat.msgs.last.data['recallSnapshot'] = [
+      {'id': 'world:${book.id}:dragon', 'scope': chat.id, 'text': 'Frozen lore'}
+    ];
+    for (final policy in [
+      store.recallSettings.copyWith(absorbWorldLore: false),
+      store.recallSettings.copyWith(enabled: false),
+    ]) {
+      store.setRecallSettings(policy);
+      final turns = await store.worldPreparedHistoryFor(chat);
+      final parts = turns.last.content.whereType<TextPart>();
+      expect(parts.any((part) => part.text.contains('Frozen lore')), isFalse);
+      expect(parts.last.text, contains('Dragons sleep under the north road.'));
+      expect(parts.last.ephemeral, isTrue);
+      expect(store.worldSystemPromptFor(chat), firstSystem);
+    }
+    store.setRecallSettings(store.recallSettings.copyWith(enabled: true));
 
     chat.msgs.add(Msg(id: 'a1', out: false, text: 'It passes.', time: 2));
     chat.msgs.add(Msg(

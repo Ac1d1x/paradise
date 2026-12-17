@@ -150,6 +150,12 @@ void main() {
     expect(turns.map((turn) => partsToText(turn.content)).join(' '),
         contains('Remembered detail'));
 
+    store.setRecallSettings(store.recallSettings.copyWith(enabled: false));
+    expect(store.worldSystemPromptFor(chat), isNot(contains('Role fact')));
+    turns = await store.worldPreparedHistoryFor(chat);
+    expect(turns.map((turn) => partsToText(turn.content)).join(' '),
+        isNot(contains('Remembered detail')));
+    store.setRecallSettings(store.recallSettings.copyWith(enabled: true));
     chat.persona.memoryAccess = MemoryAccess.isolated;
     system = store.worldSystemPromptFor(chat);
     expect(system, contains('Role fact'));
@@ -163,6 +169,36 @@ void main() {
     turns = await store.worldPreparedHistoryFor(chat);
     expect(turns.map((turn) => partsToText(turn.content)).join(' '),
         isNot(contains('Remembered detail')));
+  });
+
+  test('manual batches and automatic catch-up honor live recall policy', () async {
+    final (store, _) = await boot();
+    addTearDown(store.shutdownForReplace);
+    store.setRecallSettings(store.recallSettings.copyWith(
+        autoDistillOnCompact: false, distillBatchLimit: 20));
+    store.setCompaction(store.compaction.copyWith(providerId: 't', modelId: 'test-model'));
+    final chat = store.createChat('Ada', 'p');
+    for (var i = 1; i <= 46; i++) {
+      chat.msgs.add(Msg(id: 'm$i', out: i.isOdd, text: 'message $i', time: i));
+    }
+    const cp = Compaction(summary: 'summary', upToMessageId: 'm45',
+        upToTimestamp: 45, reasoningDigest: '', createdAt: 46);
+    await store.restoreChatState(chat, {'checkpoint': cp.toJson()}, () {});
+    final client = _RecordingClient((_) => '{"atoms":[]}');
+    protocolOverride = (_) => client;
+    store.checkpointCommitted(chat);
+    await store.memoryGardener.idle(chat.id);
+    expect(client.requests, isEmpty);
+    expect(await store.distillRecall(chat, manual: true), isTrue);
+    expect(store.recallStore!.profile(chat.id).distilledThrough, 'm20');
+    store.setRecallSettings(store.recallSettings.copyWith(enabled: false));
+    expect(await store.distillRecall(chat, manual: true), isFalse);
+    expect(store.compactionOf(chat.id)?.summary, 'summary');
+    store.setRecallSettings(store.recallSettings.copyWith(
+        enabled: true, autoDistillOnCompact: true));
+    await store.memoryGardener.idle(chat.id);
+    expect(client.requests, hasLength(3));
+    expect(store.recallStore!.profile(chat.id).distilledThrough, 'm45');
   });
 
   group('Compaction checkpoint anchor & lifecycle safety', () {

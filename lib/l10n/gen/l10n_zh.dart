@@ -4234,6 +4234,87 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get personaMemoryOff => '关闭';
+
+  @override
+  String get recallTitle => '记忆与召回';
+
+  @override
+  String get recallEnabled => '启用记忆';
+
+  @override
+  String get recallEnabledHint => '在对话中读取和整理记忆';
+
+  @override
+  String get recallManage => '管理记忆卡片';
+
+  @override
+  String get recallDefaultAccess => '新角色默认权限';
+
+  @override
+  String get recallEngineGroup => '检索引擎与预算';
+
+  @override
+  String get recallBackend => '检索后端';
+
+  @override
+  String get recallTopK => 'Top-K';
+
+  @override
+  String get recallTopKHint => '每轮最多召回的条目数';
+
+  @override
+  String get recallBudget => '召回预算';
+
+  @override
+  String get recallBudgetHint => '每轮总字符数，含收编的世界书';
+
+  @override
+  String get recallMinScore => '最低相关分';
+
+  @override
+  String get recallMinScoreHint => '过滤低于此分数的匹配';
+
+  @override
+  String get recallBoost => '触发词倍率';
+
+  @override
+  String get recallBoostHint => '提高显式触发词命中的权重';
+
+  @override
+  String get recallQuery => '最短查询字数';
+
+  @override
+  String get recallQueryHint => '短于此字数跳过检索，0 为关闭门控';
+
+  @override
+  String get recallPolicy => '世界书与整理策略';
+
+  @override
+  String get recallLore => '绿灯世界书跨轮驻留';
+
+  @override
+  String get recallLoreHint => '无互斥组的非 @D 绿灯命中共享预算';
+
+  @override
+  String get recallAuto => '压缩后自动整理';
+
+  @override
+  String get recallAutoHint => '摘要保存后在后台更新记忆';
+
+  @override
+  String get recallBatch => '整理批量';
+
+  @override
+  String get recallBatchHint => '单批最多处理的消息数';
+
+  @override
+  String get recallRoleCap => '每个角色的卡片上限';
+
+  @override
+  String get recallGlobalCap => '全局卡片上限';
+
+  @override
+  String get recallCapacityReached => '已达容量上限';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -8467,4 +8548,85 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get personaMemoryOff => '關閉';
+
+  @override
+  String get recallTitle => '記憶與召回';
+
+  @override
+  String get recallEnabled => '啟用記憶';
+
+  @override
+  String get recallEnabledHint => '在對話中讀取和整理記憶';
+
+  @override
+  String get recallManage => '管理記憶卡片';
+
+  @override
+  String get recallDefaultAccess => '新角色預設權限';
+
+  @override
+  String get recallEngineGroup => '檢索引擎與預算';
+
+  @override
+  String get recallBackend => '檢索後端';
+
+  @override
+  String get recallTopK => 'Top-K';
+
+  @override
+  String get recallTopKHint => '每輪最多召回的條目數';
+
+  @override
+  String get recallBudget => '召回預算';
+
+  @override
+  String get recallBudgetHint => '每輪總字元數，含收編的世界書';
+
+  @override
+  String get recallMinScore => '最低相關分';
+
+  @override
+  String get recallMinScoreHint => '過濾低於此分數的匹配';
+
+  @override
+  String get recallBoost => '觸發詞倍率';
+
+  @override
+  String get recallBoostHint => '提高明確觸發詞命中的權重';
+
+  @override
+  String get recallQuery => '最短查詢字數';
+
+  @override
+  String get recallQueryHint => '短於此字數略過檢索，0 為關閉門控';
+
+  @override
+  String get recallPolicy => '世界書與整理策略';
+
+  @override
+  String get recallLore => '綠燈世界書跨輪駐留';
+
+  @override
+  String get recallLoreHint => '無互斥組的非 @D 綠燈命中共用預算';
+
+  @override
+  String get recallAuto => '壓縮後自動整理';
+
+  @override
+  String get recallAutoHint => '摘要儲存後在背景更新記憶';
+
+  @override
+  String get recallBatch => '整理批次';
+
+  @override
+  String get recallBatchHint => '單批最多處理的訊息數';
+
+  @override
+  String get recallRoleCap => '每個角色的卡片上限';
+
+  @override
+  String get recallGlobalCap => '全域卡片上限';
+
+  @override
+  String get recallCapacityReached => '已達容量上限';
 }

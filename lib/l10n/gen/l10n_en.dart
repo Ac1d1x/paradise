@@ -4456,4 +4456,85 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get personaMemoryOff => 'Off';
+
+  @override
+  String get recallTitle => 'Memory & Recall';
+
+  @override
+  String get recallEnabled => 'Enable memory';
+
+  @override
+  String get recallEnabledHint => 'Use and update memories in chats';
+
+  @override
+  String get recallManage => 'Manage cards';
+
+  @override
+  String get recallDefaultAccess => 'New role access';
+
+  @override
+  String get recallEngineGroup => 'Retrieval & budget';
+
+  @override
+  String get recallBackend => 'Backend';
+
+  @override
+  String get recallTopK => 'Top-K';
+
+  @override
+  String get recallTopKHint => 'Maximum results per turn';
+
+  @override
+  String get recallBudget => 'Recall Budget';
+
+  @override
+  String get recallBudgetHint => 'Characters per turn, including lore';
+
+  @override
+  String get recallMinScore => 'Min Score';
+
+  @override
+  String get recallMinScoreHint => 'Skip matches below this score';
+
+  @override
+  String get recallBoost => 'Trigger Boost';
+
+  @override
+  String get recallBoostHint => 'Weight of explicit trigger matches';
+
+  @override
+  String get recallQuery => 'Min Query Chars';
+
+  @override
+  String get recallQueryHint => 'Skip shorter queries · 0 disables';
+
+  @override
+  String get recallPolicy => 'World books & distillation';
+
+  @override
+  String get recallLore => 'Keep triggered lore across turns';
+
+  @override
+  String get recallLoreHint => 'Ungrouped hits outside @D share the budget';
+
+  @override
+  String get recallAuto => 'Distill after compaction';
+
+  @override
+  String get recallAutoHint => 'Update cards in the background';
+
+  @override
+  String get recallBatch => 'Distill Batch';
+
+  @override
+  String get recallBatchHint => 'Messages per batch';
+
+  @override
+  String get recallRoleCap => 'Role Atom Cap';
+
+  @override
+  String get recallGlobalCap => 'Shared Atom Cap';
+
+  @override
+  String get recallCapacityReached => 'Capacity reached';
 }

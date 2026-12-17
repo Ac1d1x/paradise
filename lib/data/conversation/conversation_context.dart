@@ -10,7 +10,8 @@ import '../models.dart';
 import '../persona/persona_store.dart';
 import '../recall/conversation_recall.dart';
 import '../recall/recall_engine.dart';
-import '../settings/store_settings.dart';import '../skills/skill.dart';
+import '../settings/store_settings.dart';
+import '../skills/skill.dart';
 import '../skills/skill_prompt.dart';
 import '../skills/skill_store.dart';
 import '../world_book/injector.dart';
@@ -159,11 +160,10 @@ class ConversationContext {
   /// Adds keyword-triggered lore to the newest user turn so dynamic hits never
   /// bust the static system prompt cache prefix.
   List<ChatTurn> _attachWorldTail(WorldContext world, List<ChatTurn> turns) {
-    final lore = world
-        .dynamicTriggerText(
-          include: (hit) => hit.entry.inclusionGroup.trim().isNotEmpty,
-        )
-        .trim();
+    final lore = world.dynamicTriggerText(
+      include: (hit) => !settings.recall.absorbsLore ||
+          hit.entry.inclusionGroup.trim().isNotEmpty,
+    ).trim();
     if (lore.isEmpty) return turns;
     final block = TextPart('\n\n[WORLD LORE — triggered this turn]\n$lore',
         ephemeral: true);

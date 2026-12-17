@@ -91,6 +91,7 @@ class _MemoryState extends State<MemoryPage> {
         final selected = chats.where((chat) => chat.id == _chatId).firstOrNull;
         final scope = selected?.id ?? globalRecallScope;
         final profile = recall?.profile(scope) ?? RecallProfile(scope);
+        final canAdd = recall != null && recall.remaining(scope) > 0;
         final atoms = (recall?.atoms(scope) ?? const <RecallAtom>[])
             .where((atom) =>
                 _query.isEmpty ||
@@ -208,11 +209,12 @@ class _MemoryState extends State<MemoryPage> {
                 icon: Ic.plus,
                 color: p.accent,
                 divider: false,
-                onTap: () => _editAtom(c, store, null, scope),
+                value: canAdd ? null : l.recallCapacityReached,
+                onTap: canAdd ? () => _editAtom(c, store, null, scope) : null,
               ),
             ],
           ),
-          if (selected != null)
+          if (selected != null && store.recallSettings.enabled)
             TgSection(children: [
               TgTextCell(
                 title: _distilling ? l.memoryDistilling : l.memoryDistillNow,

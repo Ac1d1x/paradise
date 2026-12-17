@@ -64,13 +64,13 @@ class RecallScorer {
   }
 
   List<RecallAtom> rank(String query, Iterable<RecallAtom> atoms,
-      {int limit = 4}) {
+      {int? limit = 4, double minScore = 0, double triggerBoost = 3}) {
     final text = query.toLowerCase();
     final terms = _terms(text).toSet();
     final docs = {
       for (final atom in atoms) atom: _terms(atom.text.toLowerCase()).toList()
     };
-    if (docs.isEmpty || limit <= 0) return const [];
+    if (docs.isEmpty || (limit != null && limit <= 0)) return const [];
     final average =
         math.max(1, docs.values.fold(0, (n, d) => n + d.length) / docs.length);
     final idf = {
@@ -101,13 +101,18 @@ class RecallScorer {
           doc.length == terms.length &&
           terms.containsAll(doc);
       if (trigger || exact || evidence >= 2) {
-        ranked.add((atom, score + (trigger ? 3 : 0)));
+        // A trigger alone supplies one unit of evidence even without text overlap.
+        final weighted = trigger ? (score + 1) * triggerBoost : score;
+        if (weighted >= minScore) ranked.add((atom, weighted));
       }
     }
     ranked.sort((a, b) {
       final byScore = b.$2.compareTo(a.$2);
       return byScore != 0 ? byScore : a.$1.id.compareTo(b.$1.id);
     });
-    return ranked.take(limit).map((row) => row.$1).toList(growable: false);
+    return ranked
+        .take(limit ?? ranked.length)
+        .map((row) => row.$1)
+        .toList(growable: false);
   }
 }

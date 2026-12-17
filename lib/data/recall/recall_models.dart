@@ -22,8 +22,6 @@ class RecallAtom {
   final bool locked, alwaysOn;
   final int version, createdAt, updatedAt;
 
-  static int limit(String scope) => scope == globalRecallScope ? 200 : 150;
-
   Map<String, dynamic> toJson() => {
         'id': id,
         'scope': scope,

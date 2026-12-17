@@ -66,7 +66,9 @@ class StoreBackupHost implements BackupHost {
 
   @override
   int applySettings(Map<String,dynamic> settings, {required bool merge}) {
+    final previous = this.settings.recall;
     var n = this.settings.importBackup(settings, merge: merge);
+    _s.recallCoordinator.settingsChanged(previous);
     if (settings['web'] is Map) {
       final changed = _s.webConfig.importBackup(
         (settings['web'] as Map).cast<String, dynamic>(),

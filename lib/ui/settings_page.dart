@@ -33,6 +33,7 @@ import 'ai_reply_page.dart';
 import 'ai_settings_page.dart';
 import 'capability_pages.dart';
 import 'speech_page.dart';
+import 'recall_settings_page.dart';
 import 'web_search_page.dart';
 import 'human_pages.dart' show openHumanSettings;
 import 'tg_cells.dart';
@@ -104,6 +105,13 @@ class SettingsTab extends StatelessWidget {
                 ListenableBuilder(
                   listenable: st.webConfig,
                   builder: (_, __) => TgSettingsCell(icon: Ic.search, colors: _blueDeep, title: l.webSearchTitle, sub: webSearchSummary(st, l), onTap: () => openWebSearchSettings(context)),
+                ),
+                TgSettingsCell(
+                  icon: Ic.pin,
+                  colors: _orange,
+                  title: l.recallTitle,
+                  sub: recallSettingsSummary(st, l),
+                  onTap: () => Navigator.of(context).push(TgRoute(builder: (_) => const RecallSettingsPage())),
                 ),
                 ListenableBuilder(
                   listenable: st.human ?? st,

@@ -128,7 +128,7 @@ class Store extends ChangeNotifier {
   );
   late final RecallCoordinator recallCoordinator = RecallCoordinator(
     persistence: _chat.persistence, chats: () => chats, ai: () => _ai,
-    compaction: () => compaction, human: () => human, humanOn: () => humanOn,
+    settings: _settings, human: () => human, humanOn: () => humanOn,
     nowMs: () => _nowMs, nextId: _id, markBackupDirty: markBackupDirty, bump: bump);
   late final DailyConsolidator _daily = DailyConsolidator(prefs: _sp, nowMs: () => _nowMs, ai: () => _ai, compactionSettings: () => compaction, chats: () => chats, isBusy: busy, leadModelFor: _chat.context.leadModelFor, uncompactedSlice: _chat.context.uncompactedSliceFor, compactChat: (c, fb) async => await _chat.context.compact(c, fb) != null);
 
@@ -408,7 +408,7 @@ class Store extends ChangeNotifier {
           ProactiveFreq proactiveFreq = ProactiveFreq.off,
           List<String>? skillIds, List<String>? worldBookIds,
           String ttsVoice = '', AutoSpeakOverride ttsAutoSpeak = AutoSpeakOverride.inherit,
-          MemoryAccess memoryAccess = MemoryAccess.full}) =>
+          MemoryAccess? memoryAccess}) =>
       _chat.addChat(Persona(
           name: name,
           prompt: prompt,
@@ -430,7 +430,7 @@ class Store extends ChangeNotifier {
           worldBookIds: worldBookIds,
           ttsVoice: ttsVoice,
           ttsAutoSpeak: ttsAutoSpeak,
-          memoryAccess: memoryAccess));
+          memoryAccess: memoryAccess ?? _settings.recall.defaultAccess));
 
   static const _keep = Object();
   void editPersona(Chat c, String name, String prompt, {
