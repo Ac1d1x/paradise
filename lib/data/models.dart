@@ -19,6 +19,16 @@ ProactiveFreq proactiveFreqOf(Object? raw) => switch (raw) {
     };
 
 enum AutoSpeakOverride { inherit, off, on }
+enum MemoryAccess {
+  full,
+  readGlobal,
+  isolated,
+  off;
+
+  bool get readsRole => this != off;
+  bool get readsGlobal => this == full || this == readGlobal;
+  bool get writesGlobal => this == full;
+}
 
 class Persona {
   Persona({
@@ -42,6 +52,7 @@ class Persona {
     this.worldBookIds,
     this.ttsVoice = '',
     this.ttsAutoSpeak = AutoSpeakOverride.inherit,
+    this.memoryAccess = MemoryAccess.full,
   });
   String name;
   String prompt;
@@ -112,6 +123,7 @@ class Persona {
 
   String ttsVoice;
   AutoSpeakOverride ttsAutoSpeak;
+  MemoryAccess memoryAccess;
 
   Map<String, dynamic> toJson() => {
         'name': name,
@@ -135,6 +147,7 @@ class Persona {
         if (ttsVoice.isNotEmpty) 'ttsVoice': ttsVoice,
         if (ttsAutoSpeak != AutoSpeakOverride.inherit)
           'ttsAutoSpeak': ttsAutoSpeak.name,
+        if (memoryAccess != MemoryAccess.full) 'memoryAccess': memoryAccess.name,
       };
   factory Persona.fromJson(Map<String, dynamic> j) => Persona(
         name: j['name'] as String,
@@ -171,6 +184,7 @@ class Persona {
           'off' => AutoSpeakOverride.off,
           _ => AutoSpeakOverride.inherit,
         },
+        memoryAccess: MemoryAccess.values.asNameMap()[j['memoryAccess']] ?? MemoryAccess.full,
       );
 }
 

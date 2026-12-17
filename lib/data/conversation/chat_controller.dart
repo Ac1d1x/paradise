@@ -209,6 +209,7 @@ class ChatController {
     m.edits.add(m.text);
     m.text = t;
     m.edited = true;
+    if (m.out) m.data.remove('recallSnapshot');
     if (!m.out && host.humanOn) {
       final parts = host.splitEditedAssistantText(t);
       if (parts.length > 1) {
@@ -329,24 +330,26 @@ class ChatController {
           items.map((e) => e.text.trim()).where((e) => e.isNotEmpty).join(' ');
       if (joiner.isNotEmpty) active.steer(joiner);
     }
+    var anchorId = '';
     for (var i = 0; i < items.length; i++) {
       final it = items[i];
-      addOut(
+      final added = addOut(
         c,
         text: it.text,
         kind: it.kind,
         data: it.data.isEmpty ? null : it.data,
         reply: i == 0 ? reply : null,
       );
+      anchorId = added.id;
     }
-    if (!steering) runner.replyAfterInbound(c);
+    if (!steering) runner.replyAfterInbound(c, anchorId);
   }
 
   void retry(Chat c, Msg m) {
     if (m.state != St.failed) return;
     m.state = St.sending;
     c.touch();
-    runner.replyTo(c);
+    runner.replyTo(c, recallAnchorId: m.out && !m.service ? m.id : null);
   }
 
   void regenerate(Chat c) {
@@ -370,7 +373,11 @@ class ChatController {
     }
     persistence.replaceMessages(c, history);
     c.touch();
-    runner.replyTo(c);
+    final anchorId = c.msgs
+        .where((item) => item.out && !item.service)
+        .lastOrNull
+        ?.id;
+    runner.replyTo(c, recallAnchorId: anchorId);
   }
 
   void _touchIf(Chat c, bool mutated) {

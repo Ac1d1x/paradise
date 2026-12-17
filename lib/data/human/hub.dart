@@ -6,10 +6,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'engine/proactive_queue.dart';
 import 'human_models.dart';
-import 'memory.dart';
 import 'sticker_lib.dart';
 
-/// Owner of human-domain state: settings, long-term memory, sticker library,
+/// Owner of human-domain state: settings, sticker library,
 /// and the proactive schedule queue.
 ///
 /// Global tool permissions and MCP servers belong to `ToolCenter`.
@@ -21,17 +20,13 @@ class HumanHub extends ChangeNotifier {
 
   static const settingsPrefKey = 'human.settings.v2';
   static const tasksPrefKey = 'human.tasks.v2';
-  // Keep user memory & sticker library keys intact across upgrades.
-  static const memoryPrefKey = 'h_memory';
   static const stickersPrefKey = 'h_stickers';
 
   static const _settingsKey = settingsPrefKey;
   static const _tasksKey = tasksPrefKey;
-  static const _memoryKey = memoryPrefKey;
   static const _stickersKey = stickersPrefKey;
 
   HumanSettings settings = HumanSettings();
-  final ExternalMemory memory = ExternalMemory();
   final StickerLib stickers = StickerLib();
   final Scheduler scheduler = Scheduler();
 
@@ -59,12 +54,6 @@ class HumanHub extends ChangeNotifier {
 
     loadSlice(_settingsKey,
         (j) => h.settings = HumanSettings.fromJson(j as Map<String, dynamic>));
-    loadSlice(_memoryKey, (j) {
-      if (j is! Map && j is! List) {
-        throw const FormatException('Invalid memory');
-      }
-      h.memory.importAny(j, overwrite: true);
-    });
     loadSlice(
         _stickersKey, (j) => h.stickers.importJson(j as List, overwrite: true));
     loadSlice(_tasksKey, (j) => h.scheduler.loadJson(j as List));
@@ -86,12 +75,11 @@ class HumanHub extends ChangeNotifier {
 
   void removeChat(String chatId) {
     interruptNotes.remove(chatId);
-    memory.clearChat(chatId);
     for (final task in scheduler.tasks.where((task) => task.chatId == chatId)) {
       onCancelNotify?.call('task_${task.id}');
     }
     scheduler.tasks.removeWhere((task) => task.chatId == chatId);
-    changed(memory: true, tasks: true);
+    changed(tasks: true);
   }
 
   void _write(String key, Object value) {
@@ -110,6 +98,7 @@ class HumanHub extends ChangeNotifier {
         loadReliable = false;
       }
     }
+
     final job = prior == null ? persist() : prior.then((_) => persist());
     _writes[key] = job;
     job.whenComplete(() {
@@ -122,7 +111,6 @@ class HumanHub extends ChangeNotifier {
 
   void saveSettings() => _write(_settingsKey, settings.toJson());
 
-  void saveMemory() => _write(_memoryKey, memory.toJson());
 
   void saveStickers() => _write(_stickersKey, stickers.toJson());
 
@@ -130,7 +118,6 @@ class HumanHub extends ChangeNotifier {
 
   void save() {
     saveSettings();
-    saveMemory();
     saveStickers();
     saveTasks();
   }
@@ -138,16 +125,14 @@ class HumanHub extends ChangeNotifier {
   /// Persist only the requested slices (or all when none specified) and notify.
   void changed({
     bool settings = false,
-    bool memory = false,
     bool stickers = false,
     bool tasks = false,
   }) {
-    final any = settings || memory || stickers || tasks;
+    final any = settings || stickers || tasks;
     if (!any) {
       save();
     } else {
       if (settings) saveSettings();
-      if (memory) saveMemory();
       if (stickers) saveStickers();
       if (tasks) saveTasks();
     }
@@ -159,13 +144,11 @@ class HumanHub extends ChangeNotifier {
   ({
     Map<String, dynamic> settings,
     Map<String, dynamic> stickers,
-    Map<String, dynamic> memory,
     List<dynamic> tasks
   }) exportBackup() => (
         settings: settings.toJson(),
         tasks: scheduler.toJson(),
         stickers: _backupItems('lib3.stickers', stickers.toJson()),
-        memory: {'kind': 'lib3.memory', 'version': 2, ...memory.toJson()},
       );
   void importBackup(BackupDoc doc, BackupReport report,
       {required bool overwrite}) {
@@ -179,16 +162,7 @@ class HumanHub extends ChangeNotifier {
       report,
       overwrite: overwrite,
     );
-    if (doc.memory != null) {
-      if (doc.memory!['kind'] != 'lib3.memory') {
-        report.warnings.add('lib3.memory was not in the expected shape');
-      } else {
-        report.memories = h.memory.importAny(doc.memory, overwrite: overwrite);
-      }
-    }
-    var humanTouched = report.stickers > 0 ||
-        report.memories > 0 ||
-        (overwrite && (doc.stickers != null || doc.memory != null));
+    var humanTouched = report.stickers > 0 || (overwrite && doc.stickers != null);
     if (doc.human != null) {
       try {
         if (overwrite || !_humanInitialized(h)) {

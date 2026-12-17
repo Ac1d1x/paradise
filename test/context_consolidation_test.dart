@@ -11,6 +11,7 @@ import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/conversation/conversation_history.dart';
 import 'package:paradise/data/daily_consolidation.dart';
 import 'package:paradise/data/models.dart';
+import 'package:paradise/data/recall/recall_models.dart';
 import 'package:paradise/data/settings/store_settings.dart';
 import 'package:paradise/data/store.dart';
 import 'package:paradise/data/ai/tokenizer.dart';
@@ -93,7 +94,7 @@ void main() {
       final (store, _) = await boot();
       final client = _RecordingClient((req) {
         if (req.system.contains('JSON')) {
-          return '{"global_profile":"- Likes tea","role_memory":"- Friendly","inner_monologue":"Calm."}';
+          return '{"atoms":[],"core":"Friendly","monologue":"Calm."}';
         }
         return 'Concise summary.';
       });
@@ -111,8 +112,9 @@ void main() {
 
       final report = await store.compactForTest(chat);
       expect(report.ok, isTrue);
-      final distill = await store.distillMemory(chat, force: true);
-      expect(distill.ok, isTrue);
+      store.setCompaction(
+          store.compaction.copyWith(providerId: 't', modelId: 'test-model'));
+      expect(await store.distillRecall(chat, manual: true), isTrue);
 
       expect(client.requests, hasLength(2));
       for (final req in client.requests) {
@@ -122,8 +124,50 @@ void main() {
     });
   });
 
+  test(
+      'persona memory access filters static and historical recall and monologue never enters context',
+      () async {
+    final (store, _) = await boot();
+    final chat = store.createChat('Ada', 'be kind');
+    await store.saveRecallProfile(
+        RecallProfile('global', core: 'Global fact', version: 2));
+    await store.saveRecallProfile(RecallProfile(chat.id,
+        core: 'Role fact', monologue: 'Secret inner thought', version: 2));
+    await store.saveRecallAtom(RecallAtom(
+      id: 'a', scope: chat.id, kind: RecallKind.fact, text: 'Remembered detail',
+      createdAt: 1, updatedAt: 1));
+    chat.msgs.add(Msg(id: 'q', out: true, text: 'hello', time: 1, data: {
+      'recallSnapshot': [
+        {'id': 'a', 'scope': chat.id, 'text': 'Remembered detail'}
+      ]
+    }));
+
+    var system = store.worldSystemPromptFor(chat);
+    expect(system, contains('Role fact'));
+    expect(system, contains('Global fact'));
+    expect(system, isNot(contains('Secret inner thought')));
+    var turns = await store.worldPreparedHistoryFor(chat);
+    expect(turns.map((turn) => partsToText(turn.content)).join(' '),
+        contains('Remembered detail'));
+
+    chat.persona.memoryAccess = MemoryAccess.isolated;
+    system = store.worldSystemPromptFor(chat);
+    expect(system, contains('Role fact'));
+    expect(system, isNot(contains('Global fact')));
+    turns = await store.worldPreparedHistoryFor(chat);
+    expect(turns.map((turn) => partsToText(turn.content)).join(' '),
+        contains('Remembered detail'));
+
+    chat.persona.memoryAccess = MemoryAccess.off;
+    expect(store.worldSystemPromptFor(chat), isNot(contains('Role fact')));
+    turns = await store.worldPreparedHistoryFor(chat);
+    expect(turns.map((turn) => partsToText(turn.content)).join(' '),
+        isNot(contains('Remembered detail')));
+  });
+
   group('Compaction checkpoint anchor & lifecycle safety', () {
-    test('deleting anchor message falls back to upToTimestamp without duplicating history',
+    test(
+        'deleting anchor message falls back to upToTimestamp without duplicating history',
         () {
       final history = [
         for (var i = 0; i < 10; i++)
@@ -154,7 +198,8 @@ void main() {
       expect(texts.last, 'body 9');
     });
 
-    test('merged bubbles advance the checkpoint through the last persisted row', () async {
+    test('merged bubbles advance the checkpoint through the last persisted row',
+        () async {
       final (store, _) = await boot();
       final chat = store.createChat('Ada', '');
       final client = _RecordingClient((_) => 'summary');
@@ -171,8 +216,12 @@ void main() {
       expect(store.compactionOf(chat.id), isNull);
       expect(report.folded, 2);
       expect(report.kept, 6);
-      const cp = Compaction(summary: 'summary', upToMessageId: 'last',
-        upToTimestamp: 3, reasoningDigest: '', createdAt: 4);
+      const cp = Compaction(
+          summary: 'summary',
+          upToMessageId: 'last',
+          upToTimestamp: 3,
+          reasoningDigest: '',
+          createdAt: 4);
       await store.restoreChatState(chat, {'checkpoint': cp.toJson()}, () {});
       final turns = await store.worldPreparedHistoryFor(chat);
       expect(turns.skip(1).map((turn) => turn.sourceId),
@@ -207,7 +256,8 @@ void main() {
   });
 
   group('Attachment history', () {
-    test('old image preferences are inert on load, import and export', () async {
+    test('old image preferences are inert on load, import and export',
+        () async {
       SharedPreferences.setMockInitialValues({'historyImages': 'obsolete'});
       final settings = StoreSettings(
         prefs: await SharedPreferences.getInstance(),
@@ -231,14 +281,20 @@ void main() {
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
       ));
       for (var i = 0; i < 28; i++) {
-        chat.msgs.add(Msg(id: 'p$i', out: true, text: '', time: i,
-            kind: MsgKind.photo, data: {'path': image.path}));
+        chat.msgs.add(Msg(
+            id: 'p$i',
+            out: true,
+            text: '',
+            time: i,
+            kind: MsgKind.photo,
+            data: {'path': image.path}));
       }
       final turns = await store.worldPreparedHistoryFor(chat);
       expect(store.compactionOf(chat.id)?.upToMessageId, 'p21');
       expect(turns.first.content.whereType<TextPart>().single.text,
           contains('photo summary'));
-      expect(turns.expand((t) => t.content).whereType<ImagePart>(), hasLength(6));
+      expect(
+          turns.expand((t) => t.content).whereType<ImagePart>(), hasLength(6));
     });
 
     test('large files retain their original bytes in both modes', () async {
@@ -289,26 +345,28 @@ void main() {
   });
 
   group('Compaction-synced distillation & daily first-open consolidation', () {
-    test('one long multi-bubble reply counts as two turns for both gates', () async {
+    test('one long multi-bubble reply counts as two turns for both gates',
+        () async {
       final (store, _) = await boot();
       final chat = store.createChat('Ada', '');
       chat.msgs.add(Msg(id: 'q', out: true, text: 'hello', time: 1));
       for (var i = 0; i < 15; i++) {
         chat.msgs.add(Msg(id: 'a$i', out: false, text: 'x' * 120, time: i + 2));
       }
-      final memory = store.human!.memory;
-      expect(store.memoryDistiller.shouldRun(chat, memory), isFalse);
-      expect((await store.distillMemory(chat)).updated, isFalse);
-      final items = conversationHistoryItems(chat.msgs, stickerMeaning: (_) => '');
+      expect(store.recallStore!.profile(chat.id).distilledThrough, isEmpty);
+      expect(await store.distillRecall(chat), isFalse);
+      final items =
+          conversationHistoryItems(chat.msgs, stickerMeaning: (_) => '');
       expect(DailyConsolidator.isWorthCompacting(items), isFalse);
       chat.msgs.addAll([
         Msg(id: 'q2', out: true, text: 'more', time: 30),
         Msg(id: 'a2b', out: false, text: 'done', time: 31),
       ]);
-      expect(store.memoryDistiller.shouldRun(chat, memory), isTrue);
+      expect(store.recallStore!.profile(chat.id).distilledThrough, isEmpty);
     });
 
-    test('normal replies do not run background distillation or mutate system prefix',
+    test(
+        'normal replies do not run background distillation or mutate system prefix',
         () async {
       final (store, _) = await boot(contextWindow: 128000);
       final chat = store.createChat('Ada', 'be kind');
@@ -329,7 +387,7 @@ void main() {
       // 8+ messages accumulated; still zero distillation calls and identical system.
       expect(systems, hasLength(4));
       expect(systems.toSet(), hasLength(1));
-      expect(store.human!.memory.globalProfile, isEmpty);
+      expect(store.recallStore!.profile('global').core, isEmpty);
     });
 
     test('threshold compaction continues without running memory distillation',
@@ -357,7 +415,7 @@ void main() {
               expect(req.params.reasoning, ReasoningEffort.off);
               return 'Earlier summary of seeds.';
             }
-            if (req.system.contains('external Markdown memory')) {
+            if (req.system.contains('Update structured recall cards')) {
               distillCalls++;
               expect(req.params.reasoning, ReasoningEffort.off);
               return '{"global_profile":"- Loves black coffee","role_memory":"- Had a long seed chat","inner_monologue":"Glad we talked so deeply."}';
@@ -374,9 +432,12 @@ void main() {
       expect(mainReplySystem, isNot(contains('Glad we talked so deeply.')));
     });
 
-    test('daily first-open consolidation skips tiny deltas, runs once per day, and skips already compacted chats',
+    test(
+        'daily first-open consolidation skips tiny deltas, runs once per day, and skips already compacted chats',
         () async {
       final (store, _) = await boot(contextWindow: 128000);
+      store.setCompaction(
+          store.compaction.copyWith(providerId: 't', modelId: 'test-model'));
 
       // Chat 1: tiny 2-message chat -> should be skipped completely.
       final tiny = store.createChat('Tiny', 'short chat');
@@ -404,10 +465,10 @@ void main() {
               expect(req.params.reasoning, ReasoningEffort.off);
               return 'Daily summary of rich chat.';
             }
-            if (req.system.contains('external Markdown memory')) {
+            if (req.system.contains('Update structured recall cards')) {
               distillCalls++;
               expect(req.params.reasoning, ReasoningEffort.off);
-              return '{"global_profile":"- Active writer","role_memory":"- Chatted yesterday","inner_monologue":"Looking forward to today."}';
+              return '{"atoms":[],"core":"Chatted yesterday","monologue":"Looking forward to today."}';
             }
             return 'unexpected';
           });
@@ -416,12 +477,13 @@ void main() {
       final r1 = await store.runDailyConsolidation(nowMs: day1);
       expect(r1.ran, isTrue);
       expect(r1.compactedChats, 1);
-      expect(r1.distilledChats, 1);
       expect(compactCalls, 1);
+      await store.memoryGardener.idle(rich.id);
       expect(distillCalls, 1);
       expect(store.compactionOf(tiny.id), isNull);
-      expect(store.compactionOf(rich.id)?.summary, 'Daily summary of rich chat.');
-      expect(store.human!.memory.monologueOf(rich.id),
+      expect(
+          store.compactionOf(rich.id)?.summary, 'Daily summary of rich chat.');
+      expect(store.recallStore!.profile(rich.id).monologue,
           'Looking forward to today.');
 
       // Re-opening later the same day is a complete no-op.
@@ -436,7 +498,6 @@ void main() {
       final r2 = await store.runDailyConsolidation(nowMs: day2);
       expect(r2.ran, isTrue);
       expect(r2.compactedChats, 0);
-      expect(r2.distilledChats, 0);
       expect(compactCalls, 1);
       expect(distillCalls, 1);
       expect(
@@ -455,7 +516,8 @@ void main() {
       );
     });
 
-    test('compaction/memory reasoning effort and persona modelReasoning are configurable',
+    test(
+        'compaction/memory reasoning effort and persona modelReasoning are configurable',
         () async {
       final cpDefault = const CompactionSettings();
       expect(cpDefault.reasoning, ReasoningEffort.off);
@@ -466,7 +528,10 @@ void main() {
 
       final (store, ai) = await boot(contextWindow: 128000);
       final entry = ai.settings.pool.first;
-      store.setCompaction(store.compaction.copyWith(reasoning: ReasoningEffort.low));
+      store.setCompaction(store.compaction.copyWith(
+          providerId: 't',
+          modelId: 'test-model',
+          reasoning: ReasoningEffort.low));
       final chat = store.createChat(
         'Bob',
         'p',
@@ -488,9 +553,9 @@ void main() {
               seenCompactReasoning = req.params.reasoning;
               return 'Summary with low reasoning.';
             }
-            if (req.system.contains('external Markdown memory')) {
+            if (req.system.contains('Update structured recall cards')) {
               seenDistillReasoning = req.params.reasoning;
-              return '{"global_profile":"- Fact","role_memory":"- Note","inner_monologue":"Good."}';
+              return '{"atoms":[],"core":"Note","monologue":"Good."}';
             }
             seenChatReasoning = req.params.reasoning;
             return 'ok';

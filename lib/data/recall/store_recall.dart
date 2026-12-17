@@ -1,0 +1,17 @@
+import '../ai/errors.dart' show AiCancel;
+import '../models.dart';
+import '../store.dart';
+import 'memory_gardener.dart';
+import 'recall_models.dart';
+import 'recall_store.dart';
+
+extension StoreRecall on Store {
+  RecallStore? get recallStore => recallCoordinator.store;
+  MemoryGardener get memoryGardener => recallCoordinator.gardener;
+  void checkpointCommitted(Chat chat) => recallCoordinator.checkpointCommitted(chat);
+  Future<bool> distillRecall(Chat chat, {bool manual = false, AiCancel? cancel}) =>
+      recallCoordinator.distill(chat, manual: manual, cancel: cancel);
+  Future<void> saveRecallAtom(RecallAtom atom) => recallCoordinator.saveAtom(atom);
+  Future<void> deleteRecallAtom(RecallAtom atom) => recallCoordinator.deleteAtom(atom);
+  Future<void> saveRecallProfile(RecallProfile profile) => recallCoordinator.saveProfile(profile);
+}

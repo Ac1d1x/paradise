@@ -18,6 +18,8 @@ class HumanSettings {
   /// gives a true zero-tool companion mode.
   bool toolsEnabled = true;
 
+  bool innerMonologueEnabled = true;
+
   /// Pure gesture transfer/red-packet card in `send_card` (no balance ledger).
   bool transferCards = true;
 
@@ -75,6 +77,7 @@ class HumanSettings {
   Map<String, dynamic> toJson() => {
         'enabled': enabled,
         'toolsEnabled': toolsEnabled,
+        'innerMonologueEnabled': innerMonologueEnabled,
         'transferCards': transferCards,
         'splitBubbles': splitBubbles,
         'pauseMode': pauseMode,
@@ -97,11 +100,12 @@ class HumanSettings {
     final s = HumanSettings();
     s.enabled = _b(j['enabled'], s.enabled);
     s.toolsEnabled = _b(j['toolsEnabled'], s.toolsEnabled);
+    s.innerMonologueEnabled =
+        _b(j['innerMonologueEnabled'], s.innerMonologueEnabled);
     s.transferCards = _b(j['transferCards'], s.transferCards);
     s.splitBubbles = _b(j['splitBubbles'], _b(j['br'], s.splitBubbles));
     final mode = _s(j['pauseMode'], s.pauseMode);
-    s.pauseMode =
-        mode == 'fixed' || mode == 'byLength' ? mode : 'byLength';
+    s.pauseMode = mode == 'fixed' || mode == 'byLength' ? mode : 'byLength';
     s.pauseBaseMs = _i(j['pauseBaseMs'], _i(j['brDefaultMs'], s.pauseBaseMs));
     s.replyDelayMs = _i(j['replyDelayMs'], s.replyDelayMs);
     s.paceScale = _d(j['paceScale'], s.paceScale);

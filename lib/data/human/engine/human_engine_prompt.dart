@@ -1,7 +1,6 @@
 import '../hub.dart';
 
-/// Cache-stable speaking style, inline sticker/reply contract, and external
-/// memory block for the humanized engine.
+/// Cache-stable speaking style and inline sticker/reply contract.
 ///
 /// Works cleanly with zero tool calls: stickers and quotes use zero-roundtrip
 /// inline directives intercepted by `HumanReplySink`.
@@ -41,11 +40,6 @@ String humanEngineStaticPrompt(
       if (emotions.isNotEmpty) 'Tags: ${emotions.join(', ')}.',
     ];
     sections.add(stickerLines.join('\n'));
-  }
-
-  final memBlock = hub.memory.buildStaticPrompt(chatId);
-  if (memBlock.isNotEmpty) {
-    sections.add(memBlock);
   }
 
   return sections.join('\n\n');

@@ -17,6 +17,7 @@ class RecallStore {
   final _atoms = <String, RecallAtom>{};
   bool loadReliable = true;
 
+  RecallAtom? atom(String id) => _atoms[id];
   Compaction? checkpoint(String chatId) => _checkpoints[chatId];
   RecallProfile profile(String scope) =>
       _profiles[scope] ?? RecallProfile(scope);
@@ -127,6 +128,110 @@ class RecallStore {
     });
     if (committed) publishCheckpoint(chatId, next);
     return committed;
+  }
+
+  Future<void> saveAtom(RecallAtom atom) async {
+    RecallAtom.fromJson(atom.toJson());
+    final previous = _atoms[atom.id];
+    if (atom.version != (previous?.version ?? 0) + 1 ||
+        (previous != null && previous.scope != atom.scope)) {
+      throw const RecallConflict();
+    }
+    await _db.transaction((txn) async {
+      final count = Sqflite.firstIntValue(await txn.rawQuery(
+          'SELECT COUNT(*) FROM recall_atoms WHERE scope = ?', [atom.scope]));
+      if (!_atoms.containsKey(atom.id) &&
+          count! >= RecallAtom.limit(atom.scope)) {
+        throw StateError('Recall scope is full');
+      }
+      await txn.delete('recall_atoms', where: 'id = ?', whereArgs: [atom.id]);
+      await writeAtom(txn, atom);
+    });
+    _atoms[atom.id] = atom;
+  }
+
+  Future<void> deleteAtom(RecallAtom atom) async {
+    final id = atom.id;
+    if (!identical(_atoms[id], atom)) throw const RecallConflict();
+    await _db.delete('recall_atoms', where: 'id = ?', whereArgs: [id]);
+    _atoms.remove(id);
+  }
+
+  Future<void> saveProfile(RecallProfile profile) async {
+    RecallProfile.fromJson(profile.toJson());
+    final old = _profiles[profile.scope];
+    if (old != null && profile.version != old.version + 1) {
+      throw const RecallConflict();
+    }
+    await _db.transaction((txn) => writeProfile(txn, profile));
+    _profiles[profile.scope] = profile;
+  }
+
+  Future<bool> commitDistillation({
+    required String scope,
+    required RecallProfile expectedProfile,
+    required RecallProfile nextProfile,
+    required List<RecallAtom> expectedAtoms,
+    required List<RecallAtom> nextAtoms,
+    RecallProfile? expectedGlobalProfile,
+    RecallProfile? nextGlobalProfile,
+    required bool Function() valid,
+  }) async {
+    final committed = await _db.transaction((txn) async {
+      bool matches(RecallProfile expected) {
+        final current = _profiles[expected.scope];
+        return current == null ? expected.version == 1 : identical(current, expected);
+      }
+      if (!loadReliable || !valid() || !matches(expectedProfile) ||
+          (expectedGlobalProfile != null && !matches(expectedGlobalProfile))) {
+        return false;
+      }
+      final scopes = {scope, if (expectedGlobalProfile != null) globalRecallScope};
+      final writable = {for (final atom in expectedAtoms) atom.id: atom};
+      for (final expected in expectedAtoms) {
+        if (!identical(_atoms[expected.id], expected) || expected.locked || !scopes.contains(expected.scope)) {
+          return false;
+        }
+      }
+      for (final atom in nextAtoms) {
+        final old = writable[atom.id];
+        if (!scopes.contains(atom.scope) ||
+            (old == null && (_atoms.containsKey(atom.id) || atom.version != 1)) ||
+            (old != null && old.scope != atom.scope)) {
+          return false;
+        }
+      }
+      for (final key in scopes) {
+        final count = atoms(key).length - expectedAtoms.where((a) => a.scope == key).length + nextAtoms.where((a) => a.scope == key).length;
+        if (count > RecallAtom.limit(key)) return false;
+      }
+      for (final atom in expectedAtoms) {
+        if (nextAtoms.contains(atom)) continue;
+        final removed = await txn.delete('recall_atoms', where: 'id = ? AND version = ? AND locked = 0', whereArgs: [atom.id, atom.version]);
+        if (removed != 1) throw const RecallConflict();
+      }
+      for (final atom in nextAtoms) {
+        if (!expectedAtoms.contains(atom)) await writeAtom(txn, atom);
+      }
+      await writeProfile(txn, nextProfile);
+      if (nextGlobalProfile != null) {
+        await writeProfile(txn, nextGlobalProfile);
+      }
+      if (!valid()) throw const RecallConflict();
+      return true;
+    });
+    if (!committed) return false;
+    for (final atom in expectedAtoms) {
+      _atoms.remove(atom.id);
+    }
+    for (final atom in nextAtoms) {
+      _atoms[atom.id] = atom;
+    }
+    _profiles[scope] = nextProfile;
+    if (nextGlobalProfile != null) {
+      _profiles[globalRecallScope] = nextGlobalProfile;
+    }
+    return true;
   }
 
   void publishCheckpoint(String chatId, Compaction? value) {

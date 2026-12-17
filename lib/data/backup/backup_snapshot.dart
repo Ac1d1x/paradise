@@ -112,7 +112,6 @@ class BackupCoordinator {
       tasks: hub?.tasks,
       speech: _host.speech?.exportBackup(),
       stickers: hub?.stickers,
-      memory: hub?.memory,
     );
     return compute(
       _buildStoreBackupArchive,

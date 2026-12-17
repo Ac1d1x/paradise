@@ -524,8 +524,9 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
 
   ({Provider provider, String modelId})? summaryTarget(
     CompactionSettings cp,
-    ModelRef? fallback,
-  ) {
+    ModelRef? fallback, {
+    bool requireExplicit = false,
+  }) {
     if (cp.providerId.isNotEmpty && cp.modelId.isNotEmpty) {
       final p = findProvider(settings, cp.providerId);
       if (p != null &&
@@ -535,6 +536,7 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
         return (provider: p, modelId: cp.modelId);
       }
     }
+    if (requireExplicit) return null;
     if (fallback != null) {
       final p = findProvider(settings, fallback.providerId);
       if (p != null && p.enabled && hasUsableKey(p.id)) {

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/store.dart';
 import 'package:paradise/data/store_lease.dart';
 import 'package:paradise/data/ai_config.dart';
+import 'package:paradise/data/recall/recall_models.dart';
 import 'package:paradise/data/human/engine/proactive_queue.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -65,14 +66,14 @@ void main() {
     final background = await Store.load(dbPath: db);
     background.humanSay(background.chats.single, 'from worker',
         proactive: true);
-    background.human!.memory.setGlobalProfile('saved');
-    background.human!.changed(memory: true);
+    await background.saveRecallProfile(
+        const RecallProfile('global', core: 'saved'));
     await background.shutdownForReplace();
     await worker.release();
     final next = (await StoreLease.acquire(background: false, path: path))!;
     final resumed = await Store.load(dbPath: db);
     expect(resumed.chats.single.msgs.single.text, 'from worker');
-    expect(resumed.human!.memory.globalProfile, 'saved');
+    expect(resumed.recallStore!.profile('global').core, 'saved');
     await resumed.shutdownForReplace();
     await next.release();
   });
@@ -84,8 +85,8 @@ void main() {
     final chat = store.createChat('deleted', '');
     final kept = store.createChat('kept', '');
     final hub = store.human!;
-    hub.memory.setRoleNote(chat.id, 'forgotten');
-    hub.memory.setRoleNote(kept.id, 'retained');
+    await store.saveRecallProfile(RecallProfile(chat.id, core: 'forgotten'));
+    await store.saveRecallProfile(RecallProfile(kept.id, core: 'retained'));
     hub.interruptNotes[chat.id] = 'draft';
     hub.scheduler.tasks.add(ScheduledTask(
         id: 'reminder',
@@ -111,8 +112,8 @@ void main() {
     expect(reloaded.chats.single.human.lastUserAt, 0);
     expect(reloaded.chats.single.human.lastAiAt, 0);
     expect(reloaded.chats.single.human.nextCheckinAt, 0);
-    expect(reloaded.human!.memory.roleNoteOf(chat.id), isEmpty);
-    expect(reloaded.human!.memory.roleNoteOf(kept.id), 'retained');
+    expect(reloaded.recallStore!.profile(chat.id).core, isEmpty);
+    expect(reloaded.recallStore!.profile(kept.id).core, 'retained');
     expect(reloaded.human!.scheduler.tasks, isEmpty);
   });
 

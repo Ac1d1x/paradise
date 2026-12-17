@@ -53,7 +53,6 @@ class BackupDoc {
     required this.chats,
     required this.personas,
     required this.stickers,
-    required this.memory,
     required this.human,
     required this.tasks,
     required this.settings,
@@ -71,7 +70,6 @@ class BackupDoc {
   final List<Map<String, dynamic>> chats;
   final List<Map<String, dynamic>> personas;
   final Map<String, dynamic>? stickers;
-  final Map<String, dynamic>? memory;
   final Map<String, dynamic>? recall;
   final Map<String, dynamic>? human;
   final List<dynamic>? tasks;

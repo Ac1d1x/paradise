@@ -21,7 +21,7 @@ String templateFor(ProactiveType type) => switch (type) {
       ProactiveType.reminder =>
         'Something the user asked you to remind them about is due now. Bring it up naturally in your own voice.',
       ProactiveType.checkin =>
-        'It has been quiet for a while. Reach out naturally based on the time of day, your recent chat, external memory, and inner monologue — or reply empty if this is not a good moment.',
+        'It has been quiet for a while. Reach out naturally based on the time of day and recent chat, or reply empty if this is not a good moment.',
     };
 
 enum TaskStatus { pending, firing, done, cancelled, failed }
@@ -185,7 +185,8 @@ class Scheduler {
   }
 
   void trim() {
-    final done = tasks.where((t) => !t.open && t.status != TaskStatus.firing).toList();
+    final done =
+        tasks.where((t) => !t.open && t.status != TaskStatus.firing).toList();
     if (done.length <= 30) return;
     done.sort((a, b) => a.createdAt.compareTo(b.createdAt));
     for (final t in done.take(done.length - 30)) {

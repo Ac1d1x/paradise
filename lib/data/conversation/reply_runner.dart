@@ -100,22 +100,23 @@ class ReplyRunner {
   }
 
   /// Humanized chats collect rapid-fire user messages before asking the model once.
-  void replyAfterInbound(Chat chat) {
+  void replyAfterInbound(Chat chat, String anchorId) {
     _replyTimers.remove(chat.id)?.cancel();
     final wait = host.humanOn ? host.humanInboundDebounceMs : 0;
     if (wait <= 0) {
-      unawaited(replyTo(chat));
+      unawaited(replyTo(chat, recallAnchorId: anchorId));
       return;
     }
     _replyTimers[chat.id] = Timer(Duration(milliseconds: wait), () {
       _replyTimers.remove(chat.id);
-      unawaited(replyTo(chat));
+      unawaited(replyTo(chat, recallAnchorId: anchorId));
     });
   }
 
   /// The single unified reply pipeline for the entire app (plain streaming,
   /// humanized paced bubbles, and proactive wakes).
-  Future<bool> replyTo(Chat chat, {Object? trigger}) async {
+  Future<bool> replyTo(Chat chat,
+      {Object? trigger, String? recallAnchorId}) async {
     if (busy(chat)) return false;
     final model = context.modelFor(chat);
     final unavailable = model == null
@@ -150,8 +151,6 @@ class ReplyRunner {
     var toolRuns = 0;
     String? failure;
     try {
-      final pending = host.pendingConsolidation(chat);
-      if (pending != null) await pending;
       if (run.cancelled) return false;
       final caps = await session.assembleCapabilities();
       if (run.cancelled) {
@@ -162,12 +161,28 @@ class ReplyRunner {
       final base = context.systemPrompt(chat, snapshot: world);
       final system =
           caps.staticPrompt.isEmpty ? base : '$base\n\n${caps.staticPrompt}';
-      final prepared = await context.prepareHistory(
+      var prepared = await context.prepareHistory(
         chat,
         system,
         snapshot: world,
         cancel: run.token,
       );
+      final recalled = await context.prepareRecall(
+        chat,
+        anchorId: trigger == null && run.steeringQueue.isEmpty
+            ? recallAnchorId
+            : null,
+        world: world,
+        visibleMessageIds: prepared.turns
+            .map((turn) => turn.sourceId)
+            .whereType<String>()
+            .toSet(),
+      );
+      if (recalled) {
+        final turns =
+            await context.renderCurrentHistory(chat, system, snapshot: world);
+        prepared = (turns: turns, compacted: prepared.compacted);
+      }
       if (run.cancelled) {
         await session.sink.abort();
         return false;

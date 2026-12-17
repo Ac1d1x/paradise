@@ -51,10 +51,12 @@ class ChatPersistence {
         final store = recall;
         if (store == null) return false;
         final result = await store.commitCheckpoint(chat.id, expected, next,
-            valid: () => owns(chat) && !_resetHistory.containsKey(chat.id) && valid());
+            valid: () =>
+                owns(chat) && !_resetHistory.containsKey(chat.id) && valid());
         if (result) {
           host.backupDirty();
           host.bump();
+          if (next != null) host.checkpointCommitted(chat);
         }
         return result;
       });
@@ -306,8 +308,8 @@ class ChatPersistence {
         final rows =
             fallback.contains(id) ? null : (dirty[id] ?? const <int>{});
         final reset = _resetHistory[id];
-        await db.saveChat(c, _chatOrd[id]!, msgs: c.msgs, dirty: rows,
-            resetHistory: reset != null);
+        await db.saveChat(c, _chatOrd[id]!,
+            msgs: c.msgs, dirty: rows, resetHistory: reset != null);
         if (identical(_resetHistory[id], reset)) _resetHistory.remove(id);
       }
     }

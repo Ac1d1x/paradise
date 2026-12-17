@@ -154,7 +154,6 @@ Uint8List buildJsonBackupArchive({
     addJson('stickers.json', stickers);
   }
   if (document.recall case final recall?) addJson('recall.json', recall);
-  if (document.memory case final memory?) addJson('memory.json', memory);
   final human = {
     if (document.human case final settings?)
       'settings': {
@@ -215,8 +214,7 @@ ParsedBackupArchive parseJsonBackupArchive(List<int> bytes) {
     }
   }
   if (!entries.containsKey(_manifestName)) {
-    throw const FormatException(
-        'That ZIP is not a supported Paradise backup.');
+    throw const FormatException('That ZIP is not a supported Paradise backup.');
   }
 
   final (manifest: manifest, exportedAt: exportedAt) = _readManifest(entries);
@@ -296,7 +294,6 @@ ParsedBackupArchive parseJsonBackupArchive(List<int> bytes) {
     tasks: human?['tasks'] is List ? human!['tasks'] as List : null,
     speech: _object(human?['speech']),
     stickers: section('stickers.json'),
-    memory: section('memory.json'),
     recall: section('recall.json'),
   );
 

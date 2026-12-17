@@ -1,16 +1,3 @@
-enum MemoryAccess {
-  full,
-  readGlobal,
-  isolated,
-  off;
-
-  bool get readsRole => this != off;
-  bool get readsGlobal => this == full || this == readGlobal;
-  bool get writesGlobal => this == full;
-
-  static MemoryAccess parse(Object? value) => values.asNameMap()[value] ?? full;
-}
-
 const globalRecallScope = 'global';
 
 enum RecallKind { fact, preference, event, relation }

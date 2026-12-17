@@ -1,5 +1,4 @@
 import 'dart:math' show Random;
-
 import '../ai/compaction.dart';
 import '../ai/content.dart';
 import '../ai/conversation_compaction.dart';
@@ -9,8 +8,9 @@ import '../ai/schema.dart';
 import '../ai/tokenizer.dart' show truncateHistory;
 import '../models.dart';
 import '../persona/persona_store.dart';
-import '../settings/store_settings.dart';
-import '../skills/skill.dart';
+import '../recall/conversation_recall.dart';
+import '../recall/recall_engine.dart';
+import '../settings/store_settings.dart';import '../skills/skill.dart';
 import '../skills/skill_prompt.dart';
 import '../skills/skill_store.dart';
 import '../world_book/injector.dart';
@@ -114,9 +114,13 @@ class ConversationContext {
     final head = world.staticTextFor(EntryPosition.beforeChar);
     final mid = world.staticTextFor(EntryPosition.afterChar);
     final tail = world.staticTextFor(EntryPosition.bottomNote);
+    final memory = persistence.recall == null
+        ? ''
+        : RecallEngine(persistence.recall!).staticMemory(c);
     return [
       if (head.isNotEmpty) head,
       base,
+      if (memory.isNotEmpty) '[STABLE RECALL]\n$memory',
       if (mid.isNotEmpty) mid,
       if (tail.isNotEmpty) tail,
     ].join('\n\n');
@@ -155,7 +159,11 @@ class ConversationContext {
   /// Adds keyword-triggered lore to the newest user turn so dynamic hits never
   /// bust the static system prompt cache prefix.
   List<ChatTurn> _attachWorldTail(WorldContext world, List<ChatTurn> turns) {
-    final lore = world.dynamicTriggerText().trim();
+    final lore = world
+        .dynamicTriggerText(
+          include: (hit) => hit.entry.inclusionGroup.trim().isNotEmpty,
+        )
+        .trim();
     if (lore.isEmpty) return turns;
     final block = TextPart('\n\n[WORLD LORE — triggered this turn]\n$lore',
         ephemeral: true);
@@ -231,14 +239,17 @@ class ConversationContext {
   // ----------------------------------------------------- history & compaction
 
   List<HistoryItem> _historyItems(Chat chat, Compaction? checkpoint) =>
-      conversationHistoryItems(chat.msgs, stickerMeaning: host.stickerMeaning,
-        companion: host.humanOn, checkpoint: checkpoint);
+      conversationHistoryItems(chat.msgs,
+          stickerMeaning: host.stickerMeaning,
+          companion: host.humanOn,
+          checkpoint: checkpoint);
 
   Future<List<ChatTurn>> historyFor(Chat chat, {WorldContext? snapshot}) =>
       _renderHistory(chat, persistence.checkpoint(chat.id), snapshot);
 
-  Future<List<ChatTurn>> _renderHistory(Chat chat, Compaction? checkpoint, WorldContext? snapshot) =>
-    buildConversationTurns(
+  Future<List<ChatTurn>> _renderHistory(
+      Chat chat, Compaction? checkpoint, WorldContext? snapshot) async {
+    final turns = await buildConversationTurns(
       items: _historyItems(chat, checkpoint),
       messages: chat.msgs,
       checkpoint: checkpoint,
@@ -247,17 +258,32 @@ class ConversationContext {
       injectDepth: (turns) =>
           _injectDepth(chat, snapshot ?? worldContextFor(chat), turns),
     );
+    return renderRecallHistory(chat, turns, persistence.recall);
+  }
+
+  Future<bool> prepareRecall(
+    Chat chat, {
+    required String? anchorId,
+    required WorldContext world,
+    required Set<String> visibleMessageIds,
+  }) => prepareRecallSnapshot(
+        chat, persistence, anchorId: anchorId, world: world,
+        visibleMessageIds: visibleMessageIds,
+      );
 
   ConversationCompaction _compactionFor(Chat chat, [WorldContext? snapshot]) {
     final interaction = chat.human;
     return ConversationCompaction(
       chatId: chat.id,
-      config: () => persistence.owns(chat) && identical(interaction, chat.human) ? host.ai : null,
+      config: () => persistence.owns(chat) && identical(interaction, chat.human)
+          ? host.ai
+          : null,
       settings: () => settings.compaction,
       leadModel: () => leadModelFor(chat),
       systemPrompt: () => systemPrompt(chat, snapshot: snapshot),
       checkpoint: () => persistence.checkpoint(chat.id),
-      commit: (expected, next, valid) => persistence.commitCheckpoint(chat, expected, next, valid: valid),
+      commit: (expected, next, valid) =>
+          persistence.commitCheckpoint(chat, expected, next, valid: valid),
       historyItems: () => _historyItems(chat, persistence.checkpoint(chat.id)),
       history: (checkpoint) => _renderHistory(chat, checkpoint, snapshot),
     );
@@ -286,10 +312,19 @@ class ConversationContext {
   }
 
   // Measure the full checkpoint tail for compaction before cutting any turns.
-  List<ChatTurn> _fitHistory(Chat chat, WorldContext world,
-          List<ChatTurn> turns, String system) =>
-      truncateHistory(_attachWorldTail(world, turns), contextWindowFor(chat) ?? 0,
+  List<ChatTurn> _fitHistory(
+          Chat chat, WorldContext world, List<ChatTurn> turns, String system) =>
+      truncateHistory(
+          _attachWorldTail(world, turns), contextWindowFor(chat) ?? 0,
           system: system);
+
+  Future<List<ChatTurn>> renderCurrentHistory(Chat chat, String system,
+      {WorldContext? snapshot}) async {
+    final world = snapshot ?? worldContextFor(chat);
+    final turns =
+        await _renderHistory(chat, persistence.checkpoint(chat.id), world);
+    return _fitHistory(chat, world, turns, system);
+  }
 
   Future<List<ChatTurn>> preparedHistory(Chat chat, String system,
           {AiCancel? cancel}) async =>

@@ -19,7 +19,6 @@ void main() {
         chats: chats,
         personas: const [],
         stickers: null,
-        memory: null,
         human: null,
         tasks: null,
         settings: const {},

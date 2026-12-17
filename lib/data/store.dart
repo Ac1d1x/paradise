@@ -1,10 +1,8 @@
 import 'dart:async';
 import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
 import '../core/perf.dart';
 import '../core/speech.dart';
 import '../core/theme.dart' show avatarColorCount, themeCtl;
@@ -21,7 +19,8 @@ import 'conversation/reply_run.dart';
 import 'conversation/reply_tool.dart';
 import 'conversation/trace_store.dart';
 import 'daily_consolidation.dart';
-import 'human/engine/memory_distiller.dart';
+import 'recall/recall_coordinator.dart';
+export 'recall/store_recall.dart';
 import 'human/engine/proactive_engine.dart';
 import 'human/engine/proactive_queue.dart' show ScheduledTask;
 import 'human/hub.dart';
@@ -48,6 +47,7 @@ import 'workspace/workspace_tools.dart';
 export 'conversation/card_tool.dart' show looksLikeTikz;
 export 'conversation/reply_tool.dart' show HTool, ToolPerm, permOf;
 export 'human/engine/human_pacing.dart' show cleanBubble;
+
 
 /// Single source of truth for chats and settings, and the UI-facing facade.
 class Store extends ChangeNotifier {
@@ -82,7 +82,7 @@ class Store extends ChangeNotifier {
     nextId: _id,
   );
 
-  /// Humanize layer: settings, memory, stickers, proactive schedule.
+  /// Humanize layer: settings, stickers, proactive schedule.
   HumanHub? human;
 
   /// Global tool permissions, interactive approval, MCP servers & tool log.
@@ -131,8 +131,11 @@ class Store extends ChangeNotifier {
     service: _chat.runner.service,
     checkpointOf: compactionOf,
   );
-  late final MemoryDistiller memoryDistiller = MemoryDistiller(nowMs: () => _nowMs);
-  late final DailyConsolidator _daily = DailyConsolidator(prefs: _sp, nowMs: () => _nowMs, ai: () => _ai, compactionSettings: () => compaction, humanOn: () => humanOn, memory: () => human?.memory, distiller: memoryDistiller, chats: () => chats, isBusy: busy, leadModelFor: _chat.context.leadModelFor, uncompactedSlice: _chat.context.uncompactedSliceFor, compactChat: (c, fb) async => await _chat.context.compact(c, fb) != null, distillChat: (c, fb) async => (await distillMemory(c, minNewMessages: DailyConsolidator.minDistillMessages, minNewChars: DailyConsolidator.minDistillChars, fallbackModel: fb)).updated);
+  late final RecallCoordinator recallCoordinator = RecallCoordinator(
+    persistence: _chat.persistence, chats: () => chats, ai: () => _ai,
+    compaction: () => compaction, human: () => human, humanOn: () => humanOn,
+    nowMs: () => _nowMs, nextId: _id, markBackupDirty: markBackupDirty, bump: bump);
+  late final DailyConsolidator _daily = DailyConsolidator(prefs: _sp, nowMs: () => _nowMs, ai: () => _ai, compactionSettings: () => compaction, chats: () => chats, isBusy: busy, leadModelFor: _chat.context.leadModelFor, uncompactedSlice: _chat.context.uncompactedSliceFor, compactChat: (c, fb) async => await _chat.context.compact(c, fb) != null);
 
   late final ProactiveEngine _proactive = ProactiveEngine(
     hub: () => human,
@@ -236,7 +239,10 @@ class Store extends ChangeNotifier {
   void setSkillsEnabled(bool v) => _settings.setSkillsEnabled(v);
   void setAgentMaxPass(int v) => _settings.setAgentMaxPass(v);
   void setStripMarkdownInCharacterMode(bool v) => _settings.setStripMarkdownInCharacterMode(v);
-  void setCompaction(CompactionSettings v) => _settings.setCompaction(v);
+  void setCompaction(CompactionSettings v) {
+    _settings.setCompaction(v);
+    recallCoordinator.resume();
+  }
   void setOnboarded(bool v) => _settings.setOnboarded(v);
   void setDark(bool v) => _settings.setDark(v);
   void setTextSize(double v) => _settings.setTextSize(v);
@@ -314,9 +320,13 @@ class Store extends ChangeNotifier {
     _ai?.removeListener(_onAiChanged);
     _ai = config;
     config.addListener(_onAiChanged);
+    recallCoordinator.resume();
   }
 
-  void _onAiChanged() => bump();
+  void _onAiChanged() {
+    bump();
+    recallCoordinator.resume();
+  }
   void _onSpeechChanged() {
     speech.stopChat(openId);
     bump();
@@ -333,6 +343,7 @@ class Store extends ChangeNotifier {
     skills.removeListener(markBackupDirty);
     if (human?.onBackupDirty == markBackupDirty) human!.onBackupDirty = null;
     if (tools.onBackupDirty == markBackupDirty) tools.onBackupDirty = null;
+    if (recallCoordinator.store != null) unawaited(recallCoordinator.stopAndDrain());
     super.dispose();
   }
 
@@ -367,6 +378,7 @@ class Store extends ChangeNotifier {
     await human?.flush();
   }
   Future<void> shutdownForReplace() async {
+    if (recallCoordinator.store != null) await recallCoordinator.stopAndDrain();
     speech.stopChat(openId);
     _humanTimer?.cancel();
     _humanTimer = null;
@@ -465,9 +477,11 @@ class Store extends ChangeNotifier {
           ..ttsVoice = ttsVoice ?? p.ttsVoice
           ..ttsAutoSpeak = ttsAutoSpeak ?? p.ttsAutoSpeak
           ..worldBookIds = worldBookIds ?? p.worldBookIds;
-        if (clearSkillIds)
+        if (clearSkillIds) {
           p.skillIds = null;
-        else if (skillIds != null) p.skillIds = skillIds;
+        } else if (skillIds != null) {
+          p.skillIds = skillIds;
+        }
       });
 
   void setPersonaSkills(Chat c, List<String>? ids) => _chat.updatePersona(c, (p) => p.skillIds = ids == null ? null : List<String>.from(ids));
@@ -639,18 +653,6 @@ class Store extends ChangeNotifier {
   List<Skill> skillsFor(Chat c) => _chat.context.skillsFor(c);
   String skillFragmentFor(Chat c) => _chat.context.skillFragmentFor(c);
   HTool? skillToolFor(Chat c) => _chat.context.skillToolFor(c);
-  Future<DistillResult> distillMemory(Chat c, {int minNewMessages = 4, int minNewChars = 0, ModelRef? fallbackModel, AiCancel? cancel, bool force = false}) async {
-    final hh = human, cfg = _ai;
-    if (hh == null || cfg == null) return const DistillResult(ok: false);
-    final res = await memoryDistiller.distill(chat: c, memory: hh.memory, aiConfig: cfg, compaction: compaction, fallbackModel: fallbackModel ?? _chat.context.leadModelFor(c), minNewMessages: minNewMessages, minNewChars: minNewChars, force: force, cancel: cancel);
-    if (res.updated) {
-      hh.changed(memory: true);
-      await hh.flush();
-    }
-    return res;
-  }
-
-  Future<void>? pendingConsolidation(Chat c) => _daily.pending(c.id);
   Future<DailyConsolidationReport> runDailyConsolidation({bool force = false, int? nowMs}) => _daily.runIfDue(force: force, nowMsOverride: nowMs);
   Compaction? compactionOf(String id) => _chat.persistence.checkpoint(id);
   Future<bool> resetCompaction(Chat chat) => _chat.persistence.commitCheckpoint(

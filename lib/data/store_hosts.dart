@@ -123,7 +123,7 @@ class StoreChatHost implements ChatRuntimeHost {
   @override
   void noteServing(String model) => _s.lastServedBy = model;
   @override
-  Future<void>? pendingConsolidation(Chat chat) => _s.pendingConsolidation(chat);
+  void checkpointCommitted(Chat chat) => _s.checkpointCommitted(chat);
   @override
   bool get humanOn => _s.humanOn;
   @override

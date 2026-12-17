@@ -218,12 +218,7 @@ void main() {
       emotion: 'happy',
       tags: ['celebrate'],
     ));
-    store.human!.memory
-      ..setGlobalProfile('- Prefers oolong tea')
-      ..setMonologue('placeholder', '');
-
     final chat = store.createChat('Ada', 'be kind');
-    store.human!.memory.setMonologue(chat.id, 'Feeling cheerful today.');
     final u1 = store.addOut(chat, text: 'Remind me in 30 mins');
     final short = HumanModePlugin.shortId(u1.id);
 
@@ -232,8 +227,7 @@ void main() {
       (req) {
         seenTools.add(req.tools.map((t) => t.name).toList());
         expect(req.system, contains('# How you text'));
-        expect(req.system, contains('Prefers oolong tea'));
-        expect(req.system, contains('Feeling cheerful today.'));
+        expect(req.system, isNot(contains('inner monologue')));
         expect(req.system, contains('[sticker:'));
         expect(req.system, isNot(contains('<i-br')));
         return [
@@ -281,32 +275,6 @@ void main() {
       'Done!',
       '[sticker: happy]',
     ]);
-  });
-
-  test('sidecar distiller updates external memory and visible inner monologue',
-      () async {
-    final (store, _) = await boot();
-    final chat = store.createChat('Ada', 'be kind');
-    store.addOut(chat, text: 'I stay up coding till 2am');
-    store.humanSay(chat, 'Go get some rest!');
-
-    protocolOverride = (_) => _ScriptedClient([
-          (_) => [
-                const StreamChunk.text(
-                  '{"global_profile":"- Night owl who codes late",'
-                  '"role_memory":"- Reminded the user to get rest after late coding",'
-                  '"inner_monologue":"Worried they are pushing too hard tonight, hope they sleep soon."}',
-                ),
-              ],
-        ]);
-
-    final res = await store.distillMemory(chat, force: true);
-    expect(res.ok, isTrue);
-    expect(res.updated, isTrue);
-    expect(store.human!.memory.globalProfile, contains('Night owl'));
-    expect(store.human!.memory.roleNoteOf(chat.id), contains('late coding'));
-    expect(store.human!.memory.monologueOf(chat.id),
-        contains('pushing too hard'));
   });
 
   test('switches cleanly trim remind and transfer while keeping send_card',
