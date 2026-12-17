@@ -110,7 +110,6 @@ void main() {
     await t.tap(find.text(l.aiReplyTitle));
     await _settle(t);
 
-    expect(find.text(l.aiHistoryImagesHeader), findsOneWidget);
     expect(find.text(l.aiCompactionHeader), findsOneWidget);
   });
 }

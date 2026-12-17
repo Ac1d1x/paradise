@@ -50,7 +50,6 @@ class StoreSettings with PreferenceLoad {
 
   int agentMaxPass = 8;
   bool stripMarkdownInCharacterMode = false;
-  int historyImages = defaultHistoryImages;
   CompactionSettings compaction = const CompactionSettings();
   bool onboarded = false;
   String? localeTag;
@@ -70,7 +69,6 @@ class StoreSettings with PreferenceLoad {
         'skillsEnabled': skillsEnabled,
         'agentMaxPass': agentMaxPass,
         'stripMarkdownInCharacterMode': stripMarkdownInCharacterMode,
-        'historyImages': historyImages,
         'compaction': compaction.toJson(),
         'locale': localeTag,
         'wallpaperPath': wallpaperPath,
@@ -107,7 +105,6 @@ class StoreSettings with PreferenceLoad {
     put('agentMaxPass', agentMaxPass, setAgentMaxPass, 'agentMaxPass');
     put('stripMarkdownInCharacterMode', stripMarkdownInCharacterMode,
         setStripMarkdownInCharacterMode, 'stripMarkdownInCharacterMode');
-    put('historyImages', historyImages, setHistoryImages, 'historyImages');
     if (!keep('compaction.settings') && settings['compaction'] is Map) {
       final incoming = CompactionSettings.fromJson(settings['compaction']);
       final cur = compaction;
@@ -165,9 +162,6 @@ class StoreSettings with PreferenceLoad {
     agentMaxPass = readPref<int>(prefs, 'agentMaxPass') ?? 8;
     stripMarkdownInCharacterMode =
         readPref<bool>(prefs, 'stripMarkdownInCharacterMode') ?? false;
-    historyImages =
-        (readPref<int>(prefs, 'historyImages') ?? defaultHistoryImages)
-            .clamp(0, maxHistoryImages);
     final rawCompaction = readPref<String>(prefs, 'compaction.settings');
     if (rawCompaction != null) {
       try {
@@ -275,14 +269,6 @@ class StoreSettings with PreferenceLoad {
     if (stripMarkdownInCharacterMode == v) return;
     stripMarkdownInCharacterMode = v;
     prefs.setBool('stripMarkdownInCharacterMode', v);
-    notify();
-  }
-
-  void setHistoryImages(int v) {
-    final clamped = v.clamp(0, maxHistoryImages);
-    if (historyImages == clamped) return;
-    historyImages = clamped;
-    prefs.setInt('historyImages', clamped);
     notify();
   }
 

@@ -34,8 +34,7 @@ class FileSample {
   const FileSample(this.text, this.usedChars, this.omittedChars);
   final String text;
 
-  /// characters charged against the per-request budget, so the caller can stop
-  /// injecting once the context allowance is spent
+  /// Length of the rendered sample, including the omission marker.
   final int usedChars;
 
   /// characters of the file that did not make it into [text], zero on a full

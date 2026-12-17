@@ -11,7 +11,9 @@ import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/conversation/conversation_history.dart';
 import 'package:paradise/data/daily_consolidation.dart';
 import 'package:paradise/data/models.dart';
+import 'package:paradise/data/settings/store_settings.dart';
 import 'package:paradise/data/store.dart';
+import 'package:paradise/data/ai/tokenizer.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -175,13 +177,44 @@ void main() {
     });
   });
 
-  group('Unified inline file budget across plain and humanized modes', () {
-    test('human mode enforces the same total inline file character cap as plain mode',
-        () async {
+  group('Attachment history', () {
+    test('old image preferences are inert on load, import and export', () async {
+      SharedPreferences.setMockInitialValues({'historyImages': 'obsolete'});
+      final settings = StoreSettings(
+        prefs: await SharedPreferences.getInstance(),
+        notify: ({bool dataChanged = true}) {},
+      )..load();
+      expect(settings.loadReliable, isTrue);
+      for (final merge in [true, false]) {
+        expect(settings.importBackup({'historyImages': 0}, merge: merge), 0);
+        expect(settings.exportBackup(), isNot(contains('historyImages')));
+      }
+      expect(settings.loadReliable, isTrue);
+    });
+
+    test('compaction sees image tiles before fallback truncation', () async {
+      final (store, ai) = await boot(contextWindow: 5000);
+      final chat = store.createChat('Ada', 'be kind');
+      final client = _RecordingClient((_) => 'photo summary');
+      protocolOverride = (_) => client;
+      final image = File(p.join(dir.path, 'picture.png'));
+      await image.writeAsBytes(base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      ));
+      for (var i = 0; i < 28; i++) {
+        chat.msgs.add(Msg(id: 'p$i', out: true, text: '', time: i,
+            kind: MsgKind.photo, data: {'path': image.path}));
+      }
+      final turns = await store.worldPreparedHistoryFor(chat);
+      expect(ai.compactionOf(chat.id)?.upToMessageId, 'p21');
+      expect(turns.first.content.whereType<TextPart>().single.text,
+          contains('photo summary'));
+      expect(turns.expand((t) => t.content).whereType<ImagePart>(), hasLength(6));
+    });
+
+    test('large files retain their original bytes in both modes', () async {
       final (store, _) = await boot();
       final chat = store.createChat('Ada', 'be kind');
-
-      // Create 5 text files of 35,000 chars each (175,000 chars > 120,000 cap).
       for (var i = 0; i < 5; i++) {
         final f = File(p.join(dir.path, 'doc_$i.txt'));
         final content = 'FILE_${i}_START\n${'a' * 34950}\nFILE_${i}_END';
@@ -213,13 +246,17 @@ void main() {
         stickerMeaning: store.stickerMeaning,
       );
 
-      // Newest files (4, 3, 2) get inlined; oldest file (0) must drop body in BOTH modes.
-      expect(humanItems[4].content, contains('FILE_4_START'));
-      expect(plainItems[4].content, contains('FILE_4_START'));
-      expect(humanItems[0].content, isNot(contains('FILE_0_START')));
-      expect(plainItems[0].content, isNot(contains('FILE_0_START')));
-      expect(humanItems[0].content, contains('[File: doc_0.txt'));
-      expect(humanItems[0].content, contains('[m:'));
+      for (final items in [humanItems, plainItems]) {
+        for (var i = 0; i < items.length; i++) {
+          expect(items[i].content, contains('FILE_${i}_START'));
+          expect(items[i].content, contains('FILE_${i}_END'));
+        }
+        final turns = assembleTurns(items, null);
+        expect(needsCompaction(turns, 60000, 0.7), isTrue);
+        final kept = truncateHistory(turns, 24000);
+        expect(estimateRequestTokens(kept), lessThanOrEqualTo(21600));
+        expect(kept.last.sourceId, 'file_4');
+      }
     });
   });
 

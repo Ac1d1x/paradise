@@ -103,7 +103,3 @@ class CompactionSettings {
     );
   }
 }
-
-/// Default and upper ceiling for historical images sent alongside a request.
-const int defaultHistoryImages = 3;
-const int maxHistoryImages = 12;

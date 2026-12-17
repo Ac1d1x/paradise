@@ -203,6 +203,7 @@ class ReplyRunner {
           final rebuilt = await context.compact(
             chat,
             node,
+            system: system,
             snapshot: world,
             cancel: run.token,
             onCompacting: (fb) =>

@@ -95,9 +95,7 @@ void main() {
       messages: stored.msgs,
       checkpoint: null,
       capabilities: const ModelCaps(),
-      historyImages: 0,
       injectDepth: (_) {},
-      contextWindow: () => null,
     );
     final text = rebuilt.map((turn) => partsToText(turn.content)).join('\n');
     expect(text, contains('question'));

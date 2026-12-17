@@ -278,30 +278,6 @@
   "@aiCompactTestClearFooter": {
     "description": "Section footer of the clear checkpoint row"
   },
-  "aiHistoryImagesHeader": "歷史圖片",
-  "@aiHistoryImagesHeader": {
-    "description": "Section header of the history picture settings"
-  },
-  "aiHistoryImagesFooter": "每回覆一次都要重送整個上下文，視窗裡的圖片就會跟著再傳一次。只有最新的幾張會隨請求送出，更早的只保留文字描述。剛剛傳的那幾張一定會帶上。",
-  "@aiHistoryImagesFooter": {
-    "description": "Section footer of the history picture settings"
-  },
-  "aiHistoryImages": "隨請求送出的圖片",
-  "@aiHistoryImages": {
-    "description": "Row that picks how many history pictures ride along"
-  },
-  "aiHistoryImagesTitle": "隨請求送出的圖片",
-  "@aiHistoryImagesTitle": {
-    "description": "Picker title for the history picture ceiling"
-  },
-  "aiHistoryImagesOff": "關閉",
-  "@aiHistoryImagesOff": {
-    "description": "Value of the history picture ceiling when no picture is sent"
-  },
-  "aiHistoryImagesOffSub": "只留文字",
-  "@aiHistoryImagesOffSub": {
-    "description": "Subtitle of the off option for the history picture ceiling"
-  },
   "aiSummaryModelPickerTitle": "用於產生摘要的模型",
   "@aiSummaryModelPickerTitle": {
     "description": "Model picker title for the summary model"
@@ -1539,10 +1515,6 @@
   "pluralTokens": "{count, plural, other{{count} 個 token}}",
   "@pluralTokens": {
     "description": "Count of tokens"
-  },
-  "pluralImages": "{count, plural, other{{count} 張圖片}}",
-  "@pluralImages": {
-    "description": "Count of pictures the app sends along with a request"
   },
   "pluralMessages": "{count, plural, other{{count} 則訊息}}",
   "@pluralMessages": {

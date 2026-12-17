@@ -7,25 +7,11 @@ import '../ai/compaction.dart';
 import '../ai/content.dart';
 import '../ai/media_probe.dart';
 import '../ai/schema.dart' show ModelCaps;
-import '../ai/tokenizer.dart' show truncateHistory;
 import '../file_text.dart';
 import '../models.dart';
 
-// Inline file injection ceilings, in characters. A single file never exceeds
-// _inlineFileMaxChars (over-budget files still go in as a head+tail excerpt,
-// see sampleTextFile), and the whole request never carries more than
-// _inlineFilesTotalChars of file content on top of the transcript. The request
-// builder also truncates against the context window afterwards, so even a
-// worst-case CJK file lands in a window that was sized for it.
+// Sample each file independently so later attachments cannot rewrite history.
 const _inlineFileMaxChars = 40000;
-const _inlineFilesTotalChars = 120000;
-
-// Mutable allowance handed across the per-message describe calls inside one
-// history build, so the newest files win when everything does not fit.
-class _InlineBudget {
-  _InlineBudget(this.left);
-  int left;
-}
 
 /// One media file, encoded and ready for a request: the base64 payload with no
 /// `data:` wrapper, because every adapter writes the mime beside it anyway.
@@ -60,15 +46,8 @@ final ByteLruCache<String, _Encoded> _mediaCache =
 /// shrunk: a request the provider rejects costs the whole reply.
 const _maxImageBytes = 5 * 1024 * 1024;
 
-/// Same ceiling for a clip, which Gemini caps far higher than a picture but
-/// not without limit.
-
-String describeConversationMessage(Msg message,
-        {required String Function(String) stickerMeaning}) =>
-    _describe(message, stickerMeaning);
-
-String _describe(Msg m, String Function(String) stickerMeaning,
-    [_InlineBudget? budget]) {
+String describeConversationMessage(Msg m,
+    {required String Function(String) stickerMeaning}) {
   final cap = m.text.isEmpty ? '' : '\n${m.text}';
   switch (m.kind) {
     case MsgKind.text:
@@ -85,17 +64,9 @@ String _describe(Msg m, String Function(String) stickerMeaning,
       // anything that decodes as mostly-printable text goes in, not just a
       // fixed extension whitelist: unknown log formats and subtitles reach
       // the model, while archives and documents are skipped by the sampler
-      if (path != null &&
-          size <= sampleMaxBytes &&
-          (budget == null || budget.left > 0)) {
-        final room = budget == null
-            ? _inlineFileMaxChars
-            : (budget.left < _inlineFileMaxChars
-                ? budget.left
-                : _inlineFileMaxChars);
-        final s = sampleTextFile(path, room);
+      if (path != null && size <= sampleMaxBytes) {
+        final s = sampleTextFile(path, _inlineFileMaxChars);
         if (s != null) {
-          budget?.left -= s.usedChars;
           body = '\n```\n${s.text}\n```';
         }
       }
@@ -207,127 +178,53 @@ List<HistoryItem> conversationHistoryItems(
   required String Function(String) stickerMeaning,
   String Function(Msg message, String body)? describeCompanion,
 }) {
-  final real = messages
-      .where((m) =>
-          !m.service &&
-          (m.text.isNotEmpty || m.kind != MsgKind.text || m.recalled))
-      .toList();
-  final budget = _InlineBudget(_inlineFilesTotalChars);
-  // spend the allowance newest first: a file in the current turn matters
-  // more than one fifty messages back, and the oldest ones drop to their
-  // placeholder line without it. Both plain and companion modes share this
-  // budget so inline files cannot bypass the cap when human mode is active.
-  final items = <HistoryItem>[
-    for (final m in real.reversed)
-      () {
-        final body = (m.recalled && describeCompanion != null)
-            ? ''
-            : _describe(m, stickerMeaning, budget);
-        return HistoryItem(
-          id: m.id,
-          role: m.out ? 'user' : 'assistant',
-          time: m.time,
-          content: describeCompanion != null ? describeCompanion(m, body) : body,
-        );
-      }(),
-  ];
-  return items.reversed.toList();
+  final items = <HistoryItem>[];
+  for (final m in messages) {
+    if (m.service || (m.kind == MsgKind.text && m.text.isEmpty && !m.recalled)) {
+      continue;
+    }
+    final body = m.recalled && describeCompanion != null
+        ? ''
+        : describeConversationMessage(m, stickerMeaning: stickerMeaning);
+    items.add(HistoryItem(
+      id: m.id,
+      role: m.out ? 'user' : 'assistant',
+      time: m.time,
+      content: describeCompanion?.call(m, body) ?? body,
+    ));
+  }
+  return items;
 }
 
-/// Rebuilds the request turns, carrying real attachments for the pictures
-/// that are worth their bytes.
-///
-/// The protocol is stateless, so the window goes up whole every turn; what
-/// the client decides is how much of it is media. Every picture the user ever
-/// sent used to be re-encoded into each request, which made one message cost
-/// 1.33x every byte the chat had ever been shown and the bill grow with the
-/// square of the photo count. Now only the newest few ride along and the rest
-/// keep their `[Photo attached]` line.
+/// Assemble the complete checkpoint tail before measuring the model window.
 Future<List<ChatTurn>> buildConversationTurns({
   required List<HistoryItem> items,
   required Iterable<Msg> messages,
   required Compaction? checkpoint,
   required ModelCaps capabilities,
-  required int historyImages,
   required void Function(List<ChatTurn>) injectDepth,
-  required int? Function() contextWindow,
 }) async {
-  final byItem = {for (final h in items) h.id: h};
-  final byMsg = {for (final m in messages) m.id: m};
-  var turns = assembleTurns(items, checkpoint);
-
-  // sticker images ride the same path as photos but only into a chain that
-  // can see: handing an image part to a text model fails the whole request,
-  // blind brings the whole run down with a 400
-  final media = await _loadMedia(turns, byMsg,
-      vision: capabilities.vision,
-      limit: historyImages);
-
-  // rebuild the tail with the media that made the cut, the summary head stays
-  // text only and a picture that did not simply keeps its placeholder
-  final rebuilt = <ChatTurn>[];
-  for (final turn in turns) {
-    final source = turn.sourceId == null ? null : byItem[turn.sourceId];
-    final msg = turn.sourceId == null ? null : byMsg[turn.sourceId];
-    final encoded = msg == null ? null : media[msg.id];
-    // the assistant's own media never goes up: the provider already has it,
-    // and the describe line is what tells the model it is there
-    if (source == null || msg == null || !msg.out || encoded == null) {
-      rebuilt.add(turn);
-      continue;
+  final turns = assembleTurns(items, checkpoint);
+  if (capabilities.vision) {
+    final pictures = {
+      for (final m in messages)
+        if (m.out && !m.recalled && (m.kind == MsgKind.photo ||
+            (m.kind == MsgKind.sticker && (m.data['emoji'] ?? '') == '')))
+          m.id: m.data['path'] as String?,
+    };
+    for (var i = 0; i < turns.length; i++) {
+      final turn = turns[i];
+      final path = pictures[turn.sourceId];
+      if (path == null) continue;
+      final image = await _encoded(path);
+      if (image == null) continue;
+      turns[i] = ChatTurn(turn.role, [
+        ...turn.content,
+        ImagePart(image.payload, image.mime,
+            pixelWidth: image.width, pixelHeight: image.height),
+      ], sourceId: turn.sourceId);
     }
-    final part = ImagePart(encoded.payload, encoded.mime,
-            pixelWidth: encoded.width, pixelHeight: encoded.height);
-    rebuilt.add(ChatTurn(turn.role, [TextPart(source.content), part],
-        sourceId: turn.sourceId));
   }
-  turns = rebuilt;
-
-  // the card goes in after the rebuild so an attachment never eats the slot
   injectDepth(turns);
-
-  // a last resort when compaction is off or has not run yet
-  final window = contextWindow();
-  return window == null ? turns : truncateHistory(turns, window);
-}
-
-/// The attachments one request carries, keyed by the message they came from.
-///
-/// Newest first, and only [limit] of the answered ones: a picture the user is
-/// replying to is the question rather than history, so a batch of ten photos
-/// still all go up, but the tenth photo from last week does not. A file that
-/// cannot be encoded hands its slot down to the next picture back instead of
-/// wasting it, so one oversized original cannot starve the ones behind it.
-Future<Map<String, _Encoded>> _loadMedia(
-  List<ChatTurn> turns,
-  Map<String, Msg> byMsg, {
-  required bool vision,
-  required int limit,
-}) async {
-  final out = <String, _Encoded>{};
-  if (limit <= 0 || !vision) return out;
-  // everything after the last thing the assistant said is still the pending
-  // turn, whatever the ceiling says
-  var lastAnswer = -1;
-  for (var i = 0; i < turns.length; i++) {
-    if (turns[i].role != 'user') lastAnswer = i;
-  }
-  var carried = 0;
-  for (var i = turns.length - 1; i >= 0; i--) {
-    final pending = i > lastAnswer;
-    if (!pending && carried >= limit) break;
-    final msg = turns[i].sourceId == null ? null : byMsg[turns[i].sourceId];
-    if (msg == null || !msg.out) continue;
-    if (msg.kind != MsgKind.photo && msg.kind != MsgKind.sticker)
-      continue;
-    // emoji stickers are already glyphs in the text, and nothing rides a
-    // chain that cannot see it
-    if (msg.kind == MsgKind.sticker && '${msg.data['emoji'] ?? ''}'.isNotEmpty)
-      continue;
-    final hit = await _encoded(msg.data['path'] as String?);
-    if (hit == null) continue;
-    if (!pending) carried++;
-    out[msg.id] = hit;
-  }
-  return out;
+  return turns;
 }

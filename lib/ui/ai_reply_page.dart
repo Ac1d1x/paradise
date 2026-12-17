@@ -93,21 +93,6 @@ class AiReplyPage extends StatelessWidget {
             ],
           ),
           TgSection(
-            header: l.aiHistoryImagesHeader,
-            footer: l.aiHistoryImagesFooter,
-            children: [
-              TgTextCell(
-                icon: Ic.image,
-                title: l.aiHistoryImages,
-                value: st.historyImages == 0
-                    ? l.aiHistoryImagesOff
-                    : l.pluralImages(st.historyImages),
-                divider: false,
-                onTap: () => _pickHistoryImages(context, st),
-              ),
-            ],
-          ),
-          TgSection(
             header: l.aiCompactionHeader,
             footer: l.aiCompactionAutoFooter,
             children: [
@@ -243,24 +228,6 @@ class AiReplyPage extends StatelessWidget {
     );
     if (v == null || v == st.agentMaxPass) return;
     st.setAgentMaxPass(v);
-  }
-
-  Future<void> _pickHistoryImages(BuildContext context, Store st) async {
-    final l = context.l;
-    final v = await showAiSelect<int>(
-      context,
-      title: l.aiHistoryImagesTitle,
-      value: st.historyImages,
-      options: [
-        for (final n in const [0, 1, 3, 6, 12])
-          (
-            value: n,
-            label: n == 0 ? l.aiHistoryImagesOff : l.pluralImages(n),
-            sub: n == 0 ? l.aiHistoryImagesOffSub : null,
-          ),
-      ],
-    );
-    if (v != null) st.setHistoryImages(v);
   }
 }
 

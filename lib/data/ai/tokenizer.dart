@@ -1,5 +1,3 @@
-import 'dart:math' show max;
-
 import '../../l10n/x.dart';
 import 'wire.dart';
 import 'content.dart';
@@ -72,6 +70,9 @@ String _trim(double v) => v >= 10 ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
 
 String formatDuration(int ms) => ms < 1000 ? '${ms.round()}ms' : '${(ms / 1000).toStringAsFixed(1)}s';
 
+int _turnTokens(ChatTurn turn, int overhead) => turn.content.fold<int>(
+    overhead, (total, part) => total + estimatePartTokens(part));
+
 /// What one request costs the window, pictures included.
 ///
 /// This walks the assembled turns rather than the text transcript on purpose.
@@ -83,11 +84,7 @@ String formatDuration(int ms) => ms < 1000 ? '${ms.round()}ms' : '${(ms / 1000).
 int estimateRequestTokens(List<ChatTurn> turns, {String system = '', int overheadPerTurn = 4}) {
   var total = system.isEmpty ? 0 : overheadPerTurn + estimateTokens(system);
   for (final turn in turns) {
-    var own = 0;
-    for (final part in turn.content) {
-      own += estimatePartTokens(part);
-    }
-    total += overheadPerTurn + own;
+    total += _turnTokens(turn, overheadPerTurn);
   }
   return total;
 }
@@ -97,16 +94,20 @@ bool needsCompaction(List<ChatTurn> turns, int contextWindow, double triggerRati
   return estimateRequestTokens(turns, system: system) > contextWindow * triggerRatio;
 }
 
-// guaranteed backstop when compaction is off or failed
-// hysteresis keeps the cut point still instead of moving every turn
-List<ChatTurn> truncateHistory(List<ChatTurn> turns, int contextWindow, {double keepRatio = 0.5}) {
-  if (contextWindow <= 0) return turns;
-  if (estimateRequestTokens(turns) <= contextWindow * 0.9) return turns;
-  final targetCount = max(4, (turns.length * keepRatio).round());
-  // do not orphan a reply from its question
-  var cut = max(0, turns.length - targetCount);
-  while (cut > 0 && turns[cut].role == 'assistant') {
-    cut--;
+/// Last resort after compaction. Keep a contiguous suffix starting at a
+/// question, with headroom for the next reply. Never drop the last question.
+List<ChatTurn> truncateHistory(List<ChatTurn> turns, int contextWindow,
+    {String system = '', double keepRatio = 0.5}) {
+  if (contextWindow <= 0 || turns.isEmpty) return turns;
+  var tokens = system.isEmpty ? 0 : 4 + estimateTokens(system);
+  var cut = -1;
+  for (var i = turns.length - 1; i >= 0; i--) {
+    final turn = turns[i];
+    tokens += _turnTokens(turn, 4);
+    if (turn.role == 'user' && (cut < 0 || tokens <= contextWindow * keepRatio)) {
+      cut = i;
+    }
+    if (tokens > contextWindow * 0.9 && cut >= 0) return turns.sublist(cut);
   }
-  return turns.sublist(cut);
+  return turns;
 }

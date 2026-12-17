@@ -12,6 +12,7 @@ import 'package:paradise/data/ai/request_log.dart';
 import 'package:paradise/data/ai/schema.dart';
 import 'package:paradise/data/ai/wire.dart';
 import 'package:paradise/data/conversation/capability_assembler.dart';
+import 'package:paradise/data/conversation/conversation_history.dart';
 import 'package:paradise/data/conversation/tool_loop.dart';
 import 'package:paradise/data/human/engine/human_engine_prompt.dart';
 import 'package:paradise/data/human/hub.dart';
@@ -124,6 +125,35 @@ class _UsageAdapter implements ProtocolClient {
 }
 
 void main() {
+  test('appending images and files preserves every earlier wire byte', () async {
+    final dir = await Directory.systemTemp.createTemp('history_prefix');
+    addTearDown(() => dir.delete(recursive: true));
+    final messages = <Msg>[];
+    var prefix = <String>[];
+    for (var i = 0; i < 6; i++) {
+      final photo = File('${dir.path}/$i.png')..writeAsBytesSync([1, 2, i]);
+      final doc = File('${dir.path}/$i.txt')..writeAsStringSync('doc $i' * 8000);
+      messages.addAll([
+        Msg(id: 'p$i', out: true, kind: MsgKind.photo, text: 'photo $i',
+            time: i, data: {'path': photo.path}),
+        Msg(id: 'f$i', out: true, kind: MsgKind.file, text: '',
+            time: i, data: {'path': doc.path, 'size': doc.lengthSync()}),
+        Msg(id: 'a$i', out: false, text: 'ok', time: i),
+      ]);
+      final turns = await buildConversationTurns(
+        items: conversationHistoryItems(messages, stickerMeaning: (_) => ''),
+        messages: messages,
+        checkpoint: null,
+        capabilities: const ModelCaps(vision: true),
+        injectDepth: (_) {},
+      );
+      final bytes = openAiMessages('', turns).map(jsonEncode).toList();
+      expect(bytes.take(prefix.length), prefix);
+      expect(turns.expand((t) => t.content).whereType<ImagePart>(), hasLength(i + 1));
+      prefix = bytes;
+    }
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
   sqfliteFfiInit();

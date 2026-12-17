@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/ai/content.dart';
 import 'package:paradise/data/ai/protocols.dart';
 import 'package:paradise/data/ai/wire.dart';
-import 'package:paradise/data/ai/compaction_types.dart' show defaultHistoryImages;
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/store.dart';
@@ -48,7 +47,7 @@ void main() {
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
   );
 
-  Future<Store> boot({bool blind = false, int historyImages = defaultHistoryImages}) async {
+  Future<Store> boot({bool blind = false}) async {
     final s = await Store.load(dbPath: p.join(device.path, 'paradise.db'));
     final ai = await AiConfig.load();
     // the pool model must advertise what it can take or the history rebuild
@@ -58,7 +57,6 @@ void main() {
         contextWindow: 1000000,
         vision: !blind,
         video: !blind);
-    s.setHistoryImages(historyImages);
     s.attachAi(ai);
     return s;
   }
@@ -168,7 +166,7 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 150));
   }
 
-  test('only the newest pictures ride along, and the batch just sent all does', () async {
+  test('a photo batch keeps its bytes after an answer', () async {
     final s = await boot();
     final r = rig(s);
 
@@ -180,35 +178,22 @@ void main() {
 
     s.send(r.chat, 'now just words');
     await awaitTurn(2, r.chat);
-    expect(rec.requests[1].images.length, defaultHistoryImages, reason: 'older pictures must not ride every single reply');
-    expect(rec.requests[1].texts.where((t) => t.contains('[Photo attached]')).length, 4, reason: 'every picture still leaves a line the model can read');
+    expect(rec.requests[1].images, rec.requests[0].images);
   });
 
-  test('the ceiling the user picked is the one that applies', () async {
-    final s = await boot(historyImages: 1);
+  test('image stickers travel with photos, emoji and oversized images stay text only', () async {
+    final s = await boot();
     final r = rig(s);
-
+    final big = photo('big.png');
+    await big.writeAsBytes(List.filled(5 * 1024 * 1024 + 1, 0));
+    final path = photo('sticker.png').path;
     s.sendBatch(r.chat, [
-      for (var i = 1; i <= 2; i++) (kind: MsgKind.photo, data: {'path': photo('q$i.png').path, 'name': 'q$i.png'}, text: i == 1 ? 'two shots' : ''),
+      (kind: MsgKind.sticker, data: {'path': path}, text: ''),
+      (kind: MsgKind.sticker, data: {'path': path, 'emoji': '🌊'}, text: ''),
+      (kind: MsgKind.photo, data: {'path': big.path}, text: ''),
     ]);
     await awaitTurn(1, r.chat);
-    expect(rec.requests[0].images.length, 2, reason: 'both are still the pending turn');
-
-    s.send(r.chat, 'and now words');
-    await awaitTurn(2, r.chat);
-    expect(rec.requests[1].images.length, 1, reason: 'the setting is not a constant the code ignores');
-  });
-
-  test('the off setting sends text only, even for the pictures just sent', () async {
-    final s = await boot(historyImages: 0);
-    final r = rig(s);
-
-    s.sendBatch(r.chat, [
-      (kind: MsgKind.photo, data: {'path': photo('off.png').path, 'name': 'off.png'}, text: 'look at this'),
-    ]);
-    await awaitTurn(1, r.chat);
-    expect(rec.requests[0].images, isEmpty, reason: 'zero means no picture at all, including the pending one');
-    expect(rec.requests[0].texts.join(), contains('[Photo attached]'));
+    expect(rec.requests.single.images.single.data, base64Encode(png));
   });
 
   test('a picture is read and encoded once, not once per reply', () async {

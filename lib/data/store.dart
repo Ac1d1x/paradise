@@ -203,7 +203,6 @@ class Store extends ChangeNotifier {
   int get agentMaxPass => _settings.agentMaxPass;
   set agentMaxPass(int v) => _settings.agentMaxPass = v;
   bool get stripMarkdownInCharacterMode => _settings.stripMarkdownInCharacterMode;
-  int get historyImages => _settings.historyImages;
   CompactionSettings get compaction => _settings.compaction;
   bool get onboarded => _settings.onboarded;
   set onboarded(bool v) => _settings.onboarded = v;
@@ -237,7 +236,6 @@ class Store extends ChangeNotifier {
   void setSkillsEnabled(bool v) => _settings.setSkillsEnabled(v);
   void setAgentMaxPass(int v) => _settings.setAgentMaxPass(v);
   void setStripMarkdownInCharacterMode(bool v) => _settings.setStripMarkdownInCharacterMode(v);
-  void setHistoryImages(int v) => _settings.setHistoryImages(v);
   void setCompaction(CompactionSettings v) => _settings.setCompaction(v);
   void setOnboarded(bool v) => _settings.setOnboarded(v);
   void setDark(bool v) => _settings.setDark(v);

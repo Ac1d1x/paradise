@@ -6,6 +6,7 @@ import '../ai/conversation_compaction.dart';
 import '../ai/conversation_model.dart';
 import '../ai/prompt.dart';
 import '../ai/schema.dart';
+import '../ai/tokenizer.dart' show truncateHistory;
 import '../models.dart';
 import '../persona/persona_store.dart';
 import '../settings/store_settings.dart';
@@ -242,10 +243,8 @@ class ConversationContext {
       messages: chat.msgs,
       checkpoint: config?.compactionOf(chat.id),
       capabilities: capsFor(chat),
-      historyImages: settings.historyImages,
       injectDepth: (turns) =>
           _injectDepth(chat, snapshot ?? worldContextFor(chat), turns),
-      contextWindow: () => contextWindowFor(chat),
     );
   }
 
@@ -281,10 +280,16 @@ class ConversationContext {
       onCompacting: onCompacting,
     );
     return (
-      turns: _attachWorldTail(world, res.turns),
+      turns: _fitHistory(chat, world, res.turns, system),
       compacted: res.compacted
     );
   }
+
+  // Measure the full checkpoint tail for compaction before cutting any turns.
+  List<ChatTurn> _fitHistory(Chat chat, WorldContext world,
+          List<ChatTurn> turns, String system) =>
+      truncateHistory(_attachWorldTail(world, turns), contextWindowFor(chat) ?? 0,
+          system: system);
 
   Future<List<ChatTurn>> preparedHistory(Chat chat, String system,
           {AiCancel? cancel}) async =>
@@ -293,6 +298,7 @@ class ConversationContext {
   Future<List<ChatTurn>?> compact(
     Chat chat,
     ModelRef? fallback, {
+    String system = '',
     WorldContext? snapshot,
     AiCancel? cancel,
     Future<void> Function(ModelRef?)? onCompacting,
@@ -303,7 +309,7 @@ class ConversationContext {
       cancel: cancel,
       onCompacting: onCompacting,
     );
-    return turns == null ? null : _attachWorldTail(world, turns);
+    return turns == null ? null : _fitHistory(chat, world, turns, system);
   }
 
   Future<CompactionReport> compactForTest(Chat chat) =>
