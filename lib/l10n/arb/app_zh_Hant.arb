@@ -3834,5 +3834,14 @@
   "toolDescWebFetch": "抓取網頁並擷取乾淨的 Markdown 正文",
   "dataBackupExportKeysMessage": "是否在本次備份檔案中包含 AI 金鑰？換機遷移時建議包含，但請勿分享給他人或上傳至不受信任的雲端。",
   "dataBackupExportWithoutKeys": "僅匯出資料（不含金鑰）",
-  "dataBackupExportWithKeys": "完整匯出（含 API 金鑰）"
+  "dataBackupExportWithKeys": "完整匯出（含 API 金鑰）",
+  "memoryLock": "鎖定",
+  "memoryUnlock": "解除鎖定",
+  "memoryPin": "常駐提示詞",
+  "memoryUnpin": "取消常駐",
+  "personaMemoryAccess": "記憶權限",
+  "personaMemoryFull": "完整存取",
+  "personaMemoryReadGlobal": "可讀共享記憶",
+  "personaMemoryIsolated": "僅限本角色",
+  "personaMemoryOff": "關閉"
 }

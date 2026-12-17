@@ -305,7 +305,7 @@ class _ProfilePageState extends State<ProfilePage> {
       cell(l.profileActivity(st.chats.length, st.chats.fold<int>(0, (a, c) => a + c.msgs.where((m) => m.out).length)), l.profileLabelActivity, copy: false);
     } else {
       cell(chat!.persona.bio, l.profileLabelAbout);
-      final monologue = st.human?.memory.monologueOf(chat!.id).trim() ?? '';
+      final monologue = st.recallStore?.profile(chat!.id).monologue.trim() ?? '';
       if (st.human != null) {
         cells.add(Tap(
           highlight: true,

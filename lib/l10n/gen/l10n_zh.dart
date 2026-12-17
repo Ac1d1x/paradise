@@ -4207,6 +4207,33 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get dataBackupExportWithKeys => '完整导出（含 API 密钥）';
+
+  @override
+  String get memoryLock => '锁定';
+
+  @override
+  String get memoryUnlock => '解除锁定';
+
+  @override
+  String get memoryPin => '常驻提示词';
+
+  @override
+  String get memoryUnpin => '取消常驻';
+
+  @override
+  String get personaMemoryAccess => '记忆权限';
+
+  @override
+  String get personaMemoryFull => '完整访问';
+
+  @override
+  String get personaMemoryReadGlobal => '可读共享记忆';
+
+  @override
+  String get personaMemoryIsolated => '仅限本角色';
+
+  @override
+  String get personaMemoryOff => '关闭';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -8413,4 +8440,31 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get dataBackupExportWithKeys => '完整匯出（含 API 金鑰）';
+
+  @override
+  String get memoryLock => '鎖定';
+
+  @override
+  String get memoryUnlock => '解除鎖定';
+
+  @override
+  String get memoryPin => '常駐提示詞';
+
+  @override
+  String get memoryUnpin => '取消常駐';
+
+  @override
+  String get personaMemoryAccess => '記憶權限';
+
+  @override
+  String get personaMemoryFull => '完整存取';
+
+  @override
+  String get personaMemoryReadGlobal => '可讀共享記憶';
+
+  @override
+  String get personaMemoryIsolated => '僅限本角色';
+
+  @override
+  String get personaMemoryOff => '關閉';
 }

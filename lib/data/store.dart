@@ -43,23 +43,19 @@ import 'workspace/workspace.dart';
 import 'workspace/workspace_bootstrap.dart';
 import 'workspace/workspace_store.dart';
 import 'workspace/workspace_tools.dart';
-
 export 'conversation/card_tool.dart' show looksLikeTikz;
 export 'conversation/reply_tool.dart' show HTool, ToolPerm, permOf;
 export 'human/engine/human_pacing.dart' show cleanBubble;
-
 
 /// Single source of truth for chats and settings, and the UI-facing facade.
 class Store extends ChangeNotifier {
   Store._(this._sp);
   final SharedPreferences _sp;
   int _seq = 0;
-
   late final StoreSettings _settings = StoreSettings(
     prefs: _sp,
     notify: ({bool dataChanged = true}) => bump(dataChanged: dataChanged),
   );
-
   late final PersonaStore _personaStore = PersonaStore(
     prefs: _sp,
     chats: () => chats,
@@ -68,7 +64,6 @@ class Store extends ChangeNotifier {
     backupDirty: markBackupDirty,
     saveChat: saveChat,
   );
-
   late final TraceStore _traces = TraceStore(append: (c,m) => _chat.persistence.appendMsg(c,m), nextId: _id, nowMs: () => _nowMs);
 
   late final ChatController _chat = ChatController(
@@ -412,7 +407,8 @@ class Store extends ChangeNotifier {
           bool? thinking, bool? processDetails, bool? showToolCalls,
           ProactiveFreq proactiveFreq = ProactiveFreq.off,
           List<String>? skillIds, List<String>? worldBookIds,
-          String ttsVoice = '', AutoSpeakOverride ttsAutoSpeak = AutoSpeakOverride.inherit}) =>
+          String ttsVoice = '', AutoSpeakOverride ttsAutoSpeak = AutoSpeakOverride.inherit,
+          MemoryAccess memoryAccess = MemoryAccess.full}) =>
       _chat.addChat(Persona(
           name: name,
           prompt: prompt,
@@ -433,7 +429,8 @@ class Store extends ChangeNotifier {
           skillIds: skillIds,
           worldBookIds: worldBookIds,
           ttsVoice: ttsVoice,
-          ttsAutoSpeak: ttsAutoSpeak));
+          ttsAutoSpeak: ttsAutoSpeak,
+          memoryAccess: memoryAccess));
 
   static const _keep = Object();
   void editPersona(Chat c, String name, String prompt, {
@@ -456,6 +453,7 @@ class Store extends ChangeNotifier {
     bool clearSkillIds = false,
     String? ttsVoice,
     AutoSpeakOverride? ttsAutoSpeak,
+    MemoryAccess? memoryAccess,
   }) => _chat.updatePersona(c, (p) {
         p
           ..name = name
@@ -476,6 +474,7 @@ class Store extends ChangeNotifier {
           ..proactiveFreq = proactiveFreq ?? p.proactiveFreq
           ..ttsVoice = ttsVoice ?? p.ttsVoice
           ..ttsAutoSpeak = ttsAutoSpeak ?? p.ttsAutoSpeak
+          ..memoryAccess = memoryAccess ?? p.memoryAccess
           ..worldBookIds = worldBookIds ?? p.worldBookIds;
         if (clearSkillIds) {
           p.skillIds = null;

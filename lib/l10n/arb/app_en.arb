@@ -4665,5 +4665,14 @@
   "dataBackupExportWithKeys": "Export with API keys",
   "@dataBackupExportWithKeys": {
     "description": "Export backup ZIP including secrets"
-  }
+  },
+  "memoryLock": "Lock",
+  "memoryUnlock": "Unlock",
+  "memoryPin": "Keep in prompt",
+  "memoryUnpin": "Remove from prompt",
+  "personaMemoryAccess": "Memory access",
+  "personaMemoryFull": "Full access",
+  "personaMemoryReadGlobal": "Read shared memory",
+  "personaMemoryIsolated": "Role only",
+  "personaMemoryOff": "Off"
 }

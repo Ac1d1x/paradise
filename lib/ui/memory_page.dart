@@ -2,12 +2,11 @@ import 'package:flutter/widgets.dart';
 
 import '../core/overlays.dart';
 import '../core/ui_kit.dart';
-import '../data/models.dart';
+import '../data/recall/recall_models.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
 import 'human_widgets.dart';
 import 'tg_cells.dart';
-
 
 class MemoryPage extends StatefulWidget {
   const MemoryPage({super.key, this.initialChatId});
@@ -20,193 +19,224 @@ class MemoryPage extends StatefulWidget {
 
 class _MemoryState extends State<MemoryPage> {
   late String? _chatId = widget.initialChatId;
+  String _query = '';
   bool _distilling = false;
 
-  Future<void> _editText(
-    BuildContext c, {
-    required String title,
-    required String initial,
-    required String hint,
-    required void Function(String value) save,
-    int maxLines = 10,
-  }) async {
-    final l = c.l;
-    final edited = await showTgInput(
-      c,
-      title: title,
-      initial: initial,
-      hint: hint,
-      maxLines: maxLines,
-      confirmLabel: l.actionSave,
-    );
-    if (edited == null || !mounted) return;
-    save(edited);
-  }
+  Future<String?> _input(
+          BuildContext context, String title, String initial, String hint,
+          {int maxLines = 10}) =>
+      showTgInput(context,
+          title: title,
+          initial: initial,
+          hint: hint,
+          maxLines: maxLines,
+          confirmLabel: context.l.actionSave);
 
-  Future<void> _distillNow(BuildContext c, Store store, Chat chat) async {
-    if (_distilling) return;
-    setState(() => _distilling = true);
-    final res = await store.distillMemory(chat, force: true);
-    if (!mounted) return;
-    setState(() => _distilling = false);
+  RecallAtom _copy(RecallAtom atom,
+          {bool? locked,
+          bool? alwaysOn,
+          String? text,
+          List<String>? triggers}) =>
+      RecallAtom(
+        id: atom.id,
+        scope: atom.scope,
+        kind: atom.kind,
+        text: text ?? atom.text,
+        triggers: triggers ?? atom.triggers,
+        locked: locked ?? atom.locked,
+        alwaysOn: alwaysOn ?? atom.alwaysOn,
+        version: atom.version + 1,
+        createdAt: atom.createdAt,
+        updatedAt: DateTime.now().millisecondsSinceEpoch,
+      );
+
+  Future<void> _editAtom(
+      BuildContext context, Store store, RecallAtom? atom, String scope) async {
     final l = context.l;
-    if (!res.ok) {
-      showBulletin(context, res.error ?? l.memoryDistillFailed);
-    } else if (res.updated) {
-      showBulletin(context, l.memoryDistillDone);
-    } else {
-      showBulletin(context, l.memoryDistillNothing);
-    }
+    final text = await _input(
+        context, l.memoryRoleHeader, atom?.text ?? '', l.memoryRoleHint);
+    if (text == null || !context.mounted || text.trim().isEmpty) return;
+    final triggers = await _input(context, l.memoryFilter,
+        atom?.triggers.join('\n') ?? '', l.memoryGlobalHint,
+        maxLines: 4);
+    if (triggers == null || !context.mounted) return;
+    final cleaned = triggers
+        .split(RegExp(r'[\n,]'))
+        .map((value) => value.trim())
+        .where((value) => value.isNotEmpty)
+        .take(12)
+        .toList();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await store.saveRecallAtom(atom == null
+        ? RecallAtom(
+            id: now.toString(),
+            scope: scope,
+            kind: RecallKind.fact,
+            text: text.trim(),
+            triggers: cleaned,
+            createdAt: now,
+            updatedAt: now)
+        : _copy(atom, text: text.trim(), triggers: cleaned));
   }
 
   @override
   Widget build(BuildContext context) {
     final l = context.l;
     final store = Store.of(context);
+    final recall = store.recallStore;
     return HPage(
       title: l.memoryTitle,
       body: (c, h, p) {
         final chats = store.sorted;
-        final scopes = <String?>[null, ...chats.map((e) => e.id)];
-        final current =
-            _chatId != null && chats.any((e) => e.id == _chatId) ? _chatId : null;
-        final at = scopes.indexOf(current);
-        final selectedChat = current == null
-            ? null
-            : chats.where((e) => e.id == current).firstOrNull;
-        String scopeLabel(String? id) {
-          if (id == null) return l.memoryGlobalProfile;
-          return chats.where((e) => e.id == id).firstOrNull?.persona.name ?? id;
-        }
-
-        final globalText = h.memory.globalProfile.trim();
-        final roleText =
-            selectedChat == null ? '' : h.memory.roleNoteOf(selectedChat.id).trim();
-        final monologue = selectedChat == null
-            ? ''
-            : h.memory.monologueOf(selectedChat.id).trim();
-        final pending = selectedChat == null
-            ? 0
-            : store.memoryDistiller.pendingMessages(selectedChat, h.memory).length;
-
+        final selected = chats.where((chat) => chat.id == _chatId).firstOrNull;
+        final scope = selected?.id ?? globalRecallScope;
+        final profile = recall?.profile(scope) ?? RecallProfile(scope);
+        final atoms = (recall?.atoms(scope) ?? const <RecallAtom>[])
+            .where((atom) =>
+                _query.isEmpty ||
+                atom.text.toLowerCase().contains(_query.toLowerCase()) ||
+                atom.triggers.any((word) =>
+                    word.toLowerCase().contains(_query.toLowerCase())))
+            .toList();
+        final title = selected?.persona.name ?? l.memoryGlobalProfile;
         return [
           TgSection(children: [
             TgTextCell(
               title: l.memoryFilter,
-              value: scopeLabel(current),
+              value: title,
               icon: Ic.list,
-              divider: false,
               onTap: () {
-                setState(() => _chatId = scopes[(at + 1) % scopes.length]);
+                final at = chats.indexWhere((chat) => chat.id == _chatId);
+                setState(() => _chatId = chats.isEmpty
+                    ? null
+                    : at < 0
+                        ? chats.first.id
+                        : at + 1 >= chats.length
+                            ? null
+                            : chats[at + 1].id);
+              },
+            ),
+            TgTextCell(
+              title: _query.isEmpty ? l.chatsSearchHint : _query,
+              subtitle: l.memoryTapToEdit,
+              icon: Ic.search,
+              divider: false,
+              onTap: () async {
+                final value = await _input(
+                    c, l.chatsSearchHint, _query, l.chatsSearchHint);
+                if (value != null && mounted) {
+                  setState(() => _query = value.trim());
+                }
               },
             ),
           ]),
-          if (selectedChat == null)
-            TgSection(
-              header: l.memoryGlobalProfile,
-              footer: l.memoryGlobalFooter,
-              children: [
-                TgTextCell(
-                  title: globalText.isEmpty ? l.memoryEmptyDoc : globalText,
-                  subtitle: l.memoryTapToEdit,
-                  divider: globalText.isNotEmpty,
-                  onTap: () => _editText(
-                    c,
-                    title: l.memoryGlobalProfile,
-                    initial: h.memory.globalProfile,
-                    hint: l.memoryGlobalHint,
-                    save: (v) {
-                      h.memory.setGlobalProfile(v);
-                      h.changed(memory: true);
-                    },
-                  ),
-                ),
-                TgExpandable(
-                  expanded: globalText.isNotEmpty,
-                  child: TgTextCell(
-                    title: l.actionClear,
-                    icon: Ic.trash,
-                    color: p.danger,
-                    divider: false,
-                    onTap: () {
-                      h.memory.setGlobalProfile('');
-                      h.changed(memory: true);
-                    },
-                  ),
-                ),
-              ],
-            )
-          else ...[
+          TgSection(
+            header:
+                selected == null ? l.memoryGlobalProfile : l.memoryRoleHeader,
+            footer: l.memoryTapToEdit,
+            children: [
+              TgTextCell(
+                title: profile.core.isEmpty ? l.memoryEmptyDoc : profile.core,
+                subtitle: l.memoryTapToEdit,
+                divider: false,
+                onTap: () async {
+                  final text =
+                      await _input(c, title, profile.core, l.memoryGlobalHint);
+                  if (text != null && mounted) {
+                    await store.saveRecallProfile(RecallProfile(scope,
+                        core: text.trim(),
+                        monologue: profile.monologue,
+                        distilledThrough: profile.distilledThrough,
+                        distilledAt: profile.distilledAt,
+                        version: profile.version + 1));
+                  }
+                },
+              ),
+            ],
+          ),
+          if (selected != null)
             TgSection(
               header: l.memoryMonologueHeader,
               footer: l.memoryMonologueFooter,
               children: [
                 TgTextCell(
-                  title: monologue.isEmpty ? l.memoryMonologueEmpty : monologue,
-                  subtitle: l.memoryTapToEdit,
-                  divider: false,
-                  onTap: () => _editText(
-                    c,
-                    title: l.memoryMonologueHeader,
-                    initial: h.memory.monologueOf(selectedChat.id),
-                    hint: l.memoryMonologueHint,
-                    maxLines: 4,
-                    save: (v) {
-                      h.memory.setMonologue(selectedChat.id, v);
-                      h.changed(memory: true);
-                    },
-                  ),
-                ),
+                    title: profile.monologue.isEmpty
+                        ? l.memoryMonologueEmpty
+                        : profile.monologue,
+                    divider: false),
               ],
             ),
-            TgSection(
-              header: l.memoryRoleHeader,
-              footer: l.memoryFooter,
-              children: [
+          TgSection(
+            header: l.memoryRoleHeader,
+            footer: l.memoryFooter,
+            children: [
+              for (final atom in atoms)
                 TgTextCell(
-                  title: roleText.isEmpty ? l.memoryEmptyDoc : roleText,
-                  subtitle: l.memoryTapToEdit,
-                  divider: true,
-                  onTap: () => _editText(
-                    c,
-                    title: '${selectedChat.persona.name} · ${l.memoryRoleHeader}',
-                    initial: h.memory.roleNoteOf(selectedChat.id),
-                    hint: l.memoryRoleHint,
-                    save: (v) {
-                      h.memory.setRoleNote(selectedChat.id, v);
-                      h.changed(memory: true);
-                    },
-                  ),
+                  title: atom.text,
+                  subtitle: atom.triggers.join(' · '),
+                  icon: atom.locked
+                      ? Ic.lock
+                      : atom.alwaysOn
+                          ? Ic.pin
+                          : Ic.list,
+                  color: atom.locked ? p.subtitle : null,
+                  onTap: () => _editAtom(c, store, atom, scope),
+                  onLongPress: () {
+                    final center = MediaQuery.sizeOf(c).center(Offset.zero);
+                    showTgMenu(c,
+                        anchor: Rect.fromCenter(
+                            center: center, width: 1, height: 1),
+                        items: [
+                          MenuItem(
+                              atom.locked ? l.memoryUnlock : l.memoryLock,
+                              Ic.lock,
+                              () => store.saveRecallAtom(
+                                  _copy(atom, locked: !atom.locked))),
+                          MenuItem(
+                              atom.alwaysOn ? l.memoryUnpin : l.memoryPin,
+                              Ic.pin,
+                              () => store.saveRecallAtom(
+                                  _copy(atom, alwaysOn: !atom.alwaysOn))),
+                          MenuItem(l.actionDelete, Ic.trash,
+                              () => store.deleteRecallAtom(atom),
+                              danger: true),
+                        ]);
+                  },
                 ),
-                TgTextCell(
-                  title: _distilling ? l.memoryDistilling : l.memoryDistillNow,
-                  subtitle: l.memoryPendingCount(pending),
-                  icon: Ic.regen,
-                  color: p.accent,
-                  divider: roleText.isNotEmpty || monologue.isNotEmpty,
-                  onTap: _distilling
-                      ? null
-                      : () => _distillNow(c, store, selectedChat),
-                ),
-                TgExpandable(
-                  expanded: roleText.isNotEmpty || monologue.isNotEmpty,
-                  child: TgTextCell(
-                    title: l.memoryClearChat,
-                    icon: Ic.trash,
-                    color: p.danger,
-                    divider: false,
-                    onTap: () {
-                      h.memory.clearChat(selectedChat.id);
-                      h.changed(memory: true);
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ],
+              TgTextCell(
+                title: l.actionAdd,
+                icon: Ic.plus,
+                color: p.accent,
+                divider: false,
+                onTap: () => _editAtom(c, store, null, scope),
+              ),
+            ],
+          ),
+          if (selected != null)
+            TgSection(children: [
+              TgTextCell(
+                title: _distilling ? l.memoryDistilling : l.memoryDistillNow,
+                icon: Ic.regen,
+                color: p.accent,
+                divider: false,
+                onTap: _distilling
+                    ? null
+                    : () async {
+                        setState(() => _distilling = true);
+                        final updated =
+                            await store.distillRecall(selected, manual: true);
+                        if (!context.mounted) return;
+                        setState(() => _distilling = false);
+                        showBulletin(
+                            context,
+                            updated
+                                ? l.memoryDistillDone
+                                : l.memoryDistillNothing);
+                      },
+              ),
+            ]),
         ];
       },
     );
   }
 }
-

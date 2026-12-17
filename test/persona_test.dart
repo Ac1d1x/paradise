@@ -685,9 +685,19 @@ group('card persistence shape', () {    test('an unknown position or role falls 
     expect(find.text('gpt-4o'), findsWidgets);
     await t.tap(find.text('gpt-4o').last);
     await settle(t, 900);
+    expect(find.text(l.personaModelFallback), findsOneWidget);
+    await t.scrollUntilVisible(
+        inEditor(AppLocalizationsEn().personaMemoryFull), 300,
+        scrollable: editorScroll);
+    await Scrollable.ensureVisible(
+        inEditor(AppLocalizationsEn().personaMemoryFull).evaluate().single,
+        alignment: .5);
+    await t.tap(inEditor(AppLocalizationsEn().personaMemoryFull));
+    await settle(t, 300);
+    await t.tap(find.text(AppLocalizationsEn().personaMemoryReadGlobal).last);
+    await settle(t, 300);
 
     // picking one reveals the switch and saves it on the persona
-    expect(find.text(l.personaModelFallback), findsOneWidget);
     // the editor is a plain Column inside the profile page, so the page's own
     // scrollable is the only thing that can move the save button into view
     final pageScroll = find.descendant(of: find.byType(PersonaCardPage), matching: find.byType(Scrollable)).first;
@@ -698,6 +708,7 @@ group('card persistence shape', () {    test('an unknown position or role falls 
     expect(chat.persona.modelId, 'gpt-4o');
     expect(chat.persona.modelProvider, 'openai');
     expect(chat.persona.modelLabel, 'gpt-4o');
+    expect(chat.persona.memoryAccess, MemoryAccess.readGlobal);
   });
 
   testWidgets('the persona profile shows Global until one is picked', (t) async {

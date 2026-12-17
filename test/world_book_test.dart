@@ -231,7 +231,7 @@ void main() {
   });
 
   test(
-      'constant lore stays in system while triggered lore moves to the user tail',
+      'ordinary green trigger lore leaves the legacy dynamic tail',
       () async {
     SharedPreferences.setMockInitialValues({});
     final store = await Store.load();
@@ -266,8 +266,8 @@ void main() {
         .whereType<TextPart>()
         .map((part) => part.text)
         .join('\n');
-    expect(firstTail, contains('[WORLD LORE — triggered this turn]'));
-    expect(firstTail, contains('Dragons sleep under the north road.'));
+    expect(firstTail, isNot(contains('[WORLD LORE — triggered this turn]')));
+    expect(firstTail, isNot(contains('Dragons sleep under the north road.')));
 
     chat.msgs.add(Msg(id: 'a1', out: false, text: 'It passes.', time: 2));
     chat.msgs.add(Msg(
@@ -284,7 +284,7 @@ void main() {
         .whereType<TextPart>()
         .map((part) => part.text)
         .join('\n');
-    expect(secondTail, contains('[WORLD LORE — triggered this turn]'));
+    expect(secondTail, isNot(contains('[WORLD LORE — triggered this turn]')));
   });
 
   test('probability rolls follow the message turn without the human engine',

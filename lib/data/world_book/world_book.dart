@@ -34,7 +34,8 @@ enum BookKind {
   /// Where the conversation is happening right now.
   scenes;
 
-  static BookKind of(String? raw) => values.firstWhere((e) => e.name == raw, orElse: () => general);
+  static BookKind of(String? raw) =>
+      values.firstWhere((e) => e.name == raw, orElse: () => general);
 }
 
 /// Where a fired entry lands in the request.
@@ -52,15 +53,20 @@ enum EntryPosition {
   /// thing read before the conversation, so the closest to what is said next.
   bottomNote;
 
-  static EntryPosition of(String? raw) => values.firstWhere((e) => e.name == raw, orElse: () => beforeChar);
+  static EntryPosition of(String? raw) =>
+      values.firstWhere((e) => e.name == raw, orElse: () => beforeChar);
 }
 
 /// Role of an `atDepth` turn. Providers without a system turn inside the
 /// history demote it to a plain user turn, the same rule the persona card's
 /// depth injection follows.
-enum EntryRole { system, user, assistant;
+enum EntryRole {
+  system,
+  user,
+  assistant;
 
-  static EntryRole of(String? raw) => values.firstWhere((e) => e.name == raw, orElse: () => system);
+  static EntryRole of(String? raw) =>
+      values.firstWhere((e) => e.name == raw, orElse: () => system);
 }
 
 /// How secondary keys modify a primary key hit, matching SillyTavern's
@@ -78,7 +84,8 @@ enum KeyLogic {
   /// Primary hits AND not every secondary key hits.
   notAllSecondary;
 
-  static KeyLogic of(String? raw) => values.firstWhere((e) => e.name == raw, orElse: () => anySecondary);
+  static KeyLogic of(String? raw) =>
+      values.firstWhere((e) => e.name == raw, orElse: () => anySecondary);
 }
 
 /// One piece of lore. An entry only reaches the model when its keys fire,
@@ -219,10 +226,14 @@ class WorldEntry {
         comment: '${j['comment'] ?? ''}',
         content: '${j['content'] ?? ''}',
         enabled: j['enabled'] as bool? ?? true,
-        keys: [for (final e in (j['keys'] as List?) ?? const []) '$e'.trim()]..removeWhere((e) => e.isEmpty),
-        secondaryKeys: [for (final e in (j['secondaryKeys'] as List?) ?? const []) '$e'.trim()]..removeWhere((e) => e.isEmpty),
+        keys: [for (final e in (j['keys'] as List?) ?? const []) '$e'.trim()]
+          ..removeWhere((e) => e.isEmpty),
+        secondaryKeys: [
+          for (final e in (j['secondaryKeys'] as List?) ?? const []) '$e'.trim()
+        ]..removeWhere((e) => e.isEmpty),
         logic: KeyLogic.of(j['logic'] as String?),
-        probability: ((j['probability'] as num?)?.toDouble() ?? 1).clamp(0.0, 1.0),
+        probability:
+            ((j['probability'] as num?)?.toDouble() ?? 1).clamp(0.0, 1.0),
         caseSensitive: j['caseSensitive'] as bool? ?? false,
         matchWholeWords: j['matchWholeWords'] as bool? ?? false,
         useRegex: j['useRegex'] as bool? ?? false,
@@ -303,7 +314,10 @@ class WorldBook {
         description: '${j['description'] ?? ''}',
         kind: BookKind.of(j['kind'] as String?),
         enabled: j['enabled'] as bool? ?? true,
-        entries: [for (final e in (j['entries'] as List?) ?? const <WorldEntry>[]) WorldEntry.fromJson(Map<String, dynamic>.from(e as Map))],
+        entries: [
+          for (final e in (j['entries'] as List?) ?? const <WorldEntry>[])
+            WorldEntry.fromJson(Map<String, dynamic>.from(e as Map))
+        ],
         createdAt: (j['createdAt'] as num?)?.toInt() ?? 0,
         updatedAt: (j['updatedAt'] as num?)?.toInt() ?? 0,
       );
@@ -320,7 +334,10 @@ class WorldHit {
   bool get constant => entry.constant;
 
   @override
-  bool operator ==(Object other) => other is WorldHit && other.entry.id == entry.id && other.book.id == book.id;
+  bool operator ==(Object other) =>
+      other is WorldHit &&
+      other.entry.id == entry.id &&
+      other.book.id == book.id;
 
   @override
   int get hashCode => Object.hash(book.id, entry.id);
@@ -341,7 +358,11 @@ class WorldContext {
   final List<WorldHit> bottomNote;
   final List<WorldHit> atDepth;
 
-  bool get isEmpty => beforeChar.isEmpty && afterChar.isEmpty && bottomNote.isEmpty && atDepth.isEmpty;
+  bool get isEmpty =>
+      beforeChar.isEmpty &&
+      afterChar.isEmpty &&
+      bottomNote.isEmpty &&
+      atDepth.isEmpty;
 
   List<WorldHit> of(EntryPosition p) => switch (p) {
         EntryPosition.beforeChar => beforeChar,
@@ -350,12 +371,14 @@ class WorldContext {
         EntryPosition.atDepth => atDepth,
       };
 
-  int get dynamicChars => EntryPosition.values.expand(of)
+  int get dynamicChars => EntryPosition.values
+      .expand(of)
       .where((hit) => !hit.constant)
       .fold<int>(0, (sum, hit) => sum + hit.entry.budgetCost);
 
   int get totalChars => [
-        for (final slot in [beforeChar, afterChar, bottomNote, atDepth]) for (final h in slot) h.entry.budgetCost
+        for (final slot in [beforeChar, afterChar, bottomNote, atDepth])
+          for (final h in slot) h.entry.budgetCost
       ].fold(0, (a, b) => a + b);
 
   /// The system prompt text for one slot. Empty when nothing fired there.
@@ -364,8 +387,10 @@ class WorldContext {
   /// Only the entries that were declared constant for one slot. These are the
   /// bytes safe to keep in the cacheable system prefix.
   String staticTextFor(EntryPosition p) {
-    final hits = [for (final hit in of(p)) if (hit.constant) hit]
-      ..sort((a, b) {
+    final hits = [
+      for (final hit in of(p))
+        if (hit.constant) hit
+    ]..sort((a, b) {
         final byKind = a.book.kind.index.compareTo(b.book.kind.index);
         if (byKind != 0) return byKind;
         final byBook = a.book.id.compareTo(b.book.id);
@@ -378,20 +403,24 @@ class WorldContext {
 
   /// Key-triggered entries outside [EntryPosition.atDepth]. They belong at the
   /// tail of this turn's user message, never in the system prefix.
-  String dynamicTriggerText() {
+  String dynamicTriggerText({bool Function(WorldHit hit)? include}) {
     final blocks = <String>[];
     for (final position in const [
       EntryPosition.beforeChar,
       EntryPosition.afterChar,
       EntryPosition.bottomNote,
     ]) {
-      final slot = [for (final hit in of(position)) if (!hit.constant) hit];
+      final slot = [
+        for (final hit in of(position))
+          if (!hit.constant && (include?.call(hit) ?? true)) hit
+      ];
       if (slot.isEmpty) continue;
       final label = switch (position) {
         EntryPosition.beforeChar => 'Before character',
         EntryPosition.afterChar => 'After character',
         EntryPosition.bottomNote => 'Author note',
-        EntryPosition.atDepth => throw StateError('Depth entries use history turns'),
+        EntryPosition.atDepth =>
+          throw StateError('Depth entries use history turns'),
       };
       blocks.add('[$label]\n${worldBlock(slot)}');
     }
@@ -407,7 +436,8 @@ class WorldContext {
               EntryRole.assistant => 'assistant',
               EntryRole.system => 'system',
             },
-            text: '[World book: ${h.book.name}${h.entry.comment.isEmpty ? '' : ' / ${h.entry.comment}'}]\n${h.entry.content}',
+            text:
+                '[World book: ${h.book.name}${h.entry.comment.isEmpty ? '' : ' / ${h.entry.comment}'}]\n${h.entry.content}',
             depth: h.entry.depth,
           ),
       ];
@@ -416,7 +446,8 @@ class WorldContext {
 /// A depth turn before it becomes a provider turn: the store already owns
 /// ChatTurn, and the injector has no reason to import the provider layer.
 class ChatTurnSpec {
-  const ChatTurnSpec({required this.roleName, required this.text, this.depth = 4});
+  const ChatTurnSpec(
+      {required this.roleName, required this.text, this.depth = 4});
 
   final String roleName;
   final String text;
@@ -428,12 +459,18 @@ class ChatTurnSpec {
 /// The header each book kind injects under. Wording matters: a rule framed
 /// as an order is followed far more often than one buried in facts.
 String kindHeader(BookKind k) => switch (k) {
-      BookKind.general => 'WORLD BOOK (background established for this world. Treat it as true and stay consistent with it.)',
-      BookKind.facts => 'WORLD FACTS (established background. Treat every line as true.)',
-      BookKind.rules => 'WORLD RULES (obey strictly. Violating these makes the reply wrong, not merely less nice.)',
-      BookKind.style => 'WORLD STYLE GUIDE (how to write, speak and carry yourself in this world.)',
-      BookKind.relations => 'RELATIONSHIP MAP (who everyone is, their stance toward the user, and how they address each other.)',
-      BookKind.scenes => 'SCENE (the setting of this conversation. Ground the reply in these concrete details.)',
+      BookKind.general =>
+        'WORLD BOOK (background established for this world. Treat it as true and stay consistent with it.)',
+      BookKind.facts =>
+        'WORLD FACTS (established background. Treat every line as true.)',
+      BookKind.rules =>
+        'WORLD RULES (obey strictly. Violating these makes the reply wrong, not merely less nice.)',
+      BookKind.style =>
+        'WORLD STYLE GUIDE (how to write, speak and carry yourself in this world.)',
+      BookKind.relations =>
+        'RELATIONSHIP MAP (who everyone is, their stance toward the user, and how they address each other.)',
+      BookKind.scenes =>
+        'SCENE (the setting of this conversation. Ground the reply in these concrete details.)',
     };
 
 /// Renders fired hits as one block, grouped per book under its kind header.
@@ -446,8 +483,10 @@ String worldBlock(List<WorldHit> hits) {
   if (hits.isEmpty) return '';
   final byKind = <BookKind, Map<String, List<WorldHit>>>{};
   for (final h in hits) {
-    byKind.putIfAbsent(h.book.kind, () => {})
-        .putIfAbsent(h.book.id, () => []).add(h);
+    byKind
+        .putIfAbsent(h.book.kind, () => {})
+        .putIfAbsent(h.book.id, () => [])
+        .add(h);
   }
   // the order of the enum doubles as the order of reading: rules first, the
   // scene last, so the freshest context sits closest to the conversation
@@ -461,9 +500,7 @@ String worldBlock(List<WorldHit> hits) {
       final es = group.map((hit) => hit.entry);
       final sorted = [...es]..sort((a, b2) {
           final byPriority = b2.priority.compareTo(a.priority);
-          return byPriority != 0
-              ? byPriority
-              : a.id.compareTo(b2.id);
+          return byPriority != 0 ? byPriority : a.id.compareTo(b2.id);
         });
       b.write('\n## $name');
       for (final e in sorted) {

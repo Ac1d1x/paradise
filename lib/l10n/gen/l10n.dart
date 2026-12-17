@@ -8054,6 +8054,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Export with API keys'**
   String get dataBackupExportWithKeys;
+
+  /// No description provided for @memoryLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock'**
+  String get memoryLock;
+
+  /// No description provided for @memoryUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get memoryUnlock;
+
+  /// No description provided for @memoryPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep in prompt'**
+  String get memoryPin;
+
+  /// No description provided for @memoryUnpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from prompt'**
+  String get memoryUnpin;
+
+  /// No description provided for @personaMemoryAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory access'**
+  String get personaMemoryAccess;
+
+  /// No description provided for @personaMemoryFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Full access'**
+  String get personaMemoryFull;
+
+  /// No description provided for @personaMemoryReadGlobal.
+  ///
+  /// In en, this message translates to:
+  /// **'Read shared memory'**
+  String get personaMemoryReadGlobal;
+
+  /// No description provided for @personaMemoryIsolated.
+  ///
+  /// In en, this message translates to:
+  /// **'Role only'**
+  String get personaMemoryIsolated;
+
+  /// No description provided for @personaMemoryOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get personaMemoryOff;
 }
 
 class _AppLocalizationsDelegate

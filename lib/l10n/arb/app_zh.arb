@@ -3834,5 +3834,14 @@
   "toolDescWebFetch": "抓取网页并抽取干净的 Markdown 正文",
   "dataBackupExportKeysMessage": "是否在本次备份文件中包含 AI 接口密钥？换机迁移时建议包含，但请勿分享给他人或上传到不受信任的网盘。",
   "dataBackupExportWithoutKeys": "仅导出数据（不含密钥）",
-  "dataBackupExportWithKeys": "完整导出（含 API 密钥）"
+  "dataBackupExportWithKeys": "完整导出（含 API 密钥）",
+  "memoryLock": "锁定",
+  "memoryUnlock": "解除锁定",
+  "memoryPin": "常驻提示词",
+  "memoryUnpin": "取消常驻",
+  "personaMemoryAccess": "记忆权限",
+  "personaMemoryFull": "完整访问",
+  "personaMemoryReadGlobal": "可读共享记忆",
+  "personaMemoryIsolated": "仅限本角色",
+  "personaMemoryOff": "关闭"
 }

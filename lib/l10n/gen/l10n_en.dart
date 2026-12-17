@@ -4429,4 +4429,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dataBackupExportWithKeys => 'Export with API keys';
+
+  @override
+  String get memoryLock => 'Lock';
+
+  @override
+  String get memoryUnlock => 'Unlock';
+
+  @override
+  String get memoryPin => 'Keep in prompt';
+
+  @override
+  String get memoryUnpin => 'Remove from prompt';
+
+  @override
+  String get personaMemoryAccess => 'Memory access';
+
+  @override
+  String get personaMemoryFull => 'Full access';
+
+  @override
+  String get personaMemoryReadGlobal => 'Read shared memory';
+
+  @override
+  String get personaMemoryIsolated => 'Role only';
+
+  @override
+  String get personaMemoryOff => 'Off';
 }

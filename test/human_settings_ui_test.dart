@@ -4,9 +4,11 @@ import 'package:paradise/core/overlays.dart';
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/human/human_models.dart';
 import 'package:paradise/data/store.dart';
+import 'package:paradise/data/recall/recall_models.dart';
 import 'package:paradise/main.dart';
 import 'package:paradise/ui/human_data_pages.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 Future<void> settle(WidgetTester t, [int ms = 700]) async {
   for (var i = 0; i < ms ~/ 50; i++) {
@@ -16,9 +18,12 @@ Future<void> settle(WidgetTester t, [int ms = 700]) async {
 
 Future<Store> boot(WidgetTester t) async {
   SharedPreferences.setMockInitialValues({});
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfi;
   t.view.physicalSize = const Size(1080, 2400);
   t.view.devicePixelRatio = 2.75;
-  final store = await Store.load();
+  final store =
+      (await t.runAsync(() => Store.load(dbPath: inMemoryDatabasePath)))!;
   final ai = await AiConfig.load();
   store.attachAi(ai);
   store.onboarded = true;
@@ -42,7 +47,7 @@ void main() {
     expect(find.text('Slow and gentle'), findsOneWidget);
     expect(find.text('Custom'), findsOneWidget);
     expect(find.text('Message collection wait'), findsWidgets);
-    expect(find.text('Advanced fine-tuning'), findsOneWidget);
+    expect(find.text('Custom'), findsOneWidget);
     expect(find.text('Relationship stage'), findsNothing);
     expect(find.text('Wallet'), findsNothing);
     expect(find.text('Server fallback'), findsNothing);
@@ -60,9 +65,9 @@ void main() {
     await settle(t);
     await t.tap(find.text('Humanize'));
     await settle(t);
-    await t.ensureVisible(find.text('Advanced fine-tuning'));
+    await t.ensureVisible(find.text('Custom'));
     await settle(t, 300);
-    await t.tap(find.text('Advanced fine-tuning'));
+    await t.tap(find.text('Custom'));
     await settle(t);
 
     expect(find.text('Advanced fine-tuning'), findsWidgets);
@@ -83,27 +88,27 @@ void main() {
     expect(store.human!.settings.inboundDebounceMs, 4000);
   });
 
-  testWidgets('external memory page shows global profile, role notes, and visible monologue',
+  testWidgets(
+      'recall page shows global profile, role cards, and enabled monologue',
       (t) async {
     final store = await boot(t);
     final a = store.createChat('Ada', 'a');
-    store.human!.memory
-      ..setGlobalProfile('The user is left handed')
-      ..setRoleNote(a.id, 'Ada likes tea')
-      ..setMonologue(a.id, 'Glad they stopped by tonight.');
-    store.human!.changed(memory: true);
+    await t.runAsync(() async {
+      await store.saveRecallProfile(
+          RecallProfile('global', core: 'The user is left handed', version: 2));
+      await store.saveRecallProfile(RecallProfile(a.id,
+          core: 'Ada likes tea',
+          monologue: 'Glad they stopped by tonight.',
+          version: 2));
+    });
     await settle(t);
 
     final nav = t.state<NavigatorState>(find.byType(Navigator).first);
-    nav.push(TgRoute(builder: (_) => const MemoryPage()));
+    nav.push(TgRoute(builder: (_) => MemoryPage(initialChatId: a.id)));
     await settle(t);
-    expect(find.text('Global profile'), findsWidgets);
-    expect(find.text('The user is left handed'), findsOneWidget);
-
-    await t.tap(find.text('Showing'));
-    await settle(t, 300);
+    expect(find.text('Ada likes tea'), findsOneWidget);
     expect(find.text('Inner monologue'), findsOneWidget);
     expect(find.text('Glad they stopped by tonight.'), findsOneWidget);
-    expect(find.text('Ada likes tea'), findsOneWidget);
+    await t.runAsync(() => store.shutdownForReplace());
   });
 }

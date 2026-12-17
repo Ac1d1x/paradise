@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 
 import '../core/anim.dart';
 import '../core/ui_kit.dart';
-import '../data/conversation/reply_tool.dart' show ToolPerm;
 import '../data/human/human_models.dart';
 import '../data/store.dart';
 import '../data/tool_center.dart' show kCompanionTools;
@@ -61,6 +60,14 @@ class HumanSettingsPage extends StatelessWidget {
               divider: false,
               onChanged: (v) => set(() => s.toolsEnabled = v),
             ),
+            TgCheckCell(
+              title: l.memoryMonologueHeader,
+              subtitle: l.memoryMonologueFooter,
+              icon: Ic.ai,
+              value: s.innerMonologueEnabled,
+              divider: false,
+              onChanged: (v) => set(() => s.innerMonologueEnabled = v),
+            ),
           ]),
           TgSection(
             header: l.humanQuickHeader,
@@ -111,7 +118,7 @@ class HumanSettingsPage extends StatelessWidget {
             TgTextCell(
               title: l.humanMemoryRow,
               icon: Ic.list,
-              value: '${h.memory.documentCount}',
+              value: '${Store.of(c).recallStore?.atoms('global').length ?? 0}',
               onTap: () => hOpen(c, const MemoryPage()),
             ),
             TgTextCell(

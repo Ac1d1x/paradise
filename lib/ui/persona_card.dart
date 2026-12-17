@@ -116,6 +116,8 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
   late String _ttsVoice = widget.chat?.persona.ttsVoice ?? '';
   late AutoSpeakOverride _ttsAutoSpeak =
       widget.chat?.persona.ttsAutoSpeak ?? AutoSpeakOverride.inherit;
+  late MemoryAccess _memoryAccess =
+      widget.chat?.persona.memoryAccess ?? MemoryAccess.full;
   int _preset = -1;
 
   bool get _editing => widget.chat != null;
@@ -247,7 +249,8 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
           worldBookIds: [..._worldBookIds],
           clearSkillIds: _skillIds == null,
           ttsVoice: _ttsVoice,
-          ttsAutoSpeak: _ttsAutoSpeak);
+          ttsAutoSpeak: _ttsAutoSpeak,
+          memoryAccess: _memoryAccess);
       Navigator.of(context).pop(widget.chat);
     } else {
       Navigator.of(context).pop(st.createChat(name, prompt,
@@ -267,7 +270,8 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
           skillIds: _skillIds == null ? null : [..._skillIds!],
           worldBookIds: [..._worldBookIds],
           ttsVoice: _ttsVoice,
-          ttsAutoSpeak: _ttsAutoSpeak));
+          ttsAutoSpeak: _ttsAutoSpeak,
+          memoryAccess: _memoryAccess));
     }
   }
 
@@ -327,7 +331,8 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
         !_sameSkills(_skillIds, c.skillIds) ||
         !_sameBooks(_worldBookIds, c.worldBookIds) ||
         _ttsVoice != c.ttsVoice ||
-        _ttsAutoSpeak != c.ttsAutoSpeak;
+        _ttsAutoSpeak != c.ttsAutoSpeak ||
+        _memoryAccess != c.memoryAccess;
   }
 
   static bool _sameBooks(List<String> a, List<String>? b) {
@@ -450,6 +455,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
                   _voiceSection(),
                   _skillsSection(),
                   _worldBookSection(),
+                  _memoryAccessSection(),
                 ],
               ),
             ),
@@ -882,6 +888,41 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
           value: l.actionEdit,
           divider: false,
           onTap: () => _pickWorldBooks(),
+        ),
+      ],
+    );
+  }
+
+  Widget _memoryAccessSection() {
+    final l = context.l;
+    final label = switch (_memoryAccess) {
+      MemoryAccess.full => l.personaMemoryFull,
+      MemoryAccess.readGlobal => l.personaMemoryReadGlobal,
+      MemoryAccess.isolated => l.personaMemoryIsolated,
+      MemoryAccess.off => l.personaMemoryOff,
+    };
+    return TgSection(
+      header: l.personaMemoryAccess,
+      children: [
+        TgTextCell(
+          icon: Ic.lock,
+          title: l.personaMemoryAccess,
+          value: label,
+          divider: false,
+          onTap: () async {
+            final value = await showAiSelect<MemoryAccess>(
+              context,
+              title: l.personaMemoryAccess,
+              value: _memoryAccess,
+              options: [
+                (value: MemoryAccess.full, label: l.personaMemoryFull, sub: null),
+                (value: MemoryAccess.readGlobal, label: l.personaMemoryReadGlobal, sub: null),
+                (value: MemoryAccess.isolated, label: l.personaMemoryIsolated, sub: null),
+                (value: MemoryAccess.off, label: l.personaMemoryOff, sub: null),
+              ],
+            );
+            if (value != null && mounted) setState(() => _memoryAccess = value);
+          },
         ),
       ],
     );
