@@ -17,17 +17,16 @@ import 'workspace/app_dirs.dart' show AppDirs, safeFileName;
 /// its length matches the source: a failed copy can leave no half file behind
 /// that later looks like a successful attachment.
 ///
-/// Only cache paths are copied. A path that is already persistent (the restored
-/// assets dir, an external document the picker handed through) is returned
-/// unchanged, so existing data is neither duplicated nor rewritten.
+/// By default only cache paths are copied. Chat sends request a snapshot even
+/// for external documents, so edits to the original cannot change history.
 
 int _seq = 0;
 
 /// Persists a picked chat attachment and returns the path to store on the
 /// message. Returns null when the file was in the cache but could not be
 /// copied; the caller must then leave the message unsent.
-Future<String?> persistAttachment(String sourcePath) =>
-    _persistIfCached(sourcePath, AppDirs.attachments);
+Future<String?> persistAttachment(String sourcePath, {bool copy = false}) =>
+    _persistIfCached(sourcePath, AppDirs.attachments, copy: copy);
 
 /// Persists a picked avatar and returns the path to store on the persona.
 /// Returns null when the file was in the cache but could not be copied; the
@@ -64,9 +63,9 @@ Set<String> referencedMediaPaths(Store store) {
 }
 
 Future<String?> _persistIfCached(
-    String sourcePath, Future<Directory> Function() dirOf) async {
+    String sourcePath, Future<Directory> Function() dirOf, {bool copy = false}) async {
   if (sourcePath.isEmpty) return sourcePath;
-  if (!await _isCachePath(sourcePath)) return sourcePath;
+  if (!copy && !await _isCachePath(sourcePath)) return sourcePath;
 
   final source = File(sourcePath);
   try {

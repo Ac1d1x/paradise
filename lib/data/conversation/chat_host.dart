@@ -77,6 +77,7 @@ abstract class ChatRuntimeHost {
   /// Records a pre-run unavailability reason on a proactive trigger, if any.
   void noteTriggerFailure(Object? trigger, String reason);
 
+  bool workspaceActive(Chat chat);
   void closeWorkspaceSessions(String chatId);
 
   Future<ToolResultPart> invokeTool(

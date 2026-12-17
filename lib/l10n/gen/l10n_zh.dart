@@ -549,6 +549,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutDepHttp => 'OpenAI 兼容接口请求';
 
   @override
+  String get aboutDepImage => '缩放和转码图片附件';
+
+  @override
+  String get aboutDepXml => '从办公文档和 EPUB 电子书中提取文字';
+
+  @override
   String get aboutDepImagePicker => '拍照和选择媒体附件';
 
   @override
@@ -4798,6 +4804,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get aboutDepHttp => 'OpenAI 相容介面請求';
+
+  @override
+  String get aboutDepImage => '縮放和轉碼圖片附件';
+
+  @override
+  String get aboutDepXml => '從辦公文件和 EPUB 電子書中擷取文字';
 
   @override
   String get aboutDepImagePicker => '拍照和選取媒體附件';

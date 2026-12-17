@@ -559,6 +559,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutDepHttp => 'OpenAI compatible endpoints';
 
   @override
+  String get aboutDepImage => 'Resizing and encoding image attachments';
+
+  @override
+  String get aboutDepXml => 'Reading text from Office documents and EPUB books';
+
+  @override
   String get aboutDepImagePicker =>
       'Taking photos and choosing media attachments';
 

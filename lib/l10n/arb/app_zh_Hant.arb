@@ -708,6 +708,8 @@
   "@aboutDepHttp": {
     "description": "What this app uses http for"
   },
+  "aboutDepImage": "縮放和轉碼圖片附件",
+  "aboutDepXml": "從辦公文件和 EPUB 電子書中擷取文字",
   "aboutDepImagePicker": "拍照和選取媒體附件",
   "@aboutDepImagePicker": {
     "description": "What this app uses image_picker for"

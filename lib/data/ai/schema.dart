@@ -322,16 +322,18 @@ class RetryPolicy {
 }
 
 class ModelCaps {
-  const ModelCaps({this.vision = false, this.video = false});
+  const ModelCaps({this.vision = false, this.video = false, this.pdf = false});
 
   final bool vision;
   final bool video;
+  final bool pdf;
 
-  bool get any => vision || video;
+  bool get any => vision || video || pdf;
 
   ModelCaps operator |(ModelCaps other) => ModelCaps(
         vision: vision || other.vision,
         video: video || other.video,
+        pdf: pdf || other.pdf,
       );
 }
 
@@ -1022,7 +1024,14 @@ ModelCaps capsOf(
     providerId,
     crossProvider: !(provider?.relay ?? false),
   );
-  return ModelCaps(vision: enriched.vision);
+  // Chat Completions is also the default for generic image-only gateways.
+  // Only the native OpenAI endpoint promises its file envelope.
+  final pdf = enriched.vision && provider != null &&
+      switch (resolveProtocol(provider, model)) {
+        ApiProtocol.openaiChat => Uri.tryParse(provider.baseUrl)?.host == 'api.openai.com',
+        ApiProtocol.openaiResponses || ApiProtocol.anthropic => true,
+      };
+  return ModelCaps(vision: enriched.vision, pdf: pdf);
 }
 
 List<PoolEntry> activePool(AiGatewaySettings settings) => [

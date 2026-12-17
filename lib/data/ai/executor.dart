@@ -9,13 +9,6 @@ import 'request_log.dart';
 import 'schema.dart';
 import 'wire.dart';
 
-ChatTurn _textOnly(ChatTurn turn) {
-  if (!turn.content.any((part) => part is ImagePart)) return turn;
-  final content = turn.content.where((part) => part is! ImagePart).toList();
-  if (content.isEmpty) content.add(const TextPart('[Image]'));
-  return ChatTurn(turn.role, content, sourceId: turn.sourceId);
-}
-
 /// Ephemeral health is owned by the gateway. Keep the configured order as
 /// the tie-breaker and retain cold candidates for last-resort recovery.
 class RouteHealth {
@@ -409,7 +402,7 @@ Future<({ExecutionResult result, AttemptLog attempt})> _tryOnce({
 
   final protocol = target.protocol;
   final timeout = settings.timeout.merge(target.provider.timeout);
-  final vision = capsOf(settings, target.provider.id, target.modelId).vision;
+  final caps = capsOf(settings, target.provider.id, target.modelId);
 
   try {
     final client = protocolClientFor(protocol);
@@ -419,8 +412,7 @@ Future<({ExecutionResult result, AttemptLog attempt})> _tryOnce({
       modelId: target.modelId,
       modelEntry: target.modelEntry,
       system: system,
-      messages:
-          vision ? messages : [for (final turn in messages) _textOnly(turn)],
+      messages: attachmentsForTarget(messages, caps),
       tools: tools,
       temperature: settings.defaultTemperature,
       maxOutput: settings.defaultMaxOutput,
@@ -429,7 +421,7 @@ Future<({ExecutionResult result, AttemptLog attempt})> _tryOnce({
       cancel: cancel,
       settings: settings,
       sessionId: sessionId,
-      supportsVision: vision,
+      supportsVision: caps.vision,
     );
 
     await for (final chunk in client.stream(req)) {

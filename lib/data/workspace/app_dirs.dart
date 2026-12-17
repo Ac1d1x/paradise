@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
+
+import 'package:crypto/crypto.dart';
 
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -84,10 +87,66 @@ String uniqueName(String wanted, Set<String> taken) {
   final lower = {for (final t in taken) t.toLowerCase()};
   if (!lower.contains(wanted.toLowerCase())) return wanted;
   final ext = p.extension(wanted);
-  final stem = ext.isEmpty ? wanted : wanted.substring(0, wanted.length - ext.length);
+  final stem =
+      ext.isEmpty ? wanted : wanted.substring(0, wanted.length - ext.length);
   for (var i = 2; i < 1000; i++) {
     final n = '$stem ($i)$ext';
     if (!lower.contains(n.toLowerCase())) return n;
   }
   return '${stem}_${DateTime.now().microsecondsSinceEpoch}$ext';
+}
+
+/// Resolve against the same session root as the tool mount. Restored assets
+/// may live elsewhere, so publish a complete copy under a stable message name.
+Future<String?> chatAttachmentPath(
+    String chatId, String messageId, String path, String name) async {
+  if (path.isEmpty || !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(chatId)) {
+    return null;
+  }
+  File? temp;
+  try {
+    final source = File(path);
+    final stat = await source.stat();
+    if (stat.type != FileSystemEntityType.file) return null;
+    final docs = await (await AppDirs.root()).resolveSymbolicLinks();
+    final root = p.join(docs, AppDirs.sessionsName, chatId);
+    final folder = await AppDirs.session(chatId, 'attachments');
+    if (!p.equals(
+        await folder.resolveSymbolicLinks(), p.join(root, 'attachments'))) {
+      return null;
+    }
+    final real = await source.resolveSymbolicLinks();
+    if (p.isWithin(root, real)) {
+      return p.posix
+          .joinAll(['/chat', ...p.split(p.relative(real, from: root))]);
+    }
+    if (!p.isWithin(p.join(docs, 'attachments'), real) &&
+        !p.isWithin(p.join(docs, 'restored_assets'), real)) {
+      return null;
+    }
+    final id = sha256.convert(utf8.encode(
+        '$messageId|${stat.size}|${stat.modified.microsecondsSinceEpoch}'));
+    final filename = '${id.toString().substring(0, 16)}_${safeFileName(name)}';
+    final target = File(p.join(folder.path, filename));
+    final type = await FileSystemEntity.type(target.path, followLinks: false);
+    if (type == FileSystemEntityType.notFound) {
+      temp =
+          File('${target.path}.${DateTime.now().microsecondsSinceEpoch}.part');
+      await temp.create(exclusive: true);
+      await source.copy(temp.path);
+      if (await temp.length() != stat.size) return null;
+      await temp.rename(target.path);
+      temp = null;
+    } else if (type != FileSystemEntityType.file ||
+        await target.length() != stat.size) {
+      return null;
+    }
+    return '/chat/attachments/$filename';
+  } catch (_) {
+    return null;
+  } finally {
+    try {
+      await temp?.delete();
+    } catch (_) {}
+  }
 }

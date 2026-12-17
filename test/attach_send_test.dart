@@ -140,7 +140,8 @@ void main() {
     await rec.done.future;
     expect(rec.error, isNull);
     expect(rec.imageParts, 0, reason: 'a text-only chain must not receive image bytes');
-    expect(rec.seenText.join(), contains('[Photo attached]'), reason: 'the placeholder line still describes the picture');
+    expect(rec.seenText.join(), contains('image is not visible to this model'));
+    expect(rec.seenText.join(), contains('Do not infer or invent its contents'));
     expect(rec.seenText.join(), contains('look at this'));
   });
 

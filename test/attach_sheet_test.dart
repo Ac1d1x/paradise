@@ -1,8 +1,9 @@
-import 'dart:typed_data';
+import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:paradise/core/ui_kit.dart';
@@ -18,7 +19,13 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 
 import 'fake_paths.dart';
 
+late Directory _docs;
+
 void main() {
+  setUp(() {
+    _docs = Directory.systemTemp.createTempSync('picker-test');
+  });
+  tearDown(() => _docs.deleteSync(recursive: true));
   testWidgets('system picker media can be removed and sent with one caption',
       (tester) async {
     final removed = _media('remove.jpg');
@@ -51,15 +58,17 @@ void main() {
     expect(find.text(removed.name), findsNothing);
     expect(find.text('2 selected'), findsOneWidget);
     await tester.enterText(find.byType(EditableText), 'Batch caption');
-    await tester.tap(_glyph(Ic.send));
+    await _send(tester, store);
     await tester.pumpAndSettle();
 
     expect(store.replyId, 'quoted-message');
     expect(
         store.items.map((item) => item.kind), [MsgKind.video, MsgKind.photo]);
     expect(store.items.map((item) => item.text), ['Batch caption', '']);
-    expect(store.items.first.data,
-        {'path': video.path, 'name': video.name, 'size': 42, 'duration': 0});
+    expect(store.items.first.data['name'], video.name);
+    expect(store.items.first.data['size'],
+        File(store.items.first.data['path'] as String).lengthSync());
+    expect(store.items.first.data['duration'], 0);
     expect(find.text('Gallery'), findsNothing);
   });
 
@@ -90,19 +99,25 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
-    await tester.tap(_glyph(Ic.send));
+    await _send(tester, store);
     await tester.pumpAndSettle();
     expect(store.items, hasLength(10));
     expect(store.items.every((item) => item.kind == MsgKind.photo), isTrue);
-    expect(store.items.first.data['path'], cameraPhoto.path);
+    expect(store.items.first.data['name'], cameraPhoto.name);
+    expect(File(store.items.first.data['path'] as String).readAsBytesSync(),
+        File(cameraPhoto.path).readAsBytesSync());
   });
 
   testWidgets(
-      'file picker accepts a document and rejects media for a text-only model',
+      'file picker normalizes BMP for a text-only chat and preserves the original',
       (tester) async {
     final document = _PickedFile('notes.txt');
-    final picker = _FilePicker(
-        [_PickedFile('clip.mov'), _PickedFile('photo.webp'), document]);
+    _media('clip.mov');
+    File(document.path).writeAsStringSync('x' * 42);
+    final bitmap = _PickedFile('photo.bmp');
+    final original = img.encodeBmp(img.Image(width: 1800, height: 40));
+    File(bitmap.path).writeAsBytesSync(original);
+    final picker = _FilePicker([_PickedFile('clip.mov'), bitmap, document]);
     final originalPicker = FilePickerPlatform.instance;
     FilePickerPlatform.instance = picker;
     addTearDown(() => FilePickerPlatform.instance = originalPicker);
@@ -112,29 +127,53 @@ void main() {
     await tester.pumpAndSettle();
     expect(picker.requestType, FileType.any);
     expect(find.text(document.name), findsOneWidget);
-    expect(find.text('clip.mov'), findsNothing);
-    expect(find.text('photo.webp'), findsNothing);
+    expect(find.text('clip.mov'), findsOneWidget);
+    expect(find.text('photo.bmp'), findsOneWidget);
     expect(store.items, isEmpty);
 
-    await tester.tap(_glyph(Ic.send));
+    await _send(tester, store);
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
     expect(store.replyId, 'quoted-message');
-    final attachment = store.items.single;
+    expect(store.items.first.kind, MsgKind.video);
+    final photo = store.items[1];
+    expect(photo.kind, MsgKind.photo);
+    expect(photo.data['name'], 'photo.jpg');
+    final bytes = File(photo.data['path'] as String).readAsBytesSync();
+    expect(img.decodeJpg(bytes)!.width, 1568);
+    expect(photo.data['size'], bytes.length);
+    expect(File(bitmap.path).readAsBytesSync(), original);
+    final attachment = store.items.last;
     expect(attachment.kind, MsgKind.file);
-    expect(attachment.data,
-        {'path': document.path, 'name': document.name, 'size': 42});
+    expect(attachment.data['name'], document.name);
+    expect(attachment.data['size'], 42);
+    expect(File(attachment.data['path'] as String).existsSync(), isTrue);
     expect(find.text('Gallery'), findsNothing);
   });
+}
+
+// Let real file I/O finish, pumping the test zone for each continuation.
+Future<void> _send(WidgetTester tester, _AttachmentStore store) async {
+  await tester.tap(_glyph(Ic.send));
+  for (var i = 0; i < 200 && store.items.isEmpty; i++) {
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+    await tester.pump();
+  }
 }
 
 Finder _glyph(Ic icon) =>
     find.byWidgetPredicate((widget) => widget is TgIcon && widget.ic == icon);
 
-XFile _media(String name) =>
-    XFile.fromData(Uint8List(42), path: paths.join('picked', name), name: name);
+XFile _media(String name) {
+  final file = File(paths.join(_docs.path, name));
+  final pixel = img.Image(width: 2, height: 1);
+  file.writeAsBytesSync(
+      name.endsWith('.jpg') ? img.encodeJpg(pixel) : img.encodePng(pixel));
+  return XFile(file.path);
+}
 
 _ImagePicker _installImagePicker(List<XFile> files, {XFile? captured}) {
   final original = ImagePickerPlatform.instance;
@@ -147,7 +186,7 @@ _ImagePicker _installImagePicker(List<XFile> files, {XFile? captured}) {
 Future<_AttachmentStore> _openAttachSheet(WidgetTester tester,
     {ModelCaps caps = const ModelCaps()}) async {
   final originalPaths = PathProviderPlatform.instance;
-  PathProviderPlatform.instance = FakePathProvider(paths.absolute('app-fixture'));
+  PathProviderPlatform.instance = FakePathProvider(_docs.path);
   addTearDown(() => PathProviderPlatform.instance = originalPaths);
   final store = _AttachmentStore();
   final ai = _AttachmentConfig(caps);
@@ -186,10 +225,14 @@ class _AttachmentConfig extends ChangeNotifier implements AiConfig {
   _AttachmentConfig(ModelCaps caps)
       : settings = AiGatewaySettings(providers: [
           Provider(id: 'fixture', name: 'Fixture', models: [
-            ModelEntry(id: 'fixture-model', vision: caps.vision, video: caps.video),
+            ModelEntry(
+                id: 'fixture-model', vision: caps.vision, video: caps.video),
           ]),
         ], pool: const [
-          PoolEntry(id: 'fixture-node', providerId: 'fixture', modelId: 'fixture-model'),
+          PoolEntry(
+              id: 'fixture-node',
+              providerId: 'fixture',
+              modelId: 'fixture-model'),
         ]);
 
   @override
@@ -281,7 +324,10 @@ final class _PickedFile extends PlatformFile {
   final String name;
 
   @override
-  Uri get uri => Uri.file(paths.absolute('picked', name));
+  String get path => paths.join(_docs.path, name);
+
+  @override
+  Uri get uri => Uri.file(paths.join(_docs.path, name));
 
   @override
   Future<int> length() async => 42;

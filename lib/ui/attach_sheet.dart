@@ -14,6 +14,8 @@ import '../core/ui_kit.dart';
 import '../data/ai/schema.dart';
 import '../data/models.dart';
 import '../data/picked_files.dart';
+import '../data/image_attachment.dart';
+import '../data/workspace/app_dirs.dart';
 import '../data/store.dart';
 import '../l10n/x.dart';
 import 'ai_model_picker.dart' show AiScope;
@@ -28,7 +30,7 @@ Future<void> showAttachSheet(
       context, (_) => _AttachSheet(chat: chat, replyId: replyId));
 }
 
-const _maxEdge = 1568.0;
+final _maxEdge = imageAttachmentMaxEdge.toDouble();
 const _imageQuality = 92;
 const _maxSelection = 10;
 const _imgExts = {
@@ -68,12 +70,11 @@ typedef _Pick = ({
   String path,
   String name,
   MsgKind kind,
-  Future<int?> Function() length
 });
 typedef _Item = ({MsgKind kind, Map<String, dynamic> data, String text});
 
 _Pick _mediaPick(ip.XFile file, MsgKind kind) =>
-    (path: file.path, name: file.name, kind: kind, length: file.length);
+    (path: file.path, name: file.name, kind: kind);
 
 class _AttachSheet extends StatefulWidget {
   const _AttachSheet({required this.chat, required this.replyId});
@@ -96,40 +97,22 @@ class _AttachSheetState extends State<_AttachSheet> {
     super.dispose();
   }
 
-  ModelCaps get _caps {
-    final cfg = AiScope.read(context);
-    final p = widget.chat.persona;
-    // The saved video preference controls local picking only. History sends
-    // the caption and file description regardless of the selected protocol.
-    ModelCaps picker(String provider, String id) => ModelCaps(
-      vision: capsOf(cfg.settings, provider, id).vision,
-      video: findModel(cfg.settings, provider, id)?.video ?? false,
-    );
-    var caps = const ModelCaps();
-    if (p.hasModelOverride) {
-      caps = caps | picker(p.modelProvider, p.modelId);
-      if (!p.modelFallback) return caps;
+  // The video preference selects the gallery mode. Files chosen explicitly
+  // are always accepted and routed according to the actual reply target.
+  bool get _galleryVideos {
+    final settings = AiScope.read(context).settings;
+    final persona = widget.chat.persona;
+    bool enabled(String provider, String model) =>
+        findModel(settings, provider, model)?.video ?? false;
+    if (persona.hasModelOverride) {
+      if (enabled(persona.modelProvider, persona.modelId)) return true;
+      if (!persona.modelFallback) return false;
     }
-    for (final entry in activePool(cfg.settings)) {
-      caps = caps | picker(entry.providerId, entry.modelId);
-    }
-    return caps;
+    return activePool(settings).any((e) => enabled(e.providerId, e.modelId));
   }
 
   bool get _active => mounted && ModalRoute.of(context)?.isCurrent == true;
   int get _remaining => _maxSelection - _selection.length;
-
-  bool _supports(MsgKind kind, ModelCaps caps) => switch (kind) {
-        MsgKind.photo => caps.vision,
-        MsgKind.video => caps.video,
-        _ => true,
-      };
-
-  void _unsupported(MsgKind kind) {
-    final strings = context.l;
-    showBulletin(context,
-        kind == MsgKind.video ? strings.attachNoVideo : strings.attachNoVision);
-  }
 
   Future<void> _perform(
       Future<void> Function() action, String errorMessage) async {
@@ -146,17 +129,14 @@ class _AttachSheetState extends State<_AttachSheet> {
 
   Future<void> _gallery() => _perform(() async {
         if (_remaining == 0) return;
-        final caps = _caps;
-        if (!caps.any) {
-          _unsupported(MsgKind.photo);
-          return;
-        }
+        final videos = _galleryVideos;
         // ignore: invalid_use_of_visible_for_testing_member
         final platform = ip.ImagePicker.platform;
-        if (platform is ImagePickerAndroid)
+        if (platform is ImagePickerAndroid) {
           platform.useAndroidPhotoPicker = true;
+        }
         final picker = ip.ImagePicker();
-        final files = caps.video
+        final files = videos
             ? await picker.pickMultipleMedia(
                 limit: _remaining,
                 maxWidth: _maxEdge,
@@ -174,16 +154,12 @@ class _AttachSheetState extends State<_AttachSheet> {
         _accept(files.map((file) {
           final kind = classifyFile(file.name, mimeType: file.mimeType);
           return _mediaPick(
-              file, !caps.video && kind == MsgKind.file ? MsgKind.photo : kind);
-        }), mediaOnly: true);
+              file, !videos && kind == MsgKind.file ? MsgKind.photo : kind);
+        }), mediaOnly: true, videos: videos);
       }, context.l.attachPickerFailed);
 
   Future<void> _camera() => _perform(() async {
         if (_remaining == 0) return;
-        if (!_caps.vision) {
-          _unsupported(MsgKind.photo);
-          return;
-        }
         final file = await ip.ImagePicker().pickImage(
           source: ip.ImageSource.camera,
           maxWidth: _maxEdge,
@@ -204,14 +180,13 @@ class _AttachSheetState extends State<_AttachSheet> {
                 path: path,
                 name: file.name,
                 kind: classifyFile(file.name),
-                length: file.length
               ),
         ]);
       }, context.l.attachPickerFailed);
 
-  void _accept(Iterable<_Pick> picks, {bool mediaOnly = false}) {
+  void _accept(Iterable<_Pick> picks,
+      {bool mediaOnly = false, bool videos = true}) {
     if (!_active) return;
-    final caps = _caps;
     final selectedPaths = _selection.map((pick) => pick.path).toSet();
     final accepted = <_Pick>[];
     MsgKind? rejected;
@@ -219,7 +194,7 @@ class _AttachSheetState extends State<_AttachSheet> {
       if (accepted.length >= _remaining) break;
       if (pick.path.isEmpty || selectedPaths.contains(pick.path)) continue;
       if ((mediaOnly && pick.kind == MsgKind.file) ||
-          !_supports(pick.kind, caps)) {
+          (!videos && pick.kind == MsgKind.video)) {
         rejected ??= pick.kind;
         continue;
       }
@@ -230,18 +205,12 @@ class _AttachSheetState extends State<_AttachSheet> {
     if (rejected == MsgKind.file) {
       showBulletin(context, context.l.attachPickerFailed);
     } else if (rejected != null) {
-      _unsupported(rejected);
+      showBulletin(context, context.l.attachNoVideo);
     }
   }
 
   Future<void> _sendMedia() => _perform(() async {
-        final caps = _caps;
-        for (final pick in _selection) {
-          if (!_supports(pick.kind, caps)) {
-            _unsupported(pick.kind);
-            return;
-          }
-        }
+        final store = Store.read(context);
         final caption = _caption.text;
         final items = <_Item>[];
         // Copies made for this send, so a failure part way through can remove
@@ -249,24 +218,37 @@ class _AttachSheetState extends State<_AttachSheet> {
         final made = <String>[];
         try {
           for (final pick in _selection) {
-            final stored = await persistAttachment(pick.path);
-            if (stored == null) {
-              throw FileSystemException('could not persist attachment', pick.path);
+            var name = safeFileName(pick.name);
+            var kind = pick.kind;
+            String? stored;
+            if (kind == MsgKind.photo) {
+              final safe = await normalizeImageAttachment(pick.path);
+              if (safe == null) {
+                kind = MsgKind.file;
+              } else if (safe.converted) {
+                name = paths.setExtension(name, '.jpg');
+                final directory = await AppDirs.attachments();
+                stored = paths.join(directory.path,
+                    '${DateTime.now().microsecondsSinceEpoch}_$name');
+                made.add(stored);
+                await File(stored).writeAsBytes(safe.bytes, flush: true);
+              }
             }
-            final copied = stored != pick.path;
-            if (copied) made.add(stored);
-            // A copied file is read back for its real size; a path that was
-            // already persistent keeps using the picker's own length the way
-            // the sheet always did.
-            final size = copied
-                ? await File(stored).length()
-                : await pick.length() ?? 0;
+            if (stored == null) {
+              stored = await persistAttachment(pick.path, copy: true);
+              if (stored == null) {
+                throw FileSystemException(
+                    'could not persist attachment', pick.path);
+              }
+              if (stored != pick.path) made.add(stored);
+            }
+            final size = await File(stored).length();
             if (!_active) break;
             items.add((
-              kind: pick.kind,
+              kind: kind,
               data: {
                 'path': stored,
-                'name': pick.name,
+                'name': name,
                 'size': size,
                 if (pick.kind == MsgKind.video) 'duration': 0,
               },
@@ -287,10 +269,8 @@ class _AttachSheetState extends State<_AttachSheet> {
           }
           return;
         }
-        if (items.isEmpty) return;
-        if (!mounted) return;
-        Store.read(context)
-            .sendBatch(widget.chat, items, reply: widget.replyId);
+        if (items.isEmpty || !mounted) return;
+        store.sendBatch(widget.chat, items, reply: widget.replyId);
         Navigator.of(context).pop();
       }, context.l.attachPickerFailed);
 
@@ -327,7 +307,9 @@ class _AttachSheetState extends State<_AttachSheet> {
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(6, 10, 6, 4),
                       child: Text(
-                        _selection.isEmpty ? '' : strings.attachSelected(_selection.length),
+                        _selection.isEmpty
+                            ? ''
+                            : strings.attachSelected(_selection.length),
                         style: TextStyle(
                             color: palette.accent,
                             fontSize: 14,

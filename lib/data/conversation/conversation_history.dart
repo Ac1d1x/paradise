@@ -1,14 +1,18 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import '../../core/perf.dart';
-import '../ai/wire.dart' show ChatTurn;
+import '../ai/wire.dart' show ChatTurn, attachmentBudget;
 import '../ai/compaction.dart';
 import '../ai/content.dart';
 import '../ai/media_probe.dart';
 import '../ai/schema.dart' show ModelCaps;
 import '../file_text.dart';
+import '../image_attachment.dart';
 import '../models.dart';
+import '../workspace/app_dirs.dart';
 
 // Sample each file independently so later attachments cannot rewrite history.
 const _inlineFileMaxChars = 40000;
@@ -42,12 +46,41 @@ final ByteLruCache<String, _Encoded> _mediaCache =
   sizeOf: (_, v) => v.payload.length * 2,
 );
 
-/// Ceiling on one picture, above which the bytes are dropped rather than
-/// shrunk: a request the provider rejects costs the whole reply.
-const _maxImageBytes = 5 * 1024 * 1024;
+const _maxPdfBytes = 5 * 1024 * 1024;
+const _unavailable =
+    'The contents are unavailable to you. Do not guess. Tell the user honestly that you cannot read this attachment directly.';
+
+// A single item can be measured, summarized and sent several times. Keep only
+// its rendered sample and invalidate on file replacement.
+final _samples = ByteLruCache<String, ({String? text})>(
+  maxBytes: 4 * 1024 * 1024,
+  sizeOf: (key, value) => 2 * (key.length + (value.text?.length ?? 0)) + 64,
+);
+
+String? _sample(Msg message) {
+  final path = message.data['path'] as String?;
+  if (path == null || path.isEmpty) return null;
+  try {
+    final name = message.data['name'] as String?;
+    final stat = File(path).statSync();
+    if (stat.type != FileSystemEntityType.file || stat.size > sampleMaxBytes) {
+      return null;
+    }
+    final key =
+        [path, name, stat.size, stat.modified.microsecondsSinceEpoch].join('|');
+    final hit = _samples.get(key);
+    if (hit != null) return hit.text;
+    final text = sampleTextFile(path, _inlineFileMaxChars, name: name)?.text;
+    _samples.put(key, (text: text));
+    return text;
+  } catch (_) {
+    return null;
+  }
+}
 
 String describeConversationMessage(Msg m,
-    {required String Function(String) stickerMeaning}) {
+    {required String Function(String) stickerMeaning,
+    bool deferAttachments = false}) {
   final cap = m.text.isEmpty ? '' : '\n${m.text}';
   switch (m.kind) {
     case MsgKind.text:
@@ -55,25 +88,20 @@ String describeConversationMessage(Msg m,
     case MsgKind.photo:
       return '[Photo attached]$cap';
     case MsgKind.video:
-      return '[Video: ${m.data['name'] ?? 'video'} (${fileSize((m.data['size'] as num?) ?? 0)})]$cap';
-    case MsgKind.file:
-      final name = '${m.data['name'] ?? 'file'}';
-      final size = (m.data['size'] as num?) ?? 0;
-      var body = '';
-      final path = m.data['path'] as String?;
-      // anything that decodes as mostly-printable text goes in, not just a
-      // fixed extension whitelist: unknown log formats and subtitles reach
-      // the model, while archives and documents are skipped by the sampler
-      if (path != null && size <= sampleMaxBytes) {
-        final s = sampleTextFile(path, _inlineFileMaxChars);
-        if (s != null) {
-          body = '\n```\n${s.text}\n```';
-        }
-      }
-      return '[File: $name (${fileSize(size)})]$body$cap';
     case MsgKind.music:
+    case MsgKind.file:
       if (m.isVoice) return '[Voice: ${m.voiceText}]';
-      return '[Audio file: ${m.data['name'] ?? 'audio'} (${fileSize((m.data['size'] as num?) ?? 0)})]$cap';
+      final kind = switch (m.kind) {
+        MsgKind.music => 'Audio file',
+        MsgKind.video => 'Video',
+        _ => 'File',
+      };
+      final name = m.data['name'] ?? kind;
+      final size = fileSize((m.data['size'] as num?) ?? 0);
+      final label = '[$kind: $name ($size)]';
+      final text = m.kind == MsgKind.file ? _sample(m) : null;
+      if (text != null) return '$label\n```\n$text\n```$cap';
+      return deferAttachments ? '$label$cap' : '$label $_unavailable$cap';
     case MsgKind.location:
       return '[Location: ${m.data['lat']}, ${m.data['lng']}]$cap';
     case MsgKind.contact:
@@ -125,17 +153,12 @@ String describeConversationMessage(Msg m,
       // fixed one; the user only sees the small notice.
       final what = m.kind == MsgKind.html ? 'HTML' : 'LaTeX';
       final err = '${m.data['renderError'] ?? ''}';
-      if (err.isNotEmpty)
+      if (err.isNotEmpty) {
         return '[$what card render FAILED: $err. The user sees a small notice, not the source. Send a corrected version or move on.]$cap';
+      }
       return '[$what card rendered]$cap';
   }
 }
-
-const _imageMimes = {
-  'png': 'image/png',
-  'webp': 'image/webp',
-  'gif': 'image/gif'
-};
 
 /// Reads a media file, encodes it once, and hands back everything the request
 /// needs from it.
@@ -144,25 +167,41 @@ const _imageMimes = {
 /// disk and base64 encoded again for every single reply: once per turn the
 /// user typed anything at all. [_mediaCache] keeps the encoding, so the second
 /// and later replies over a picture cost nothing but the bytes on the wire.
-Future<_Encoded?> _encoded(String? path) async {
+Future<_Encoded?> _encoded(String? path, {required bool pdf}) async {
   if (path == null) return null;
   try {
     final f = File(path);
     final length = await f.length();
-    if (length > _maxImageBytes) return null;
-    final ext = path.split('.').last.toLowerCase();
-    final mime = (_imageMimes[ext] ?? 'image/jpeg');
+    if (length == 0 ||
+        length > (pdf ? _maxPdfBytes : imageAttachmentMaxSourceBytes)) {
+      return null;
+    }
     // the key carries size and mtime, so a path the system later hands out
     // for a different file cannot serve the previous file's bytes
     final key =
-        '$path|$length|${(await f.lastModified()).millisecondsSinceEpoch}';
+        '$pdf|$path|$length|${(await f.lastModified()).microsecondsSinceEpoch}';
     final cached = _mediaCache.get(key);
     if (cached != null) return cached;
-    final bytes = await f.readAsBytes();
-    final size = imagePixelSize(bytes);
+    if (pdf) {
+      final bytes = await f.readAsBytes();
+      if (bytes.length != length) return null;
+      final raw = latin1.decode(bytes);
+      if (!raw.startsWith('%PDF-') ||
+          !raw.contains('%%EOF') ||
+          raw.contains('/Encrypt')) {
+        return null;
+      }
+      final hit =
+          _Encoded(payload: base64Encode(bytes), mime: 'application/pdf');
+      _mediaCache.put(key, hit);
+      return hit;
+    }
+    final safe = await normalizeImageAttachment(path);
+    if (safe == null) return null;
+    final size = imagePixelSize(safe.bytes);
     final hit = _Encoded(
-      payload: base64Encode(bytes),
-      mime: mime,
+      payload: base64Encode(safe.bytes),
+      mime: safe.mime,
       width: size?.width,
       height: size?.height,
     );
@@ -242,7 +281,8 @@ List<HistoryItem> conversationHistoryItems(
     final m = rows[i];
     var body = '';
     if (i >= start && !(companion && m.recalled)) {
-      body = describeConversationMessage(m, stickerMeaning: stickerMeaning);
+      body = describeConversationMessage(m,
+          stickerMeaning: stickerMeaning, deferAttachments: m.out);
     }
     if (companion && i >= start) {
       body = _companionBody(m, body, numbers);
@@ -279,33 +319,60 @@ Future<List<ChatTurn>> buildConversationTurns({
   required Iterable<Msg> messages,
   required Compaction? checkpoint,
   required ModelCaps capabilities,
+  String? workspaceChatId,
   required void Function(List<ChatTurn>) injectDepth,
 }) async {
   final turns = assembleTurns(items, checkpoint);
-  if (capabilities.vision) {
-    final pictures = {
-      for (final m in messages)
-        if (m.out &&
-            !m.recalled &&
-            (m.kind == MsgKind.photo ||
-                (m.kind == MsgKind.sticker && (m.data['emoji'] ?? '') == '')))
-          m.id: m.data['path'] as String?,
-    };
-    for (var i = 0; i < turns.length; i++) {
-      final turn = turns[i];
-      final path = pictures[turn.sourceId];
-      if (path == null) continue;
-      final image = await _encoded(path);
-      if (image == null) continue;
-      turns[i] = ChatTurn(
-          turn.role,
-          [
-            ...turn.content,
-            ImagePart(image.payload, image.mime,
-                pixelWidth: image.width, pixelHeight: image.height),
-          ],
-          sourceId: turn.sourceId);
+  var remaining = attachmentBudget;
+  final byId = {
+    for (final m in messages)
+      if (m.out && !m.recalled) m.id: m
+  };
+  for (var i = 0; i < turns.length; i++) {
+    final turn = turns[i];
+    final m = byId[turn.sourceId];
+    if (m == null || m.isVoice) continue;
+    final picture = m.kind == MsgKind.photo ||
+        (m.kind == MsgKind.sticker && (m.data['emoji'] ?? '') == '');
+    if (!picture &&
+        m.kind != MsgKind.video &&
+        m.kind != MsgKind.music &&
+        m.kind != MsgKind.file) {
+      continue;
     }
+    if (m.kind == MsgKind.file && _sample(m) != null) continue;
+    final path = m.data['path'] as String?;
+    final name =
+        safeFileName(m.data['name'] as String? ?? p.basename(path ?? 'file'));
+    final pdf = m.kind == MsgKind.file && name.toLowerCase().endsWith('.pdf');
+    final encoded = remaining > 0 &&
+            ((picture && capabilities.vision) || (pdf && capabilities.pdf))
+        ? await _encoded(path, pdf: pdf)
+        : null;
+    final inline =
+        encoded != null && encoded.payload.length <= remaining ? encoded : null;
+    remaining -= inline?.payload.length ?? 0;
+    final guest = workspaceChatId == null || path == null
+        ? null
+        : await chatAttachmentPath(workspaceChatId, m.id, path, name);
+    final access = guest == null
+        ? _unavailable
+        : 'Saved at $guest. Not inline-readable. Use workspace tools to inspect it if needed.';
+    final hint = picture ? '${ImagePart.invisibleImage} $access' : access;
+    final ContentPart part;
+    if (inline == null) {
+      final reason =
+          picture && capabilities.vision && encoded == null && remaining > 0
+              ? 'The image could not be safely decoded. '
+              : '';
+      part = TextPart('[$reason$hint]');
+    } else if (pdf) {
+      part = PdfPart(inline.payload, name, hint);
+    } else {
+      part = ImagePart(inline.payload, inline.mime,
+          pixelWidth: inline.width, pixelHeight: inline.height, fallback: hint);
+    }
+    turns[i] = ChatTurn(turn.role, [...turn.content, part], sourceId: m.id);
   }
   injectDepth(turns);
   return turns;

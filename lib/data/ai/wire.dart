@@ -26,9 +26,8 @@ class TokenUsage {
         inputTokens: other.inputTokens > 0 ? other.inputTokens : inputTokens,
         outputTokens:
             other.outputTokens > 0 ? other.outputTokens : outputTokens,
-        cacheReadTokens: other.cacheReadTokens > 0
-            ? other.cacheReadTokens
-            : cacheReadTokens,
+        cacheReadTokens:
+            other.cacheReadTokens > 0 ? other.cacheReadTokens : cacheReadTokens,
         cacheWriteTokens: other.cacheWriteTokens > 0
             ? other.cacheWriteTokens
             : cacheWriteTokens,
@@ -160,10 +159,47 @@ Map<String, dynamic> normalizeToolParameters(
   return schema;
 }
 
+const attachmentBudget = 28 * 1024 * 1024;
+
+/// Apply the actual route again on every retry. Admit PDFs in chronological
+/// order so appending a message cannot displace a previously admitted file.
+List<ChatTurn> attachmentsForTarget(List<ChatTurn> turns, ModelCaps caps) {
+  var remaining = attachmentBudget; // allow room for JSON in a 32 MiB request
+  final result = <ChatTurn>[];
+  for (final turn in turns) {
+    List<ContentPart>? changed;
+    for (final (i, part) in turn.content.indexed) {
+      String? fallback;
+      if (part is ImagePart) {
+        if (!caps.vision || part.data.length > remaining) {
+          fallback = part.fallback;
+        } else {
+          remaining -= part.data.length;
+        }
+      } else if (part is PdfPart) {
+        if (!caps.pdf || part.data.length > remaining) {
+          fallback = part.fallback;
+        } else {
+          remaining -= part.data.length;
+        }
+      }
+      if (fallback != null) {
+        changed ??= [...turn.content];
+        changed[i] = TextPart(fallback);
+      }
+    }
+    result.add(changed == null
+        ? turn
+        : ChatTurn(turn.role, changed, sourceId: turn.sourceId));
+  }
+  return result;
+}
+
 List<ChatTurn> cleanTurns(List<ChatTurn> messages) => messages
     .where((m) => m.content.any((part) => switch (part) {
           TextPart(:final text) => text.trim().isNotEmpty,
           ImagePart(:final data) => data.isNotEmpty,
+          PdfPart(:final data) => data.isNotEmpty,
           ReasoningPart(
             :final text,
             :final signature,
@@ -182,7 +218,8 @@ List<ChatTurn> cleanTurns(List<ChatTurn> messages) => messages
 // ------------------------------------------------------------------ think tags
 
 final _openThink = RegExp(r'<\s*(think|thought)\s*>', caseSensitive: false);
-final _closeThink = RegExp(r'<\s*/\s*(think|thought)\s*>', caseSensitive: false);
+final _closeThink =
+    RegExp(r'<\s*/\s*(think|thought)\s*>', caseSensitive: false);
 const _tagStems = ['<think', '</think', '<thought', '</thought'];
 
 int _partialTagLength(String buffer) {
@@ -298,6 +335,14 @@ List<Map<String, dynamic>> _openAiContentParts(List<ContentPart> parts) => [
           {
             'type': 'image_url',
             'image_url': {'url': 'data:${part.mime};base64,${part.data}'},
+          }
+        else if (part is PdfPart)
+          {
+            'type': 'file',
+            'file': {
+              'filename': part.name,
+              'file_data': 'data:application/pdf;base64,${part.data}',
+            },
           },
     ];
 
@@ -384,7 +429,7 @@ List<Map<String, dynamic>> openAiMessages(
         stable.add(part);
       }
     }
-    if (stable.any((p) => p is ImagePart)) {
+    if (stable.any((p) => p is ImagePart || p is PdfPart)) {
       out.add({'role': turn.role, 'content': _openAiContentParts(stable)});
     } else {
       final text = _plainText(stable);
@@ -477,6 +522,12 @@ List<Map<String, dynamic>> responsesInput(
           {
             'type': 'input_image',
             'image_url': 'data:${part.mime};base64,${part.data}',
+          }
+        else if (part is PdfPart)
+          {
+            'type': 'input_file',
+            'filename': part.name,
+            'file_data': 'data:application/pdf;base64,${part.data}',
           },
     ];
     if (items.isEmpty) continue;
@@ -580,6 +631,15 @@ List<Map<String, dynamic>> anthropicMessages(
             'type': 'base64',
             'media_type': part.mime,
             'data': part.data,
+          },
+        });
+      } else if (part is PdfPart) {
+        blocks.add({
+          'type': 'document',
+          'source': {
+            'type': 'base64',
+            'media_type': 'application/pdf',
+            'data': part.data
           },
         });
       }

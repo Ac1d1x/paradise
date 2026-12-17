@@ -22,6 +22,8 @@ import 'fake_paths.dart';
 // The command-session half of the modern workspace: a process that outlives one
 // tool call, its stdin, its bounded output, and the dispatch from the tool table.
 
+const _png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
 void main() {
   late Directory tmp;
   late Store st;
@@ -378,7 +380,7 @@ void main() {
     test('view_image returns real bytes plus an encoded in-app link', () async {
       final image =
           File(p.join(ctx.paths.workspaceHostRoot, 'sample image.png'));
-      await image.writeAsBytes([137, 80, 78, 71, 13, 10, 26, 10]);
+      await image.writeAsBytes(base64Decode(_png));
       final viewImage = (await st.wsTools(chat))
           .singleWhere((tool) => tool.name == 'view_image');
 

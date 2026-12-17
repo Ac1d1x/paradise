@@ -18,9 +18,11 @@ class TextPart extends ContentPart {
 
 // base64 image with its mime, loaded on demand and never written to storage
 class ImagePart extends ContentPart {
-  const ImagePart(this.data, this.mime, {this.pixelWidth, this.pixelHeight});
+  const ImagePart(this.data, this.mime, {this.pixelWidth, this.pixelHeight, this.fallback = invisibleImage});
   final String data;
   final String mime;
+  final String fallback;
+  static const invisibleImage = 'The attached image is not visible to this model. Do not infer or invent its contents.';
 
   /// Resolution read out of the encoded header, null for a format nobody
   /// here can parse. Nothing on the wire reads these; they exist so the
@@ -28,6 +30,13 @@ class ImagePart extends ContentPart {
   /// which is by pixel count rather than by byte count.
   final int? pixelWidth;
   final int? pixelHeight;
+}
+
+class PdfPart extends ContentPart {
+  const PdfPart(this.data, this.name, this.fallback);
+  final String data;
+  final String name;
+  final String fallback;
 }
 
 /// A tool invocation the model asked for. Kept in the turn history so the next

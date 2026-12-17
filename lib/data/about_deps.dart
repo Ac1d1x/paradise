@@ -26,7 +26,7 @@ class AboutDep {
 /// sdk provides. The transitive tree is in pubspec.lock and is not listed here:
 /// an end user reading licences needs the code that actually shipped.
 const aboutDeps = <AboutDep>[
-  AboutDep('archive', '4.3.0', 'MIT', 'https://github.com/brendan-duncan/archive'),
+  AboutDep('archive', '4.7.1', 'MIT', 'https://github.com/brendan-duncan/archive'),
   AboutDep('async', '2.13.1', 'BSD-3-Clause', 'https://github.com/dart-lang/core/tree/main/pkgs/async'),
   AboutDep('characters', '1.4.1', 'BSD-3-Clause', 'https://github.com/dart-lang/core/tree/main/pkgs/characters'),
   AboutDep('crypto', '3.0.7', 'BSD-3-Clause', 'https://github.com/dart-lang/core/tree/main/pkgs/crypto'),
@@ -37,6 +37,7 @@ const aboutDeps = <AboutDep>[
   AboutDep('flutter_tts', '4.2.5', 'MIT', 'https://github.com/dlutton/flutter_tts'),
   AboutDep('highlight', '0.7.0', 'MIT', 'https://github.com/pd4d10/highlight'),
   AboutDep('http', '1.6.0', 'BSD-3-Clause', 'https://github.com/dart-lang/http/tree/master/pkgs/http'),
+  AboutDep('image', '4.11.0', 'MIT', 'https://github.com/brendan-duncan/image'),
   AboutDep('image_picker', '1.2.4', 'BSD-3-Clause', 'https://github.com/flutter/packages/tree/main/packages/image_picker/image_picker'),
   AboutDep('image_picker_android', '0.8.13+25', 'BSD-3-Clause', 'https://github.com/flutter/packages/tree/main/packages/image_picker/image_picker_android'),
   AboutDep('intl', '0.20.3', 'BSD-3-Clause', 'https://github.com/dart-lang/i18n/tree/main/pkgs/intl'),
@@ -52,6 +53,7 @@ const aboutDeps = <AboutDep>[
   AboutDep('webview_flutter', '4.14.1', 'BSD-3-Clause', 'https://github.com/flutter/packages/tree/main/packages/webview_flutter/webview_flutter'),
   AboutDep('webview_flutter_android', '4.14.1', 'BSD-3-Clause', 'https://github.com/flutter/packages/tree/main/packages/webview_flutter/webview_flutter_android'),
   AboutDep('workmanager', '0.10.10', 'MIT', 'https://github.com/fluttercommunity/flutter_workmanager'),
+  AboutDep('xml', '7.0.1', 'MIT', 'https://github.com/renggli/dart-xml'),
 ];
 
 /// The package name to arb key mapping for [aboutDeps].
@@ -72,6 +74,8 @@ String aboutDepPurpose(AppLocalizations l, String name) => switch (name) {
       'flutter_tts' => l.aboutDepFlutterTts,
       'highlight' => l.aboutDepHighlight,
       'http' => l.aboutDepHttp,
+      'image' => l.aboutDepImage,
+      'xml' => l.aboutDepXml,
       'image_picker' => l.aboutDepImagePicker,
       'image_picker_android' => l.aboutDepImagePickerAndroid,
       'intl' => l.aboutDepIntl,

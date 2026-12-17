@@ -1131,6 +1131,18 @@ abstract class AppLocalizations {
   /// **'OpenAI compatible endpoints'**
   String get aboutDepHttp;
 
+  /// No description provided for @aboutDepImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Resizing and encoding image attachments'**
+  String get aboutDepImage;
+
+  /// No description provided for @aboutDepXml.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading text from Office documents and EPUB books'**
+  String get aboutDepXml;
+
   /// What this app uses image_picker for
   ///
   /// In en, this message translates to:

@@ -32,7 +32,9 @@ dependencies:
   # workspace file tools and browser
   path: ^1.9.0
   crypto: ^3.0.5
-  archive: ^4.0.0
+  archive: ^4.7.1
+  xml: ^7.0.1
+  image: ^4.5.4
   highlight: ^0.7.0
   webview_flutter: ^4.10.0
   webview_flutter_android: ^4.14.1

@@ -710,6 +710,8 @@
   "@aboutDepHttp": {
     "description": "What this app uses http for"
   },
+  "aboutDepImage": "Resizing and encoding image attachments",
+  "aboutDepXml": "Reading text from Office documents and EPUB books",
   "aboutDepImagePicker": "Taking photos and choosing media attachments",
   "@aboutDepImagePicker": {
     "description": "What this app uses image_picker for"

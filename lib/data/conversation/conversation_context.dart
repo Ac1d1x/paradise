@@ -241,6 +241,7 @@ class ConversationContext {
       messages: chat.msgs,
       checkpoint: config?.compactionOf(chat.id),
       capabilities: capsFor(chat),
+      workspaceChatId: host.workspaceActive(chat) ? chat.id : null,
       injectDepth: (turns) =>
           _injectDepth(chat, snapshot ?? worldContextFor(chat), turns),
     );

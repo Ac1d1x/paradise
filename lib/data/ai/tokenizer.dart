@@ -49,6 +49,7 @@ int imageTokens({int? width, int? height}) {
 /// replayed with the next request, so they belong here too even though the
 /// user never sees them.
 int estimatePartTokens(ContentPart part) => switch (part) {
+      PdfPart(:final data) => (data.length * 0.75 / 4).ceil(),
       TextPart(:final text) => estimateTokens(text),
       ImagePart(:final pixelWidth, :final pixelHeight) => imageTokens(width: pixelWidth, height: pixelHeight),
       ReasoningPart(:final text, :final signature, :final encrypted, :final redacted) =>

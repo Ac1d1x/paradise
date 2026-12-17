@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import '../ai/content.dart';
 import '../ai/media_probe.dart';
+import '../image_attachment.dart';
 import 'apply_patch.dart';
 import 'workspace_errors.dart';
 import 'workspace.dart';
@@ -142,8 +142,6 @@ class WorkspaceTools {
   static bool needsEnvironment(String tool) =>
       !toolsWithoutEnvironment.contains(tool);
 
-  static const int maxImageBytes = 4718592; // 4.5 MiB
-
   static const Map<String, String> guestEnv = {
     'HOME': '/root',
     'PATH': '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
@@ -171,8 +169,9 @@ class WorkspaceTools {
       WsContext ctx, Map<String, dynamic> args) async {
     const tool = 'apply_patch';
     final patch = _str(args, 'patch');
-    if (patch.trim().isEmpty)
+    if (patch.trim().isEmpty) {
       return _err(ctx, tool, 'missing_patch', 'patch is required');
+    }
     ApplyPatchPlan plan;
     try {
       plan = await prepareApplyPatch(
@@ -281,8 +280,9 @@ class WorkspaceTools {
       WsContext ctx, Map<String, dynamic> args) async {
     const tool = 'view_image';
     final path = _str(args, 'path');
-    if (path.isEmpty)
+    if (path.isEmpty) {
       return _err(ctx, tool, 'missing_path', 'path is required');
+    }
     try {
       final resolved = await ctx.paths.resolveReal(path);
       final type =
@@ -299,18 +299,17 @@ class WorkspaceTools {
       }
       final file = File(resolved.hostPath);
       final length = await file.length();
-      if (length > maxImageBytes) {
+      if (length > imageAttachmentMaxSourceBytes) {
         return _err(
           ctx,
           tool,
           'image_too_large',
-          '${resolved.modelPath} is ${(length / 1024 / 1024).toStringAsFixed(1)} MB; the limit is 4.5 MB',
+          '${resolved.modelPath} exceeds the image decoding limit of ${(imageAttachmentMaxSourceBytes / 1024 / 1024).round()} MB',
           path: path,
         );
       }
-      final bytes = await file.readAsBytes();
-      final mime = _imageMime(bytes);
-      if (mime == null) {
+      final safe = await normalizeImageAttachment(resolved.hostPath);
+      if (safe == null) {
         return _err(
           ctx,
           tool,
@@ -319,12 +318,12 @@ class WorkspaceTools {
           path: path,
         );
       }
-      final size = imagePixelSize(bytes);
+      final size = imagePixelSize(safe.bytes);
       final link = FileLink.forPath(resolved.modelPath, ctx.paths);
       final images = [
         ImagePart(
-          base64Encode(bytes),
-          mime,
+          base64Encode(safe.bytes),
+          safe.mime,
           pixelWidth: size?.width,
           pixelHeight: size?.height,
         ),
@@ -333,8 +332,8 @@ class WorkspaceTools {
         toolResultText({
           'ok': true,
           'path': resolved.modelPath,
-          'mime': mime,
-          'bytes': bytes.length,
+          'mime': safe.mime,
+          'bytes': safe.bytes.length,
           if (size != null) 'width': size.width,
           if (size != null) 'height': size.height,
           if (link != null) 'link': link,
@@ -343,7 +342,7 @@ class WorkspaceTools {
           tool: tool,
           path: resolved.modelPath,
           files: [WorkspaceToolFile(modelPath: resolved.modelPath)],
-          bytes: bytes.length,
+          bytes: safe.bytes.length,
         ),
         images: images,
       );
@@ -503,47 +502,6 @@ class WorkspaceTools {
         'view_image' => const ['path'],
         _ => const [],
       };
-
-  static String? _imageMime(Uint8List bytes) {
-    if (bytes.length >= 8 &&
-        bytes[0] == 0x89 &&
-        bytes[1] == 0x50 &&
-        bytes[2] == 0x4E &&
-        bytes[3] == 0x47 &&
-        bytes[4] == 0x0D &&
-        bytes[5] == 0x0A &&
-        bytes[6] == 0x1A &&
-        bytes[7] == 0x0A) {
-      return 'image/png';
-    }
-    if (bytes.length >= 3 &&
-        bytes[0] == 0xFF &&
-        bytes[1] == 0xD8 &&
-        bytes[2] == 0xFF) {
-      return 'image/jpeg';
-    }
-    if (bytes.length >= 6 &&
-        bytes[0] == 0x47 &&
-        bytes[1] == 0x49 &&
-        bytes[2] == 0x46 &&
-        bytes[3] == 0x38 &&
-        (bytes[4] == 0x37 || bytes[4] == 0x39) &&
-        bytes[5] == 0x61) {
-      return 'image/gif';
-    }
-    if (bytes.length >= 12 &&
-        bytes[0] == 0x52 &&
-        bytes[1] == 0x49 &&
-        bytes[2] == 0x46 &&
-        bytes[3] == 0x46 &&
-        bytes[8] == 0x57 &&
-        bytes[9] == 0x45 &&
-        bytes[10] == 0x42 &&
-        bytes[11] == 0x50) {
-      return 'image/webp';
-    }
-    return null;
-  }
 
   static WsResult _err(
     WsContext ctx,

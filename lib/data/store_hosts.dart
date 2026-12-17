@@ -206,6 +206,8 @@ class StoreChatHost implements ChatRuntimeHost {
   }
 
   @override
+  bool workspaceActive(Chat chat) => _s.wsActive(chat) && _s.wsLocalToolCount(chat) > 0;
+  @override
   void closeWorkspaceSessions(String chatId) =>
       _s.closeWorkspaceSessions(chatId);
 

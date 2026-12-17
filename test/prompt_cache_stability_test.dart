@@ -126,11 +126,13 @@ class _UsageAdapter implements ProtocolClient {
   }
 }
 
+const _png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
 void main() {
   test('reply groups, quotes and attachments keep independent boundaries', () async {
     final dir = await Directory.systemTemp.createTemp('bubble_groups');
     addTearDown(() => dir.delete(recursive: true));
-    final image = File('${dir.path}/photo.png')..writeAsBytesSync([1, 2, 3]);
+    final image = File('${dir.path}/photo.png')..writeAsBytesSync(base64Decode(_png));
     final rows = [
       for (final id in ['a', 'b', 'c'])
         Msg(id: id, out: false, time: 1, text: id, proactive: true,
@@ -148,7 +150,7 @@ void main() {
     );
     expect(turns.map((t) => t.sourceId), ['b', 'c', 'pic', 'quote']);
     expect(partsToText(turns.first.content), 'a\nb');
-    expect(turns[2].content.whereType<ImagePart>().single.data, 'AQID');
+    expect(turns[2].content.whereType<ImagePart>().single.data, _png);
     expect(partsToText(turns.last.content), '(replying to #1) hello');
   });
 
@@ -158,7 +160,7 @@ void main() {
     final messages = <Msg>[];
     var prefix = <String>[];
     for (var i = 0; i < 6; i++) {
-      final photo = File('${dir.path}/$i.png')..writeAsBytesSync([1, 2, i]);
+      final photo = File('${dir.path}/$i.png')..writeAsBytesSync(base64Decode(_png));
       final doc = File('${dir.path}/$i.txt')..writeAsStringSync('doc $i' * 8000);
       messages.addAll([
         Msg(id: 'p$i', out: true, kind: MsgKind.photo, text: 'photo $i',
