@@ -7,6 +7,7 @@ import '../../data/models.dart';
 import '../../data/persona_templates.dart';
 import '../../data/store.dart';
 import '../../l10n/x.dart';
+import '../persona_card.dart';
 import 'common.dart';
 
 /// Step 8: who is waiting on the other shore. Multi select from the six
@@ -19,6 +20,18 @@ OnboardingStep buildPersonasStep() => OnboardingStep(
         return ListView(
           padding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
           children: [
+            Tap(
+              onTap: () async {
+                final chat = await openPersonaCard(c, importCard: true);
+                if (chat != null) flow.finishWithImportedChat();
+              },
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(15),
+                decoration: BoxDecoration(color: c.p.accent.withAlpha(22), borderRadius: BorderRadius.circular(12)),
+                child: Text(c.l.tavernImport, textAlign: TextAlign.center, style: TextStyle(color: c.p.accent, fontSize: 15, fontWeight: FontWeight.w600, decoration: TextDecoration.none)),
+              ),
+            ),
             for (var i = 0; i < personaTemplates.length; i++)
               Enter(
                 fly: true,

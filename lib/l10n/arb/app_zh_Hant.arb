@@ -2379,7 +2379,7 @@
       }
     }
   },
-  "whatsNewBody": "1.11.0 對 AI 閘道、擬人引擎、聯網搜尋、備份系統與核心可靠性進行了全面重構：\n\n• 現代 AI 閘道與黏性權重模型池：以帶權重的黏性模型池取代舊備援鏈，支援多 Key 輪詢池、HTTP 自動重試與退避，聚焦 OpenAI Chat / OpenAI Responses / Anthropic Claude 三協議。\n• 擬人引擎 v2 與主動訊息 v2：外部 Markdown 記憶與可見可編輯的「內心獨白」，結構化 Markdown 拆氣泡與零往返內聯貼圖/引用；收斂為顯式 remind 提醒與按角色主動頻率，支援點擊通知直達聊天。\n• 免 Key 聯網搜尋與網頁抓取：內建 Exa MCP 搜尋及正文抽取，開箱即用無需額外設定金鑰。\n• 統一 v2 ZIP 備份系統：單一封存格式完整涵蓋對話、附件、世界書、Skills 與可選 API Key 池，支援本機自動備份與 WebDAV/S3 雲端同步。\n• 液態玻璃質感與底層穩定性：在保留 Telegram 版面與全部桌布的前提下打磨視覺與光學圖示；拆分對話引擎實現 O(1) 增量落盤，並加固 Workspace、MCP 與世界書持久化穩定性。\n\n完整更新說明與安裝包見 GitHub Releases。",
+  "whatsNewBody": "Paradise 2.0 重新整理了設定、聊天、個人頁面與首次使用引導。\n\n• 依功能尋找設定，並提供清楚的基礎與進階選項。工具開關分別控制模型能否呼叫工具，以及呼叫前是否詢問。\n• 擬人化提示詞、結構化回覆與擬人化工具可以獨立開啟或關閉。\n• 支援匯入酒館 V2/V3 角色卡（PNG、JSON、CHARX），並將角色與世界書一起匯出。\n• 首次設定精簡為五步，先確認隱私協議，再分別選擇是否啟用核心體驗。\n\n更新後，你原有的聊天記錄和已完成的引導狀態都會保留。",
   "@whatsNewBody": {
     "description": "Body of the one-time whats-new dialog, one bullet per line"
   },
@@ -2612,8 +2612,10 @@
   "onboardWsBody": "給助手一個自己的目錄：讀寫檔案、瀏覽網頁、跑終端機。每次改動都可以先問你。",
   "onboardWsTools": "啟用工具",
   "onboardWsConfirm": "寫入前確認",
-  "onboardHumanTitle": "沉浸聊天",
-  "onboardHumanBody": "助手可以像真人一樣打字：拆成多條訊息、猶豫、打錯字再收回、主動找你。先選個脾氣，之後隨時細調。",
+  "onboardHumanTitle": "選擇想要啟用的體驗",
+  "onboardHumanBody": "擬人化陪伴、長期記憶和本機工作區各有獨立開關，之後都可以在設定中變更。",
+  "onboardVectorTitle": "端側向量長期記憶",
+  "onboardVectorSubtitle": "在裝置本機進行語意檢索，找回過往對話中的相關資訊。",
   "onboardHumanEnabled": "沉浸式回覆",
   "onboardSelfTitle": "你自己",
   "onboardSelfBody": "助手們在和誰聊天。你的名片會進入每一段提示詞，名字和頭像也會出現在應用的各個角落。",

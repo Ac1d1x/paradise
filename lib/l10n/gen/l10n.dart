@@ -3612,7 +3612,7 @@ abstract class AppLocalizations {
   /// Body of the one-time whats-new dialog, one bullet per line
   ///
   /// In en, this message translates to:
-  /// **'v1.11.0 brings a ground-up refresh across the AI gateway, humanized companion engine, keyless web search, unified backup, and core reliability:\n\n• Modern AI Gateway & Sticky Model Pool: Weighted model pool with per-chat sticky routing, multi-key round-robin pool, HTTP error retry/backoff, and clean 3-protocol support (OpenAI Chat, OpenAI Responses, Anthropic Claude).\n• Human Engine v2 & Proactive System v2: Codex-style external Markdown memory, visible & editable per-role inner monologue, structured Markdown bubble splitting, inline stickers & quotes, explicit remind reminders, and per-role check-in cadence.\n• Keyless Web Search & Fetch: Built-in Exa MCP web search plus clean HTML content fetching with zero API keys required.\n• Unified v2 ZIP Backup: Single archive format covering chats, attachments, World Books, Skills, and optional API key pools, with local auto-backup and WebDAV/S3 sync.\n• Liquid Glass UI & Core Reliability: Calibrated typography, concentric content cards, frosted floating bars, modular conversation engine with O(1) incremental persistence, and hardened workspace/MCP/world-book stability.\n\nFull release notes and builds are on GitHub Releases.'**
+  /// **'Paradise 2.0 refreshes the settings, chat, profile, and first-run experience.\n\n• Find settings by capability, with clear basic and advanced controls. Tool switches now control whether tools are available to the model and whether use requires confirmation.\n• Turn companion prompts, structured replies, and companion tools on or off independently.\n• Import Tavern V2/V3 character cards from PNG, JSON, or CHARX, and export your characters with their world books.\n• Start with a shorter five-step setup, with privacy agreement before continuing and independent controls for the core experiences.\n\nYour existing chats and completed setup remain available after updating.'**
   String get whatsNewBody;
 
   /// Label of the camera tile at the top of the gallery grid
@@ -4854,14 +4854,26 @@ abstract class AppLocalizations {
   /// Humanize step title
   ///
   /// In en, this message translates to:
-  /// **'Immersive chat'**
+  /// **'Choose the experiences you want'**
   String get onboardHumanTitle;
 
   /// Humanize step body
   ///
   /// In en, this message translates to:
-  /// **'Assistants can type like people: split replies, hesitate, mistype and take it back, message you first. Pick a temper, tune it later.'**
+  /// **'Companion style, long-term memory, and the local workspace each have their own switch. You can change them later in Settings.'**
   String get onboardHumanBody;
+
+  /// No description provided for @onboardVectorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device long-term memory'**
+  String get onboardVectorTitle;
+
+  /// No description provided for @onboardVectorSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use local semantic search to recall relevant details from past conversations.'**
+  String get onboardVectorSubtitle;
 
   /// Humanize master switch
   ///

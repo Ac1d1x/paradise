@@ -9,8 +9,7 @@ import '../human_widgets.dart' show HLive;
 import '../tg_cells.dart';
 import 'common.dart';
 
-/// Onboarding keeps the two switches that define the experience; the detailed
-/// feel presets live in Settings > Humanize.
+/// Each companion subsystem has an independent switch.
 OnboardingStep buildHumanStep() => OnboardingStep(
       title: (l) => l.onboardHumanTitle,
       body: (l) => l.onboardHumanBody,
@@ -35,15 +34,24 @@ class _HumanBody extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
           children: [
             TgSection(
-              footer: l.humanFooter,
               children: [
                 TgCheckCell(
-                  title: l.onboardHumanEnabled,
-                  subtitle: l.humanSubtitle,
+                  title: l.humanPromptEnabled,
+                  subtitle: l.humanPromptEnabledSub,
                   icon: Ic.smile,
-                  value: h.settings.enabled,
+                  value: h.settings.promptEnabled,
                   onChanged: (v) {
-                    h.settings.enabled = v;
+                    h.settings.promptEnabled = v;
+                    h.changed(settings: true);
+                  },
+                ),
+                TgCheckCell(
+                  title: l.humanSplitEnabled,
+                  subtitle: l.humanSplitEnabledSub,
+                  icon: Ic.chats,
+                  value: h.settings.splitEngineEnabled,
+                  onChanged: (v) {
+                    h.settings.splitEngineEnabled = v;
                     h.changed(settings: true);
                   },
                 ),
@@ -126,19 +134,21 @@ class _PresetCard extends StatelessWidget {
             height: 18,
             decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: live ? p.accent : p.subtitle, width: 1.6)),
+                border: Border.all(
+                    color: live ? p.accent : p.subtitle, width: 1.6)),
             child: live
                 ? Center(
                     child: Container(
                         width: 8,
                         height: 8,
-                        decoration:
-                            BoxDecoration(shape: BoxShape.circle, color: p.accent)))
+                        decoration: BoxDecoration(
+                            shape: BoxShape.circle, color: p.accent)))
                 : null,
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title,
                   style: TextStyle(
                       color: live ? p.accent : p.title,

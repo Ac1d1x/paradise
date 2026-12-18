@@ -1964,7 +1964,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get whatsNewBody =>
-      'v1.11.0 brings a ground-up refresh across the AI gateway, humanized companion engine, keyless web search, unified backup, and core reliability:\n\n• Modern AI Gateway & Sticky Model Pool: Weighted model pool with per-chat sticky routing, multi-key round-robin pool, HTTP error retry/backoff, and clean 3-protocol support (OpenAI Chat, OpenAI Responses, Anthropic Claude).\n• Human Engine v2 & Proactive System v2: Codex-style external Markdown memory, visible & editable per-role inner monologue, structured Markdown bubble splitting, inline stickers & quotes, explicit remind reminders, and per-role check-in cadence.\n• Keyless Web Search & Fetch: Built-in Exa MCP web search plus clean HTML content fetching with zero API keys required.\n• Unified v2 ZIP Backup: Single archive format covering chats, attachments, World Books, Skills, and optional API key pools, with local auto-backup and WebDAV/S3 sync.\n• Liquid Glass UI & Core Reliability: Calibrated typography, concentric content cards, frosted floating bars, modular conversation engine with O(1) incremental persistence, and hardened workspace/MCP/world-book stability.\n\nFull release notes and builds are on GitHub Releases.';
+      'Paradise 2.0 refreshes the settings, chat, profile, and first-run experience.\n\n• Find settings by capability, with clear basic and advanced controls. Tool switches now control whether tools are available to the model and whether use requires confirmation.\n• Turn companion prompts, structured replies, and companion tools on or off independently.\n• Import Tavern V2/V3 character cards from PNG, JSON, or CHARX, and export your characters with their world books.\n• Start with a shorter five-step setup, with privacy agreement before continuing and independent controls for the core experiences.\n\nYour existing chats and completed setup remain available after updating.';
 
   @override
   String get attachCamera => 'Camera';
@@ -2645,11 +2645,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onboardWsConfirm => 'Confirm writes';
 
   @override
-  String get onboardHumanTitle => 'Immersive chat';
+  String get onboardHumanTitle => 'Choose the experiences you want';
 
   @override
   String get onboardHumanBody =>
-      'Assistants can type like people: split replies, hesitate, mistype and take it back, message you first. Pick a temper, tune it later.';
+      'Companion style, long-term memory, and the local workspace each have their own switch. You can change them later in Settings.';
+
+  @override
+  String get onboardVectorTitle => 'On-device long-term memory';
+
+  @override
+  String get onboardVectorSubtitle =>
+      'Use local semantic search to recall relevant details from past conversations.';
 
   @override
   String get onboardHumanEnabled => 'Immersive replies';

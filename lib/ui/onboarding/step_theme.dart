@@ -113,7 +113,7 @@ class _ThemeBody extends StatelessWidget {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(2, 0, 2, 8),
-                  child: TgSlider(value: st.bubbleRadius, min: 0, max: 24, onChanged: st.setRadius),
+                  child: TgSlider(value: st.bubbleRadius, min: 0, max: 17, onChanged: st.setRadius),
                 ),
               ],
             ),

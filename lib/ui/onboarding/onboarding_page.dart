@@ -9,19 +9,17 @@ import '../../core/overlays.dart';
 import '../../core/theme.dart';
 import '../../core/ui_kit.dart';
 import '../../data/backup/backup_module.dart';
+import '../../data/recall/recall_settings.dart';
 import '../../data/store.dart';
 import '../../l10n/x.dart';
 import '../dialogs_page.dart';
+import '../human_widgets.dart' show HLive;
+import '../tg_cells.dart';
 import 'common.dart';
-import 'step_brand.dart';
-import 'step_human.dart';
 import 'step_model.dart';
-import 'step_permissions.dart';
 import 'step_personas.dart';
 import 'step_privacy.dart';
 import 'step_self.dart';
-import 'step_theme.dart';
-import 'step_workspace.dart';
 
 // First-run wizard, laid out one to one after Telegram Android's IntroActivity
 // (the "Start Messaging" intro), minus its OpenGL illustration so no artwork
@@ -45,17 +43,16 @@ class OnboardingPage extends StatefulWidget {
   State<OnboardingPage> createState() => _OnboardingPageState();
 }
 
-/// The wizard's pages, in the order the plan fixed: brand, permissions,
-/// privacy, theme, model, workspace, temper, self, personas.
+/// The first-run flow groups setup by purpose in five short pages.
 List<OnboardingStep> buildSteps() => [
-      buildBrandStep(),
-      buildPermissionsStep(),
-      buildPrivacyStep(),
-      buildThemeStep(),
+      OnboardingStep(skippable: false, build: (c, flow) => buildPrivacyStep().build(c, flow)),
       buildModelStep(),
-      buildWorkspaceStep(),
-      buildHumanStep(),
       buildSelfStep(),
+      OnboardingStep(
+        title: (l) => l.onboardHumanTitle,
+        body: (l) => l.onboardHumanBody,
+        build: (c, flow) => const _CoreExperience(),
+      ),
       buildPersonasStep(),
     ];
 
@@ -202,6 +199,15 @@ class _OnboardingPageState extends State<OnboardingPage> implements OnboardingFl
   }
 
   @override
+  void finishWithImportedChat() {
+    store.setOnboarded(true);
+    Navigator.of(context).pushAndRemoveUntil(
+      TgRoute(builder: (_) => const DialogsPage()),
+      (route) => false,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final p = context.p;
     final l = context.l;
@@ -239,6 +245,7 @@ class _OnboardingPageState extends State<OnboardingPage> implements OnboardingFl
                 ),
                 Expanded(
                   child: PageView(
+                    physics: _index == 0 ? const NeverScrollableScrollPhysics() : null,
                     controller: _pager,
                     onPageChanged: (i) {
                       if (i != _index) setState(() => _index = i);
@@ -282,6 +289,102 @@ class _OnboardingPageState extends State<OnboardingPage> implements OnboardingFl
           }),
         ),
       ),
+    );
+  }
+}
+
+class _CoreExperience extends StatelessWidget {
+  const _CoreExperience();
+
+  @override
+  Widget build(BuildContext context) => ListView(
+        padding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
+        children: [
+          HLive(
+            builder: (context, human, _) => TgSection(children: [
+              TgCheckCell(
+                title: context.l.humanPromptEnabled,
+                subtitle: context.l.humanPromptEnabledSub,
+                icon: Ic.smile,
+                value: human.settings.promptEnabled,
+                onChanged: (value) {
+                  human.settings.promptEnabled = value;
+                  human.changed(settings: true);
+                },
+              ),
+              TgCheckCell(
+                title: context.l.humanSplitEnabled,
+                subtitle: context.l.humanSplitEnabledSub,
+                icon: Ic.chats,
+                value: human.settings.splitEngineEnabled,
+                onChanged: (value) {
+                  human.settings.splitEngineEnabled = value;
+                  human.changed(settings: true);
+                },
+              ),
+              TgCheckCell(
+                title: context.l.humanToolsEnabled,
+                subtitle: context.l.humanToolsEnabledSub,
+                icon: Ic.gear,
+                value: human.settings.toolsEnabled,
+                onChanged: (value) {
+                  human.settings.toolsEnabled = value;
+                  human.changed(settings: true);
+                },
+                divider: false,
+              ),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          const _VectorExperience(),
+          const SizedBox(height: 12),
+          ListenableBuilder(
+            listenable: context.store.workspace,
+            builder: (context, _) {
+              final workspace = context.store.workspace;
+              return TgSection(children: [
+                TgCheckCell(
+                  title: context.l.onboardWsTools,
+                  icon: Ic.terminal,
+                  value: workspace.toolsEnabled,
+                  onChanged: workspace.setToolsEnabled,
+                ),
+                TgCheckCell(
+                  title: context.l.onboardWsConfirm,
+                  icon: Ic.check2,
+                  value: workspace.confirmWrites,
+                  onChanged: workspace.setConfirmWrites,
+                  divider: false,
+                ),
+              ]);
+            },
+          ),
+        ],
+      );
+}
+
+class _VectorExperience extends StatelessWidget {
+  const _VectorExperience();
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.store;
+    final settings = store.recallSettings;
+    return TgSection(
+      children: [
+        TgCheckCell(
+          title: context.l.onboardVectorTitle,
+          subtitle: context.l.onboardVectorSubtitle,
+          icon: Ic.search,
+          value: settings.hybridEnabled,
+          onChanged: (enabled) => store.setRecallSettings(settings.copyWith(
+            retrievalMode: enabled
+                ? RecallRetrievalMode.hybrid
+                : RecallRetrievalMode.lexical,
+          )),
+          divider: false,
+        ),
+      ],
     );
   }
 }

@@ -116,7 +116,7 @@ void main() {
 
     await fresh.importBackupArchive(bytes, overwrite: true);
     expect(fresh.textSize, 21);
-    expect(fresh.bubbleRadius, 24);
+    expect(fresh.bubbleRadius, 17);
     expect(fresh.haptics, isFalse);
     expect(fresh.wallpaperPath, '/docs/wallpapers/1_photo.jpg');
     expect(fresh.wallpaperColor, 0xFFE91E63);

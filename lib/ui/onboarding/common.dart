@@ -52,6 +52,8 @@ abstract class OnboardingFlow {
   Set<String> get pickedPersonas;
 
   void togglePersona(String id);
+
+  void finishWithImportedChat();
 }
 
 /// Puts the flow under the build context so a step deep in its own subtree

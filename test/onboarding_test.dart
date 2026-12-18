@@ -2,7 +2,6 @@ import 'package:flutter/material.dart' show Scrollable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:paradise/app_info.dart';
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/store.dart';
 import 'package:paradise/main.dart';
@@ -29,11 +28,12 @@ Future<Store> _boot(WidgetTester t, {bool onboarded = false}) async {
   return store;
 }
 
-/// Walks the wizard from the brand page to the persona page. The privacy step
-/// is the odd one out: it advances through its Agree button, not Next.
+/// Walks from the required privacy page to the persona page.
 Future<void> _walkToPersonas(WidgetTester t) async {
-  for (var i = 0; i < 8; i++) {
-    await t.tap(find.text(i == 2 ? 'Agree and start' : 'Next').first);
+  await t.tap(find.text('Agree and start').first);
+  await _settle(t);
+  for (var i = 0; i < 3; i++) {
+    await t.tap(find.text('Next').first);
     await _settle(t);
   }
 }
@@ -53,34 +53,28 @@ void main() {
     expect(store.onboarded, false);
   });
 
-  testWidgets('the wizard opens on the brand page with the version', (t) async {
+  testWidgets('the first page combines welcome and required privacy', (t) async {
     await _boot(t);
+    expect(buildSteps(), hasLength(5));
     expect(find.text('Paradise'), findsWidgets);
-    expect(find.text('v$appVersion'), findsOneWidget);
-
-    await t.tap(find.text('Next').first);
+    expect(find.text('Read this before you start. It is short on purpose.'), findsOneWidget);
+    expect(find.text('Agree and start'), findsOneWidget);
+    expect(find.text('Skip'), findsNothing);
+    await t.drag(find.byType(OnboardingPage), const Offset(-500, 0));
     await _settle(t);
-    expect(find.byType(OnboardingPage), findsOneWidget);
-    expect(find.text('Notifications'), findsOneWidget);
-    expect(find.text('Media access'), findsNothing);
+    expect(find.text('Agree and start'), findsOneWidget);
   });
 
   testWidgets('agreeing to privacy advances, and the last step finishes', (t) async {
     final store = await _boot(t);
-    // brand -> permissions -> privacy
-    await t.tap(find.text('Next').first);
-    await _settle(t);
-    await t.tap(find.text('Next').first);
-    await _settle(t);
-
     expect(find.text('Agree and start'), findsOneWidget);
     await t.tap(find.text('Agree and start'));
     await _settle(t);
-    // agreeing advances to the theme step, it does not finish the wizard
+    // agreeing advances to model setup, it does not finish the wizard
     expect(store.onboarded, false);
 
-    // theme -> model -> workspace -> human -> self -> personas is five Nexts
-    for (var i = 0; i < 5; i++) {
+    // model -> self -> core experience -> personas
+    for (var i = 0; i < 3; i++) {
       await t.tap(find.text('Next').first);
       await _settle(t);
     }
@@ -95,31 +89,43 @@ void main() {
   testWidgets('the self step owns a real card on a fresh install', (t) async {
     final store = await _boot(t);
     expect(store.personas, isEmpty);
-    // brand -> permissions -> privacy(Agree) -> theme -> model ->
-    // workspace -> human -> self
-    await t.tap(find.text('Next').first);
-    await _settle(t);
-    await t.tap(find.text('Next').first);
-    await _settle(t);
+    // privacy -> model -> self
     await t.tap(find.text('Agree and start'));
     await _settle(t);
-    for (var i = 0; i < 4; i++) {
-      await t.tap(find.text('Next').first);
-      await _settle(t);
-    }
+    await t.tap(find.text('Next').first);
+    await _settle(t);
     // the post-frame callback materializes the card the step edits, so the
     // photo picker and the text fields write onto a card that is actually in
     // the list instead of a throwaway placeholder.
     expect(store.personas, isNotEmpty);
   });
 
+  testWidgets('core experience switches remain independent', (t) async {
+    final store = await _boot(t);
+    await t.tap(find.text('Agree and start'));
+    await _settle(t);
+    for (var i = 0; i < 2; i++) {
+      await t.tap(find.text('Next').first);
+      await _settle(t);
+    }
+
+    expect(find.text('Humanized prompts'), findsOneWidget);
+    expect(find.text('Structured replies and pacing engine'), findsOneWidget);
+    expect(find.text('Companion tools'), findsOneWidget);
+    expect(find.text('On-device long-term memory'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Tools on'), 100, scrollable: find.byType(Scrollable).last);
+    final settings = store.human!.settings;
+    await t.drag(find.byType(Scrollable).last, const Offset(0, 500));
+    await _settle(t);
+    await t.tap(find.text('Humanized prompts'));
+    await _settle(t);
+    expect(settings.promptEnabled, false);
+    expect(settings.splitEngineEnabled, true);
+    expect(settings.toolsEnabled, true);
+  });
+
   testWidgets('declining the privacy keeps the wizard open', (t) async {
     final store = await _boot(t);
-    await t.tap(find.text('Next').first);
-    await _settle(t);
-    await t.tap(find.text('Next').first);
-    await _settle(t);
-
     await t.tap(find.text('Not now'));
     await _settle(t);
     await t.tap(find.text('OK'));
@@ -129,17 +135,17 @@ void main() {
     expect(find.byType(OnboardingPage), findsOneWidget);
   });
 
-  testWidgets('skip finishes the wizard from any step', (t) async {
+  testWidgets('the required privacy page cannot be skipped', (t) async {
     final store = await _boot(t);
-    await t.tap(find.text('Skip'));
-    await _settle(t);
-    expect(store.onboarded, true);
-    expect(find.byType(DialogsPage), findsOneWidget);
+    expect(find.text('Skip'), findsNothing);
+    expect(store.onboarded, false);
+    expect(find.byType(OnboardingPage), findsOneWidget);
   });
 
   testWidgets('the persona step creates one chat per pick with its greeting', (t) async {
     final store = await _boot(t);
     await _walkToPersonas(t);
+    expect(find.text('Import character card'), findsOneWidget);
 
     // the list builds lazily: scroll each pick into view first. The wizard
     // wraps each step in a PageView, itself a Scrollable, so the list is the

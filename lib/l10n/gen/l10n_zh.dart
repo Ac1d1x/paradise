@@ -1892,7 +1892,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get whatsNewBody =>
-      '1.11.0 对 AI 网关、拟人引擎、联网搜索、备份系统与核心可靠性进行了全面重构：\n\n• 现代 AI 网关与粘性权重模型池：用带权重的粘性模型池替代旧兜底链，支持多 Key 轮询池、HTTP 自动重试与退避，聚焦 OpenAI Chat / OpenAI Responses / Anthropic Claude 三协议。\n• 拟人引擎 v2 与主动消息 v2：外部 Markdown 记忆与可见可编辑的「内心独白」，结构化 Markdown 拆气泡与零往返内联贴图/引用；收口为显式 remind 提醒与按角色主动频率，支持点击通知直达聊天。\n• 免 Key 联网搜索与网页抓取：内置 Exa MCP 搜索及正文抽取，开箱即用无需额外配置密钥。\n• 统一 v2 ZIP 备份系统：单一归档格式完整覆盖会话、附件、世界书、Skills 与可选 API Key 池，支持本地自动备份与 WebDAV/S3 云同步。\n• 液态玻璃质感与底层稳定性：在保留 Telegram 布局与全部壁纸的前提下打磨视觉与光学图标；拆分对话引擎实现 O(1) 增量落盘，并加固 Workspace、MCP 与世界书持久化稳定性。\n\n完整更新说明和安装包见 GitHub Releases。';
+      'Paradise 2.0 重整了设置、聊天、资料页和首次使用引导。\n\n• 按能力查找设置，并以清晰的基础与高级选项满足不同需要。工具开关分别控制模型能否调用工具，以及调用前是否询问。\n• 拟人化提示词、结构化回复和拟人化工具可独立开启或关闭。\n• 支持导入酒馆 V2/V3 角色卡（PNG、JSON、CHARX），并将角色与世界书一起导出。\n• 首次设置精简为五步，先确认隐私协议，再分别选择是否启用核心体验。\n\n更新后，你原有的聊天记录和已完成的引导状态都会保留。';
 
   @override
   String get attachCamera => '相机';
@@ -2535,11 +2535,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onboardWsConfirm => '写入前确认';
 
   @override
-  String get onboardHumanTitle => '沉浸聊天';
+  String get onboardHumanTitle => '选择想要开启的体验';
 
   @override
-  String get onboardHumanBody =>
-      '助手可以像真人一样打字：拆成多条消息、犹豫、打错字再撤回、主动找你。先选个脾气，之后随时细调。';
+  String get onboardHumanBody => '拟人化陪伴、长期记忆和本地工作区各有独立开关，之后都可以在设置中更改。';
+
+  @override
+  String get onboardVectorTitle => '端侧向量长期记忆';
+
+  @override
+  String get onboardVectorSubtitle => '在设备本地进行语义检索，找回过往对话中的相关信息。';
 
   @override
   String get onboardHumanEnabled => '沉浸式回复';
@@ -6370,7 +6375,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get whatsNewBody =>
-      '1.11.0 對 AI 閘道、擬人引擎、聯網搜尋、備份系統與核心可靠性進行了全面重構：\n\n• 現代 AI 閘道與黏性權重模型池：以帶權重的黏性模型池取代舊備援鏈，支援多 Key 輪詢池、HTTP 自動重試與退避，聚焦 OpenAI Chat / OpenAI Responses / Anthropic Claude 三協議。\n• 擬人引擎 v2 與主動訊息 v2：外部 Markdown 記憶與可見可編輯的「內心獨白」，結構化 Markdown 拆氣泡與零往返內聯貼圖/引用；收斂為顯式 remind 提醒與按角色主動頻率，支援點擊通知直達聊天。\n• 免 Key 聯網搜尋與網頁抓取：內建 Exa MCP 搜尋及正文抽取，開箱即用無需額外設定金鑰。\n• 統一 v2 ZIP 備份系統：單一封存格式完整涵蓋對話、附件、世界書、Skills 與可選 API Key 池，支援本機自動備份與 WebDAV/S3 雲端同步。\n• 液態玻璃質感與底層穩定性：在保留 Telegram 版面與全部桌布的前提下打磨視覺與光學圖示；拆分對話引擎實現 O(1) 增量落盤，並加固 Workspace、MCP 與世界書持久化穩定性。\n\n完整更新說明與安裝包見 GitHub Releases。';
+      'Paradise 2.0 重新整理了設定、聊天、個人頁面與首次使用引導。\n\n• 依功能尋找設定，並提供清楚的基礎與進階選項。工具開關分別控制模型能否呼叫工具，以及呼叫前是否詢問。\n• 擬人化提示詞、結構化回覆與擬人化工具可以獨立開啟或關閉。\n• 支援匯入酒館 V2/V3 角色卡（PNG、JSON、CHARX），並將角色與世界書一起匯出。\n• 首次設定精簡為五步，先確認隱私協議，再分別選擇是否啟用核心體驗。\n\n更新後，你原有的聊天記錄和已完成的引導狀態都會保留。';
 
   @override
   String get attachCamera => '相機';
@@ -7013,11 +7018,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get onboardWsConfirm => '寫入前確認';
 
   @override
-  String get onboardHumanTitle => '沉浸聊天';
+  String get onboardHumanTitle => '選擇想要啟用的體驗';
 
   @override
-  String get onboardHumanBody =>
-      '助手可以像真人一樣打字：拆成多條訊息、猶豫、打錯字再收回、主動找你。先選個脾氣，之後隨時細調。';
+  String get onboardHumanBody => '擬人化陪伴、長期記憶和本機工作區各有獨立開關，之後都可以在設定中變更。';
+
+  @override
+  String get onboardVectorTitle => '端側向量長期記憶';
+
+  @override
+  String get onboardVectorSubtitle => '在裝置本機進行語意檢索，找回過往對話中的相關資訊。';
 
   @override
   String get onboardHumanEnabled => '沉浸式回覆';

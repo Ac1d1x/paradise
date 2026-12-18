@@ -44,6 +44,12 @@ class _PrivacyBody extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
       children: [
+        const Center(child: OnboardingLogo(size: 72)),
+        const SizedBox(height: 8),
+        Text(l.onboardBrandTitle, textAlign: TextAlign.center, style: TextStyle(color: p.title, fontSize: 25, fontWeight: FontWeight.w700, decoration: TextDecoration.none)),
+        const SizedBox(height: 6),
+        Text(l.onboardBrandTagline, textAlign: TextAlign.center, style: TextStyle(color: p.msg, fontSize: 14, decoration: TextDecoration.none, height: 1.35)),
+        const SizedBox(height: 18),
         Text(l.onboardPrivacyIntro, textAlign: TextAlign.center, style: TextStyle(color: p.msg, fontSize: 14, decoration: TextDecoration.none, height: 1.4)),
         const SizedBox(height: 16),
         for (final (title, body) in clauses) ...[

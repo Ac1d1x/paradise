@@ -7,17 +7,13 @@ import '../../core/theme.dart';
 import '../../core/ui_kit.dart';
 import '../../data/models.dart';
 import '../../data/picked_files.dart';
+import '../../data/models.dart' show UserPersona;
 import '../../data/store.dart';
 import '../../l10n/x.dart';
 import '../tg_cells.dart';
-import '../user_persona.dart' show positionOption, roleLabel;
 import 'common.dart';
 
-/// Step 7: who the assistants talk to. Writes onto the user's persona card,
-/// the same one My Account edits, so nothing the user types here lives in a
-/// parallel world. Full fields: photo, name, title, description, injection
-/// position and role. Depth only matters for atDepth and keeps the card
-/// default, editable later in My Account.
+/// Collects the user's name, avatar and optional profile text.
 OnboardingStep buildSelfStep() => OnboardingStep(
       title: (l) => l.onboardSelfTitle,
       body: (l) => l.onboardSelfBody,
@@ -144,29 +140,6 @@ class _SelfBodyState extends State<_SelfBody> {
           footer: l.onboardSelfDescHint,
           children: [
             TgEditCell(controller: _desc, hint: l.onboardSelfDescHint, lines: 4),
-          ],
-        ),
-        TgSection(
-          header: l.onboardSelfInjected,
-          children: [
-            for (final at in PersonaPosition.values)
-              RadioRow(
-                title: positionOption(l, at).label,
-                subtitle: positionOption(l, at).sub,
-                selected: _card.position == at,
-                onTap: () => setState(() => _st.updatePersonaCard(_card.id, (x) => x.position = at)),
-              ),
-          ],
-        ),
-        TgSection(
-          header: l.onboardSelfRole,
-          children: [
-            for (final role in PersonaRole.values)
-              RadioRow(
-                title: roleLabel(l, role),
-                selected: _card.role == role,
-                onTap: () => setState(() => _st.updatePersonaCard(_card.id, (x) => x.role = role)),
-              ),
           ],
         ),
       ],

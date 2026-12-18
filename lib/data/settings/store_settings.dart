@@ -191,7 +191,7 @@ class StoreSettings with PreferenceLoad {
     onboarded = readPref<bool>(prefs, 'onboarded') ?? false;
     dark = readPref<bool>(prefs, 'dark') ?? false;
     textSize = readPref<double>(prefs, 'textSize') ?? 16;
-    bubbleRadius = readPref<double>(prefs, 'radius') ?? 17;
+    bubbleRadius = (readPref<double>(prefs, 'radius') ?? 17).clamp(0.0, 17.0);
     wallpaperPath = readPref<String>(prefs, 'wallpaper') ?? '';
     wallpaperBlur = readPref<bool>(prefs, 'wallpaperBlur') ?? true;
     final wc = readPref<int>(prefs, 'wallpaperColor');
@@ -337,8 +337,8 @@ class StoreSettings with PreferenceLoad {
   }
 
   void setRadius(double v) {
-    bubbleRadius = v;
-    prefs.setDouble('radius', v);
+    bubbleRadius = v.clamp(0.0, 17.0);
+    prefs.setDouble('radius', bubbleRadius);
     notify();
   }
 
