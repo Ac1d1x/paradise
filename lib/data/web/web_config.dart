@@ -5,12 +5,9 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Free, keyless web search backends.
-enum WebSearchEngine { exa, bing }
+enum WebSearchEngine { exa }
 
-WebSearchEngine webSearchEngineOf(Object? raw) => switch (raw) {
-      'bing' => WebSearchEngine.bing,
-      _ => WebSearchEngine.exa,
-    };
+WebSearchEngine webSearchEngineOf(Object? raw) => WebSearchEngine.exa;
 
 /// Independent configuration for standalone `web_search` and `web_fetch` tools.
 class WebConfig extends ChangeNotifier with PreferenceLoad {
@@ -61,7 +58,7 @@ class WebConfig extends ChangeNotifier with PreferenceLoad {
     notifyListeners();
   }
 
-  Map<String,dynamic> exportBackup() => toJson();
+  Map<String, dynamic> exportBackup() => toJson();
   Map<String, dynamic> toJson() => {
         'enabled': _enabled,
         'engine': _engine.name,
@@ -78,12 +75,10 @@ class WebConfig extends ChangeNotifier with PreferenceLoad {
       }
     }
     if (overwrite || !_sp.containsKey(_kEngine)) {
-      if (j['engine'] is String) {
-        final v = webSearchEngineOf(j['engine']);
-        if (v != _engine) {
-          setEngine(v);
-          changed = true;
-        }
+      final v = webSearchEngineOf(j['engine']);
+      if (v != _engine) {
+        setEngine(v);
+        changed = true;
       }
     }
     if (overwrite || !_sp.containsKey(_kJsFallback)) {

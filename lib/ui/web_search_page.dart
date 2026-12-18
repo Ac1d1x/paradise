@@ -20,7 +20,7 @@ void openWebSearchSettings(BuildContext context) =>
 String webSearchSummary(Store st, AppLocalizations l) {
   final cfg = st.webConfig;
   if (!cfg.enabled) return l.profileOff;
-  final name = cfg.engine == WebSearchEngine.exa ? 'Exa' : 'Bing';
+  const name = 'Exa';
   return '$name · ${l.webSearchKeylessTag}';
 }
 
@@ -36,23 +36,19 @@ class _WebSearchPageState extends State<WebSearchPage> {
   int? _elapsedMs;
   String? _error;
   List<WebSearchHit> _hits = const [];
-  WebSearchEngine? _testedEngine;
 
   Future<void> _runTest(WebConfig cfg) async {
     if (_testing) return;
-    final engine = cfg.engine;
     setState(() {
       _testing = true;
       _error = null;
       _hits = const [];
       _elapsedMs = null;
-      _testedEngine = engine;
     });
     final sw = Stopwatch()..start();
     try {
       final hits = await WebClient().search(
         'Flutter',
-        engine: engine,
         maxResults: 3,
       );
       sw.stop();
@@ -127,20 +123,8 @@ class _WebSearchPageState extends State<WebSearchPage> {
                 children: [
                   TgSection(
                     header: l.webSearchEngineHeader,
-                    footer: cfg.engine == WebSearchEngine.exa
-                        ? l.webSearchExaDesc
-                        : l.webSearchBingDesc,
+                    footer: l.webSearchExaDesc,
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                        child: TgSegmented(
-                          labels: const ['Exa', 'Bing'],
-                          index: cfg.engine == WebSearchEngine.exa ? 0 : 1,
-                          onChanged: (i) => cfg.setEngine(
-                            i == 0 ? WebSearchEngine.exa : WebSearchEngine.bing,
-                          ),
-                        ),
-                      ),
                       TgCheckCell(
                         title: l.webSearchJsFallback,
                         subtitle: l.webSearchJsFallbackSub,
@@ -177,9 +161,7 @@ class _WebSearchPageState extends State<WebSearchPage> {
                             children: [
                               Row(children: [
                                 TgChip(
-                                  _testedEngine == WebSearchEngine.bing
-                                      ? 'Bing'
-                                      : 'Exa',
+                                  'Exa',
                                   accent: _error == null,
                                 ),
                                 if (_elapsedMs != null) ...[

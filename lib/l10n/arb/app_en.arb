@@ -2334,7 +2334,7 @@
       }
     }
   },
-  "whatsNewBody": "v1.11.0 brings a ground-up refresh across the AI gateway, humanized companion engine, keyless web search, unified backup, and core reliability:\n\n• Modern AI Gateway & Sticky Model Pool: Weighted model pool with per-chat sticky routing, multi-key round-robin pool, HTTP error retry/backoff, and clean 3-protocol support (OpenAI Chat, OpenAI Responses, Anthropic Claude).\n• Human Engine v2 & Proactive System v2: Codex-style external Markdown memory, visible & editable per-role inner monologue, structured Markdown bubble splitting, inline stickers & quotes, explicit remind reminders, and per-role check-in cadence.\n• Keyless Web Search & Fetch: Built-in Exa MCP & Bing web search plus clean HTML content fetching with zero API keys required.\n• Unified v2 ZIP Backup: Single archive format covering chats, attachments, World Books, Skills, and optional API key pools, with local auto-backup and WebDAV/S3 sync.\n• Liquid Glass UI & Core Reliability: Calibrated typography, concentric content cards, frosted floating bars, modular conversation engine with O(1) incremental persistence, and hardened workspace/MCP/world-book stability.\n\nFull release notes and builds are on GitHub Releases.",
+  "whatsNewBody": "v1.11.0 brings a ground-up refresh across the AI gateway, humanized companion engine, keyless web search, unified backup, and core reliability:\n\n• Modern AI Gateway & Sticky Model Pool: Weighted model pool with per-chat sticky routing, multi-key round-robin pool, HTTP error retry/backoff, and clean 3-protocol support (OpenAI Chat, OpenAI Responses, Anthropic Claude).\n• Human Engine v2 & Proactive System v2: Codex-style external Markdown memory, visible & editable per-role inner monologue, structured Markdown bubble splitting, inline stickers & quotes, explicit remind reminders, and per-role check-in cadence.\n• Keyless Web Search & Fetch: Built-in Exa MCP web search plus clean HTML content fetching with zero API keys required.\n• Unified v2 ZIP Backup: Single archive format covering chats, attachments, World Books, Skills, and optional API key pools, with local auto-backup and WebDAV/S3 sync.\n• Liquid Glass UI & Core Reliability: Calibrated typography, concentric content cards, frosted floating bars, modular conversation engine with O(1) incremental persistence, and hardened workspace/MCP/world-book stability.\n\nFull release notes and builds are on GitHub Releases.",
   "@whatsNewBody": {
     "description": "Body of the one-time whats-new dialog, one bullet per line"
   },
@@ -4618,6 +4618,14 @@
   "memoryDistillDone": "Memory & monologue updated",
   "memoryDistillNothing": "No new messages to distill",
   "memoryDistillFailed": "Could not distill memory",
+  "memoryDistillDisabled": "Memory writing is disabled for this chat",
+  "memoryDistillNoModel": "No usable summary model is available for this chat",
+  "memoryDistillBusy": "Memory distillation is already running for this chat",
+  "memoryDistillCancelled": "Memory distillation was cancelled because chat settings changed",
+  "memoryDistillConflict": "The chat or memory changed during distillation. Try again",
+  "memoryDistillProcessed": "Checked {count} messages. No memory changes were needed",
+  "@memoryDistillProcessed": {"placeholders": {"count": {"type": "int"}}},
+  "memoryDistillSharedModelHint": "Used by history compaction and memory distillation",
   "memoryClearChat": "Clear this role's memory & monologue",
   "proactiveNotifTap": "You have a reminder",
   "proactiveLimitsFooter": "Urgent reminders still pass through quiet hours. Consecutive cap resets as soon as you reply.",
@@ -4645,7 +4653,6 @@
   "webSearchFooter": "Completely free with no API key required. Works across both plain and humanized chats.",
   "webSearchEngineHeader": "Search engine",
   "webSearchExaDesc": "Exa (keyless): high-precision semantic search with clean highlights. Best for news, docs, and technical queries.",
-  "webSearchBingDesc": "Bing (keyless): direct China-friendly web search with real URL decoding. Best for Chinese queries without a proxy.",
   "webSearchJsFallback": "JS page fallback via Exa",
   "webSearchJsFallbackSub": "When direct fetch hits an empty SPA or 403, automatically read via Exa",
   "webSearchToolsHeader": "Tool permissions",

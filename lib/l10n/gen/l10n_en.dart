@@ -4320,6 +4320,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get memoryDistillFailed => 'Could not distill memory';
 
   @override
+  String get memoryDistillDisabled =>
+      'Memory writing is disabled for this chat';
+
+  @override
+  String get memoryDistillNoModel =>
+      'No usable summary model is available for this chat';
+
+  @override
+  String get memoryDistillBusy =>
+      'Memory distillation is already running for this chat';
+
+  @override
+  String get memoryDistillCancelled =>
+      'Memory distillation was cancelled because chat settings changed';
+
+  @override
+  String get memoryDistillConflict =>
+      'The chat or memory changed during distillation. Try again';
+
+  @override
+  String memoryDistillProcessed(int count) {
+    return 'Checked $count messages. No memory changes were needed';
+  }
+
+  @override
+  String get memoryDistillSharedModelHint =>
+      'Used by history compaction and memory distillation';
+
+  @override
   String get memoryClearChat => 'Clear this role\'s memory & monologue';
 
   @override
@@ -4388,10 +4417,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get webSearchExaDesc =>
       'Exa (keyless): high-precision semantic search with clean highlights. Best for news, docs, and technical queries.';
-
-  @override
-  String get webSearchBingDesc =>
-      'Bing (keyless): direct China-friendly web search with real URL decoding. Best for Chinese queries without a proxy.';
 
   @override
   String get webSearchJsFallback => 'JS page fallback via Exa';

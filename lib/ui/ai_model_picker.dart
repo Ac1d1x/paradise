@@ -136,6 +136,7 @@ Future<PickedModel?> showAiModelPicker(
   required AiConfig cfg,
   required String title,
   bool allowFollowChain = false,
+  PickedModel? current,
   String? followTitle,
   String? followSubtitle,
 }) =>
@@ -145,6 +146,7 @@ Future<PickedModel?> showAiModelPicker(
         cfg: cfg,
         title: title,
         allowFollow: allowFollowChain,
+        current: current,
         followTitle: followTitle,
         followSubtitle: followSubtitle,
       ),
@@ -155,6 +157,7 @@ class _ModelPickerSheet extends StatefulWidget {
     required this.cfg,
     required this.title,
     required this.allowFollow,
+    this.current,
     this.followTitle,
     this.followSubtitle,
   });
@@ -162,6 +165,7 @@ class _ModelPickerSheet extends StatefulWidget {
   final AiConfig cfg;
   final String title;
   final bool allowFollow;
+  final PickedModel? current;
   final String? followTitle;
   final String? followSubtitle;
 
@@ -243,7 +247,10 @@ class _ModelPickerSheetState extends State<_ModelPickerSheet> {
                     _pickTile(
                       context,
                       title: widget.followTitle ?? l.personaModelGlobal,
-                      subtitle: widget.followSubtitle ?? l.personaModelGlobalSub,
+                      subtitle:
+                          widget.followSubtitle ?? l.personaModelGlobalSub,
+                      selected: widget.current != null &&
+                          widget.current!.providerId.isEmpty,
                       onTap: () => Navigator.of(context)
                           .pop(const PickedModel(providerId: '', modelId: '')),
                     ),
@@ -282,6 +289,8 @@ class _ModelPickerSheetState extends State<_ModelPickerSheet> {
                           if (item.model.reasoning) 'Think',
                           if (!item.model.tools) 'No Tools',
                         ],
+                        selected: widget.current?.providerId == item.prov.id &&
+                            widget.current?.modelId == item.model.id,
                         onTap: () => Navigator.of(context).pop(PickedModel(
                           providerId: item.prov.id,
                           modelId: item.model.id,
@@ -303,6 +312,7 @@ class _ModelPickerSheetState extends State<_ModelPickerSheet> {
     required String title,
     required String subtitle,
     List<String> tags = const [],
+    bool selected = false,
     required VoidCallback onTap,
   }) {
     final p = context.p;
@@ -315,7 +325,10 @@ class _ModelPickerSheetState extends State<_ModelPickerSheet> {
         decoration: BoxDecoration(
           color: p.bg,
           borderRadius: BorderRadius.circular(11),
-          border: Border.all(color: p.divider, width: .5),
+          border: Border.all(
+            color: selected ? p.accent : p.divider,
+            width: selected ? 1 : .5,
+          ),
         ),
         child: Row(children: [
           if (providerName != null) ...[
@@ -363,6 +376,10 @@ class _ModelPickerSheetState extends State<_ModelPickerSheet> {
               ],
             ),
           ),
+          if (selected) ...[
+            const SizedBox(width: 8),
+            TgIcon(Ic.check, color: p.accent, size: 18),
+          ],
         ]),
       ),
     );

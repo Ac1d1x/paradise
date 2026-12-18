@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../ai/conversation_model.dart' show ModelRef;
 import '../ai/errors.dart' show AiCancel;
 import '../ai_config.dart';
 import '../conversation/chat_persistence.dart';
@@ -8,6 +9,7 @@ import '../models.dart';
 import '../settings/store_settings.dart';
 import 'memory_gardener.dart';
 import 'recall_models.dart';
+import 'recall_distill_result.dart';
 import 'recall_settings.dart';
 import 'recall_store.dart';
 
@@ -23,6 +25,7 @@ class RecallCoordinator {
     required this.nextId,
     required this.markBackupDirty,
     required this.bump,
+    required this.leadModelFor,
   });
 
   final ChatPersistence persistence;
@@ -35,12 +38,19 @@ class RecallCoordinator {
   final String Function() nextId;
   final void Function() markBackupDirty;
   final void Function() bump;
+  final ModelRef? Function(Chat chat) leadModelFor;
+  final Map<String, Future<RecallDistillResult>> _automaticJobs = {};
+  final Map<String, int> _retryAfterMs = {};
+  final Map<String, int> _retryAttempts = {};
+  Future<void> _automaticTail = Future.value();
+  int _configurationGeneration = 0;
 
   RecallStore? get store => persistence.recall;
   late final MemoryGardener gardener = MemoryGardener(
       store: store!,
       nowMs: nowMs,
       nextId: nextId,
+      leadModelFor: leadModelFor,
       commit: persistence.committed);
 
   void settingsChanged(RecallSettings previous) {
@@ -50,7 +60,18 @@ class RecallCoordinator {
         previous.autoDistill && !current.autoDistill) {
       gardener.cancelJobs(includeManual: !current.enabled);
     }
-    if (!previous.autoDistill && current.autoDistill) resume();
+    if (previous.toJson().toString() != current.toJson().toString()) {
+      configurationChanged();
+    }
+  }
+
+  void configurationChanged() {
+    _configurationGeneration++;
+    if (store == null) return;
+    gardener.cancelJobs(includeManual: false);
+    _retryAfterMs.clear();
+    _retryAttempts.clear();
+    resume();
   }
 
   void resume() {
@@ -74,37 +95,103 @@ class RecallCoordinator {
 
   Future<bool> distill(Chat chat,
       {bool manual = false, AiCancel? cancel}) async {
+    final result = await distillResult(chat, manual: manual, cancel: cancel);
+    return result.status == RecallDistillStatus.updated ||
+        result.status == RecallDistillStatus.processed;
+  }
+
+  Future<RecallDistillResult> distillResult(Chat chat,
+      {bool manual = false, AiCancel? cancel}) async {
     if (!settings.recall.enabled ||
         (!manual && !settings.recall.autoDistillOnCompact)) {
-      return false;
+      return const RecallDistillResult(RecallDistillStatus.disabled);
     }
     final config = ai();
     final recall = store;
-    if (config == null || recall == null) return false;
+    if (config == null || recall == null) {
+      return const RecallDistillResult(RecallDistillStatus.noModel);
+    }
     final interaction = chat.human;
     bool enabled() =>
         humanOn() && (human()?.settings.innerMonologueEnabled ?? false);
     final monologueEnabled = enabled();
-    return gardener.distill(
-      chat: chat,
-      ai: config,
-      settings: settings.compaction,
-      manual: manual,
-      monologueEnabled: monologueEnabled,
-      cancel: cancel,
-      owns: () =>
-          persistence.owns(chat) &&
-          identical(chat.human, interaction) &&
-          identical(config, ai()) &&
-          monologueEnabled == enabled(),
-      onCommitted: () {
-        markBackupDirty();
-        bump();
-      },
-    );
+    Future<RecallDistillResult> run() => gardener.distill(
+          chat: chat,
+          ai: config,
+          settings: settings.compaction,
+          manual: manual,
+          monologueEnabled: monologueEnabled,
+          cancel: cancel,
+          owns: () =>
+              persistence.owns(chat) &&
+              identical(chat.human, interaction) &&
+              identical(config, ai()) &&
+              monologueEnabled == enabled(),
+          onCommitted: () {
+            markBackupDirty();
+            bump();
+          },
+        );
+    if (manual) return run();
+    if (nowMs() < (_retryAfterMs[chat.id] ?? 0)) {
+      return const RecallDistillResult(RecallDistillStatus.failed);
+    }
+    final existing = _automaticJobs[chat.id];
+    if (existing != null) return existing;
+    final generation = _configurationGeneration;
+    final previous = _automaticTail;
+    final gate = Completer<void>();
+    _automaticTail = gate.future;
+    late final Future<RecallDistillResult> job;
+    job = () async {
+      await previous;
+      try {
+        if (generation != _configurationGeneration) {
+          return const RecallDistillResult(RecallDistillStatus.cancelled);
+        }
+        final result = await run();
+        if (result.status == RecallDistillStatus.failed ||
+            result.status == RecallDistillStatus.conflict) {
+          final attempt = (_retryAttempts[chat.id] ?? 0) + 1;
+          _retryAttempts[chat.id] = attempt;
+          final delay = Duration(minutes: 1 << (attempt - 1).clamp(0, 4));
+          _retryAfterMs[chat.id] = nowMs() + delay.inMilliseconds;
+        } else if (result.status == RecallDistillStatus.updated ||
+            result.status == RecallDistillStatus.processed ||
+            result.status == RecallDistillStatus.nothingNew) {
+          _retryAttempts.remove(chat.id);
+          _retryAfterMs.remove(chat.id);
+        }
+        return result;
+      } finally {
+        gate.complete();
+        if (identical(_automaticJobs[chat.id], job)) {
+          _automaticJobs.removeWhere((key, _) => key == chat.id);
+        }
+        if (generation != _configurationGeneration &&
+            settings.recall.autoDistill &&
+            persistence.owns(chat) &&
+            store?.checkpoint(chat.id) != null) {
+          scheduleMicrotask(() {
+            checkpointCommitted(chat);
+          });
+        }
+      }
+    }();
+    _automaticJobs[chat.id] = job;
+    return job;
   }
 
-  Future<void> stopAndDrain() => gardener.stopAndDrain();
+  Future<void> waitForAutomatic() async {
+    while (_automaticJobs.isNotEmpty) {
+      await Future.wait(_automaticJobs.values);
+    }
+  }
+
+  Future<void> stopAndDrain() async {
+    await gardener.stopAndDrain();
+    await waitForAutomatic();
+  }
 
   Future<void> saveAtom(RecallAtom atom) =>
       _save(atom.scope, (recall) => recall.saveAtom(atom));

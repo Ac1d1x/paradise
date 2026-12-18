@@ -205,7 +205,6 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
     return out;
   }
 
-
   Future<bool> _save() {
     _storedSettings = true;
     return _sp.setString(_settingsKey, jsonEncode(_settings.toJson()));
@@ -257,13 +256,15 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
     final provider = settings.providers.firstOrNull;
     if (provider == null) return;
     if (base != null) {
-      final url = base.trim().isEmpty ? 'https://api.openai.com/v1' : base.trim();
+      final url =
+          base.trim().isEmpty ? 'https://api.openai.com/v1' : base.trim();
       patchProvider(provider.id, (p) => p.copyWith(baseUrl: url));
     }
     if (key != null) saveApiKey(provider.id, key);
     if (mdl != null) {
       final id = mdl.trim().isEmpty ? 'gpt-4o-mini' : mdl.trim();
-      for (final e in settings.pool.where((e) => e.providerId == provider.id).toList()) {
+      for (final e
+          in settings.pool.where((e) => e.providerId == provider.id).toList()) {
         removePoolEntry(e.id);
       }
       addPoolEntry(provider.id, id);
@@ -525,7 +526,7 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
   ({Provider provider, String modelId})? summaryTarget(
     CompactionSettings cp,
     ModelRef? fallback, {
-    bool requireExplicit = false,
+    bool allowPool = false,
   }) {
     if (cp.providerId.isNotEmpty && cp.modelId.isNotEmpty) {
       final p = findProvider(settings, cp.providerId);
@@ -536,13 +537,13 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
         return (provider: p, modelId: cp.modelId);
       }
     }
-    if (requireExplicit) return null;
     if (fallback != null) {
       final p = findProvider(settings, fallback.providerId);
       if (p != null && p.enabled && hasUsableKey(p.id)) {
         return (provider: p, modelId: fallback.modelId);
       }
     }
+    if (!allowPool) return null;
     final pool = activePool(settings);
     for (final entry in pool) {
       final p = findProvider(settings, entry.providerId);
@@ -552,7 +553,6 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
     }
     return null;
   }
-
 
   @override
   void dispose() {

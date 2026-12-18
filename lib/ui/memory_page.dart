@@ -4,6 +4,7 @@ import '../core/overlays.dart';
 import '../core/ui_kit.dart';
 import '../data/recall/recall_models.dart';
 import '../data/store.dart';
+import '../data/recall/recall_distill_result.dart';
 import '../l10n/x.dart';
 import 'human_widgets.dart';
 import 'tg_cells.dart';
@@ -225,15 +226,36 @@ class _MemoryState extends State<MemoryPage> {
                     ? null
                     : () async {
                         setState(() => _distilling = true);
-                        final updated =
-                            await store.distillRecall(selected, manual: true);
-                        if (!context.mounted) return;
-                        setState(() => _distilling = false);
-                        showBulletin(
-                            context,
-                            updated
-                                ? l.memoryDistillDone
-                                : l.memoryDistillNothing);
+                        try {
+                          final result = await store
+                              .distillRecallResult(selected, manual: true);
+                          if (!context.mounted) return;
+                          final message = switch (result.status) {
+                            RecallDistillStatus.updated => l.memoryDistillDone,
+                            RecallDistillStatus.processed =>
+                              l.memoryDistillProcessed(
+                                  result.processedMessages),
+                            RecallDistillStatus.nothingNew =>
+                              l.memoryDistillNothing,
+                            RecallDistillStatus.disabled =>
+                              l.memoryDistillDisabled,
+                            RecallDistillStatus.noModel =>
+                              l.memoryDistillNoModel,
+                            RecallDistillStatus.busy => l.memoryDistillBusy,
+                            RecallDistillStatus.cancelled =>
+                              l.memoryDistillCancelled,
+                            RecallDistillStatus.conflict =>
+                              l.memoryDistillConflict,
+                            RecallDistillStatus.failed => result.error == null
+                                ? l.memoryDistillFailed
+                                : '${l.memoryDistillFailed}: ${result.error!.message}',
+                          };
+                          showBulletin(context, message);
+                        } finally {
+                          if (context.mounted) {
+                            setState(() => _distilling = false);
+                          }
+                        }
                       },
               ),
             ]),

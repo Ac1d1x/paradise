@@ -24,9 +24,8 @@ class AiReplyPage extends StatelessWidget {
     final ai = AiScope.of(context);
     final l = context.l;
     final cp = st.compaction;
-    final sumProvider = cp.providerId.isEmpty
-        ? null
-        : findProvider(ai.settings, cp.providerId);
+    final sumProvider =
+        cp.providerId.isEmpty ? null : findProvider(ai.settings, cp.providerId);
     final sumLabel = (cp.providerId.isEmpty || cp.modelId.isEmpty)
         ? l.aiCompactionFollowActive
         : '${sumProvider?.name ?? cp.providerId} · ${cp.modelId}';
@@ -109,10 +108,11 @@ class AiReplyPage extends StatelessWidget {
                 subtitle: l.aiCompactionDailySub,
                 value: cp.dailyEnabled,
                 divider: cp.enabled || cp.dailyEnabled,
-                onChanged: (v) => st.setCompaction(cp.copyWith(dailyEnabled: v)),
+                onChanged: (v) =>
+                    st.setCompaction(cp.copyWith(dailyEnabled: v)),
               ),
               TgExpandable.list(
-                expanded: cp.enabled || cp.dailyEnabled,
+                expanded: true,
                 children: [
                   TgTextCell(
                     icon: Ic.ai,
@@ -124,6 +124,10 @@ class AiReplyPage extends StatelessWidget {
                         cfg: ai,
                         title: l.aiSummaryModelPickerTitle,
                         allowFollowChain: true,
+                        current: PickedModel(
+                          providerId: cp.providerId,
+                          modelId: cp.modelId,
+                        ),
                         followTitle: l.aiCompactionFollowActive,
                         followSubtitle: l.aiCompactionFollowActiveSub,
                       );
@@ -165,7 +169,17 @@ class AiReplyPage extends StatelessWidget {
                           title: l.aiCompactionThreshold,
                           value: currentPct,
                           options: [
-                            for (final pct in const [10, 20, 30, 40, 50, 60, 70, 80, 90])
+                            for (final pct in const [
+                              10,
+                              20,
+                              30,
+                              40,
+                              50,
+                              60,
+                              70,
+                              80,
+                              90
+                            ])
                               (value: pct, label: '$pct%', sub: null),
                           ],
                         );

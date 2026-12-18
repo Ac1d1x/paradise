@@ -35,11 +35,17 @@ Future<Store> boot(WidgetTester t) async {
 }
 
 void main() {
-  testWidgets('RecallSettingsPage controls retrieval and opens the card manager', (t) async {
+  testWidgets(
+      'RecallSettingsPage controls retrieval and opens the card manager',
+      (t) async {
     final store = await boot(t);
     await t.runAsync(() => store.saveRecallAtom(const RecallAtom(
-        id: 'card', scope: 'global', kind: RecallKind.fact, text: 'Favorite tea',
-        createdAt: 1, updatedAt: 1)));
+        id: 'card',
+        scope: 'global',
+        kind: RecallKind.fact,
+        text: 'Favorite tea',
+        createdAt: 1,
+        updatedAt: 1)));
     Future<void> tap(String label) async {
       final target = find.text(label).last;
       await Scrollable.ensureVisible(t.element(target), alignment: 0.5);
@@ -64,6 +70,8 @@ void main() {
     await tap('Distill after compaction');
     expect(store.recallSettings.absorbWorldLore, isFalse);
     expect(store.recallSettings.autoDistillOnCompact, isFalse);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 1200));
+    await settle(t, 300);
     await tap('Enable memory');
     expect(store.recallSettings.enabled, isFalse);
     expect(find.text('Top-K'), findsNothing);
@@ -73,6 +81,8 @@ void main() {
     final nav = t.state<NavigatorState>(find.byType(Navigator).first);
     nav.pop();
     await settle(t);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 1200));
+    await settle(t, 300);
     await tap('Enable memory');
     nav.pop();
     await settle(t);

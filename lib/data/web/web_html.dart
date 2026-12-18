@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 /// One parsed search result entry.
@@ -19,100 +18,6 @@ class WebSearchException implements Exception {
   final String message;
   @override
   String toString() => message;
-}
-
-/// Decodes Bing click-tracker URLs (`.../ck/a?...&u=a1<base64url>`) back to the
-/// real target URL. Returns [rawUrl] unchanged if it is already a direct URL.
-String decodeBingUrl(String rawUrl) {
-  final trimmed = rawUrl.trim();
-  final uri = Uri.tryParse(trimmed);
-  if (uri == null) return trimmed;
-  if (!uri.path.contains('/ck/a')) return trimmed;
-  final u = uri.queryParameters['u'];
-  if (u == null || u.length <= 2 || !u.startsWith('a1')) return trimmed;
-  try {
-    var payload = u.substring(2).replaceAll('-', '+').replaceAll('_', '/');
-    while (payload.length % 4 != 0) {
-      payload += '=';
-    }
-    final decoded = utf8.decode(base64Decode(payload)).trim();
-    final target = Uri.tryParse(decoded);
-    if (target != null &&
-        (target.scheme == 'http' || target.scheme == 'https')) {
-      return decoded;
-    }
-  } catch (_) {}
-  return trimmed;
-}
-
-/// Detects whether Bing returned an actual verification/CAPTCHA page (ignoring
-/// normal footer JS bundles that mention `PoWChallengeSolver`).
-bool isBingChallenge(String html) {
-  final visible = html
-      .replaceAll(
-        RegExp(r'<(script|style)\b[^>]*>[\s\S]*?</\1>', caseSensitive: false),
-        ' ',
-      )
-      .toLowerCase();
-  return visible.contains('verify you are human') ||
-      visible.contains('please solve the challenge') ||
-      visible.contains('b_challenge') ||
-      visible.contains('turnstile') ||
-      visible.contains('recaptcha');
-}
-
-/// Parses Bing HTML (`cn.bing.com` / `www.bing.com`) `<li class="b_algo">` items,
-/// supporting both desktop (`<h2><a href>`) and mobile (`<a href><h2>`) layouts.
-List<WebSearchHit> parseBingHtml(String html, {int maxResults = 6}) {
-  final out = <WebSearchHit>[];
-  final blockRe = RegExp(
-    r'<li\b[^>]*class="[^"]*\bb_algo\b[^"]*"[^>]*>([\s\S]*?)</li>',
-    caseSensitive: false,
-  );
-  final desktopLinkRe = RegExp(
-    r'<h2\b[^>]*>[\s\S]*?<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)</a>',
-    caseSensitive: false,
-  );
-  final mobileLinkRe = RegExp(
-    r'<a\b[^>]*href="([^"]+)"[^>]*>\s*<h2\b[^>]*>([\s\S]*?)</h2>\s*</a>',
-    caseSensitive: false,
-  );
-  final snippetRe = RegExp(
-    r'<p\b[^>]*>([\s\S]*?)</p>',
-    caseSensitive: false,
-  );
-  final altSnippetRe = RegExp(
-    r'<div\b[^>]*class="[^"]*\bb_caption\b[^"]*"[^>]*>([\s\S]*?)</div>',
-    caseSensitive: false,
-  );
-
-  final seenUrls = <String>{};
-  for (final match in blockRe.allMatches(html)) {
-    if (out.length >= maxResults) break;
-    final block = match.group(1) ?? '';
-    final link =
-        desktopLinkRe.firstMatch(block) ?? mobileLinkRe.firstMatch(block);
-    if (link == null) continue;
-    final rawHref = decodeHtmlEntities(link.group(1) ?? '').trim();
-    final url = decodeBingUrl(rawHref);
-    if (!url.startsWith('http://') && !url.startsWith('https://')) continue;
-    if (!seenUrls.add(url)) continue;
-
-    final title = _collapseInline(stripTags(link.group(2) ?? ''));
-    if (title.isEmpty) continue;
-
-    final pMatch =
-        snippetRe.firstMatch(block) ?? altSnippetRe.firstMatch(block);
-    final snippet =
-        pMatch == null ? '' : _collapseInline(stripTags(pMatch.group(1) ?? ''));
-    out.add(WebSearchHit(title: title, url: url, snippet: snippet));
-  }
-  if (out.isEmpty && isBingChallenge(html)) {
-    throw const WebSearchException(
-      'Bing returned a verification challenge. Try switching to Exa or retry later.',
-    );
-  }
-  return out;
 }
 
 /// Extracts clean, compact Markdown from an HTML document, stripping scripts,
@@ -288,7 +193,9 @@ bool isBlockedAddress(InternetAddress addr) {
     // Permit global unicast only, excluding documentation and transition
     // networks. This also rejects unspecified, compatible and NAT64 addresses.
     if (b[0] == 0x20 && b[1] == 2) return true;
-    if (b[0] == 0x20 && b[1] == 1 && (b[2] < 2 || (b[2] == 13 && b[3] == 184))) {
+    if (b[0] == 0x20 &&
+        b[1] == 1 &&
+        (b[2] < 2 || (b[2] == 13 && b[3] == 184))) {
       return true;
     }
     final isV4Mapped =

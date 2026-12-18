@@ -2360,7 +2360,7 @@
       }
     }
   },
-  "whatsNewBody": "1.11.0 對 AI 閘道、擬人引擎、聯網搜尋、備份系統與核心可靠性進行了全面重構：\n\n• 現代 AI 閘道與黏性權重模型池：以帶權重的黏性模型池取代舊備援鏈，支援多 Key 輪詢池、HTTP 自動重試與退避，聚焦 OpenAI Chat / OpenAI Responses / Anthropic Claude 三協議。\n• 擬人引擎 v2 與主動訊息 v2：外部 Markdown 記憶與可見可編輯的「內心獨白」，結構化 Markdown 拆氣泡與零往返內聯貼圖/引用；收斂為顯式 remind 提醒與按角色主動頻率，支援點擊通知直達聊天。\n• 免 Key 聯網搜尋與網頁抓取：內建 Exa MCP 與 Bing 雙引擎搜尋及正文抽取，開箱即用無需額外設定金鑰。\n• 統一 v2 ZIP 備份系統：單一封存格式完整涵蓋對話、附件、世界書、Skills 與可選 API Key 池，支援本機自動備份與 WebDAV/S3 雲端同步。\n• 液態玻璃質感與底層穩定性：在保留 Telegram 版面與全部桌布的前提下打磨視覺與光學圖示；拆分對話引擎實現 O(1) 增量落盤，並加固 Workspace、MCP 與世界書持久化穩定性。\n\n完整更新說明與安裝包見 GitHub Releases。",
+  "whatsNewBody": "1.11.0 對 AI 閘道、擬人引擎、聯網搜尋、備份系統與核心可靠性進行了全面重構：\n\n• 現代 AI 閘道與黏性權重模型池：以帶權重的黏性模型池取代舊備援鏈，支援多 Key 輪詢池、HTTP 自動重試與退避，聚焦 OpenAI Chat / OpenAI Responses / Anthropic Claude 三協議。\n• 擬人引擎 v2 與主動訊息 v2：外部 Markdown 記憶與可見可編輯的「內心獨白」，結構化 Markdown 拆氣泡與零往返內聯貼圖/引用；收斂為顯式 remind 提醒與按角色主動頻率，支援點擊通知直達聊天。\n• 免 Key 聯網搜尋與網頁抓取：內建 Exa MCP 搜尋及正文抽取，開箱即用無需額外設定金鑰。\n• 統一 v2 ZIP 備份系統：單一封存格式完整涵蓋對話、附件、世界書、Skills 與可選 API Key 池，支援本機自動備份與 WebDAV/S3 雲端同步。\n• 液態玻璃質感與底層穩定性：在保留 Telegram 版面與全部桌布的前提下打磨視覺與光學圖示；拆分對話引擎實現 O(1) 增量落盤，並加固 Workspace、MCP 與世界書持久化穩定性。\n\n完整更新說明與安裝包見 GitHub Releases。",
   "@whatsNewBody": {
     "description": "Body of the one-time whats-new dialog, one bullet per line"
   },
@@ -3803,6 +3803,14 @@
   "memoryDistillDone": "已更新外部記憶與內心獨白",
   "memoryDistillNothing": "暫無需要整理的新對話",
   "memoryDistillFailed": "整理記憶失敗",
+  "memoryDistillDisabled": "此對話的記憶整理已關閉",
+  "memoryDistillNoModel": "目前對話沒有可用的摘要模型",
+  "memoryDistillBusy": "此對話的記憶正在整理",
+  "memoryDistillCancelled": "對話設定已變更，記憶整理已取消",
+  "memoryDistillConflict": "整理期間對話或記憶發生變化，請重試",
+  "memoryDistillProcessed": "已檢查 {count} 則訊息，無需更新記憶",
+  "@memoryDistillProcessed": {"placeholders": {"count": {"type": "int"}}},
+  "memoryDistillSharedModelHint": "壓縮對話與整理記憶共用此模型",
   "memoryClearChat": "清除該角色的記憶與獨白",
   "proactiveNotifTap": "你有一則提醒",
   "proactiveLimitsFooter": "緊急提醒可穿透勿擾時段；連續主動次數在你回覆後自動歸零。",
@@ -3823,7 +3831,6 @@
   "webSearchFooter": "完全免費且無需 API Key，標準模式與擬人模式通用。",
   "webSearchEngineHeader": "搜尋引擎",
   "webSearchExaDesc": "Exa（免費免 Key）：語意搜尋品質高、直接回傳乾淨摘要，適合新聞、文件與技術資料。",
-  "webSearchBingDesc": "Bing（免費免 Key）：免代理直連、自動解碼真實連結，適合日常中文搜尋。",
   "webSearchJsFallback": "JS 網頁自動備援讀取",
   "webSearchJsFallbackSub": "本地直連遇到空殼前端頁或 403 時，自動改用 Exa 讀取正文",
   "webSearchToolsHeader": "工具權限",

@@ -230,9 +230,7 @@ void main() {
     expect(context.bottomNote.single.entry.content, 'Closing note');
   });
 
-  test(
-      'ordinary green trigger lore leaves the legacy dynamic tail',
-      () async {
+  test('ordinary green trigger lore leaves the legacy dynamic tail', () async {
     SharedPreferences.setMockInitialValues({});
     final store = await Store.load();
     final book = await store.worldBooks.create(
@@ -284,6 +282,16 @@ void main() {
       expect(store.worldSystemPromptFor(chat), firstSystem);
     }
     store.setRecallSettings(store.recallSettings.copyWith(enabled: true));
+
+    chat.persona.memoryAccess = MemoryAccess.off;
+    final offTurns = await store.worldPreparedHistoryFor(chat);
+    final offTail = offTurns.last.content.whereType<TextPart>().toList();
+    expect(
+        offTail.any((part) =>
+            part.text.contains('Dragons sleep under the north road.')),
+        isTrue);
+    expect(offTail.last.ephemeral, isTrue);
+    chat.persona.memoryAccess = MemoryAccess.full;
 
     chat.msgs.add(Msg(id: 'a1', out: false, text: 'It passes.', time: 2));
     chat.msgs.add(Msg(

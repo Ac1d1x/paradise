@@ -159,9 +159,9 @@ class ConversationContext {
 
   /// Adds keyword-triggered lore to the newest user turn so dynamic hits never
   /// bust the static system prompt cache prefix.
-  List<ChatTurn> _attachWorldTail(WorldContext world, List<ChatTurn> turns) {
+  List<ChatTurn> _attachWorldTail(Chat chat, WorldContext world, List<ChatTurn> turns) {
     final lore = world.dynamicTriggerText(
-      include: (hit) => !settings.recall.absorbsLore ||
+      include: (hit) => !settings.recall.absorbsLore || chat.persona.memoryAccess == MemoryAccess.off ||
           hit.entry.inclusionGroup.trim().isNotEmpty,
     ).trim();
     if (lore.isEmpty) return turns;
@@ -315,7 +315,7 @@ class ConversationContext {
   List<ChatTurn> _fitHistory(
           Chat chat, WorldContext world, List<ChatTurn> turns, String system) =>
       truncateHistory(
-          _attachWorldTail(world, turns), contextWindowFor(chat) ?? 0,
+          _attachWorldTail(chat, world, turns), contextWindowFor(chat) ?? 0,
           system: system);
 
   Future<List<ChatTurn>> renderCurrentHistory(Chat chat, String system,

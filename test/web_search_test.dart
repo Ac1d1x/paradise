@@ -25,50 +25,6 @@ void main() {
         web.fetch('https://example.com'), throwsA(isA<WebSearchException>()));
     expect(sent, isFalse);
   });
-  test('decodeBingUrl decodes ck/a a1 base64url redirect targets', () {
-    final encoded = base64Url
-        .encode(utf8.encode('https://docs.flutter.dev/release'))
-        .replaceAll('=', '');
-    final redirect = 'https://www.bing.com/ck/a?p=1&u=a1$encoded&ntb=1';
-    expect(decodeBingUrl(redirect), 'https://docs.flutter.dev/release');
-    expect(decodeBingUrl('https://example.com/a'), 'https://example.com/a');
-  });
-
-  test('parseBingHtml handles desktop and mobile layouts and ignores footer JS',
-      () {
-    final encoded = base64Url
-        .encode(utf8.encode('https://flutter.cn/docs'))
-        .replaceAll('=', '');
-    final html = '''
-      <html><body>
-        <ol id="b_results">
-          <li class="b_algo">
-            <h2><a href="https://www.bing.com/ck/a?u=a1$encoded"><strong>Flutter</strong> 中文网</a></h2>
-            <div class="b_caption"><p>跨平台 UI 工具包 &amp; 开源框架。</p></div>
-          </li>
-          <li class="b_algo">
-            <div class="b_algoheader"><a href="https://dart.dev/"><h2>Dart Language</h2></a></div>
-            <p>Client-optimized language.</p>
-          </li>
-        </ol>
-        <script>var x = 'PoWChallengeSolver';</script>
-      </body></html>
-    ''';
-    final hits = parseBingHtml(html, maxResults: 5);
-    expect(hits, hasLength(2));
-    expect(hits[0].title, 'Flutter 中文网');
-    expect(hits[0].url, 'https://flutter.cn/docs');
-    expect(hits[0].snippet, '跨平台 UI 工具包 & 开源框架。');
-    expect(hits[1].title, 'Dart Language');
-    expect(hits[1].url, 'https://dart.dev/');
-  });
-
-  test('parseBingHtml throws cleanly on real verification challenge', () {
-    const html =
-        '<html><body><div>Please verify you are human</div></body></html>';
-    expect(() => parseBingHtml(html), throwsA(isA<WebSearchException>()));
-  });
-
   test('extractReadableHtml strips boilerplate and formats Markdown', () {
     final html = '''
       <html>
@@ -99,8 +55,7 @@ void main() {
     final client = WebClient(
         post: (uri, {required headers, required body}) async =>
             const WebHttpResponse(status: 200, body: '{bad'));
-    await expectLater(client.search('x', engine: WebSearchEngine.exa),
-        throwsA(isA<WebSearchException>()));
+    await expectLater(client.search('x'), throwsA(isA<WebSearchException>()));
   });
 
   test('SSRF guard blocks local and private hosts and IPs', () {
@@ -141,7 +96,6 @@ void main() {
 
     final hits = await client.search(
       'Flutter 3.50',
-      engine: WebSearchEngine.exa,
       maxResults: 3,
     );
     expect((sentBody!['params'] as Map)['name'], 'web_search_exa');
@@ -190,10 +144,20 @@ void main() {
     expect(cfg.enabled, isTrue);
     expect(cfg.engine, WebSearchEngine.exa);
 
-    cfg.setEngine(WebSearchEngine.bing);
-    cfg.setJsFallback(false);
-    final reloaded = WebConfig.fromPrefs(sp);
-    expect(reloaded.engine, WebSearchEngine.bing);
+    SharedPreferences.setMockInitialValues({'web.engine': 'bing'});
+    final legacyPrefs = await SharedPreferences.getInstance();
+    final legacy = WebConfig.fromPrefs(legacyPrefs);
+    expect(legacy.engine, WebSearchEngine.exa);
+    expect(legacy.exportBackup()['engine'], 'exa');
+    legacy.importBackup({'engine': 'future-backend'});
+    expect(legacy.engine, WebSearchEngine.exa);
+
+    SharedPreferences.setMockInitialValues({});
+    final cleanPrefs = await SharedPreferences.getInstance();
+    final clean = WebConfig.fromPrefs(cleanPrefs);
+    clean.setJsFallback(false);
+    final reloaded = WebConfig.fromPrefs(cleanPrefs);
+    expect(reloaded.engine, WebSearchEngine.exa);
     expect(reloaded.jsFallback, isFalse);
 
     final tools = buildWebTools(config: reloaded);

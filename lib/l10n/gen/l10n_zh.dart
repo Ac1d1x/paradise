@@ -4110,6 +4110,29 @@ class AppLocalizationsZh extends AppLocalizations {
   String get memoryDistillFailed => '整理记忆失败';
 
   @override
+  String get memoryDistillDisabled => '此对话的记忆整理已关闭';
+
+  @override
+  String get memoryDistillNoModel => '当前对话没有可用的摘要模型';
+
+  @override
+  String get memoryDistillBusy => '此对话的记忆正在整理';
+
+  @override
+  String get memoryDistillCancelled => '对话设置已变化，记忆整理已取消';
+
+  @override
+  String get memoryDistillConflict => '整理期间对话或记忆发生变化，请重试';
+
+  @override
+  String memoryDistillProcessed(int count) {
+    return '已检查 $count 条消息，无需更新记忆';
+  }
+
+  @override
+  String get memoryDistillSharedModelHint => '压缩对话与整理记忆共用此模型';
+
+  @override
   String get memoryClearChat => '清空该角色的记忆与独白';
 
   @override
@@ -4170,9 +4193,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get webSearchExaDesc => 'Exa（免费免 Key）：语义搜索质量高、直接返回干净摘要，适合新闻、文档与技术资料。';
-
-  @override
-  String get webSearchBingDesc => 'Bing（免费免 Key）：国内免代理直连、自动解码真实链接，适合日常中文搜索。';
 
   @override
   String get webSearchJsFallback => 'JS 网页自动兜底读取';
@@ -8424,6 +8444,29 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get memoryDistillFailed => '整理記憶失敗';
 
   @override
+  String get memoryDistillDisabled => '此對話的記憶整理已關閉';
+
+  @override
+  String get memoryDistillNoModel => '目前對話沒有可用的摘要模型';
+
+  @override
+  String get memoryDistillBusy => '此對話的記憶正在整理';
+
+  @override
+  String get memoryDistillCancelled => '對話設定已變更，記憶整理已取消';
+
+  @override
+  String get memoryDistillConflict => '整理期間對話或記憶發生變化，請重試';
+
+  @override
+  String memoryDistillProcessed(int count) {
+    return '已檢查 $count 則訊息，無需更新記憶';
+  }
+
+  @override
+  String get memoryDistillSharedModelHint => '壓縮對話與整理記憶共用此模型';
+
+  @override
   String get memoryClearChat => '清除該角色的記憶與獨白';
 
   @override
@@ -8484,9 +8527,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get webSearchExaDesc => 'Exa（免費免 Key）：語意搜尋品質高、直接回傳乾淨摘要，適合新聞、文件與技術資料。';
-
-  @override
-  String get webSearchBingDesc => 'Bing（免費免 Key）：免代理直連、自動解碼真實連結，適合日常中文搜尋。';
 
   @override
   String get webSearchJsFallback => 'JS 網頁自動備援讀取';

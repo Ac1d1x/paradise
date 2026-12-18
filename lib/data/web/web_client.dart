@@ -47,7 +47,7 @@ typedef WebHttpPost = Future<WebHttpResponse> Function(
   required String body,
 });
 
-/// Standalone HTTP client powering `web_search` (Exa + Bing) and `web_fetch`
+/// Standalone HTTP client powering Exa web search and web fetch
 /// (direct readable extraction + optional Exa JS-page fallback).
 class WebClient {
   WebClient({
@@ -80,7 +80,7 @@ class WebClient {
 
   Future<List<WebSearchHit>> search(
     String query, {
-    required WebSearchEngine engine,
+    WebSearchEngine engine = WebSearchEngine.exa,
     int maxResults = 5,
   }) async {
     final q = query.trim();
@@ -88,10 +88,7 @@ class WebClient {
       throw const WebSearchException('Search query cannot be empty.');
     }
     final count = maxResults.clamp(1, 8);
-    return switch (engine) {
-      WebSearchEngine.exa => _searchExa(q, count),
-      WebSearchEngine.bing => _searchBing(q, count),
-    };
+    return _searchExa(q, count);
   }
 
   Future<List<WebSearchHit>> _searchExa(String query, int count) async {
@@ -101,29 +98,6 @@ class WebClient {
       'numResults': count,
     });
     return parseExaSearchText(rawText, maxResults: count);
-  }
-
-  Future<List<WebSearchHit>> _searchBing(String query, int count) async {
-    final uri = Uri.https('cn.bing.com', '/search', {
-      'q': query,
-      'count': '${count + 4}',
-    });
-    final res = await _httpGet(uri, headers: const {
-      'User-Agent': _browserUa,
-      'Accept':
-          'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
-    });
-    if (res.status < 200 || res.status >= 300) {
-      throw WebSearchException('Bing search failed (HTTP ${res.status}).');
-    }
-    final hits = parseBingHtml(res.body, maxResults: count);
-    if (hits.isEmpty) {
-      throw const WebSearchException(
-        'Bing returned no readable results (network may be rate-limited; try Exa).',
-      );
-    }
-    return hits;
   }
 
   Future<WebFetchResult> fetch(

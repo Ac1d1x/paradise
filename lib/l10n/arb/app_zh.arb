@@ -2376,7 +2376,7 @@
       }
     }
   },
-  "whatsNewBody": "1.11.0 对 AI 网关、拟人引擎、联网搜索、备份系统与核心可靠性进行了全面重构：\n\n• 现代 AI 网关与粘性权重模型池：用带权重的粘性模型池替代旧兜底链，支持多 Key 轮询池、HTTP 自动重试与退避，聚焦 OpenAI Chat / OpenAI Responses / Anthropic Claude 三协议。\n• 拟人引擎 v2 与主动消息 v2：外部 Markdown 记忆与可见可编辑的「内心独白」，结构化 Markdown 拆气泡与零往返内联贴图/引用；收口为显式 remind 提醒与按角色主动频率，支持点击通知直达聊天。\n• 免 Key 联网搜索与网页抓取：内置 Exa MCP 与 Bing 双引擎搜索及正文抽取，开箱即用无需额外配置密钥。\n• 统一 v2 ZIP 备份系统：单一归档格式完整覆盖会话、附件、世界书、Skills 与可选 API Key 池，支持本地自动备份与 WebDAV/S3 云同步。\n• 液态玻璃质感与底层稳定性：在保留 Telegram 布局与全部壁纸的前提下打磨视觉与光学图标；拆分对话引擎实现 O(1) 增量落盘，并加固 Workspace、MCP 与世界书持久化稳定性。\n\n完整更新说明和安装包见 GitHub Releases。",
+  "whatsNewBody": "1.11.0 对 AI 网关、拟人引擎、联网搜索、备份系统与核心可靠性进行了全面重构：\n\n• 现代 AI 网关与粘性权重模型池：用带权重的粘性模型池替代旧兜底链，支持多 Key 轮询池、HTTP 自动重试与退避，聚焦 OpenAI Chat / OpenAI Responses / Anthropic Claude 三协议。\n• 拟人引擎 v2 与主动消息 v2：外部 Markdown 记忆与可见可编辑的「内心独白」，结构化 Markdown 拆气泡与零往返内联贴图/引用；收口为显式 remind 提醒与按角色主动频率，支持点击通知直达聊天。\n• 免 Key 联网搜索与网页抓取：内置 Exa MCP 搜索及正文抽取，开箱即用无需额外配置密钥。\n• 统一 v2 ZIP 备份系统：单一归档格式完整覆盖会话、附件、世界书、Skills 与可选 API Key 池，支持本地自动备份与 WebDAV/S3 云同步。\n• 液态玻璃质感与底层稳定性：在保留 Telegram 布局与全部壁纸的前提下打磨视觉与光学图标；拆分对话引擎实现 O(1) 增量落盘，并加固 Workspace、MCP 与世界书持久化稳定性。\n\n完整更新说明和安装包见 GitHub Releases。",
   "@whatsNewBody": {
     "description": "Body of the one-time whats-new dialog, one bullet per line"
   },
@@ -3803,6 +3803,14 @@
   "memoryDistillDone": "已更新外部记忆与内心独白",
   "memoryDistillNothing": "暂无需要整理的新对话",
   "memoryDistillFailed": "整理记忆失败",
+  "memoryDistillDisabled": "此对话的记忆整理已关闭",
+  "memoryDistillNoModel": "当前对话没有可用的摘要模型",
+  "memoryDistillBusy": "此对话的记忆正在整理",
+  "memoryDistillCancelled": "对话设置已变化，记忆整理已取消",
+  "memoryDistillConflict": "整理期间对话或记忆发生变化，请重试",
+  "memoryDistillProcessed": "已检查 {count} 条消息，无需更新记忆",
+  "@memoryDistillProcessed": {"placeholders": {"count": {"type": "int"}}},
+  "memoryDistillSharedModelHint": "压缩对话与整理记忆共用此模型",
   "memoryClearChat": "清空该角色的记忆与独白",
   "proactiveNotifTap": "你有一条提醒",
   "proactiveLimitsFooter": "紧急提醒可穿透勿扰时段；连续主动次数在你回复后自动清零。",
@@ -3823,7 +3831,6 @@
   "webSearchFooter": "完全免费且无需 API Key，标准模式与拟人模式通用。",
   "webSearchEngineHeader": "搜索引擎",
   "webSearchExaDesc": "Exa（免费免 Key）：语义搜索质量高、直接返回干净摘要，适合新闻、文档与技术资料。",
-  "webSearchBingDesc": "Bing（免费免 Key）：国内免代理直连、自动解码真实链接，适合日常中文搜索。",
   "webSearchJsFallback": "JS 网页自动兜底读取",
   "webSearchJsFallbackSub": "本地直连遇到空壳前端页或 403 时，自动改用 Exa 读取正文",
   "webSearchToolsHeader": "工具权限",

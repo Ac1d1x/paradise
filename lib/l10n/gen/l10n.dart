@@ -7863,6 +7863,48 @@ abstract class AppLocalizations {
   /// **'Could not distill memory'**
   String get memoryDistillFailed;
 
+  /// No description provided for @memoryDistillDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory writing is disabled for this chat'**
+  String get memoryDistillDisabled;
+
+  /// No description provided for @memoryDistillNoModel.
+  ///
+  /// In en, this message translates to:
+  /// **'No usable summary model is available for this chat'**
+  String get memoryDistillNoModel;
+
+  /// No description provided for @memoryDistillBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory distillation is already running for this chat'**
+  String get memoryDistillBusy;
+
+  /// No description provided for @memoryDistillCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory distillation was cancelled because chat settings changed'**
+  String get memoryDistillCancelled;
+
+  /// No description provided for @memoryDistillConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'The chat or memory changed during distillation. Try again'**
+  String get memoryDistillConflict;
+
+  /// No description provided for @memoryDistillProcessed.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked {count} messages. No memory changes were needed'**
+  String memoryDistillProcessed(int count);
+
+  /// No description provided for @memoryDistillSharedModelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Used by history compaction and memory distillation'**
+  String get memoryDistillSharedModelHint;
+
   /// No description provided for @memoryClearChat.
   ///
   /// In en, this message translates to:
@@ -7982,12 +8024,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Exa (keyless): high-precision semantic search with clean highlights. Best for news, docs, and technical queries.'**
   String get webSearchExaDesc;
-
-  /// No description provided for @webSearchBingDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Bing (keyless): direct China-friendly web search with real URL decoding. Best for Chinese queries without a proxy.'**
-  String get webSearchBingDesc;
 
   /// No description provided for @webSearchJsFallback.
   ///

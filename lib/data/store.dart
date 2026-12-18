@@ -129,7 +129,7 @@ class Store extends ChangeNotifier {
   late final RecallCoordinator recallCoordinator = RecallCoordinator(
     persistence: _chat.persistence, chats: () => chats, ai: () => _ai,
     settings: _settings, human: () => human, humanOn: () => humanOn,
-    nowMs: () => _nowMs, nextId: _id, markBackupDirty: markBackupDirty, bump: bump);
+    nowMs: () => _nowMs, nextId: _id, markBackupDirty: markBackupDirty, bump: bump, leadModelFor: _chat.context.leadModelFor);
   late final DailyConsolidator _daily = DailyConsolidator(prefs: _sp, nowMs: () => _nowMs, ai: () => _ai, compactionSettings: () => compaction, chats: () => chats, isBusy: busy, leadModelFor: _chat.context.leadModelFor, uncompactedSlice: _chat.context.uncompactedSliceFor, compactChat: (c, fb) async => await _chat.context.compact(c, fb) != null);
 
   late final ProactiveEngine _proactive = ProactiveEngine(
@@ -236,7 +236,7 @@ class Store extends ChangeNotifier {
   void setStripMarkdownInCharacterMode(bool v) => _settings.setStripMarkdownInCharacterMode(v);
   void setCompaction(CompactionSettings v) {
     _settings.setCompaction(v);
-    recallCoordinator.resume();
+    recallCoordinator.configurationChanged();
   }
   void setOnboarded(bool v) => _settings.setOnboarded(v);
   void setDark(bool v) => _settings.setDark(v);
@@ -315,12 +315,12 @@ class Store extends ChangeNotifier {
     _ai?.removeListener(_onAiChanged);
     _ai = config;
     config.addListener(_onAiChanged);
-    recallCoordinator.resume();
+    recallCoordinator.configurationChanged();
   }
 
   void _onAiChanged() {
     bump();
-    recallCoordinator.resume();
+    recallCoordinator.configurationChanged();
   }
   void _onSpeechChanged() {
     speech.stopChat(openId);

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -12,6 +13,7 @@ import 'package:paradise/data/conversation/conversation_history.dart';
 import 'package:paradise/data/daily_consolidation.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/recall/recall_models.dart';
+import 'package:paradise/data/recall/recall_distill_result.dart';
 import 'package:paradise/data/settings/store_settings.dart';
 import 'package:paradise/data/store.dart';
 import 'package:paradise/data/ai/tokenizer.dart';
@@ -31,6 +33,53 @@ class _RecordingClient implements ProtocolClient {
   Stream<StreamChunk> stream(ModelRequest req) async* {
     requests.add(req);
     yield StreamChunk.text(handler(req));
+  }
+}
+
+class _GatedDistillationClient implements ProtocolClient {
+  final distillationStarted = Completer<void>();
+  final releaseDistillation = Completer<void>();
+  int compactCalls = 0;
+
+  @override
+  Stream<StreamChunk> stream(ModelRequest req) async* {
+    if (req.system.contains('summarize chat transcripts')) {
+      compactCalls++;
+      yield const StreamChunk.text('Earlier summary of seeds.');
+      return;
+    }
+    if (req.system.contains('Update structured recall cards')) {
+      if (!distillationStarted.isCompleted) distillationStarted.complete();
+      await releaseDistillation.future;
+      yield const StreamChunk.text('{"atoms":[]}');
+      return;
+    }
+    yield const StreamChunk.text('Fresh reply with updated memory!');
+  }
+}
+
+class _SerialDistillationClient implements ProtocolClient {
+  final starts = <Completer<void>>[];
+  final releases = <Completer<void>>[];
+  int active = 0;
+  int maxActive = 0;
+
+  @override
+  Stream<StreamChunk> stream(ModelRequest req) async* {
+    if (!req.system.contains('Update structured recall cards')) {
+      yield const StreamChunk.text('ok');
+      return;
+    }
+    final started = Completer<void>();
+    final release = Completer<void>();
+    starts.add(started);
+    releases.add(release);
+    active++;
+    if (active > maxActive) maxActive = active;
+    started.complete();
+    await release.future;
+    active--;
+    yield const StreamChunk.text('{"atoms":[]}');
   }
 }
 
@@ -112,9 +161,8 @@ void main() {
 
       final report = await store.compactForTest(chat);
       expect(report.ok, isTrue);
-      store.setCompaction(
-          store.compaction.copyWith(providerId: 't', modelId: 'test-model'));
-      expect(await store.distillRecall(chat, manual: true), isTrue);
+      final result = await store.distillRecallResult(chat, manual: true);
+      expect(result.status, RecallDistillStatus.updated);
 
       expect(client.requests, hasLength(2));
       for (final req in client.requests) {
@@ -134,8 +182,12 @@ void main() {
     await store.saveRecallProfile(RecallProfile(chat.id,
         core: 'Role fact', monologue: 'Secret inner thought', version: 2));
     await store.saveRecallAtom(RecallAtom(
-      id: 'a', scope: chat.id, kind: RecallKind.fact, text: 'Remembered detail',
-      createdAt: 1, updatedAt: 1));
+        id: 'a',
+        scope: chat.id,
+        kind: RecallKind.fact,
+        text: 'Remembered detail',
+        createdAt: 1,
+        updatedAt: 1));
     chat.msgs.add(Msg(id: 'q', out: true, text: 'hello', time: 1, data: {
       'recallSnapshot': [
         {'id': 'a', 'scope': chat.id, 'text': 'Remembered detail'}
@@ -171,34 +223,99 @@ void main() {
         isNot(contains('Remembered detail')));
   });
 
-  test('manual batches and automatic catch-up honor live recall policy', () async {
+  test('manual batches and automatic catch-up honor live recall policy',
+      () async {
     final (store, _) = await boot();
     addTearDown(store.shutdownForReplace);
-    store.setRecallSettings(store.recallSettings.copyWith(
-        autoDistillOnCompact: false, distillBatchLimit: 20));
-    store.setCompaction(store.compaction.copyWith(providerId: 't', modelId: 'test-model'));
+    store.setRecallSettings(store.recallSettings
+        .copyWith(autoDistillOnCompact: false, distillBatchLimit: 20));
+    store.setCompaction(
+        store.compaction.copyWith(providerId: 't', modelId: 'test-model'));
     final chat = store.createChat('Ada', 'p');
     for (var i = 1; i <= 46; i++) {
       chat.msgs.add(Msg(id: 'm$i', out: i.isOdd, text: 'message $i', time: i));
     }
-    const cp = Compaction(summary: 'summary', upToMessageId: 'm45',
-        upToTimestamp: 45, reasoningDigest: '', createdAt: 46);
+    const cp = Compaction(
+        summary: 'summary',
+        upToMessageId: 'm45',
+        upToTimestamp: 45,
+        reasoningDigest: '',
+        createdAt: 46);
     await store.restoreChatState(chat, {'checkpoint': cp.toJson()}, () {});
     final client = _RecordingClient((_) => '{"atoms":[]}');
     protocolOverride = (_) => client;
     store.checkpointCommitted(chat);
-    await store.memoryGardener.idle(chat.id);
+    await store.recallCoordinator.waitForAutomatic();
     expect(client.requests, isEmpty);
-    expect(await store.distillRecall(chat, manual: true), isTrue);
+    final firstBatch = await store.distillRecallResult(chat, manual: true);
+    expect(firstBatch.status, RecallDistillStatus.processed);
+    expect(firstBatch.processedMessages, 20);
     expect(store.recallStore!.profile(chat.id).distilledThrough, 'm20');
     store.setRecallSettings(store.recallSettings.copyWith(enabled: false));
     expect(await store.distillRecall(chat, manual: true), isFalse);
     expect(store.compactionOf(chat.id)?.summary, 'summary');
-    store.setRecallSettings(store.recallSettings.copyWith(
-        enabled: true, autoDistillOnCompact: true));
-    await store.memoryGardener.idle(chat.id);
+    store.setRecallSettings(store.recallSettings
+        .copyWith(enabled: true, autoDistillOnCompact: true));
+    await store.recallCoordinator.waitForAutomatic();
     expect(client.requests, hasLength(3));
     expect(store.recallStore!.profile(chat.id).distilledThrough, 'm45');
+  });
+
+  test('roles that prohibit model fallback report noModel', () async {
+    final (store, _) = await boot();
+    addTearDown(store.shutdownForReplace);
+    final chat = store.createChat('Ada', 'p',
+        modelProvider: 'missing',
+        modelId: 'private-model',
+        modelFallback: false);
+    chat.msgs.add(Msg(id: 'm1', out: true, text: 'private detail', time: 1));
+    const checkpoint = Compaction(
+        summary: 'summary',
+        upToMessageId: 'm1',
+        reasoningDigest: '',
+        createdAt: 2);
+    await store.restoreChatState(
+        chat, {'checkpoint': checkpoint.toJson()}, () {});
+    final result = await store.distillRecallResult(chat, manual: true);
+    expect(result.status, RecallDistillStatus.noModel);
+    expect(store.recallStore!.profile(chat.id).distilledThrough, isEmpty);
+  });
+
+  test('automatic distillation is globally limited to one active chat',
+      () async {
+    final (store, _) = await boot();
+    addTearDown(store.shutdownForReplace);
+    final chats = [store.createChat('Ada', 'p'), store.createChat('Bea', 'p')];
+    for (var i = 0; i < chats.length; i++) {
+      final chat = chats[i];
+      chat.msgs.add(Msg(id: 'm$i', out: true, text: 'detail $i', time: i + 1));
+      final checkpoint = Compaction(
+          summary: 'summary',
+          upToMessageId: 'm$i',
+          reasoningDigest: '',
+          createdAt: i + 2);
+      await store.restoreChatState(
+          chat, {'checkpoint': checkpoint.toJson()}, () {});
+    }
+    final client = _SerialDistillationClient();
+    protocolOverride = (_) => client;
+    store.checkpointCommitted(chats[0]);
+    store.checkpointCommitted(chats[1]);
+    while (client.starts.isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    await client.starts.first.future.timeout(const Duration(seconds: 2));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(client.starts, hasLength(1));
+    client.releases.first.complete();
+    while (client.starts.length < 2) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    await client.starts[1].future;
+    expect(client.maxActive, 1);
+    client.releases[1].complete();
+    await Future.wait(chats.map((chat) => store.memoryGardener.idle(chat.id)));
+    expect(client.maxActive, 1);
   });
 
   group('Compaction checkpoint anchor & lifecycle safety', () {
@@ -426,7 +543,7 @@ void main() {
       expect(store.recallStore!.profile('global').core, isEmpty);
     });
 
-    test('threshold compaction continues without running memory distillation',
+    test('checkpoint commits before delayed automatic distillation finishes',
         () async {
       final (store, _) = await boot(contextWindow: 1800);
       store.setCompaction(store.compaction.copyWith(triggerRatio: 0.20));
@@ -442,30 +559,19 @@ void main() {
       }
       store.addOut(chat, text: 'Latest question after long chat');
 
-      String? mainReplySystem;
-      var compactCalls = 0;
-      var distillCalls = 0;
-      protocolOverride = (_) => _RecordingClient((req) {
-            if (req.system.contains('summarize chat transcripts')) {
-              compactCalls++;
-              expect(req.params.reasoning, ReasoningEffort.off);
-              return 'Earlier summary of seeds.';
-            }
-            if (req.system.contains('Update structured recall cards')) {
-              distillCalls++;
-              expect(req.params.reasoning, ReasoningEffort.off);
-              return '{"global_profile":"- Loves black coffee","role_memory":"- Had a long seed chat","inner_monologue":"Glad we talked so deeply."}';
-            }
-            mainReplySystem = req.system;
-            return 'Fresh reply with updated memory!';
-          });
+      final client = _GatedDistillationClient();
+      protocolOverride = (_) => client;
 
-      expect(await store.humanReply(chat), isTrue);
-      expect(compactCalls, 1);
-      expect(distillCalls, 0);
+      expect(await store.humanReply(chat).timeout(const Duration(seconds: 20)),
+          isTrue);
+      await client.distillationStarted.future
+          .timeout(const Duration(seconds: 20));
+      expect(client.compactCalls, 1);
       expect(store.compactionOf(chat.id)?.summary, contains('Earlier summary'));
-      expect(mainReplySystem, isNot(contains('Loves black coffee')));
-      expect(mainReplySystem, isNot(contains('Glad we talked so deeply.')));
+      expect(store.recallStore!.profile(chat.id).distilledThrough, isEmpty);
+      client.releaseDistillation.complete();
+      await store.memoryGardener.idle(chat.id);
+      expect(store.recallStore!.profile(chat.id).distilledThrough, isNotEmpty);
     });
 
     test(

@@ -4,7 +4,7 @@ import 'web_client.dart';
 import 'web_config.dart';
 import 'web_html.dart';
 
-/// Builds standalone `web_search` and `web_fetch` tools powered by Exa / Bing.
+/// Builds standalone `web_search` and `web_fetch` tools powered by Exa.
 List<HTool> buildWebTools({
   required WebConfig config,
   WebClient? client,
@@ -30,8 +30,9 @@ List<HTool> buildWebTools({
       (args) async {
         final query = '${args['query'] ?? ''}'.trim();
         if (query.isEmpty) return 'Error: query is required.';
-        final maxResults =
-            args['max_results'] is num ? (args['max_results'] as num).round() : 5;
+        final maxResults = args['max_results'] is num
+            ? (args['max_results'] as num).round()
+            : 5;
         try {
           final hits = await http.search(
             query,

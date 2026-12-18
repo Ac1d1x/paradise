@@ -3,6 +3,7 @@ import '../models.dart';
 import '../store.dart';
 import 'memory_gardener.dart';
 import 'recall_models.dart';
+import 'recall_distill_result.dart';
 import 'recall_settings.dart';
 import 'recall_store.dart';
 
@@ -21,6 +22,9 @@ extension StoreRecall on Store {
   Future<bool> distillRecall(Chat chat,
           {bool manual = false, AiCancel? cancel}) =>
       recallCoordinator.distill(chat, manual: manual, cancel: cancel);
+  Future<RecallDistillResult> distillRecallResult(Chat chat,
+          {bool manual = false, AiCancel? cancel}) =>
+      recallCoordinator.distillResult(chat, manual: manual, cancel: cancel);
   Future<void> saveRecallAtom(RecallAtom atom) =>
       recallCoordinator.saveAtom(atom);
   Future<void> deleteRecallAtom(RecallAtom atom) =>

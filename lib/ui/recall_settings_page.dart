@@ -3,8 +3,10 @@ import 'package:flutter/widgets.dart';
 import '../core/overlays.dart';
 import '../data/models.dart';
 import '../data/store.dart';
+import '../data/ai/schema.dart' show findProvider;
 import '../l10n/x.dart';
 import 'ai_widgets.dart';
+import 'ai_model_picker.dart';
 import 'memory_page.dart';
 import 'tg_cells.dart';
 
@@ -63,6 +65,15 @@ class RecallSettingsPage extends StatelessWidget {
     final settings = store.recallSettings;
     final l = context.l;
     const capacities = [25, 50, 100, 150, 200, 300, 500, 750, 1000];
+    final compaction = store.compaction;
+    final ai = AiScope.read(context);
+    final summaryProvider = compaction.providerId.isEmpty
+        ? null
+        : findProvider(ai.settings, compaction.providerId);
+    final summaryLabel =
+        compaction.providerId.isEmpty || compaction.modelId.isEmpty
+            ? l.aiCompactionFollowActive
+            : '${summaryProvider?.name ?? compaction.providerId} · ${compaction.modelId}';
 
     Widget number<T extends num>(
         String title, T value, List<T> levels, ValueChanged<T> change,
@@ -155,6 +166,30 @@ class RecallSettingsPage extends StatelessWidget {
                   last: true),
             ]),
             TgSection(header: l.recallPolicy, children: [
+              TgTextCell(
+                title: l.aiSummaryModel,
+                subtitle: '$summaryLabel · ${l.memoryDistillSharedModelHint}',
+                onTap: () async {
+                  final picked = await showAiModelPicker(
+                    context,
+                    cfg: ai,
+                    title: l.aiSummaryModelPickerTitle,
+                    allowFollowChain: true,
+                    current: PickedModel(
+                      providerId: compaction.providerId,
+                      modelId: compaction.modelId,
+                    ),
+                    followTitle: l.aiCompactionFollowActive,
+                    followSubtitle: l.aiCompactionFollowActiveSub,
+                  );
+                  if (context.mounted && picked != null) {
+                    store.setCompaction(compaction.copyWith(
+                      providerId: picked.providerId,
+                      modelId: picked.modelId,
+                    ));
+                  }
+                },
+              ),
               TgCheckCell(
                   title: l.recallLore,
                   subtitle: l.recallLoreHint,
