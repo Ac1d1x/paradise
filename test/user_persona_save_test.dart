@@ -14,7 +14,7 @@ Future<void> settle(WidgetTester t, [int ms = 600]) async {
   }
 }
 
-/// The persona card editors in My Account.
+/// The persona card editors reached from the My tab.
 ///
 /// The save row is only armed once something actually changed, and the arms are
 /// read off the three text controllers. Typing does not reach the section on
@@ -26,7 +26,13 @@ void main() {
       'chats': '[]',
       'userName': 'Mingxi',
       'userPersonas': jsonEncode([
-        {'id': 'p1', 'name': 'Mingxi', 'title': '', 'description': 'a tester', 'color': 4},
+        {
+          'id': 'p1',
+          'name': 'Mingxi',
+          'title': '',
+          'description': 'a tester',
+          'color': 4
+        },
       ]),
       'activePersona': 'p1',
       'defaultPersona': 'p1',
@@ -42,13 +48,14 @@ void main() {
     store.onboarded = true;
     await t.pumpWidget(TgApp(store: store, ai: ai));
     await settle(t);
-    await t.tap(find.text('Settings').last);
+    await t.tap(find.text('Profile').last);
     await settle(t, 800);
-    await t.tap(find.text('My Account'));
+    await t.tap(find.text('Edit'));
     await settle(t, 800);
     // the card section lives below the bio and the photo rows. the settings
     // page underneath keeps its own scrollable alive, so aim at the last one
-    await t.scrollUntilVisible(find.text('Save Card'), 200, scrollable: find.byType(Scrollable).last);
+    await t.scrollUntilVisible(find.text('Save Card'), 200,
+        scrollable: find.byType(Scrollable).last);
     await settle(t, 400);
     expect(find.text('Save Card'), findsOneWidget);
     return store;
@@ -59,11 +66,14 @@ void main() {
 
   Finder saveRow() => find.widgetWithText(TgActionRow, 'Save Card');
 
-  VoidCallback? saveTap(WidgetTester t) => t.widget<TgActionRow>(saveRow()).onTap;
+  VoidCallback? saveTap(WidgetTester t) =>
+      t.widget<TgActionRow>(saveRow()).onTap;
 
-  testWidgets('typing into the card arms the save row and the row stores it', (t) async {
+  testWidgets('typing into the card arms the save row and the row stores it',
+      (t) async {
     final store = await boot(t);
-    expect(saveTap(t), isNull, reason: 'nothing changed yet, so the row stays asleep');
+    expect(saveTap(t), isNull,
+        reason: 'nothing changed yet, so the row stays asleep');
 
     await t.enterText(cardField(0), 'Mingxi Ren');
     await settle(t, 200);
@@ -74,7 +84,8 @@ void main() {
     expect(store.activePersona.name, 'Mingxi Ren');
   });
 
-  testWidgets('the title and the description reach the store as well', (t) async {
+  testWidgets('the title and the description reach the store as well',
+      (t) async {
     final store = await boot(t);
 
     await t.enterText(cardField(1), 'Freelancer');
@@ -88,7 +99,8 @@ void main() {
     expect(store.activePersona.description, 'lives in aarch64 linux');
   });
 
-  testWidgets('a saved card goes back to sleep and survives a reload', (t) async {
+  testWidgets('a saved card goes back to sleep and survives a reload',
+      (t) async {
     await boot(t);
     await t.enterText(cardField(0), 'Mingxi Ren');
     await settle(t, 200);
@@ -101,7 +113,8 @@ void main() {
     expect(reloaded.activePersona.name, 'Mingxi Ren');
   });
 
-  testWidgets('switching cards keeps the edit on the card it was typed into', (t) async {
+  testWidgets('switching cards keeps the edit on the card it was typed into',
+      (t) async {
     final store = await boot(t);
     await t.enterText(cardField(0), 'Mingxi Ren');
     await settle(t, 200);

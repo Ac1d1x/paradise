@@ -12,6 +12,8 @@ import '../core/theme.dart';
 import '../core/ui_kit.dart';
 import '../data/about_deps.dart';
 import '../data/contributors.dart';
+import 'update_sheet.dart';
+import 'whats_new.dart';
 import '../l10n/x.dart';
 import 'tg_cells.dart';
 
@@ -85,6 +87,18 @@ class AboutPage extends StatelessWidget {
                 icon: Ic.info,
                 title: l.settingsAboutSub(appVersion),
                 onTap: () => _copyVersion(context),
+              ),
+              TgTextCell(
+                icon: Ic.download,
+                title: l.updateCheckTitle,
+                subtitle: l.updateCheckSub(appVersion),
+                onTap: () => checkAndShowUpdate(context, manual: true),
+              ),
+              TgTextCell(
+                icon: Ic.up,
+                title: l.whatsNewEntry,
+                subtitle: l.whatsNewTitle(appVersion),
+                onTap: () => showWhatsNewDialog(context),
               ),
               TgTextCell(
                 icon: Ic.fileCode,

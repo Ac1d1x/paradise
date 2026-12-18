@@ -69,59 +69,63 @@ class HumanSettingsPage extends StatelessWidget {
               divider: false,
               onChanged: (v) => set(() => s.toolsEnabled = v),
             ),
+            TgTextCell(
+              title: l.humanAdvancedRow,
+              subtitle: l.humanAdvancedSub,
+              icon: Ic.gear,
+              divider: false,
+              onTap: () => hOpen(c, const HumanAdvancedPage()),
+            ),
           ]),
-          TgSection(
-            header: l.humanQuickHeader,
-            footer: l.humanQuickFooter,
-            children: [
-              for (final preset in HumanPreset.values)
+          TgExpandable(
+            expanded: s.promptEnabled,
+            child: TgSection(
+              header: l.humanQuickHeader,
+              footer: l.humanQuickFooter,
+              children: [
+                for (final preset in HumanPreset.values
+                    .where((value) => value != HumanPreset.custom))
+                  TgTextCell(
+                    title: presetTitle(preset),
+                    subtitle: presetSub(preset),
+                    value: activePreset == preset ? l.profileOn : null,
+                    color: activePreset == preset ? p.accent : null,
+                    onTap: () {
+                      applyPreset(s, preset);
+                      h.changed(settings: true);
+                    },
+                  ),
+              ],
+            ),
+          ),
+          TgExpandable(
+            expanded: s.splitEngineEnabled,
+            child: TgSection(
+              header: l.humanBrHeader,
+              footer: l.humanBrFooter,
+              children: [
+                TgCheckCell(
+                  title: l.humanBrToggle,
+                  value: s.splitBubbles,
+                  onChanged: (v) => set(() => s.splitBubbles = v),
+                ),
                 TgTextCell(
-                  title: presetTitle(preset),
-                  subtitle: presetSub(preset),
-                  value: activePreset == preset ? l.profileOn : null,
-                  color: activePreset == preset ? p.accent : null,
+                  title: l.humanInboundWait,
+                  subtitle: l.humanInboundWaitSub,
+                  value: s.inboundDebounceMs == 0
+                      ? l.humanInboundOff
+                      : '${(s.inboundDebounceMs / 1000).toStringAsFixed(1)}s',
+                  divider: false,
                   onTap: () {
-                    if (preset == HumanPreset.custom) {
-                      hOpen(c, const HumanAdvancedPage());
-                      return;
-                    }
-                    applyPreset(s, preset);
-                    h.changed(settings: true);
+                    final at = waits.indexOf(s.inboundDebounceMs);
+                    final next = waits[(at < 0 ? 2 : at + 1) % waits.length];
+                    set(() => s.inboundDebounceMs = next);
                   },
                 ),
-              TgCheckCell(
-                title: l.humanBrToggle,
-                value: s.splitBubbles,
-                onChanged: (v) => set(() => s.splitBubbles = v),
-              ),
-              TgTextCell(
-                title: l.humanInboundWait,
-                subtitle: l.humanInboundWaitSub,
-                value: s.inboundDebounceMs == 0
-                    ? l.humanInboundOff
-                    : '${(s.inboundDebounceMs / 1000).toStringAsFixed(1)}s',
-                onTap: () {
-                  final at = waits.indexOf(s.inboundDebounceMs);
-                  final next = waits[(at < 0 ? 2 : at + 1) % waits.length];
-                  set(() => s.inboundDebounceMs = next);
-                },
-              ),
-              TgTextCell(
-                title: l.humanProactive,
-                icon: Ic.send,
-                value: s.proactive ? l.profileOn : l.profileOff,
-                divider: false,
-                onTap: () => hOpen(c, const HumanProactivePage()),
-              ),
-            ],
+              ],
+            ),
           ),
           TgSection(header: l.humanDataHeader, children: [
-            TgTextCell(
-              title: l.humanMemoryRow,
-              icon: Ic.list,
-              value: '${Store.of(c).recallStore?.atoms('global').length ?? 0}',
-              onTap: () => hOpen(c, const MemoryPage()),
-            ),
             TgTextCell(
               title: l.humanStickersRow,
               icon: Ic.sticker,
@@ -129,11 +133,10 @@ class HumanSettingsPage extends StatelessWidget {
               onTap: () => hOpen(c, const StickerSettingsPage()),
             ),
             TgTextCell(
-              title: l.humanAdvancedRow,
-              subtitle: l.humanAdvancedSub,
-              icon: Ic.gear,
-              divider: false,
-              onTap: () => hOpen(c, const HumanAdvancedPage()),
+              title: l.humanProactive,
+              icon: Ic.send,
+              value: s.proactive ? l.profileOn : l.profileOff,
+              onTap: () => hOpen(c, const HumanProactivePage()),
             ),
           ]),
         ];
@@ -177,104 +180,114 @@ class HumanAdvancedPage extends StatelessWidget {
           }
 
           return [
-            TgSection(
-                header: l.humanBrHeader,
-                footer: l.humanBrFooter,
-                children: [
-                  TgCheckCell(
-                    title: l.humanBrToggle,
-                    value: s.splitBubbles,
-                    onChanged: (v) => set(() => s.splitBubbles = v),
-                  ),
-                  TgTextCell(
-                    title: l.humanPauseMode,
-                    value: s.pauseMode == 'fixed'
-                        ? l.humanPauseFixed
-                        : l.humanPauseByLength,
-                    onTap: () => set(() => s.pauseMode =
-                        s.pauseMode == 'fixed' ? 'byLength' : 'fixed'),
-                  ),
-                  hSlider(
-                    p,
-                    l.humanBrPause,
-                    s.pauseBaseMs.toDouble(),
-                    100,
-                    3000,
-                    (v) => set(() => s.pauseBaseMs = (v / 50).round() * 50),
-                    fmt: (v) => '${v.round()} ms',
-                  ),
-                  hSlider(
-                    p,
-                    l.humanReplyDelay,
-                    s.replyDelayMs.toDouble(),
-                    0,
-                    8000,
-                    (v) => set(() => s.replyDelayMs = (v / 100).round() * 100),
-                    fmt: (v) => '${v.round()} ms',
-                  ),
-                  hSlider(
-                    p,
-                    l.humanInboundWait,
-                    s.inboundDebounceMs.toDouble(),
-                    0,
-                    4000,
-                    (v) => set(
-                        () => s.inboundDebounceMs = (v / 100).round() * 100),
-                    fmt: (v) => v <= 0
-                        ? l.humanInboundOff
-                        : '${(v / 1000).toStringAsFixed(1)}s',
-                  ),
-                ]),
-            TgSection(
-                header: l.humanRandomHeader,
-                footer: l.humanRandomFooter,
-                children: [
-                  hSlider(
-                    p,
-                    l.humanPaceScale,
-                    s.paceScale,
-                    0.5,
-                    3,
-                    (v) => set(() => s.paceScale = (v * 20).round() / 20),
-                    fmt: (v) => '×${v.toStringAsFixed(2)}',
-                  ),
-                  hSlider(
-                    p,
-                    l.humanTypingSpread,
-                    s.jitter,
-                    0,
-                    0.6,
-                    (v) => set(() => s.jitter = v),
-                    fmt: (v) => '±${_pct(v)}',
-                  ),
-                  TgTextCell(
-                    title: l.humanPunctStyle,
-                    value: [
-                      l.humanPunctNormal,
-                      l.humanPunctLoose,
-                      l.humanPunctMinimal
-                    ][s.punct.clamp(0, 2)],
-                    divider: false,
-                    onTap: () => set(() => s.punct = (s.punct + 1) % 3),
-                  ),
-                ]),
-            TgSection(header: l.humanStickerHeader, children: [
-              hSlider(
-                p,
-                l.humanStickerFreq,
-                s.stickerFreq,
-                0,
-                1,
-                (v) => set(() => s.stickerFreq = v),
-                fmt: _pct,
-              ),
-              TgCheckCell(
-                title: l.humanStickerOnly,
-                value: s.stickerOnly,
-                divider: false,
-                onChanged: (v) => set(() => s.stickerOnly = v),
-              ),
-            ]),
+            TgExpandable(
+              expanded: s.splitEngineEnabled,
+              child: TgSection(
+                  header: l.humanBrHeader,
+                  footer: l.humanBrFooter,
+                  children: [
+                    TgCheckCell(
+                      title: l.humanBrToggle,
+                      value: s.splitBubbles,
+                      onChanged: (v) => set(() => s.splitBubbles = v),
+                    ),
+                    TgTextCell(
+                      title: l.humanPauseMode,
+                      value: s.pauseMode == 'fixed'
+                          ? l.humanPauseFixed
+                          : l.humanPauseByLength,
+                      onTap: () => set(() => s.pauseMode =
+                          s.pauseMode == 'fixed' ? 'byLength' : 'fixed'),
+                    ),
+                    hSlider(
+                      p,
+                      l.humanBrPause,
+                      s.pauseBaseMs.toDouble(),
+                      100,
+                      3000,
+                      (v) => set(() => s.pauseBaseMs = (v / 50).round() * 50),
+                      fmt: (v) => '${v.round()} ms',
+                    ),
+                    hSlider(
+                      p,
+                      l.humanReplyDelay,
+                      s.replyDelayMs.toDouble(),
+                      0,
+                      8000,
+                      (v) =>
+                          set(() => s.replyDelayMs = (v / 100).round() * 100),
+                      fmt: (v) => '${v.round()} ms',
+                    ),
+                    hSlider(
+                      p,
+                      l.humanInboundWait,
+                      s.inboundDebounceMs.toDouble(),
+                      0,
+                      4000,
+                      (v) => set(
+                          () => s.inboundDebounceMs = (v / 100).round() * 100),
+                      fmt: (v) => v <= 0
+                          ? l.humanInboundOff
+                          : '${(v / 1000).toStringAsFixed(1)}s',
+                    ),
+                  ]),
+            ),
+            TgExpandable(
+              expanded: s.promptEnabled,
+              child: TgSection(
+                  header: l.humanRandomHeader,
+                  footer: l.humanRandomFooter,
+                  children: [
+                    hSlider(
+                      p,
+                      l.humanPaceScale,
+                      s.paceScale,
+                      0.5,
+                      3,
+                      (v) => set(() => s.paceScale = (v * 20).round() / 20),
+                      fmt: (v) => '×${v.toStringAsFixed(2)}',
+                    ),
+                    hSlider(
+                      p,
+                      l.humanTypingSpread,
+                      s.jitter,
+                      0,
+                      0.6,
+                      (v) => set(() => s.jitter = v),
+                      fmt: (v) => '±${_pct(v)}',
+                    ),
+                    TgTextCell(
+                      title: l.humanPunctStyle,
+                      value: [
+                        l.humanPunctNormal,
+                        l.humanPunctLoose,
+                        l.humanPunctMinimal
+                      ][s.punct.clamp(0, 2)],
+                      divider: false,
+                      onTap: () => set(() => s.punct = (s.punct + 1) % 3),
+                    ),
+                  ]),
+            ),
+            TgExpandable(
+              expanded: s.splitEngineEnabled,
+              child: TgSection(header: l.humanStickerHeader, children: [
+                hSlider(
+                  p,
+                  l.humanStickerFreq,
+                  s.stickerFreq,
+                  0,
+                  1,
+                  (v) => set(() => s.stickerFreq = v),
+                  fmt: _pct,
+                ),
+                TgCheckCell(
+                  title: l.humanStickerOnly,
+                  value: s.stickerOnly,
+                  divider: false,
+                  onChanged: (v) => set(() => s.stickerOnly = v),
+                ),
+              ]),
+            ),
             TgExpandable(
               expanded: s.toolsEnabled,
               child: TgSection(

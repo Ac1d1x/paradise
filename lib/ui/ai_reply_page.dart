@@ -13,10 +13,15 @@ import 'tg_cells.dart';
 void openAiReplySettings(BuildContext c) =>
     Navigator.of(c).push(TgRoute(builder: (_) => const AiReplyPage()));
 
-/// Settings > Dialogue & Reply:
-/// Process details, tool-loop budget, Markdown, history images, and context compaction.
-class AiReplyPage extends StatelessWidget {
+class AiReplyPage extends StatefulWidget {
   const AiReplyPage({super.key});
+
+  @override
+  State<AiReplyPage> createState() => _AiReplyPageState();
+}
+
+class _AiReplyPageState extends State<AiReplyPage> {
+  var _advanced = false;
 
   @override
   Widget build(BuildContext context) {
@@ -24,109 +29,130 @@ class AiReplyPage extends StatelessWidget {
     final ai = AiScope.of(context);
     final l = context.l;
     final cp = st.compaction;
-    final sumProvider =
+    final provider =
         cp.providerId.isEmpty ? null : findProvider(ai.settings, cp.providerId);
-    final sumLabel = (cp.providerId.isEmpty || cp.modelId.isEmpty)
+    final model = cp.providerId.isEmpty || cp.modelId.isEmpty
         ? l.aiCompactionFollowActive
-        : '${sumProvider?.name ?? cp.providerId} · ${cp.modelId}';
+        : '${provider?.name ?? cp.providerId} · ${cp.modelId}';
 
     return TgSettingsPage(
-      title: l.aiReplyTitle,
+      title: l.aiCompactionHeader,
       builder: (c, _) => ListView(
         physics: const ClampingScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 40),
         children: [
           const SizedBox(height: 12),
           TgSection(
-            header: l.processDetailsHeader,
-            footer: l.processDetailsFooter,
-            children: [
-              TgCheckCell(
-                icon: Ic.list,
-                title: l.processDetailsTitle,
-                subtitle: l.processDetailsSub,
-                value: st.showProcessDetails,
-                divider: st.showProcessDetails,
-                onChanged: st.setShowProcessDetails,
-              ),
-              if (st.showProcessDetails) ...[
-                TgCheckCell(
-                  icon: Ic.ai,
-                  title: l.processThinking,
-                  subtitle: l.processThinkingSub,
-                  value: st.showThinking,
-                  onChanged: st.setShowThinking,
-                ),
-                TgCheckCell(
-                  icon: Ic.gear,
-                  title: l.processToolCalls,
-                  subtitle: l.processToolCallsSub,
-                  value: st.showToolCalls,
-                  divider: false,
-                  onChanged: st.setShowToolCalls,
-                ),
-              ],
-            ],
-          ),
-          TgSection(
-            header: l.replyExecutionHeader,
-            footer: l.replyExecutionFooter,
-            children: [
-              TgCheckCell(
-                icon: Ic.palette,
-                title: l.aiReplyMarkdown,
-                subtitle: l.aiReplyMarkdownSub,
-                value: !st.stripMarkdownInCharacterMode,
-                divider: false,
-                onChanged: (v) => st.setStripMarkdownInCharacterMode(!v),
-              ),
-            ],
-          ),
-          TgSection(
-            header: l.aiCompactionHeader,
             footer: l.aiCompactionAutoFooter,
             children: [
               TgCheckCell(
-                icon: Ic.list,
                 title: l.aiCompactionToggle,
                 value: cp.enabled,
-                divider: true,
-                onChanged: (v) => st.setCompaction(cp.copyWith(enabled: v)),
+                onChanged: (value) =>
+                    st.setCompaction(cp.copyWith(enabled: value)),
               ),
               TgCheckCell(
                 icon: Ic.clock,
                 title: l.aiCompactionDaily,
                 subtitle: l.aiCompactionDailySub,
                 value: cp.dailyEnabled,
-                divider: cp.enabled || cp.dailyEnabled,
-                onChanged: (v) =>
-                    st.setCompaction(cp.copyWith(dailyEnabled: v)),
+                divider: cp.dailyEnabled,
+                onChanged: (value) =>
+                    st.setCompaction(cp.copyWith(dailyEnabled: value)),
               ),
-              TgExpandable.list(
-                expanded: true,
-                children: [
-                  TgTextCell(
-                    icon: Ic.ai,
-                    title: l.aiSummaryModel,
-                    subtitle: sumLabel,
-                    onTap: () async {
-                      final picked = await showAiModelPicker(
-                        context,
-                        cfg: ai,
-                        title: l.aiSummaryModelPickerTitle,
-                        allowFollowChain: true,
-                        current: PickedModel(
-                          providerId: cp.providerId,
-                          modelId: cp.modelId,
-                        ),
-                        followTitle: l.aiCompactionFollowActive,
-                        followSubtitle: l.aiCompactionFollowActiveSub,
-                      );
-                      if (picked == null) return;
+              if (cp.enabled)
+                TgTextCell(
+                  icon: Ic.ai,
+                  title: l.aiSummaryModel,
+                  subtitle: model,
+                  divider: false,
+                  onTap: () async {
+                    final picked = await showAiModelPicker(
+                      context,
+                      cfg: ai,
+                      title: l.aiSummaryModelPickerTitle,
+                      allowFollowChain: true,
+                      current: PickedModel(
+                        providerId: cp.providerId,
+                        modelId: cp.modelId,
+                      ),
+                      followTitle: l.aiCompactionFollowActive,
+                      followSubtitle: l.aiCompactionFollowActiveSub,
+                    );
+                    if (picked != null) {
                       st.setCompaction(cp.copyWith(
                         providerId: picked.providerId,
                         modelId: picked.modelId,
                       ));
+                    }
+                  },
+                ),
+            ],
+          ),
+          if (cp.enabled) ...[
+            TgSection(children: [
+              TgTextCell(
+                icon: Ic.gear,
+                title: l.aiCompactionAdvanced,
+                subtitle: l.aiCompactionAdvancedSub,
+                value: _advanced ? l.profileOn : null,
+                divider: _advanced,
+                onTap: () => setState(() => _advanced = !_advanced),
+              ),
+              TgExpandable.list(
+                expanded: _advanced,
+                children: [
+                  TgTextCell(
+                    icon: Ic.up,
+                    title: l.aiCompactionThreshold,
+                    value: '${(cp.triggerRatio * 100).round()}%',
+                    onTap: () async {
+                      final value = await showAiSelect<int>(
+                        context,
+                        title: l.aiCompactionThreshold,
+                        value: (cp.triggerRatio * 100).round(),
+                        options: [
+                          for (final percent in const [
+                            10,
+                            20,
+                            30,
+                            40,
+                            50,
+                            60,
+                            70,
+                            80,
+                            90
+                          ])
+                            (value: percent, label: '$percent%', sub: null),
+                        ],
+                      );
+                      if (value != null) {
+                        st.setCompaction(
+                            cp.copyWith(triggerRatio: value / 100));
+                      }
+                    },
+                  ),
+                  TgTextCell(
+                    icon: Ic.textSize,
+                    title: l.aiSummaryLength,
+                    value: l.pluralChars(cp.targetChars),
+                    onTap: () async {
+                      final value = await showAiSelect<int>(
+                        context,
+                        title: l.aiSummaryLength,
+                        value: cp.targetChars,
+                        options: [
+                          for (final count in const [600, 1200, 2000, 3200])
+                            (
+                              value: count,
+                              label: l.pluralChars(count),
+                              sub: null
+                            ),
+                        ],
+                      );
+                      if (value != null) {
+                        st.setCompaction(cp.copyWith(targetChars: value));
+                      }
                     },
                   ),
                   TgTextCell(
@@ -134,67 +160,17 @@ class AiReplyPage extends StatelessWidget {
                     title: l.aiNodeReasoning,
                     value: cp.reasoning.name,
                     onTap: () async {
-                      final v = await showAiSelect<ReasoningEffort>(
+                      final value = await showAiSelect<ReasoningEffort>(
                         context,
                         title: l.aiNodeReasoning,
                         value: cp.reasoning,
                         options: [
-                          for (final r in ReasoningEffort.values)
-                            (value: r, label: r.name, sub: null),
+                          for (final effort in ReasoningEffort.values)
+                            (value: effort, label: effort.name, sub: null),
                         ],
                       );
-                      if (v != null) {
-                        st.setCompaction(cp.copyWith(reasoning: v));
-                      }
-                    },
-                  ),
-                  if (cp.enabled)
-                    TgTextCell(
-                      icon: Ic.up,
-                      title: l.aiCompactionThreshold,
-                      value: '${(cp.triggerRatio * 100).round()}%',
-                      onTap: () async {
-                        final currentPct = (cp.triggerRatio * 100).round();
-                        final v = await showAiSelect<int>(
-                          context,
-                          title: l.aiCompactionThreshold,
-                          value: currentPct,
-                          options: [
-                            for (final pct in const [
-                              10,
-                              20,
-                              30,
-                              40,
-                              50,
-                              60,
-                              70,
-                              80,
-                              90
-                            ])
-                              (value: pct, label: '$pct%', sub: null),
-                          ],
-                        );
-                        if (v != null) {
-                          st.setCompaction(cp.copyWith(triggerRatio: v / 100));
-                        }
-                      },
-                    ),
-                  TgTextCell(
-                    icon: Ic.textSize,
-                    title: l.aiSummaryLength,
-                    value: l.pluralChars(cp.targetChars),
-                    onTap: () async {
-                      final v = await showAiSelect<int>(
-                        context,
-                        title: l.aiSummaryLength,
-                        value: cp.targetChars,
-                        options: [
-                          for (final n in const [600, 1200, 2000, 3200])
-                            (value: n, label: l.pluralChars(n), sub: null),
-                        ],
-                      );
-                      if (v != null) {
-                        st.setCompaction(cp.copyWith(targetChars: v));
+                      if (value != null) {
+                        st.setCompaction(cp.copyWith(reasoning: value));
                       }
                     },
                   ),
@@ -206,9 +182,8 @@ class AiReplyPage extends StatelessWidget {
                   ),
                 ],
               ),
-            ],
-          ),
-          TgInfoCell(l.aiReplyPersonaFooter),
+            ]),
+          ],
         ],
       ),
     );
@@ -217,10 +192,5 @@ class AiReplyPage extends StatelessWidget {
 
 String aiReplySummary(Store st) {
   final l = L10n.current;
-  if (!st.showProcessDetails) return l.aiReplySummaryNone;
-  final on = [
-    if (st.showThinking) l.aiReplySummaryThinking,
-    if (st.showToolCalls) l.aiReplySummaryTools,
-  ];
-  return on.isEmpty ? l.aiReplySummaryNone : on.join(' · ');
+  return st.compaction.enabled ? l.profileOn : l.profileOff;
 }

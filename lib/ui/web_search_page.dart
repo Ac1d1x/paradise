@@ -5,7 +5,6 @@ import 'package:flutter/widgets.dart';
 import '../core/overlays.dart';
 import '../core/theme.dart';
 import '../core/ui_kit.dart';
-import '../data/conversation/reply_tool.dart' show ToolPerm;
 import '../data/store.dart';
 import '../data/web/web_client.dart';
 import '../data/web/web_config.dart';
@@ -13,6 +12,7 @@ import '../data/web/web_html.dart';
 import '../l10n/x.dart';
 import 'tg_cells.dart';
 import 'tool_descriptions.dart';
+import 'tool_toggle_cell.dart';
 
 void openWebSearchSettings(BuildContext context) =>
     Navigator.of(context).push(TgRoute(builder: (_) => const WebSearchPage()));
@@ -80,21 +80,15 @@ class _WebSearchPageState extends State<WebSearchPage> {
         listenable: Listenable.merge([cfg, st.tools]),
         builder: (context, _) {
           final p = context.p;
-          String permLabel(ToolPerm perm) => switch (perm) {
-                ToolPerm.allow => l.toolPermAllow,
-                ToolPerm.ask => l.toolPermAsk,
-                ToolPerm.deny => l.toolPermDeny,
-              };
           Widget permCell(String name, {required bool last}) {
-            final perm = st.tools.permFor(name, external: false);
-            return TgTextCell(
-              title: name,
-              subtitle: toolDescription(l, name) ?? name,
-              value: permLabel(perm),
-              divider: !last,
-              color: perm == ToolPerm.deny ? p.danger : null,
-              onTap: () =>
-                  st.tools.setPerm(name, ToolPerm.values[(perm.index + 1) % 3]),
+            return ToolToggleCell(
+              title: toolDescription(l, name) ?? name,
+              toolName: name,
+              enabled: st.tools.enabledFor(name),
+              askBeforeUse: st.tools.askBeforeUse(name),
+              moduleEnabled: cfg.enabled,
+              onEnabledChanged: (value) => st.tools.setEnabled(name, value),
+              onAskChanged: (value) => st.tools.setAskBeforeUse(name, value),
             );
           }
 

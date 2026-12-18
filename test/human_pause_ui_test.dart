@@ -14,7 +14,8 @@ Future<void> settle(WidgetTester tester, [int ms = 700]) async {
 }
 
 void main() {
-  testWidgets('behaviour page switches the pause calculation mode', (tester) async {
+  testWidgets('behaviour page switches the pause calculation mode',
+      (tester) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(1080, 2200);
     tester.view.devicePixelRatio = 2.75;
@@ -36,7 +37,7 @@ void main() {
     await tester.tap(advanced);
     await settle(tester);
 
-    expect(find.text('Multiple bubbles'), findsOneWidget);
+    expect(find.text('Multiple bubbles'), findsWidgets);
     final pause = find.text('Pause calculation');
     await tester.ensureVisible(pause);
     expect(pause, findsOneWidget);

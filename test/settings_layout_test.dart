@@ -29,18 +29,32 @@ Future<void> _openSettings(WidgetTester t) async {
 }
 
 void main() {
-  testWidgets('the settings root has three peer-capability groups',
-      (t) async {
+  testWidgets('the settings root has three peer-capability groups', (t) async {
     await _openSettings(t);
-    expect(find.text('Core and dialogue'), findsOneWidget);
+    expect(find.text('Models and speech'), findsOneWidget);
+    expect(find.text('Memory and context'), findsOneWidget);
     expect(find.text('Capability modules'), findsOneWidget);
-    expect(find.text('General and data'), findsOneWidget);
+    expect(find.text('Display and system'), findsOneWidget);
     expect(find.text('Base tools'), findsOneWidget);
     expect(find.text('Humanize'), findsOneWidget);
     expect(find.text('Workspace'), findsOneWidget);
     expect(find.text('MCP extensions'), findsOneWidget);
     expect(find.text('Skills'), findsOneWidget);
     expect(find.text('Tools and MCP'), findsNothing);
+  });
+
+  testWidgets('global display defaults are grouped under appearance',
+      (t) async {
+    await _openSettings(t);
+    await t.ensureVisible(find.text('Chat Appearance'));
+    await _settle(t, 300);
+    await t.tap(find.text('Chat Appearance'));
+    await _settle(t);
+
+    expect(find.text('Show process details'), findsOneWidget);
+    expect(find.text('Markdown'), findsOneWidget);
+    expect(find.textContaining('Individual characters can override them'),
+        findsOneWidget);
   });
 
   testWidgets('the base tools page owns its switches and descriptions',
@@ -52,7 +66,8 @@ void main() {
 
     expect(find.text('Base tools'), findsWidgets);
     for (final tool in kBaseTools) {
-      expect(find.text(tool), findsOneWidget, reason: '$tool needs a row');
+      expect(find.textContaining(tool), findsWidgets,
+          reason: '$tool needs a row');
       expect(toolDescription(AppLocalizationsEn(), tool), isNotNull,
           reason: '$tool has no description');
     }

@@ -28,11 +28,14 @@ void main() {
     L10n.sync(AppLocalizationsEn());
     st = await Store.load();
     for (final name in ['Fantasy', 'Scifi', 'Noir']) {
-      await st.worldBooks.create(name: name, entries: [WorldEntry(id: 'e-$name', comment: 'note', content: 'lore')]);
+      await st.worldBooks.create(name: name, entries: [
+        WorldEntry(id: 'e-$name', comment: 'note', content: 'lore')
+      ]);
     }
   });
 
-  Future<void> show(WidgetTester t, {List<String> selected = const [], Widget? page}) async {
+  Future<void> show(WidgetTester t,
+      {List<String> selected = const [], Widget? page}) async {
     await t.pumpWidget(StoreScope(
       store: st,
       child: ThemeScope(
@@ -48,17 +51,23 @@ void main() {
     await t.pump(const Duration(milliseconds: 400));
   }
 
-  testWidgets('every book is a row of one card, not a card of its own', (t) async {
+  testWidgets('every book is a row of one card, not a card of its own',
+      (t) async {
     await show(t);
 
     expect(find.text('Choose world books'), findsOneWidget);
-    expect(t.widgetList<TgCheckCell>(find.byType(TgCheckCell)).map((row) => row.divider), [true, true, false]);
+    expect(
+        t
+            .widgetList<TgCheckCell>(find.byType(TgCheckCell))
+            .map((row) => row.divider),
+        [true, true, false]);
     // three books, one section: a section per book made the page explode
     // into a stack of floating rows with gaps between them
     expect(find.byType(TgSection), findsOneWidget);
     for (final name in ['Fantasy', 'Scifi', 'Noir']) {
       expect(find.text(name), findsOneWidget);
-      expect(find.textContaining('1 entries'), findsWidgets, reason: 'the row subtitle');
+      expect(find.textContaining('1 entries'), findsWidgets,
+          reason: 'the row subtitle');
     }
     // the footer explains what binding means, inside the same card
     expect(find.text('The books this role lives in.'), findsOneWidget);
@@ -68,27 +77,33 @@ void main() {
     await show(t);
 
     expect(find.text('Save'), findsOneWidget);
-    final button = find.byType(TgButton).evaluate().single.findRenderObject() as RenderBox;
+    final button =
+        find.byType(TgButton).evaluate().single.findRenderObject() as RenderBox;
     final top = button.localToGlobal(Offset.zero).dy;
     final screen = t.view.physicalSize.height / t.view.devicePixelRatio;
     // bottom of the button sits on the bottom inset padding of the page, not
     // right under the books: a short list must not leave it floating mid screen
     expect(top + button.size.height, closeTo(screen - 12, 1));
     // and it clears the card above it
-    final section = find.byType(TgSection).evaluate().single.findRenderObject() as RenderBox;
-    final sectionBottom = section.localToGlobal(Offset.zero).dy + section.size.height;
+    final section = find.byType(TgSection).evaluate().single.findRenderObject()
+        as RenderBox;
+    final sectionBottom =
+        section.localToGlobal(Offset.zero).dy + section.size.height;
     expect(top, greaterThanOrEqualTo(sectionBottom));
     expect(find.byType(TgSection), findsOneWidget);
   });
 
-  testWidgets('ticking a row keeps the one-card layout and the pick', (t) async {
+  testWidgets('ticking a row keeps the one-card layout and the pick',
+      (t) async {
     await show(t);
 
     await t.tap(find.text('Scifi'));
     await t.pumpAndSettle();
 
     expect(find.byType(TgSection), findsOneWidget);
-    expect(t.widget<TgCheckCell>(find.widgetWithText(TgCheckCell, 'Scifi')).value, isTrue);
+    expect(
+        t.widget<TgCheckCell>(find.widgetWithText(TgCheckCell, 'Scifi')).value,
+        isTrue);
   });
 
   testWidgets('a pre-selected book starts ticked, still one card', (t) async {
@@ -116,30 +131,47 @@ void main() {
     final book = st.worldBooks.books.first;
     final entryId = book.entries.single.id;
     final l = AppLocalizationsEn();
-    await show(t, page: WorldEntryEditorPage(bookId: book.id, entryId: entryId));
+    await show(t,
+        page: WorldEntryEditorPage(bookId: book.id, entryId: entryId));
 
     final add = find.text(l.worldBookKeyAdd).first;
-    await t.scrollUntilVisible(add, 160, scrollable: find.byType(Scrollable).first);
+    await t.scrollUntilVisible(add, 160,
+        scrollable: find.byType(Scrollable).first);
     await t.tap(add);
     await t.pumpAndSettle();
-    await t.enterText(find.descendant(of: find.byType(TgField), matching: find.byType(EditableText)), 'alpha,beta，gamma、delta');
+    await t.enterText(
+        find.descendant(
+            of: find.byType(TgField), matching: find.byType(EditableText)),
+        'alpha,beta，gamma、delta');
     await t.tap(find.text(l.actionOk));
     await t.pumpAndSettle();
 
     expect(book.entryById(entryId)!.keys, ['alpha', 'beta', 'gamma', 'delta']);
   });
 
-  testWidgets('group weight requires a group, but priority is always available', (t) async {
+  testWidgets('group weight requires a group, but priority is always available',
+      (t) async {
     final book = st.worldBooks.books.first;
     final l = AppLocalizationsEn();
-    await show(t, page: WorldEntryEditorPage(bookId: book.id, entryId: book.entries.single.id));
+    await show(t,
+        page: WorldEntryEditorPage(
+            bookId: book.id, entryId: book.entries.single.id));
+
+    final advanced = find.text(l.worldBookEntryAdvanced);
+    await t.scrollUntilVisible(advanced, 160,
+        scrollable: find.byType(Scrollable).first);
+    await t.tap(advanced);
+    await t.pumpAndSettle();
 
     final group = find.widgetWithText(TgEditCell, l.worldBookEntryGroup);
-    await t.scrollUntilVisible(group, 160, scrollable: find.byType(Scrollable).first);
+    await t.scrollUntilVisible(group, 160,
+        scrollable: find.byType(Scrollable).first);
     expect(find.text(l.worldBookEntryPriority), findsOneWidget);
     expect(find.text(l.worldBookEntryGroupWeight), findsNothing);
 
-    await t.enterText(find.descendant(of: group, matching: find.byType(EditableText)), 'scenes');
+    await t.enterText(
+        find.descendant(of: group, matching: find.byType(EditableText)),
+        'scenes');
     await t.pump();
 
     expect(find.text(l.worldBookEntryPriority), findsOneWidget);
@@ -147,7 +179,8 @@ void main() {
   });
 
   group('budget', () {
-    test('unlimited is a cap no authored world can reach, and it persists', () async {
+    test('unlimited is a cap no authored world can reach, and it persists',
+        () async {
       expect(st.worldBooks.budgetUnlimited, isFalse);
       await st.worldBooks.setBudget(WorldStore.unlimited);
 
@@ -160,7 +193,8 @@ void main() {
       expect(st.worldBooks.budgetK, st.worldBooks.maxBudgetK);
     });
 
-    testWidgets('the books page shows the warning note where the cap is set', (t) async {
+    testWidgets('the books page shows the warning note where the cap is set',
+        (t) async {
       await st.worldBooks.setBudget(WorldStore.unlimited);
       await t.pumpWidget(StoreScope(
         store: st,
@@ -181,7 +215,8 @@ void main() {
       // and the footnote under the card is the RP-experience warning
       expect(find.textContaining('may hurt the RP experience'), findsOneWidget);
       // the ordinary explanation is gone while unlimited is on
-      expect(find.textContaining('Constant entries ignore the budget'), findsNothing);
+      expect(find.textContaining('Constant entries ignore the budget'),
+          findsNothing);
     });
   });
 }

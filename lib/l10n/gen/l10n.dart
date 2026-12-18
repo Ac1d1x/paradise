@@ -411,6 +411,30 @@ abstract class AppLocalizations {
   /// **'Context compaction'**
   String get aiCompactionHeader;
 
+  /// No description provided for @aiCompactionAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced compaction settings'**
+  String get aiCompactionAdvanced;
+
+  /// No description provided for @aiCompactionAdvancedSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Trigger threshold, summary length, and reasoning effort'**
+  String get aiCompactionAdvancedSub;
+
+  /// No description provided for @aiNetworkAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Network and diagnostics (advanced)'**
+  String get aiNetworkAdvanced;
+
+  /// No description provided for @aiNetworkAdvancedSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Retries, timeouts, headers, and request logs'**
+  String get aiNetworkAdvancedSub;
+
   /// Checkbox row
   ///
   /// In en, this message translates to:
@@ -6273,6 +6297,12 @@ abstract class AppLocalizations {
   /// **'Trigger'**
   String get worldBookEntryTriggerHeader;
 
+  /// No description provided for @worldBookEntryAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced rules'**
+  String get worldBookEntryAdvanced;
+
   /// World book UI
   ///
   /// In en, this message translates to:
@@ -6732,8 +6762,44 @@ abstract class AppLocalizations {
   /// No description provided for @settingsGroupCore.
   ///
   /// In en, this message translates to:
-  /// **'Core and dialogue'**
+  /// **'Models and speech'**
   String get settingsGroupCore;
+
+  /// No description provided for @settingsGroupMemoryContext.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory and context'**
+  String get settingsGroupMemoryContext;
+
+  /// No description provided for @settingsGroupDisplaySystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Display and system'**
+  String get settingsGroupDisplaySystem;
+
+  /// No description provided for @settingsGlobalDisplayHint.
+  ///
+  /// In en, this message translates to:
+  /// **'These are global defaults. Individual characters can override them.'**
+  String get settingsGlobalDisplayHint;
+
+  /// No description provided for @recallGroupRetrieval.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrieval parameters'**
+  String get recallGroupRetrieval;
+
+  /// No description provided for @recallGroupIndex.
+  ///
+  /// In en, this message translates to:
+  /// **'Index and model maintenance'**
+  String get recallGroupIndex;
+
+  /// No description provided for @recallGroupDistillation.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory consolidation'**
+  String get recallGroupDistillation;
 
   /// No description provided for @settingsGroupGeneral.
   ///
@@ -7152,7 +7218,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiCompactionAutoFooter.
   ///
   /// In en, this message translates to:
-  /// **'Automatically summarizes older turns when history reaches the trigger threshold, and optionally consolidates chats with enough new messages on the first open of each day.'**
+  /// **'Silently prepares a summary in the background at about 90%. At 100%, the summary and recent original messages take over immediately. Daily consolidation also updates memory for chats with enough new activity when first opened each day.'**
   String get aiCompactionAutoFooter;
 
   /// No description provided for @aiCompactionDaily.
@@ -8244,14 +8310,26 @@ abstract class AppLocalizations {
   /// Hybrid retrieval mode summary
   ///
   /// In en, this message translates to:
-  /// **'RRF · k=20'**
+  /// **'BM25 + vectors · RRF'**
   String get recallHybridOn;
 
   /// Lexical retrieval mode summary
   ///
   /// In en, this message translates to:
-  /// **'BM25 only'**
+  /// **'BM25 · CJK bi-grams only'**
   String get recallHybridOff;
+
+  /// No description provided for @recallBackendLexical.
+  ///
+  /// In en, this message translates to:
+  /// **'BM25 · CJK bi-grams'**
+  String get recallBackendLexical;
+
+  /// No description provided for @recallBackendHybrid.
+  ///
+  /// In en, this message translates to:
+  /// **'BM25 + on-device vectors · RRF'**
+  String get recallBackendHybrid;
 
   /// Minimum cosine similarity for a vector match
   ///

@@ -51,9 +51,17 @@ void main() {
 
     // sticker, poll, contact and file messages render
     store.addOut(chat, kind: MsgKind.sticker, data: {'emoji': '😀'});
-    store.addOut(chat, kind: MsgKind.poll, data: {'q': 'Tea or coffee', 'opts': ['Tea', 'Coffee'], 'votes': [0, 0], 'mine': <int>[]});
-    store.addOut(chat, kind: MsgKind.contact, data: {'name': 'Ann', 'phone': '+1 555'});
-    store.addOut(chat, kind: MsgKind.file, data: {'name': 'notes.txt', 'size': 1200, 'path': '/nope'});
+    store.addOut(chat, kind: MsgKind.poll, data: {
+      'q': 'Tea or coffee',
+      'opts': ['Tea', 'Coffee'],
+      'votes': [0, 0],
+      'mine': <int>[]
+    });
+    store.addOut(chat,
+        kind: MsgKind.contact, data: {'name': 'Ann', 'phone': '+1 555'});
+    store.addOut(chat,
+        kind: MsgKind.file,
+        data: {'name': 'notes.txt', 'size': 1200, 'path': '/nope'});
     await settle(t, 900);
     expect(find.text('Tea or coffee'), findsOneWidget);
     await t.tap(find.text('Coffee'));
@@ -86,17 +94,12 @@ void main() {
     await settle(t, 600);
     await t.tap(find.text('Settings').last);
     await settle(t, 700);
-    // the row now opens the multi provider AI screen instead of the flat endpoint editor
     expect(find.text('AI'), findsWidgets);
-    // name and bio now live on their own account page and save from the action bar
-    final account = find.text('My Account');
-    await t.dragUntilVisible(
-        account, find.byType(Scrollable).first, const Offset(0, -300));
-    await t.drag(find.byType(Scrollable).first, const Offset(0, 120));
-    await t.pump(const Duration(milliseconds: 300));
-    await t.tap(account);
+    await t.tap(find.text('Profile').last);
     await settle(t, 700);
-    expect(find.text('My Account'), findsWidgets);
+    await t.tap(find.text('Edit'));
+    await settle(t, 700);
+    expect(find.text('Edit Profile'), findsWidgets);
     await t.enterText(find.byType(EditableText).first, 'Ada');
     await settle(t, 300);
     await t.tap(find.byWidgetPredicate((w) => w is TgIcon && w.ic == Ic.check));
@@ -105,9 +108,11 @@ void main() {
     // a photo path that is gone must fall back to the initial everywhere
     store.setAvatar('/does/not/exist.png');
     await settle(t, 300);
-    expect(find.text('My Account'), findsWidgets);
+    expect(find.text('Edit'), findsWidgets);
     store.setAvatar('');
     await settle(t, 300);
+    await t.tap(find.text('Settings').last);
+    await settle(t, 700);
     final appearance = find.text('Chat Appearance');
     await t.dragUntilVisible(
         appearance, find.byType(Scrollable).first, const Offset(0, -300));

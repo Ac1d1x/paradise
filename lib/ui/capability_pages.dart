@@ -6,7 +6,6 @@ import '../core/anim.dart';
 import '../core/overlays.dart';
 import '../core/theme.dart';
 import '../core/ui_kit.dart';
-import '../data/conversation/reply_tool.dart' show ToolPerm;
 import '../data/mcp/mcp_client.dart';
 import '../data/store.dart';
 import '../data/tool_center.dart';
@@ -14,6 +13,7 @@ import '../l10n/x.dart';
 import 'human_widgets.dart' show hOpen;
 import 'tg_cells.dart';
 import 'tool_descriptions.dart';
+import 'tool_toggle_cell.dart';
 
 void openBaseTools(BuildContext c) => hOpen(c, const BaseToolsPage());
 void openMcpSettings(BuildContext c) => hOpen(c, const McpSettingsPage());
@@ -28,18 +28,7 @@ String mcpSettingsSummary(BuildContext c) {
   final st = Store.read(c);
   final l = c.l;
   final available = st.tools.mcp.tools.length;
-  return st.mcpEnabled
-      ? '${l.mcpSubEnabled} · $available'
-      : l.mcpSubDisabled;
-}
-
-String _permLabel(BuildContext c, ToolPerm p) {
-  final l = c.l;
-  return switch (p) {
-    ToolPerm.allow => l.toolPermAllow,
-    ToolPerm.ask => l.toolPermAsk,
-    ToolPerm.deny => l.toolPermDeny,
-  };
+  return st.mcpEnabled ? '${l.mcpSubEnabled} · $available' : l.mcpSubDisabled;
 }
 
 Widget _permCell(
@@ -48,17 +37,20 @@ Widget _permCell(
   String name, {
   String? subtitle,
   required bool external,
+  required bool moduleEnabled,
   bool last = false,
 }) {
-  final p = c.p;
-  final perm = tools.permFor(name, external: external);
-  return TgTextCell(
-    title: name,
-    subtitle: subtitle ?? toolDescription(c.l, name) ?? name,
-    value: _permLabel(c, perm),
-    divider: !last,
-    color: perm == ToolPerm.deny ? p.danger : null,
-    onTap: () => tools.setPerm(name, ToolPerm.values[(perm.index + 1) % 3]),
+  return ToolToggleCell(
+    title: toolDescription(c.l, name) ?? name,
+    toolName: name,
+    detail: subtitle,
+    moduleEnabled: moduleEnabled,
+    enabled: tools.enabledFor(name, external: external),
+    askBeforeUse: tools.askBeforeUse(name, external: external),
+    onEnabledChanged: (value) =>
+        tools.setEnabled(name, value, external: external),
+    onAskChanged: (value) =>
+        tools.setAskBeforeUse(name, value, external: external),
   );
 }
 
@@ -104,24 +96,11 @@ class BaseToolsPage extends StatelessWidget {
                         st.tools,
                         kBaseTools[i],
                         external: false,
+                        moduleEnabled: st.baseToolsEnabled,
                         last: i == kBaseTools.length - 1,
                       ),
                   ],
                 ),
-              ),
-              TgSection(
-                header: l.extendedToolsHeader,
-                footer: l.extendedToolsFooter,
-                children: [
-                  for (var i = 0; i < kExtendedTools.length; i++)
-                    _permCell(
-                      c,
-                      st.tools,
-                      kExtendedTools[i],
-                      external: false,
-                      last: i == kExtendedTools.length - 1,
-                    ),
-                ],
               ),
             ],
           ),
@@ -289,6 +268,7 @@ class _McpSettingsPageState extends State<McpSettingsPage> {
                         subtitle:
                             '${tools.mcp.tools[i].serverName} · ${mcpToolDescription(tools.mcp.tools[i].name, tools.mcp.tools[i].description)}',
                         external: true,
+                        moduleEnabled: st.mcpEnabled,
                         last: i == tools.mcp.tools.length - 1,
                       ),
                   ],

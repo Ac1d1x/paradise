@@ -16,7 +16,8 @@ import 'tg_cells.dart';
 String recallSettingsSummary(Store store, AppLocalizations l) {
   final settings = store.recallSettings;
   if (!settings.enabled) return l.profileOff;
-  return 'BM25 · Top-${settings.topK} · ${settings.budgetChars}';
+  final mode = settings.hybridEnabled ? l.recallHybridOn : l.recallHybridOff;
+  return '$mode · Top-${settings.topK} · ${settings.budgetChars}';
 }
 
 class MemoryAccessCell extends StatelessWidget {
@@ -135,9 +136,12 @@ class RecallSettingsPage extends StatelessWidget {
             ),
           ]),
           TgExpandable.list(expanded: settings.enabled, children: [
-            TgSection(header: l.recallEngineGroup, children: [
+            TgSection(header: l.recallGroupRetrieval, children: [
               TgTextCell(
-                  title: l.recallBackend, subtitle: 'BM25 · CJK Bi-gram'),
+                  title: l.recallBackend,
+                  subtitle: settings.hybridEnabled
+                      ? l.recallBackendHybrid
+                      : l.recallBackendLexical),
               TgCheckCell(
                 title: l.recallHybridMode,
                 subtitle: settings.hybridEnabled
@@ -166,7 +170,6 @@ class RecallSettingsPage extends StatelessWidget {
                       store.recallSettings.copyWith(vectorWeight: value)),
                 ),
               ],
-              const RecallModelDiagnostics(),
               number(
                   l.recallTopK,
                   settings.topK,
@@ -205,7 +208,11 @@ class RecallSettingsPage extends StatelessWidget {
                   hint: l.recallQueryHint,
                   last: true),
             ]),
-            TgSection(header: l.recallPolicy, children: [
+            TgSection(
+              header: l.recallGroupIndex,
+              children: [const RecallModelDiagnostics()],
+            ),
+            TgSection(header: l.recallGroupDistillation, children: [
               TgTextCell(
                 title: l.aiSummaryModel,
                 subtitle: '$summaryLabel · ${l.memoryDistillSharedModelHint}',

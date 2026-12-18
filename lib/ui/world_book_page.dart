@@ -94,9 +94,11 @@ String worldBookSummary(Store st, AppLocalizations l) {
 
 /// Multi-select for the role binding, mirroring the skill picker. Returns
 /// null when cancelled, otherwise the new list (possibly empty).
-Future<List<String>?> pickWorldBooks(BuildContext context, List<String>? current) async {
+Future<List<String>?> pickWorldBooks(
+    BuildContext context, List<String>? current) async {
   final picked = await Navigator.of(context).push<List<String>>(TgRoute(
-    builder: (_) => WorldBookPickerPage(selected: current == null ? <String>[] : [...current]),
+    builder: (_) => WorldBookPickerPage(
+        selected: current == null ? <String>[] : [...current]),
   ));
   return picked;
 }
@@ -223,7 +225,10 @@ class WorldBooksPage extends StatelessWidget {
             children: [
               TgSection(footer: l.worldBookIntro, children: [
                 if (books.isEmpty)
-                  TgTextCell(title: l.worldBookEmpty, subtitle: l.worldBookEmptyBody, divider: false),
+                  TgTextCell(
+                      title: l.worldBookEmpty,
+                      subtitle: l.worldBookEmptyBody,
+                      divider: false),
                 for (var i = 0; i < books.length; i++)
                   TgTextCell(
                     title: books[i].name,
@@ -231,7 +236,8 @@ class WorldBooksPage extends StatelessWidget {
                     icon: Ic.book,
                     trailing: TgSwitch(
                       value: books[i].enabled,
-                      onChanged: (v) => st.worldBooks.setEnabled(books[i].id, v),
+                      onChanged: (v) =>
+                          st.worldBooks.setEnabled(books[i].id, v),
                     ),
                     divider: i != books.length - 1,
                     onTap: () => hOpen(c, WorldBookPage(bookId: books[i].id)),
@@ -241,12 +247,16 @@ class WorldBooksPage extends StatelessWidget {
                 header: l.worldBookSettingsHeader,
                 // an unlimited budget swaps the explanation for the warning
                 // right where the choice is shown
-                footer: store.budgetUnlimited ? l.worldBookBudgetUnlimitedNote : l.worldBookBudgetFooter,
+                footer: store.budgetUnlimited
+                    ? l.worldBookBudgetUnlimitedNote
+                    : l.worldBookBudgetFooter,
                 children: [
                   TgTextCell(
                     icon: Ic.textSize,
                     title: l.worldBookBudget,
-                    subtitle: store.budgetUnlimited ? l.worldBookBudgetUnlimited : l.worldBookBudgetValue(store.budgetK),
+                    subtitle: store.budgetUnlimited
+                        ? l.worldBookBudgetUnlimited
+                        : l.worldBookBudgetValue(store.budgetK),
                     value: l.actionEdit,
                     divider: false,
                     onTap: () => _pickBudget(c),
@@ -284,7 +294,10 @@ class WorldBooksPage extends StatelessWidget {
 
   Future<void> _create(BuildContext context) async {
     final l = context.l;
-    final name = await showTgInput(context, title: l.worldBookName, hint: l.worldBookNameHint, initial: l.worldBookDefaultName);
+    final name = await showTgInput(context,
+        title: l.worldBookName,
+        hint: l.worldBookNameHint,
+        initial: l.worldBookDefaultName);
     if (name == null || !context.mounted) return;
     final book = await Store.of(context).worldBooks.create(name: name.trim());
     if (!context.mounted) return;
@@ -293,13 +306,20 @@ class WorldBooksPage extends StatelessWidget {
 
   Future<void> _importPaste(BuildContext context) async {
     final l = context.l;
-    final text = await showTgInput(context, title: l.worldBookImportTitle, hint: l.worldBookImportHint, initial: '', maxLines: 12);
+    final text = await showTgInput(context,
+        title: l.worldBookImportTitle,
+        hint: l.worldBookImportHint,
+        initial: '',
+        maxLines: 12);
     if (text == null || text.trim().isEmpty || !context.mounted) return;
     try {
-      final books = await WorldIo.importInto(Store.of(context).worldBooks, text);
+      final books =
+          await WorldIo.importInto(Store.of(context).worldBooks, text);
       if (!context.mounted) return;
       showBulletin(context, l.worldBookImported(books.length));
-      if (books.isNotEmpty) hOpen(context, WorldBookPage(bookId: books.first.id));
+      if (books.isNotEmpty) {
+        hOpen(context, WorldBookPage(bookId: books.first.id));
+      }
     } on FormatException catch (e) {
       if (context.mounted) showBulletin(context, e.message);
     } catch (_) {
@@ -311,7 +331,8 @@ class WorldBooksPage extends StatelessWidget {
     final l = context.l;
     String? raw;
     try {
-      final files = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['json']);
+      final files = await FilePicker.pickFiles(
+          type: FileType.custom, allowedExtensions: const ['json']);
       final path = files.firstOrNull?.path;
       if (path != null) raw = await File(path).readAsString();
     } catch (_) {}
@@ -320,9 +341,14 @@ class WorldBooksPage extends StatelessWidget {
       final books = await WorldIo.importInto(Store.of(context).worldBooks, raw);
       if (!context.mounted) return;
       showBulletin(context, l.worldBookImported(books.length));
-      if (books.isNotEmpty) hOpen(context, WorldBookPage(bookId: books.first.id));
+      if (books.isNotEmpty) {
+        hOpen(context, WorldBookPage(bookId: books.first.id));
+      }
     } catch (e) {
-      if (context.mounted) showBulletin(context, e is FormatException ? e.message : l.worldBookInvalid);
+      if (context.mounted) {
+        showBulletin(
+            context, e is FormatException ? e.message : l.worldBookInvalid);
+      }
     }
   }
 
@@ -338,10 +364,14 @@ class WorldBooksPage extends StatelessWidget {
         for (final k in options)
           (
             value: k,
-            label: k == WorldStore.unlimited ? l.worldBookBudgetUnlimited : l.worldBookBudgetValue(k),
+            label: k == WorldStore.unlimited
+                ? l.worldBookBudgetUnlimited
+                : l.worldBookBudgetValue(k),
             // the option carries its own warning: a world with no cap can
             // crowd the context and pull the role off its own story
-            sub: k == WorldStore.unlimited ? l.worldBookBudgetUnlimitedNote : null,
+            sub: k == WorldStore.unlimited
+                ? l.worldBookBudgetUnlimitedNote
+                : null,
           ),
       ],
     );
@@ -361,54 +391,61 @@ class WorldBookPage extends StatelessWidget {
     final st = Store.of(context);
     return TgSettingsPage(
       title: l.worldBookTitle,
-      actions: [
-        Tap(
-          scale: .88,
-          onTap: () => hOpen(context, WorldSandboxPage(bookId: bookId)),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: TgIcon(Ic.eye, color: context.p.title, size: 24),
-          ),
-        ),
-      ],
+      actions: const [],
       builder: (c, _) => ListenableBuilder(
         listenable: st.worldBooks,
         builder: (c, _) {
           final book = st.worldBooks.byId(bookId);
           if (book == null) {
             return ListView(children: [
-              TgSection(children: [TgTextCell(title: l.worldBookGone, divider: false)]),
+              TgSection(children: [
+                TgTextCell(title: l.worldBookGone, divider: false)
+              ]),
             ]);
           }
-          final entries = [...book.entries]..sort((a, b) => a.priority.compareTo(b.priority));
+          final entries = [...book.entries]
+            ..sort((a, b) => a.priority.compareTo(b.priority));
           return ListView(
             physics: const ClampingScrollPhysics(),
             padding: const EdgeInsets.only(bottom: 40),
             children: [
-              TgSection(header: l.worldBookBookHeader, footer: l.worldBookBookFooter, children: [
+              TgSection(children: [
                 TgTextCell(
-                  title: book.name,
-                  subtitle: book.description.isEmpty ? null : book.description,
-                  icon: Ic.pencil,
-                  divider: true,
-                  onTap: () => _rename(c, book),
-                ),
-                TgTextCell(
-                  icon: Ic.palette,
-                  title: l.worldBookKind,
-                  subtitle: l.worldBookKindHint,
-                  value: wbKindLabel(l, book.kind),
-                  divider: true,
-                  onTap: () => _pickKind(c, book),
-                ),
-                TgCheckCell(
-                  icon: Ic.check,
-                  title: l.worldBookEnabled,
-                  value: book.enabled,
+                  title: l.worldBookSandbox,
+                  subtitle: l.worldBookSandboxHeader,
+                  icon: Ic.eye,
                   divider: false,
-                  onChanged: (v) => st.worldBooks.setEnabled(book.id, v),
+                  onTap: () => hOpen(c, WorldSandboxPage(bookId: bookId)),
                 ),
               ]),
+              TgSection(
+                  header: l.worldBookBookHeader,
+                  footer: l.worldBookBookFooter,
+                  children: [
+                    TgTextCell(
+                      title: book.name,
+                      subtitle:
+                          book.description.isEmpty ? null : book.description,
+                      icon: Ic.pencil,
+                      divider: true,
+                      onTap: () => _rename(c, book),
+                    ),
+                    TgTextCell(
+                      icon: Ic.palette,
+                      title: l.worldBookKind,
+                      subtitle: l.worldBookKindHint,
+                      value: wbKindLabel(l, book.kind),
+                      divider: true,
+                      onTap: () => _pickKind(c, book),
+                    ),
+                    TgCheckCell(
+                      icon: Ic.check,
+                      title: l.worldBookEnabled,
+                      value: book.enabled,
+                      divider: false,
+                      onChanged: (v) => st.worldBooks.setEnabled(book.id, v),
+                    ),
+                  ]),
               TgSection(
                 header: l.worldBookEntriesHeader,
                 footer: l.worldBookEntriesFooter(book.entries.length),
@@ -421,7 +458,9 @@ class WorldBookPage extends StatelessWidget {
                     ),
                   for (var i = 0; i < entries.length; i++)
                     TgTextCell(
-                      title: entries[i].comment.trim().isEmpty ? l.worldBookEntryUntitled : entries[i].comment.trim(),
+                      title: entries[i].comment.trim().isEmpty
+                          ? l.worldBookEntryUntitled
+                          : entries[i].comment.trim(),
                       subtitle: _entrySub(c, entries[i]),
                       icon: entries[i].constant ? Ic.pin : Ic.list,
                       divider: i != entries.length - 1,
@@ -432,7 +471,10 @@ class WorldBookPage extends StatelessWidget {
                           st.worldBooks.upsertEntry(book.id, e);
                         },
                       ),
-                      onTap: () => hOpen(c, WorldEntryEditorPage(bookId: book.id, entryId: entries[i].id)),
+                      onTap: () => hOpen(
+                          c,
+                          WorldEntryEditorPage(
+                              bookId: book.id, entryId: entries[i].id)),
                       onLongPress: () => _deleteEntry(c, book, entries[i]),
                     ),
                   TgTextCell(
@@ -482,7 +524,8 @@ class WorldBookPage extends StatelessWidget {
   Future<void> _rename(BuildContext c, WorldBook book) async {
     final l = c.l;
     final wb = Store.of(c).worldBooks;
-    final name = await showTgInput(c, title: l.worldBookName, hint: l.worldBookNameHint, initial: book.name);
+    final name = await showTgInput(c,
+        title: l.worldBookName, hint: l.worldBookNameHint, initial: book.name);
     if (name == null || name.trim().isEmpty) return;
     book.name = name.trim();
     await wb.put(book);
@@ -496,7 +539,8 @@ class WorldBookPage extends StatelessWidget {
       title: l.worldBookKind,
       value: book.kind.name,
       options: [
-        for (final k in BookKind.values) (value: k.name, label: wbKindLabel(l, k), sub: wbKindLabel(l, k)),
+        for (final k in BookKind.values)
+          (value: k.name, label: wbKindLabel(l, k), sub: wbKindLabel(l, k)),
       ],
     );
     if (v == null) return;
@@ -512,13 +556,33 @@ class WorldBookPage extends StatelessWidget {
       title: l.worldBookEntryAdd,
       value: 'blank',
       options: [
-        (value: 'blank', label: l.worldBookTplBlank, sub: l.worldBookTplBlankSub),
-        (value: 'place', label: l.worldBookTplPlace, sub: l.worldBookTplPlaceSub),
+        (
+          value: 'blank',
+          label: l.worldBookTplBlank,
+          sub: l.worldBookTplBlankSub
+        ),
+        (
+          value: 'place',
+          label: l.worldBookTplPlace,
+          sub: l.worldBookTplPlaceSub
+        ),
         (value: 'item', label: l.worldBookTplItem, sub: l.worldBookTplItemSub),
         (value: 'rule', label: l.worldBookTplRule, sub: l.worldBookTplRuleSub),
-        (value: 'relation', label: l.worldBookTplRelation, sub: l.worldBookTplRelationSub),
-        (value: 'style', label: l.worldBookTplStyle, sub: l.worldBookTplStyleSub),
-        (value: 'address', label: l.worldBookTplAddress, sub: l.worldBookTplAddressSub),
+        (
+          value: 'relation',
+          label: l.worldBookTplRelation,
+          sub: l.worldBookTplRelationSub
+        ),
+        (
+          value: 'style',
+          label: l.worldBookTplStyle,
+          sub: l.worldBookTplStyleSub
+        ),
+        (
+          value: 'address',
+          label: l.worldBookTplAddress,
+          sub: l.worldBookTplAddressSub
+        ),
       ],
     );
     if (tpl == null) return;
@@ -532,34 +596,68 @@ class WorldBookPage extends StatelessWidget {
   /// The seven starting points. Each seeds the fields that matter for that
   /// kind of lore so a new entry is one step from done rather than a blank
   /// form, which is what makes a world book worth filling in.
-  WorldEntry _template(String tpl, String id, int priority, AppLocalizations l) {
+  WorldEntry _template(
+      String tpl, String id, int priority, AppLocalizations l) {
     switch (tpl) {
       case 'place':
-        return WorldEntry(id: id, comment: l.worldBookTplPlace, keys: const [], position: EntryPosition.beforeChar, priority: priority);
+        return WorldEntry(
+            id: id,
+            comment: l.worldBookTplPlace,
+            keys: const [],
+            position: EntryPosition.beforeChar,
+            priority: priority);
       case 'item':
-        return WorldEntry(id: id, comment: l.worldBookTplItem, keys: const [], position: EntryPosition.beforeChar, priority: priority);
+        return WorldEntry(
+            id: id,
+            comment: l.worldBookTplItem,
+            keys: const [],
+            position: EntryPosition.beforeChar,
+            priority: priority);
       case 'rule':
-        return WorldEntry(id: id, comment: l.worldBookTplRule, content: 'Never do or say: ', keys: const [], position: EntryPosition.beforeChar, priority: priority);
+        return WorldEntry(
+            id: id,
+            comment: l.worldBookTplRule,
+            content: 'Never do or say: ',
+            keys: const [],
+            position: EntryPosition.beforeChar,
+            priority: priority);
       case 'relation':
-        return WorldEntry(id: id, comment: l.worldBookTplRelation, keys: const [], position: EntryPosition.beforeChar, priority: priority);
+        return WorldEntry(
+            id: id,
+            comment: l.worldBookTplRelation,
+            keys: const [],
+            position: EntryPosition.beforeChar,
+            priority: priority);
       case 'style':
-        return WorldEntry(id: id, comment: l.worldBookTplStyle, constant: true, keys: const [], position: EntryPosition.afterChar, priority: priority);
+        return WorldEntry(
+            id: id,
+            comment: l.worldBookTplStyle,
+            constant: true,
+            keys: const [],
+            position: EntryPosition.afterChar,
+            priority: priority);
       case 'address':
         return WorldEntry(
           id: id,
           comment: l.worldBookTplAddressComment,
-          content: 'How you address the user changes with closeness:\n- stranger: \n- acquaintance: \n- close: ',
+          content:
+              'How you address the user changes with closeness:\n- stranger: \n- acquaintance: \n- close: ',
           constant: true,
           keys: const [],
           position: EntryPosition.beforeChar,
           priority: priority,
         );
       case _:
-        return WorldEntry(id: id, keys: const [], position: EntryPosition.beforeChar, priority: priority);
+        return WorldEntry(
+            id: id,
+            keys: const [],
+            position: EntryPosition.beforeChar,
+            priority: priority);
     }
   }
 
-  Future<void> _deleteEntry(BuildContext c, WorldBook book, WorldEntry e) async {
+  Future<void> _deleteEntry(
+      BuildContext c, WorldBook book, WorldEntry e) async {
     final l = c.l;
     final wb = Store.of(c).worldBooks;
     final r = await showTgDialog<bool>(
@@ -624,7 +722,8 @@ class WorldBookPage extends StatelessWidget {
 /// save button: the entry is live data shared with the running chat, and a
 /// discarded half edit is worse than an edit that was applied early.
 class WorldEntryEditorPage extends StatefulWidget {
-  const WorldEntryEditorPage({super.key, required this.bookId, this.entryId = ''});
+  const WorldEntryEditorPage(
+      {super.key, required this.bookId, this.entryId = ''});
   final String bookId;
   final String entryId;
 
@@ -633,6 +732,7 @@ class WorldEntryEditorPage extends StatefulWidget {
 }
 
 class _WorldEntryEditorState extends State<WorldEntryEditorPage> {
+  var _advancedRules = false;
   late WorldEntry _draft;
   late final TextEditingController _comment;
   late final TextEditingController _content;
@@ -644,7 +744,11 @@ class _WorldEntryEditorState extends State<WorldEntryEditorPage> {
     // Store.read rather than Store.of: initState must not register an
     // inherited dependency, and the draft needs the entry it came in for
     // before the first build
-    _draft = Store.read(context).worldBooks.byId(widget.bookId)?.entryById(widget.entryId)?.copy() ??
+    _draft = Store.read(context)
+            .worldBooks
+            .byId(widget.bookId)
+            ?.entryById(widget.entryId)
+            ?.copy() ??
         WorldEntry(id: widget.entryId);
     _comment = TextEditingController(text: _draft.comment);
     _content = TextEditingController(text: _draft.content);
@@ -682,16 +786,23 @@ class _WorldEntryEditorState extends State<WorldEntryEditorPage> {
         physics: const ClampingScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 40),
         children: [
-          TgSection(header: l.worldBookEntryBodyHeader, footer: l.worldBookEntryBodyFooter, children: [
-            TgEditCell(controller: _comment, hint: l.worldBookEntryCommentHint, label: l.worldBookEntryComment, max: 60),
-            TgEditCell(
-              controller: _content,
-              hint: l.worldBookEntryContentHint,
-              label: l.worldBookEntryContent,
-              lines: 8,
-              max: 8000,
-            ),
-          ]),
+          TgSection(
+              header: l.worldBookEntryBodyHeader,
+              footer: l.worldBookEntryBodyFooter,
+              children: [
+                TgEditCell(
+                    controller: _comment,
+                    hint: l.worldBookEntryCommentHint,
+                    label: l.worldBookEntryComment,
+                    max: 60),
+                TgEditCell(
+                  controller: _content,
+                  hint: l.worldBookEntryContentHint,
+                  label: l.worldBookEntryContent,
+                  lines: 8,
+                  max: 8000,
+                ),
+              ]),
           _KeysField(
             title: l.worldBookEntryKeys,
             hint: l.worldBookEntryKeysHint,
@@ -704,187 +815,256 @@ class _WorldEntryEditorState extends State<WorldEntryEditorPage> {
             keys: _draft.secondaryKeys,
             onChange: (v) => _apply((e) => e.secondaryKeys = v),
           ),
-          TgSection(header: l.worldBookEntryTriggerHeader, footer: l.worldBookEntryTriggerFooter, children: [
+          TgSection(children: [
             TgTextCell(
-              icon: Ic.key,
-              title: l.worldBookEntryLogic,
-              value: wbLogicLabel(l, _draft.logic),
-              divider: _draft.secondaryKeys.isEmpty,
-              onTap: () async {
-                final v = await showAiSelect<String>(
-                  c,
-                  title: l.worldBookEntryLogic,
-                  value: _draft.logic.name,
-                  options: [
-                    for (final k in KeyLogic.values) (value: k.name, label: wbLogicLabel(l, k), sub: wbLogicSub(l, k)),
-                  ],
-                );
-                if (v != null) _apply((e) => e.logic = KeyLogic.of(v));
-              },
+              title: l.worldBookEntryAdvanced,
+              value: _advancedRules ? l.profileOn : null,
+              divider: _advancedRules,
+              onTap: () => setState(() => _advancedRules = !_advancedRules),
             ),
             TgExpandable(
-              expanded: _draft.secondaryKeys.isNotEmpty,
-              child: TgTextCell(
-                icon: Ic.check2,
-                title: l.worldBookEntryProbability,
-                value: '${(_draft.probability * 100).round()}%',
-                divider: true,
-                onTap: () async {
-                  final v = await showAiSelect<int>(
-                    c,
-                    title: l.worldBookEntryProbability,
-                    value: (_draft.probability * 100).round(),
-                    options: [
-                      for (final pct in const [100, 75, 50, 25, 10]) (value: pct, label: '$pct%', sub: null),
-                    ],
-                  );
-                  if (v != null) _apply((e) => e.probability = v / 100);
-                },
-              ),
-            ),
-            TgCheckCell(
-              icon: Ic.textSize,
-              title: l.worldBookEntryCaseSensitive,
-              value: _draft.caseSensitive,
-              divider: true,
-              onChanged: (v) => _apply((e) => e.caseSensitive = v),
-            ),
-            TgCheckCell(
-              icon: Ic.file,
-              title: l.worldBookEntryWholeWords,
-              value: _draft.matchWholeWords,
-              divider: true,
-              onChanged: (v) => _apply((e) => e.matchWholeWords = v),
-            ),
-            TgCheckCell(
-              icon: Ic.fileCode,
-              title: l.worldBookEntryRegex,
-              value: _draft.useRegex,
-              divider: false,
-              onChanged: (v) => _apply((e) => e.useRegex = v),
-            ),
-          ]),
-          TgSection(header: l.worldBookEntryWhenHeader, footer: l.worldBookEntryWhenFooter, children: [
-            TgCheckCell(
-              icon: Ic.pin,
-              title: l.worldBookConstant,
-              subtitle: l.worldBookConstantSub,
-              value: _draft.constant,
-              divider: true,
-              onChanged: (v) => _apply((e) => e.constant = v),
-            ),
-            TgTextCell(
-              icon: Ic.list,
-              title: l.worldBookEntryScanDepth,
-              value: _draft.scanDepth == 0 ? l.worldBookEntryScanAll : '${_draft.scanDepth}',
-              divider: true,
-              onTap: () async {
-                final v = await showAiSelect<int>(
-                  c,
-                  title: l.worldBookEntryScanDepth,
-                  value: _draft.scanDepth,
-                  options: [
-                    (value: 0, label: l.worldBookEntryScanAll, sub: null),
-                    for (final n in const [2, 5, 10, 20, 40]) (value: n, label: '$n', sub: null),
-                  ],
-                );
-                if (v != null) _apply((e) => e.scanDepth = v);
-              },
-            ),
-            TgTextCell(
-              icon: Ic.corner,
-              title: l.worldBookEntryPosition,
-              value: wbPositionLabel(l, _draft.position),
-              divider: true,
-              onTap: () async {
-                final v = await showAiSelect<String>(
-                  c,
-                  title: l.worldBookEntryPosition,
-                  value: _draft.position.name,
-                  options: [
-                    for (final k in EntryPosition.values) (
-                      value: k.name,
-                      label: wbPositionLabel(l, k),
-                      sub: wbPositionSub(l, k)
-                    ),
-                  ],
-                );
-                if (v != null) _apply((e) => e.position = EntryPosition.of(v));
-              },
-            ),
-            TgExpandable.list(
-              expanded: _draft.position == EntryPosition.atDepth,
-              children: [
-                TgTextCell(
-                  icon: Ic.list,
-                  title: l.worldBookEntryDepth,
-                  value: '${_draft.depth}',
-                  divider: true,
-                  onTap: () async {
-                    final v = await showAiSelect<int>(
-                      c,
-                      title: l.worldBookEntryDepth,
-                      value: _draft.depth,
-                      options: [for (var n = 1; n <= 12; n++) (value: n, label: '$n', sub: null)],
-                    );
-                    if (v != null) _apply((e) => e.depth = v);
-                  },
-                ),
-                TgTextCell(
-                  icon: Ic.at,
-                  title: l.worldBookEntryRole,
-                  value: wbRoleLabel(l, _draft.role),
-                  divider: true,
-                  onTap: () async {
-                    final v = await showAiSelect<String>(
-                      c,
-                      title: l.worldBookEntryRole,
-                      value: _draft.role.name,
-                      options: [
-                        for (final k in EntryRole.values) (value: k.name, label: wbRoleLabel(l, k), sub: null),
-                      ],
-                    );
-                    if (v != null) _apply((e) => e.role = EntryRole.of(v));
-                  },
-                ),
-              ],
-            ),
-          ]),
-          TgSection(header: l.worldBookEntryStackHeader, footer: l.worldBookEntryStackFooter, children: [
-            TgEditCell(controller: _group, hint: l.worldBookEntryGroupHint, label: l.worldBookEntryGroup, max: 40),
-            TgExpandable(
-              expanded: _draft.inclusionGroup.trim().isNotEmpty,
-              child: TgTextCell(
-                icon: Ic.minus,
-                title: l.worldBookEntryGroupWeight,
-                subtitle: l.worldBookEntryGroupWeightSub,
-                value: '${_draft.groupWeight}',
-                onTap: () async {
-                  final v = await showAiSelect<int>(
-                    c,
-                    title: l.worldBookEntryGroupWeight,
-                    value: _draft.groupWeight,
-                    options: [for (final w in const [0, 25, 50, 100, 150, 200]) (value: w, label: '$w', sub: null)],
-                  );
-                  if (v != null) _apply((e) => e.groupWeight = v);
-                },
-              ),
-            ),
-            TgTextCell(
-              icon: Ic.list,
-              title: l.worldBookEntryPriority,
-              subtitle: l.worldBookEntryPrioritySub,
-              divider: false,
-              value: '${_draft.priority}',
-              onTap: () async {
-                final v = await showAiSelect<int>(
-                  c,
-                  title: l.worldBookEntryPriority,
-                  value: _draft.priority,
-                  options: [for (var n = 0; n <= 20; n++) (value: n, label: '$n', sub: null)],
-                );
-                if (v != null) _apply((e) => e.priority = v);
-              },
+              expanded: _advancedRules,
+              child: Column(children: [
+                TgSection(
+                    header: l.worldBookEntryTriggerHeader,
+                    footer: l.worldBookEntryTriggerFooter,
+                    children: [
+                      TgTextCell(
+                        icon: Ic.key,
+                        title: l.worldBookEntryLogic,
+                        value: wbLogicLabel(l, _draft.logic),
+                        divider: _draft.secondaryKeys.isEmpty,
+                        onTap: () async {
+                          final v = await showAiSelect<String>(
+                            c,
+                            title: l.worldBookEntryLogic,
+                            value: _draft.logic.name,
+                            options: [
+                              for (final k in KeyLogic.values)
+                                (
+                                  value: k.name,
+                                  label: wbLogicLabel(l, k),
+                                  sub: wbLogicSub(l, k)
+                                ),
+                            ],
+                          );
+                          if (v != null) {
+                            _apply((e) => e.logic = KeyLogic.of(v));
+                          }
+                        },
+                      ),
+                      TgExpandable(
+                        expanded: _draft.secondaryKeys.isNotEmpty,
+                        child: TgTextCell(
+                          icon: Ic.check2,
+                          title: l.worldBookEntryProbability,
+                          value: '${(_draft.probability * 100).round()}%',
+                          divider: true,
+                          onTap: () async {
+                            final v = await showAiSelect<int>(
+                              c,
+                              title: l.worldBookEntryProbability,
+                              value: (_draft.probability * 100).round(),
+                              options: [
+                                for (final pct in const [100, 75, 50, 25, 10])
+                                  (value: pct, label: '$pct%', sub: null),
+                              ],
+                            );
+                            if (v != null) {
+                              _apply((e) => e.probability = v / 100);
+                            }
+                          },
+                        ),
+                      ),
+                      TgCheckCell(
+                        icon: Ic.textSize,
+                        title: l.worldBookEntryCaseSensitive,
+                        value: _draft.caseSensitive,
+                        divider: true,
+                        onChanged: (v) => _apply((e) => e.caseSensitive = v),
+                      ),
+                      TgCheckCell(
+                        icon: Ic.file,
+                        title: l.worldBookEntryWholeWords,
+                        value: _draft.matchWholeWords,
+                        divider: true,
+                        onChanged: (v) => _apply((e) => e.matchWholeWords = v),
+                      ),
+                      TgCheckCell(
+                        icon: Ic.fileCode,
+                        title: l.worldBookEntryRegex,
+                        value: _draft.useRegex,
+                        divider: false,
+                        onChanged: (v) => _apply((e) => e.useRegex = v),
+                      ),
+                    ]),
+                TgSection(
+                    header: l.worldBookEntryWhenHeader,
+                    footer: l.worldBookEntryWhenFooter,
+                    children: [
+                      TgCheckCell(
+                        icon: Ic.pin,
+                        title: l.worldBookConstant,
+                        subtitle: l.worldBookConstantSub,
+                        value: _draft.constant,
+                        divider: true,
+                        onChanged: (v) => _apply((e) => e.constant = v),
+                      ),
+                      TgTextCell(
+                        icon: Ic.list,
+                        title: l.worldBookEntryScanDepth,
+                        value: _draft.scanDepth == 0
+                            ? l.worldBookEntryScanAll
+                            : '${_draft.scanDepth}',
+                        divider: true,
+                        onTap: () async {
+                          final v = await showAiSelect<int>(
+                            c,
+                            title: l.worldBookEntryScanDepth,
+                            value: _draft.scanDepth,
+                            options: [
+                              (
+                                value: 0,
+                                label: l.worldBookEntryScanAll,
+                                sub: null
+                              ),
+                              for (final n in const [2, 5, 10, 20, 40])
+                                (value: n, label: '$n', sub: null),
+                            ],
+                          );
+                          if (v != null) _apply((e) => e.scanDepth = v);
+                        },
+                      ),
+                      TgTextCell(
+                        icon: Ic.corner,
+                        title: l.worldBookEntryPosition,
+                        value: wbPositionLabel(l, _draft.position),
+                        divider: true,
+                        onTap: () async {
+                          final v = await showAiSelect<String>(
+                            c,
+                            title: l.worldBookEntryPosition,
+                            value: _draft.position.name,
+                            options: [
+                              for (final k in EntryPosition.values)
+                                (
+                                  value: k.name,
+                                  label: wbPositionLabel(l, k),
+                                  sub: wbPositionSub(l, k)
+                                ),
+                            ],
+                          );
+                          if (v != null) {
+                            _apply((e) => e.position = EntryPosition.of(v));
+                          }
+                        },
+                      ),
+                      TgExpandable.list(
+                        expanded: _draft.position == EntryPosition.atDepth,
+                        children: [
+                          TgTextCell(
+                            icon: Ic.list,
+                            title: l.worldBookEntryDepth,
+                            value: '${_draft.depth}',
+                            divider: true,
+                            onTap: () async {
+                              final v = await showAiSelect<int>(
+                                c,
+                                title: l.worldBookEntryDepth,
+                                value: _draft.depth,
+                                options: [
+                                  for (var n = 1; n <= 12; n++)
+                                    (value: n, label: '$n', sub: null)
+                                ],
+                              );
+                              if (v != null) _apply((e) => e.depth = v);
+                            },
+                          ),
+                          TgTextCell(
+                            icon: Ic.at,
+                            title: l.worldBookEntryRole,
+                            value: wbRoleLabel(l, _draft.role),
+                            divider: true,
+                            onTap: () async {
+                              final v = await showAiSelect<String>(
+                                c,
+                                title: l.worldBookEntryRole,
+                                value: _draft.role.name,
+                                options: [
+                                  for (final k in EntryRole.values)
+                                    (
+                                      value: k.name,
+                                      label: wbRoleLabel(l, k),
+                                      sub: null
+                                    ),
+                                ],
+                              );
+                              if (v != null) {
+                                _apply((e) => e.role = EntryRole.of(v));
+                              }
+                            },
+                          ),
+                        ],
+                      ),
+                    ]),
+                TgSection(
+                    header: l.worldBookEntryStackHeader,
+                    footer: l.worldBookEntryStackFooter,
+                    children: [
+                      TgEditCell(
+                          controller: _group,
+                          hint: l.worldBookEntryGroupHint,
+                          label: l.worldBookEntryGroup,
+                          max: 40),
+                      TgExpandable(
+                        expanded: _draft.inclusionGroup.trim().isNotEmpty,
+                        child: TgTextCell(
+                          icon: Ic.minus,
+                          title: l.worldBookEntryGroupWeight,
+                          subtitle: l.worldBookEntryGroupWeightSub,
+                          value: '${_draft.groupWeight}',
+                          onTap: () async {
+                            final v = await showAiSelect<int>(
+                              c,
+                              title: l.worldBookEntryGroupWeight,
+                              value: _draft.groupWeight,
+                              options: [
+                                for (final w in const [
+                                  0,
+                                  25,
+                                  50,
+                                  100,
+                                  150,
+                                  200
+                                ])
+                                  (value: w, label: '$w', sub: null)
+                              ],
+                            );
+                            if (v != null) _apply((e) => e.groupWeight = v);
+                          },
+                        ),
+                      ),
+                      TgTextCell(
+                        icon: Ic.list,
+                        title: l.worldBookEntryPriority,
+                        subtitle: l.worldBookEntryPrioritySub,
+                        divider: false,
+                        value: '${_draft.priority}',
+                        onTap: () async {
+                          final v = await showAiSelect<int>(
+                            c,
+                            title: l.worldBookEntryPriority,
+                            value: _draft.priority,
+                            options: [
+                              for (var n = 0; n <= 20; n++)
+                                (value: n, label: '$n', sub: null)
+                            ],
+                          );
+                          if (v != null) _apply((e) => e.priority = v);
+                        },
+                      ),
+                    ]),
+              ]),
             ),
           ]),
           TgSection(children: [
@@ -918,7 +1098,11 @@ class _WorldEntryEditorState extends State<WorldEntryEditorPage> {
 
 /// The chip list a key entry is typed into, one row per key family.
 class _KeysField extends StatelessWidget {
-  const _KeysField({required this.title, required this.hint, required this.keys, required this.onChange});
+  const _KeysField(
+      {required this.title,
+      required this.hint,
+      required this.keys,
+      required this.onChange});
 
   final String title;
   final String hint;
@@ -936,7 +1120,11 @@ class _KeysField extends StatelessWidget {
         if (keys.isEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(72, 8, 21, 8),
-            child: Text(l.worldBookKeysNone, style: TextStyle(color: p.subtitle, fontSize: 14, decoration: TextDecoration.none)),
+            child: Text(l.worldBookKeysNone,
+                style: TextStyle(
+                    color: p.subtitle,
+                    fontSize: 14,
+                    decoration: TextDecoration.none)),
           ),
         if (keys.isNotEmpty)
           Padding(
@@ -953,14 +1141,20 @@ class _KeysField extends StatelessWidget {
                       onChange(next);
                     },
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         color: p.accent.withAlpha(30),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: p.accent, width: .8),
                       ),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text(keys[i], style: TextStyle(color: p.accent, fontSize: 14, fontWeight: FontWeight.w500, decoration: TextDecoration.none)),
+                        Text(keys[i],
+                            style: TextStyle(
+                                color: p.accent,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                decoration: TextDecoration.none)),
                         const SizedBox(width: 6),
                         TgIcon(Ic.close, color: p.accent, size: 14, stroke: 2),
                       ]),
@@ -974,9 +1168,14 @@ class _KeysField extends StatelessWidget {
           icon: Ic.plus,
           divider: false,
           onTap: () async {
-            final v = await showTgInput(context, title: title, hint: title, initial: '');
+            final v = await showTgInput(context,
+                title: title, hint: title, initial: '');
             if (v == null) return;
-            final parts = v.split(RegExp('[,，、]')).map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+            final parts = v
+                .split(RegExp('[,，、]'))
+                .map((e) => e.trim())
+                .where((e) => e.isNotEmpty)
+                .toList();
             if (parts.isEmpty) return;
             onChange([...keys, ...parts]);
           },
@@ -1017,7 +1216,11 @@ class _WorldSandboxState extends State<WorldSandboxPage> {
     final st = Store.of(context).worldBooks;
     final book = st.byId(widget.bookId);
     if (book == null) return;
-    final messages = _input.text.split('\n').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    final messages = _input.text
+        .split('\n')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
     setState(() {
       _eval = WorldInjector.evaluate(
         [book],
@@ -1038,37 +1241,47 @@ class _WorldSandboxState extends State<WorldSandboxPage> {
         physics: const ClampingScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 40),
         children: [
-          TgSection(header: l.worldBookSandboxHeader, footer: l.worldBookSandboxFooter, children: [
-            TgEditCell(
-              controller: _input,
-              hint: l.worldBookSandboxHint,
-              lines: 10,
-              max: 20000,
-              label: l.worldBookSandboxInput,
-            ),
-            TgTextCell(
-              title: l.worldBookSandboxRun,
-              icon: Ic.eye,
-              divider: false,
-              onTap: _run,
-            ),
-          ]),
+          TgSection(
+              header: l.worldBookSandboxHeader,
+              footer: l.worldBookSandboxFooter,
+              children: [
+                TgEditCell(
+                  controller: _input,
+                  hint: l.worldBookSandboxHint,
+                  lines: 10,
+                  max: 20000,
+                  label: l.worldBookSandboxInput,
+                ),
+                TgTextCell(
+                  title: l.worldBookSandboxRun,
+                  icon: Ic.eye,
+                  divider: false,
+                  onTap: _run,
+                ),
+              ]),
           TgExpandable.list(
             expanded: eval != null,
             children: [
               if (eval != null) ...[
                 if (eval.context.isEmpty)
-                  TgSection(children: [TgTextCell(title: l.worldBookSandboxNone, divider: false)]),
+                  TgSection(children: [
+                    TgTextCell(title: l.worldBookSandboxNone, divider: false)
+                  ]),
                 for (final slot in EntryPosition.values)
                   if (eval.context.of(slot).isNotEmpty)
                     TgSection(
-                      header: '${wbPositionLabel(l, slot)} · ${l.worldBookEntries(eval.context.of(slot).length)}',
+                      header:
+                          '${wbPositionLabel(l, slot)} · ${l.worldBookEntries(eval.context.of(slot).length)}',
                       children: [
                         Padding(
                           padding: const EdgeInsets.fromLTRB(21, 12, 21, 12),
                           child: Text(
                             worldBlock(eval.context.of(slot)),
-                            style: TextStyle(color: p.title, fontSize: 13, height: 1.35, decoration: TextDecoration.none),
+                            style: TextStyle(
+                                color: p.title,
+                                fontSize: 13,
+                                height: 1.35,
+                                decoration: TextDecoration.none),
                           ),
                         ),
                       ],
@@ -1080,7 +1293,9 @@ class _WorldSandboxState extends State<WorldSandboxPage> {
                     children: [
                       for (final h in eval.dropped)
                         TgTextCell(
-                          title: h.entry.comment.trim().isEmpty ? l.worldBookEntryUntitled : h.entry.comment.trim(),
+                          title: h.entry.comment.trim().isEmpty
+                              ? l.worldBookEntryUntitled
+                              : h.entry.comment.trim(),
                           subtitle: h.book.name,
                           icon: Ic.close,
                           divider: false,

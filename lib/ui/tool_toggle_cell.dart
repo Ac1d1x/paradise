@@ -14,6 +14,7 @@ class ToolToggleCell extends StatelessWidget {
     required this.onEnabledChanged,
     required this.onAskChanged,
     this.moduleEnabled = true,
+    this.detail,
   });
 
   final String title;
@@ -21,6 +22,7 @@ class ToolToggleCell extends StatelessWidget {
   final bool enabled;
   final bool askBeforeUse;
   final bool moduleEnabled;
+  final String? detail;
   final ValueChanged<bool> onEnabledChanged;
   final ValueChanged<bool> onAskChanged;
 
@@ -37,7 +39,7 @@ class ToolToggleCell extends StatelessWidget {
       children: [
         TgCheckCell(
           title: title,
-          subtitle: '$toolName · $status',
+          subtitle: [toolName, if (detail != null) detail!, status].join(' · '),
           value: enabled,
           onChanged: onEnabledChanged,
           divider: enabled,

@@ -166,6 +166,10 @@
   "aiDiagCopyAll": "複製全部",
   "aiDiagCopied": "已複製請求記錄",
   "aiCompactionHeader": "上下文壓縮",
+  "aiCompactionAdvanced": "進階壓縮參數",
+  "aiCompactionAdvancedSub": "觸發水位、摘要長度與推理強度",
+  "aiNetworkAdvanced": "網路與診斷（進階）",
+  "aiNetworkAdvancedSub": "重試、逾時、請求標頭與診斷記錄",
   "@aiCompactionHeader": {
     "description": "Section header of the compaction settings"
   },
@@ -3227,6 +3231,7 @@
     "description": "World book UI"
   },
   "worldBookEntryTriggerHeader": "觸發條件",
+  "worldBookEntryAdvanced": "進階規則",
   "@worldBookEntryTriggerHeader": {
     "description": "World book UI"
   },
@@ -3544,7 +3549,13 @@
   "@worldBookEnabled": {
     "description": "Switch that disables a whole book"
   },
-  "settingsGroupCore": "核心與對話",
+  "settingsGroupCore": "模型與語音",
+  "settingsGroupMemoryContext": "記憶與上下文",
+  "settingsGroupDisplaySystem": "顯示與系統",
+  "settingsGlobalDisplayHint": "這裡設定的是全域預設值，個別角色可以單獨覆寫。",
+  "recallGroupRetrieval": "檢索參數",
+  "recallGroupIndex": "索引與模型維護",
+  "recallGroupDistillation": "整理策略",
   "settingsGroupGeneral": "通用與資料",
   "toolWorkspaceHeader": "工作區外掛包",
   "toolWorkspaceFooter": "依會話插拔：命令工作階段、stdin、補丁與圖片檢視。",
@@ -3614,7 +3625,7 @@
   "memoryGlobalProfile": "全域畫像",
   "extendedToolsHeader": "擴充工具權限",
   "extendedToolsFooter": "管理連網和技能工具的呼叫權限。",
-  "aiCompactionAutoFooter": "當歷史訊息達到觸發門檻時自動壓縮早期對話，也可於每日首次開啟時對增量足夠的會話自動整理並同步更新記憶。",
+  "aiCompactionAutoFooter": "約 90% 時在背景靜默預壓縮；達到 100% 後立即切換到摘要與最近原文繼續對話。每日整理會在首次開啟時處理增量足夠的會話並同步更新記憶。",
   "aiCompactionDaily": "每日首次開啟時自動整理",
   "aiCompactionDailySub": "每天首次開啟時，對增量足夠的對話自動壓縮並蒸餾記憶",
   "aiCompactionFollowActive": "跟隨目前對話模型",
@@ -3871,9 +3882,11 @@
   "recallEngineGroup": "檢索引擎與預算",
   "recallHybridMode": "混合向量檢索",
   "@recallHybridMode": { "description": "Toggle hybrid memory retrieval" },
-  "recallHybridOn": "RRF · k=20",
+  "recallHybridOn": "BM25 + 向量 · RRF",
   "@recallHybridOn": { "description": "Hybrid retrieval mode summary" },
-  "recallHybridOff": "僅使用 BM25",
+  "recallHybridOff": "僅 BM25 · CJK Bi-gram",
+  "recallBackendLexical": "BM25 · CJK Bi-gram",
+  "recallBackendHybrid": "BM25 + 端側向量 · RRF",
   "@recallHybridOff": { "description": "Lexical retrieval mode summary" },
   "recallMinCosine": "最低向量相似度",
   "@recallMinCosine": { "description": "Minimum cosine similarity for a vector match" },

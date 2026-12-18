@@ -12,6 +12,7 @@ import '../data/store.dart';
 import '../l10n/x.dart';
 import 'human_widgets.dart' show hOpen;
 import 'tg_cells.dart';
+import 'tool_toggle_cell.dart';
 
 /// Installed skills: what the assistant may read through the `read_skill`
 /// tool. Reached from settings. Each role then picks which of these it
@@ -56,6 +57,17 @@ class SkillsPage extends StatelessWidget {
                     divider: false,
                     onChanged: st.setSkillsEnabled,
                   ),
+                  ToolToggleCell(
+                    title: l.toolDescReadSkill,
+                    toolName: 'read_skill',
+                    enabled: st.tools.enabledFor('read_skill'),
+                    askBeforeUse: st.tools.askBeforeUse('read_skill'),
+                    moduleEnabled: st.skillsEnabled,
+                    onEnabledChanged: (value) =>
+                        st.tools.setEnabled('read_skill', value),
+                    onAskChanged: (value) =>
+                        st.tools.setAskBeforeUse('read_skill', value),
+                  ),
                 ],
               ),
               TgSection(
@@ -74,11 +86,13 @@ class SkillsPage extends StatelessWidget {
     );
   }
 
-  Widget _row(BuildContext context, Store st, Skill skill, {required bool last}) {
+  Widget _row(BuildContext context, Store st, Skill skill,
+      {required bool last}) {
     final l = context.l;
     return TgTextCell(
       title: skill.name,
-      subtitle: '${skill.id} · ${skill.enabled ? l.skillEnabled : l.skillDisabled} · ${l.skillDetailUses(skill.useCount)}',
+      subtitle:
+          '${skill.id} · ${skill.enabled ? l.skillEnabled : l.skillDisabled} · ${l.skillDetailUses(skill.useCount)}',
       icon: Ic.fileCode,
       divider: !last,
       trailing: TgSwitch(
@@ -114,7 +128,11 @@ class SkillsPage extends StatelessWidget {
   Future<void> _importPaste(BuildContext context) async {
     final st = Store.read(context);
     final l = context.l;
-    final text = await showTgInput(context, title: l.skillPasteTitle, hint: l.skillPasteHint, initial: '', maxLines: 8);
+    final text = await showTgInput(context,
+        title: l.skillPasteTitle,
+        hint: l.skillPasteHint,
+        initial: '',
+        maxLines: 8);
     if (text == null || text.trim().isEmpty || !context.mounted) return;
     try {
       final skill = await st.skills.importFromText(text);
@@ -128,7 +146,8 @@ class SkillsPage extends StatelessWidget {
   Future<void> _importFile(BuildContext context) async {
     final st = Store.read(context);
     final l = context.l;
-    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['md', 'zip']);
+    final picked = await FilePicker.pickFiles(
+        type: FileType.custom, allowedExtensions: ['md', 'zip']);
     final path = picked.firstOrNull?.path;
     if (path == null || !context.mounted) return;
     try {
@@ -143,7 +162,8 @@ class SkillsPage extends StatelessWidget {
   Future<void> _importUrl(BuildContext context) async {
     final st = Store.read(context);
     final l = context.l;
-    final url = await showTgInput(context, title: l.skillUrlTitle, hint: l.skillUrlHint, initial: '');
+    final url = await showTgInput(context,
+        title: l.skillUrlTitle, hint: l.skillUrlHint, initial: '');
     if (url == null || url.trim().isEmpty || !context.mounted) return;
     showBulletin(context, l.skillImporting);
     try {
@@ -184,10 +204,11 @@ class _SkillDetailState extends State<SkillDetailPage> {
     }
     try {
       final text = await File(skill.mdPath).readAsString();
-      if (mounted) setState(() {
-        _body = text;
-        _loading = false;
-      });
+      if (mounted)
+        setState(() {
+          _body = text;
+          _loading = false;
+        });
     } catch (_) {
       if (mounted) setState(() => _loading = false);
     }
@@ -204,7 +225,10 @@ class _SkillDetailState extends State<SkillDetailPage> {
           final st = Store.of(c);
           final skill = st.skills.byId(widget.id);
           if (skill == null) {
-            return ListView(children: [TgSection(children: [TgTextCell(title: l.skillInvalid, divider: false)])]);
+            return ListView(children: [
+              TgSection(
+                  children: [TgTextCell(title: l.skillInvalid, divider: false)])
+            ]);
           }
           return ListView(
             physics: const ClampingScrollPhysics(),
@@ -213,9 +237,15 @@ class _SkillDetailState extends State<SkillDetailPage> {
               TgSection(
                 footer: l.skillOpenFile,
                 children: [
-                  TgTextCell(title: skill.name, subtitle: skill.id, divider: true),
-                  TgTextCell(title: skill.description.isEmpty ? l.skillEmptyTitle : skill.description, divider: true),
-                  TgTextCell(title: l.skillDetailUses(skill.useCount), divider: false),
+                  TgTextCell(
+                      title: skill.name, subtitle: skill.id, divider: true),
+                  TgTextCell(
+                      title: skill.description.isEmpty
+                          ? l.skillEmptyTitle
+                          : skill.description,
+                      divider: true),
+                  TgTextCell(
+                      title: l.skillDetailUses(skill.useCount), divider: false),
                   TgCheckCell(
                     title: l.skillEnabled,
                     icon: Ic.check2,
@@ -232,7 +262,12 @@ class _SkillDetailState extends State<SkillDetailPage> {
                     padding: const EdgeInsets.fromLTRB(21, 12, 21, 12),
                     child: Text(
                       _loading ? '…' : (_body ?? l.skillInvalid),
-                      style: TextStyle(color: c.p.title, fontSize: 13.5, height: 1.45, decoration: TextDecoration.none, fontFamily: 'monospace'),
+                      style: TextStyle(
+                          color: c.p.title,
+                          fontSize: 13.5,
+                          height: 1.45,
+                          decoration: TextDecoration.none,
+                          fontFamily: 'monospace'),
                     ),
                   ),
                 ],
@@ -258,7 +293,10 @@ class _SkillDetailState extends State<SkillDetailPage> {
       context,
       title: l.skillDeleteTitle,
       message: l.skillDeleteMessage(skill.name),
-      actions: [DialogAction(l.actionCancel, false), DialogAction(l.actionDelete, true, danger: true)],
+      actions: [
+        DialogAction(l.actionCancel, false),
+        DialogAction(l.actionDelete, true, danger: true)
+      ],
     );
     if (ok != true || !context.mounted) return;
     await st.skills.delete(skill.id);
@@ -271,7 +309,8 @@ class _SkillDetailState extends State<SkillDetailPage> {
 ///
 /// Returns `(changed, ids)`: `changed` is false when the sheet was
 /// dismissed, `ids` is null for "follow global".
-Future<(bool, List<String>?)> pickRoleSkills(BuildContext context, List<String>? current) async {
+Future<(bool, List<String>?)> pickRoleSkills(
+    BuildContext context, List<String>? current) async {
   final st = Store.of(context);
   final all = st.skills.resolveFor(null);
   if (all.isEmpty) return (false, null);
@@ -282,66 +321,94 @@ Future<(bool, List<String>?)> pickRoleSkills(BuildContext context, List<String>?
     return StatefulBuilder(builder: (c, setSheet) {
       final following = selected == null;
       return TgSheet(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
-            child: Text(l.personaSkillsPickTitle, style: TextStyle(color: c.p.title, fontSize: 17, fontWeight: FontWeight.w600, decoration: TextDecoration.none)),
-          ),
-          Tap(
-            scale: .99,
-            onTap: () => setSheet(() => selected = null),
-            child: _pickCell(c, l.personaSkillsFollowGlobal, following),
-          ),
-          Tap(
-            scale: .99,
-            onTap: () => setSheet(() => selected = [for (final s in all) s.id]),
-            child: _pickCell(c, l.personaSkillsCustom, !following),
-          ),
-          TgExpandable.list(
-            expanded: !following,
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final s in all)
-                Tap(
-                  scale: .99,
-                  onTap: () => setSheet(() {
-                    final List<String> list = [...(selected ?? <String>[])];
-                    if (list.contains(s.id)) {
-                      list.remove(s.id);
-                    } else {
-                      list.add(s.id);
-                    }
-                    selected = list;
-                  }),
-                  child: Container(
-                    margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    decoration: BoxDecoration(
-                      color: (selected ?? []).contains(s.id) ? c.p.accent.withAlpha(28) : c.p.bg,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: (selected ?? []).contains(s.id) ? c.p.accent : const Color(0x00000000), width: .6),
-                    ),
-                    child: Row(children: [
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(s.name, style: TextStyle(color: c.p.title, fontSize: 16, decoration: TextDecoration.none)),
-                          const SizedBox(height: 2),
-                          Text(s.id, style: TextStyle(color: c.p.subtitle, fontSize: 13, decoration: TextDecoration.none)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                child: Text(l.personaSkillsPickTitle,
+                    style: TextStyle(
+                        color: c.p.title,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        decoration: TextDecoration.none)),
+              ),
+              Tap(
+                scale: .99,
+                onTap: () => setSheet(() => selected = null),
+                child: _pickCell(c, l.personaSkillsFollowGlobal, following),
+              ),
+              Tap(
+                scale: .99,
+                onTap: () =>
+                    setSheet(() => selected = [for (final s in all) s.id]),
+                child: _pickCell(c, l.personaSkillsCustom, !following),
+              ),
+              TgExpandable.list(
+                expanded: !following,
+                children: [
+                  for (final s in all)
+                    Tap(
+                      scale: .99,
+                      onTap: () => setSheet(() {
+                        final List<String> list = [...(selected ?? <String>[])];
+                        if (list.contains(s.id)) {
+                          list.remove(s.id);
+                        } else {
+                          list.add(s.id);
+                        }
+                        selected = list;
+                      }),
+                      child: Container(
+                        margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: (selected ?? []).contains(s.id)
+                              ? c.p.accent.withAlpha(28)
+                              : c.p.bg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                              color: (selected ?? []).contains(s.id)
+                                  ? c.p.accent
+                                  : const Color(0x00000000),
+                              width: .6),
+                        ),
+                        child: Row(children: [
+                          Expanded(
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(s.name,
+                                      style: TextStyle(
+                                          color: c.p.title,
+                                          fontSize: 16,
+                                          decoration: TextDecoration.none)),
+                                  const SizedBox(height: 2),
+                                  Text(s.id,
+                                      style: TextStyle(
+                                          color: c.p.subtitle,
+                                          fontSize: 13,
+                                          decoration: TextDecoration.none)),
+                                ]),
+                          ),
+                          if ((selected ?? []).contains(s.id))
+                            TgIcon(Ic.check,
+                                color: c.p.accent, size: 20, stroke: 2.2),
                         ]),
                       ),
-                      if ((selected ?? []).contains(s.id)) TgIcon(Ic.check, color: c.p.accent, size: 20, stroke: 2.2),
-                    ]),
-                  ),
+                    ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                child: TgButton(
+                  label: l.actionOk,
+                  onTap: () => Navigator.of(c).pop((true, selected)),
                 ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-            child: TgButton(
-              label: l.actionOk,
-              onTap: () => Navigator.of(c).pop((true, selected)),
-            ),
-          ),
-        ]),
+              ),
+            ]),
       );
     });
   });
@@ -355,10 +422,16 @@ Widget _pickCell(BuildContext c, String label, bool on) {
     decoration: BoxDecoration(
       color: on ? c.p.accent.withAlpha(28) : c.p.bg,
       borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: on ? c.p.accent : const Color(0x00000000), width: .6),
+      border: Border.all(
+          color: on ? c.p.accent : const Color(0x00000000), width: .6),
     ),
     child: Row(children: [
-      Expanded(child: Text(label, style: TextStyle(color: c.p.title, fontSize: 16, decoration: TextDecoration.none))),
+      Expanded(
+          child: Text(label,
+              style: TextStyle(
+                  color: c.p.title,
+                  fontSize: 16,
+                  decoration: TextDecoration.none))),
       if (on) TgIcon(Ic.check, color: c.p.accent, size: 20, stroke: 2.2),
     ]),
   );

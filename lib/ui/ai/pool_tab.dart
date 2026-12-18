@@ -15,13 +15,23 @@ import '../tg_cells.dart';
 import 'ai_diagnostics_page.dart';
 
 /// Tab 1: sticky weighted model pool, HTTP retry, defaults and network.
-class AiPoolTab extends StatelessWidget {
+class AiPoolTab extends StatefulWidget {
   const AiPoolTab({super.key, required this.cfg});
 
   final AiConfig cfg;
 
   @override
+  State<AiPoolTab> createState() => _AiPoolTabState();
+}
+
+class _AiPoolTabState extends State<AiPoolTab> {
+  var _advancedNetwork = false;
+
+  AiConfig get cfg => widget.cfg;
+
+  @override
   Widget build(BuildContext context) {
+    final cfg = widget.cfg;
     final s = cfg.settings;
     final l = context.l;
     final p = context.p;
@@ -29,7 +39,8 @@ class AiPoolTab extends StatelessWidget {
     final totalWeight = active.fold<int>(0, (sum, e) => sum + e.weight);
 
     return ListView(
-      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 28),
+      padding:
+          EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 28),
       physics: const ClampingScrollPhysics(),
       children: [
         const SizedBox(height: 12),
@@ -75,37 +86,6 @@ class AiPoolTab extends StatelessWidget {
           ],
         ),
         TgSection(
-          header: l.aiRetryHeader,
-          footer: l.aiRetryFooter,
-          children: [
-            TgTextCell(
-              icon: Ic.regen,
-              title: l.aiRetryRounds,
-              value: s.retry.maxRetries == 0
-                  ? l.aiRetryOff
-                  : l.aiRetryRoundsCount(s.retry.maxRetries),
-              onTap: () => _pickRetryRounds(context),
-            ),
-            TgTextCell(
-              icon: Ic.clock,
-              title: l.aiRetryInterval,
-              value: _fmtMs(s.retry.retryIntervalMs),
-              onTap: () => _pickRetryInterval(context),
-            ),
-            TgCheckCell(
-              icon: Ic.clock,
-              title: l.aiRetryRespectHeader,
-              value: s.retry.respectRetryAfter,
-              divider: false,
-              onChanged: (v) => cfg.update(
-                (x) => x.copyWith(
-                  retry: x.retry.copyWith(respectRetryAfter: v),
-                ),
-              ),
-            ),
-          ],
-        ),
-        TgSection(
           header: l.aiSamplingHeader,
           footer: l.aiSamplingFooter,
           children: [
@@ -126,47 +106,93 @@ class AiPoolTab extends StatelessWidget {
             ),
           ],
         ),
-        TgSection(
-          header: l.aiNetworkHeader,
-          children: [
-            TgTextCell(
-              icon: Ic.clock,
-              title: l.aiNetTimeouts,
-              subtitle:
-                  '${_fmtMs(s.timeout.connectMs)} / ${_fmtMs(s.timeout.firstEventMs)} / ${_fmtMs(s.timeout.idleMs)}',
-              onTap: () => _editTimeouts(context),
-            ),
-            TgTextCell(
-              icon: Ic.user,
-              title: l.aiUserAgent,
-              subtitle: s.userAgent.trim().isEmpty
-                  ? defaultUserAgent
-                  : s.userAgent,
-              onTap: () => _pickUserAgent(context),
-            ),
-            TgTextCell(
-              icon: Ic.list,
-              title: l.aiGlobalHeaders,
-              subtitle: s.globalHeaders.isEmpty
-                  ? l.aiHeadersNone
-                  : s.globalHeaders.keys.join(', '),
-              onTap: () => _pickGlobalHeaders(context),
-            ),
-            TgCheckCell(
-              title: l.aiDiagRecord,
-              value: s.requestLogEnabled,
-              onChanged: (v) =>
-                  cfg.update((x) => x.copyWith(requestLogEnabled: v)),
-            ),
-            TgTextCell(
-              icon: Ic.list,
-              title: l.aiDiagTitle,
-              value: '${cfg.requestLog.entries.length}',
-              divider: false,
-              onTap: () => openAiDiagnostics(context, cfg.requestLog),
-            ),
-          ],
-        ),
+        TgSection(children: [
+          TgTextCell(
+            icon: Ic.gear,
+            title: l.aiNetworkAdvanced,
+            subtitle: l.aiNetworkAdvancedSub,
+            value: _advancedNetwork ? l.profileOn : null,
+            divider: _advancedNetwork,
+            onTap: () => setState(() => _advancedNetwork = !_advancedNetwork),
+          ),
+          TgExpandable(
+            expanded: _advancedNetwork,
+            child: Column(children: [
+              TgSection(
+                header: l.aiRetryHeader,
+                footer: l.aiRetryFooter,
+                children: [
+                  TgTextCell(
+                    icon: Ic.regen,
+                    title: l.aiRetryRounds,
+                    value: s.retry.maxRetries == 0
+                        ? l.aiRetryOff
+                        : l.aiRetryRoundsCount(s.retry.maxRetries),
+                    onTap: () => _pickRetryRounds(context),
+                  ),
+                  TgTextCell(
+                    icon: Ic.clock,
+                    title: l.aiRetryInterval,
+                    value: _fmtMs(s.retry.retryIntervalMs),
+                    onTap: () => _pickRetryInterval(context),
+                  ),
+                  TgCheckCell(
+                    icon: Ic.clock,
+                    title: l.aiRetryRespectHeader,
+                    value: s.retry.respectRetryAfter,
+                    divider: false,
+                    onChanged: (v) => cfg.update(
+                      (x) => x.copyWith(
+                        retry: x.retry.copyWith(respectRetryAfter: v),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              TgSection(
+                header: l.aiNetworkHeader,
+                children: [
+                  TgTextCell(
+                    icon: Ic.clock,
+                    title: l.aiNetTimeouts,
+                    subtitle:
+                        '${_fmtMs(s.timeout.connectMs)} / ${_fmtMs(s.timeout.firstEventMs)} / ${_fmtMs(s.timeout.idleMs)}',
+                    onTap: () => _editTimeouts(context),
+                  ),
+                  TgTextCell(
+                    icon: Ic.user,
+                    title: l.aiUserAgent,
+                    subtitle: s.userAgent.trim().isEmpty
+                        ? defaultUserAgent
+                        : s.userAgent,
+                    onTap: () => _pickUserAgent(context),
+                  ),
+                  TgTextCell(
+                    icon: Ic.list,
+                    title: l.aiGlobalHeaders,
+                    subtitle: s.globalHeaders.isEmpty
+                        ? l.aiHeadersNone
+                        : s.globalHeaders.keys.join(', '),
+                    onTap: () => _pickGlobalHeaders(context),
+                  ),
+                  TgCheckCell(
+                    title: l.aiDiagRecord,
+                    value: s.requestLogEnabled,
+                    onChanged: (v) =>
+                        cfg.update((x) => x.copyWith(requestLogEnabled: v)),
+                  ),
+                  TgTextCell(
+                    icon: Ic.list,
+                    title: l.aiDiagTitle,
+                    value: '${cfg.requestLog.entries.length}',
+                    divider: false,
+                    onTap: () => openAiDiagnostics(context, cfg.requestLog),
+                  ),
+                ],
+              ),
+            ]),
+          ),
+        ]),
       ],
     );
   }
@@ -490,8 +516,8 @@ class _PoolEntrySheet extends StatelessWidget {
                 TgTextCell(
                   icon: Ic.textSize,
                   title: l.aiTemperature,
-                  value: params.temperature?.toStringAsFixed(2) ??
-                      l.aiPoolInherit,
+                  value:
+                      params.temperature?.toStringAsFixed(2) ?? l.aiPoolInherit,
                   onTap: () async {
                     final picked = await showAiSelectOptional<double>(
                       context,

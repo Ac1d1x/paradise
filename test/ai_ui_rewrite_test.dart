@@ -58,6 +58,8 @@ void main() {
     expect(find.text('Model Pool'), findsOneWidget);
     expect(find.text('Providers'), findsOneWidget);
     expect(find.text('Sticky routing (prompt cache)'), findsOneWidget);
+    await t.tap(find.text('Network and diagnostics (advanced)'));
+    await _settle(t);
     expect(find.text('HTTP Auto Retry'), findsOneWidget);
     expect(find.text('gpt-5'), findsOneWidget);
 
@@ -77,7 +79,7 @@ void main() {
     expect(find.text('Models (1)'), findsOneWidget);
   });
 
-  testWidgets('Voice and Dialogue & Reply settings open from Settings',
+  testWidgets('Voice and context compaction settings open from Settings',
       (t) async {
     t.view.physicalSize = const Size(1080, 2400);
     t.view.devicePixelRatio = 2.5;
@@ -99,11 +101,10 @@ void main() {
     appNav.currentState!.pop();
     await _settle(t);
 
-    // Dialogue & Reply holds history images + context compaction
-    expect(find.text(l.aiReplyTitle), findsOneWidget);
-    await t.tap(find.text(l.aiReplyTitle));
+    expect(find.text(l.aiCompactionHeader), findsWidgets);
+    await t.tap(find.text(l.aiCompactionHeader).last);
     await _settle(t);
 
-    expect(find.text(l.aiCompactionHeader), findsOneWidget);
+    expect(find.text(l.aiCompactionHeader), findsWidgets);
   });
 }

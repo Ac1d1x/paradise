@@ -166,6 +166,10 @@
   "aiDiagCopyAll": "Copy all",
   "aiDiagCopied": "Request log copied",
   "aiCompactionHeader": "Context compaction",
+  "aiCompactionAdvanced": "Advanced compaction settings",
+  "aiCompactionAdvancedSub": "Trigger threshold, summary length, and reasoning effort",
+  "aiNetworkAdvanced": "Network and diagnostics (advanced)",
+  "aiNetworkAdvancedSub": "Retries, timeouts, headers, and request logs",
   "@aiCompactionHeader": {
     "description": "Section header of the compaction settings"
   },
@@ -4042,6 +4046,7 @@
     "description": "World book UI"
   },
   "worldBookEntryTriggerHeader": "Trigger",
+  "worldBookEntryAdvanced": "Advanced rules",
   "@worldBookEntryTriggerHeader": {
     "description": "World book UI"
   },
@@ -4359,7 +4364,13 @@
   "@worldBookEnabled": {
     "description": "Switch that disables a whole book"
   },
-  "settingsGroupCore": "Core and dialogue",
+  "settingsGroupCore": "Models and speech",
+  "settingsGroupMemoryContext": "Memory and context",
+  "settingsGroupDisplaySystem": "Display and system",
+  "settingsGlobalDisplayHint": "These are global defaults. Individual characters can override them.",
+  "recallGroupRetrieval": "Retrieval parameters",
+  "recallGroupIndex": "Index and model maintenance",
+  "recallGroupDistillation": "Memory consolidation",
   "settingsGroupGeneral": "General and data",
   "toolWorkspaceHeader": "Workspace pack",
   "toolWorkspaceFooter": "Pluggable per conversation: a command session, its stdin, patches and image view.",
@@ -4429,7 +4440,7 @@
   "memoryGlobalProfile": "Global profile",
   "extendedToolsHeader": "EXTENDED TOOLS",
   "extendedToolsFooter": "Manage permissions for web and skill tools.",
-  "aiCompactionAutoFooter": "Automatically summarizes older turns when history reaches the trigger threshold, and optionally consolidates chats with enough new messages on the first open of each day.",
+  "aiCompactionAutoFooter": "Silently prepares a summary in the background at about 90%. At 100%, the summary and recent original messages take over immediately. Daily consolidation also updates memory for chats with enough new activity when first opened each day.",
   "aiCompactionDaily": "Consolidate on first open each day",
   "aiCompactionDailySub": "Compact and distill memory once per day for chats with enough new messages",
   "aiCompactionFollowActive": "Follow active model",
@@ -4702,9 +4713,11 @@
   "recallEngineGroup": "Retrieval & budget",
   "recallHybridMode": "Hybrid vector retrieval",
   "@recallHybridMode": { "description": "Toggle hybrid memory retrieval" },
-  "recallHybridOn": "RRF · k=20",
+  "recallHybridOn": "BM25 + vectors · RRF",
   "@recallHybridOn": { "description": "Hybrid retrieval mode summary" },
-  "recallHybridOff": "BM25 only",
+  "recallHybridOff": "BM25 · CJK bi-grams only",
+  "recallBackendLexical": "BM25 · CJK bi-grams",
+  "recallBackendHybrid": "BM25 + on-device vectors · RRF",
   "@recallHybridOff": { "description": "Lexical retrieval mode summary" },
   "recallMinCosine": "Minimum vector similarity",
   "@recallMinCosine": { "description": "Minimum cosine similarity for a vector match" },

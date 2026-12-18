@@ -55,10 +55,11 @@ void main() {
     }
 
     await tap('Settings');
-    expect(find.text('BM25 · Top-4 · 1000'), findsOneWidget);
+    expect(
+        find.text('BM25 · CJK bi-grams only · Top-4 · 1000'), findsOneWidget);
     await tap('Memory & Recall');
     expect(find.byType(RecallSettingsPage), findsOneWidget);
-    expect(find.text('BM25 · CJK Bi-gram'), findsOneWidget);
+    expect(find.text('BM25 · CJK bi-grams'), findsOneWidget);
     expect(find.text('1'), findsOneWidget);
     await tap('New role access');
     await tap('Role only');
@@ -86,7 +87,8 @@ void main() {
     await tap('Enable memory');
     nav.pop();
     await settle(t);
-    expect(find.text('BM25 · Top-6 · 1000'), findsOneWidget);
+    expect(
+        find.text('BM25 · CJK bi-grams only · Top-6 · 1000'), findsOneWidget);
     await t.runAsync(() => store.shutdownForReplace());
   });
 
@@ -102,9 +104,8 @@ void main() {
     expect(find.text('Natural'), findsOneWidget);
     expect(find.text('Crisp'), findsOneWidget);
     expect(find.text('Slow and gentle'), findsOneWidget);
-    expect(find.text('Custom'), findsOneWidget);
     expect(find.text('Message collection wait'), findsWidgets);
-    expect(find.text('Custom'), findsOneWidget);
+    expect(find.text('Advanced fine-tuning'), findsOneWidget);
     expect(find.text('Relationship stage'), findsNothing);
     expect(find.text('Wallet'), findsNothing);
     expect(find.text('Server fallback'), findsNothing);
@@ -122,9 +123,7 @@ void main() {
     await settle(t);
     await t.tap(find.text('Humanize'));
     await settle(t);
-    await t.ensureVisible(find.text('Custom'));
-    await settle(t, 300);
-    await t.tap(find.text('Custom'));
+    await t.tap(find.text('Advanced fine-tuning'));
     await settle(t);
 
     expect(find.text('Advanced fine-tuning'), findsWidgets);

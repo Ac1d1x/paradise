@@ -171,6 +171,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiCompactionHeader => 'Context compaction';
 
   @override
+  String get aiCompactionAdvanced => 'Advanced compaction settings';
+
+  @override
+  String get aiCompactionAdvancedSub =>
+      'Trigger threshold, summary length, and reasoning effort';
+
+  @override
+  String get aiNetworkAdvanced => 'Network and diagnostics (advanced)';
+
+  @override
+  String get aiNetworkAdvancedSub =>
+      'Retries, timeouts, headers, and request logs';
+
+  @override
   String get aiCompactionToggle => 'Compact long conversations';
 
   @override
@@ -3442,6 +3456,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get worldBookEntryTriggerHeader => 'Trigger';
 
   @override
+  String get worldBookEntryAdvanced => 'Advanced rules';
+
+  @override
   String get worldBookEntryTriggerFooter =>
       'The probability is rolled per request; the same seed gives the same roll for the same turn.';
 
@@ -3693,7 +3710,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get worldBookEnabled => 'Enable this book';
 
   @override
-  String get settingsGroupCore => 'Core and dialogue';
+  String get settingsGroupCore => 'Models and speech';
+
+  @override
+  String get settingsGroupMemoryContext => 'Memory and context';
+
+  @override
+  String get settingsGroupDisplaySystem => 'Display and system';
+
+  @override
+  String get settingsGlobalDisplayHint =>
+      'These are global defaults. Individual characters can override them.';
+
+  @override
+  String get recallGroupRetrieval => 'Retrieval parameters';
+
+  @override
+  String get recallGroupIndex => 'Index and model maintenance';
+
+  @override
+  String get recallGroupDistillation => 'Memory consolidation';
 
   @override
   String get settingsGroupGeneral => 'General and data';
@@ -3930,7 +3966,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiCompactionAutoFooter =>
-      'Automatically summarizes older turns when history reaches the trigger threshold, and optionally consolidates chats with enough new messages on the first open of each day.';
+      'Silently prepares a summary in the background at about 90%. At 100%, the summary and recent original messages take over immediately. Daily consolidation also updates memory for chats with enough new activity when first opened each day.';
 
   @override
   String get aiCompactionDaily => 'Consolidate on first open each day';
@@ -4534,10 +4570,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recallHybridMode => 'Hybrid vector retrieval';
 
   @override
-  String get recallHybridOn => 'RRF · k=20';
+  String get recallHybridOn => 'BM25 + vectors · RRF';
 
   @override
-  String get recallHybridOff => 'BM25 only';
+  String get recallHybridOff => 'BM25 · CJK bi-grams only';
+
+  @override
+  String get recallBackendLexical => 'BM25 · CJK bi-grams';
+
+  @override
+  String get recallBackendHybrid => 'BM25 + on-device vectors · RRF';
 
   @override
   String get recallMinCosine => 'Minimum vector similarity';

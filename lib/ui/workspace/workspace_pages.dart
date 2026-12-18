@@ -10,7 +10,6 @@ import '../../core/ui_kit.dart';
 import '../../data/store.dart';
 import '../../data/tool_center.dart' show kWorkspaceTools;
 import '../../data/models.dart';
-import '../../data/conversation/reply_tool.dart' show ToolPerm;
 import '../../data/workspace/workspace.dart';
 import '../../data/workspace/android_proot_runtime.dart';
 import '../../data/workspace/workspace_tools.dart';
@@ -18,6 +17,7 @@ import '../../l10n/x.dart';
 import '../human_widgets.dart' show hOpen;
 import '../tg_cells.dart';
 import '../tool_descriptions.dart';
+import '../tool_toggle_cell.dart';
 import 'file_browser.dart';
 import 'workspace_prompts.dart';
 import 'environment_page.dart';
@@ -29,7 +29,8 @@ import 'terminal/terminal_session_manager.dart';
 void openWorkspaceSettings(BuildContext c) =>
     hOpen(c, const WorkspaceSettingsPage());
 
-Future<bool> _deleteWorkspace(BuildContext context, Store store, Workspace workspace) async {
+Future<bool> _deleteWorkspace(
+    BuildContext context, Store store, Workspace workspace) async {
   final l = context.l;
   final managed = workspace.kind == WorkspaceKind.managed;
   final confirmed = await askConfirm(
@@ -82,6 +83,15 @@ class _WorkspaceSettingsState extends State<WorkspaceSettingsPage> {
             physics: const ClampingScrollPhysics(),
             padding: const EdgeInsets.only(bottom: 40),
             children: [
+              TgSection(children: [
+                TgTextCell(
+                  title: context.l.envTitle,
+                  subtitle: context.l.termSettings,
+                  icon: Ic.download,
+                  divider: false,
+                  onTap: () => openEnvironmentSettings(context),
+                ),
+              ]),
               TgSection(
                 children: [
                   TgCheckCell(
@@ -164,22 +174,26 @@ class _WorkspaceSettingsState extends State<WorkspaceSettingsPage> {
   Widget _permRow(BuildContext context, Store st, String name,
       {required bool last}) {
     final l = context.l;
-    final p = context.p;
-    final perm = st.tools.permFor(name, external: false);
-    final label = switch (perm) {
-      ToolPerm.allow => l.toolPermAllow,
-      ToolPerm.ask => l.toolPermAsk,
-      ToolPerm.deny => l.toolPermDeny,
-    };
-    return TgTextCell(
-      title: name,
-      subtitle: toolDescription(l, name) ?? name,
-      value: label,
-      divider: !last,
-      color: perm == ToolPerm.deny ? p.danger : null,
-      onTap: () => st.tools.setPerm(name, ToolPerm.values[(perm.index + 1) % 3]),
+    return ToolToggleCell(
+      title: _workspaceToolLabel(context, name),
+      toolName: name,
+      detail: toolDescription(l, name),
+      enabled: st.tools.enabledFor(name),
+      askBeforeUse: st.tools.askBeforeUse(name),
+      moduleEnabled: st.workspace.toolsEnabled,
+      onEnabledChanged: (value) => st.tools.setEnabled(name, value),
+      onAskChanged: (value) => st.tools.setAskBeforeUse(name, value),
     );
   }
+
+  String _workspaceToolLabel(BuildContext context, String name) =>
+      switch (name) {
+        'exec_command' => context.l.wsToolExecCommand,
+        'write_stdin' => context.l.wsToolWriteStdin,
+        'apply_patch' => context.l.wsToolApplyPatch,
+        'view_image' => context.l.wsToolViewImage,
+        _ => name,
+      };
 
   Future<void> _menu(
       BuildContext context, Store st, Workspace w, BuildContext anchor) async {
@@ -281,7 +295,9 @@ class _WorkspaceFilesPageState extends State<WorkspaceFilesPage> {
         }),
         MenuItem(context.l.wsDelete, Ic.trash, () async {
           final removed = await _deleteWorkspace(context, st, w);
-          if (removed && context.mounted && ModalRoute.of(context)?.isCurrent == true) {
+          if (removed &&
+              context.mounted &&
+              ModalRoute.of(context)?.isCurrent == true) {
             Navigator.of(context).pop();
           }
         }, danger: true),
@@ -386,7 +402,8 @@ Future<void> openWorkspaceTerminal(
   final bound = store.chats.where((c) => c.ws.workspaceId == workspace.id);
   final chat = bound.where((c) => c.id == store.openId).firstOrNull ??
       (bound.length == 1 ? bound.first : null);
-  final paths = await store.workspace.pathsFor(workspace, chat?.id ?? 'terminal_${workspace.id}');
+  final paths = await store.workspace
+      .pathsFor(workspace, chat?.id ?? 'terminal_${workspace.id}');
   if (!context.mounted) return;
   hOpen(
     context,
@@ -397,8 +414,10 @@ Future<void> openWorkspaceTerminal(
       workspaceId: workspace.id,
       chatId: chat?.id,
       mounts: runtime.zoneMounts(
-        workspaceHost: paths.workspaceHostRoot, chatHost: paths.chatHostRoot,
-        skillsHost: paths.skillsHostRoot, tmpHost: paths.tmpHostRoot,
+        workspaceHost: paths.workspaceHostRoot,
+        chatHost: paths.chatHostRoot,
+        skillsHost: paths.skillsHostRoot,
+        tmpHost: paths.tmpHostRoot,
       ),
     ),
   );

@@ -165,6 +165,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiCompactionHeader => '上下文压缩';
 
   @override
+  String get aiCompactionAdvanced => '高级压缩参数';
+
+  @override
+  String get aiCompactionAdvancedSub => '触发水位、摘要长度与推理强度';
+
+  @override
+  String get aiNetworkAdvanced => '网络与诊断（高级）';
+
+  @override
+  String get aiNetworkAdvancedSub => '重试、超时、请求头与诊断日志';
+
+  @override
   String get aiCompactionToggle => '压缩过长的对话';
 
   @override
@@ -3282,6 +3294,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get worldBookEntryTriggerHeader => '触发条件';
 
   @override
+  String get worldBookEntryAdvanced => '高级规则';
+
+  @override
   String get worldBookEntryTriggerFooter => '概率每次重新掷骰；同种子下同一会话会得到相同结果。';
 
   @override
@@ -3516,7 +3531,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get worldBookEnabled => '启用这本书';
 
   @override
-  String get settingsGroupCore => '核心与对话';
+  String get settingsGroupCore => '模型与语音';
+
+  @override
+  String get settingsGroupMemoryContext => '记忆与上下文';
+
+  @override
+  String get settingsGroupDisplaySystem => '显示与系统';
+
+  @override
+  String get settingsGlobalDisplayHint => '这里设置的是全局默认值，单个角色可以单独覆盖。';
+
+  @override
+  String get recallGroupRetrieval => '检索参数';
+
+  @override
+  String get recallGroupIndex => '索引与模型维护';
+
+  @override
+  String get recallGroupDistillation => '整理策略';
 
   @override
   String get settingsGroupGeneral => '通用与数据';
@@ -3729,7 +3762,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiCompactionAutoFooter =>
-      '当历史消息达到触发阈值时自动压缩早期对话，也可在每日首次打开时对增量足够的会话自动整理并同步更新记忆。';
+      '约 90% 时在后台静默预压缩；达到 100% 后立即切换到摘要与最近原文继续对话。每日整理会在首次打开时处理增量足够的会话并同步更新记忆。';
 
   @override
   String get aiCompactionDaily => '每日首次打开时自动整理';
@@ -4304,10 +4337,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recallHybridMode => '混合向量检索';
 
   @override
-  String get recallHybridOn => 'RRF · k=20';
+  String get recallHybridOn => 'BM25 + 向量 · RRF';
 
   @override
-  String get recallHybridOff => '仅使用 BM25';
+  String get recallHybridOff => '仅 BM25 · CJK Bi-gram';
+
+  @override
+  String get recallBackendLexical => 'BM25 · CJK Bi-gram';
+
+  @override
+  String get recallBackendHybrid => 'BM25 + 端侧向量 · RRF';
 
   @override
   String get recallMinCosine => '最低向量相似度';
@@ -4588,6 +4627,18 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get aiCompactionHeader => '上下文壓縮';
+
+  @override
+  String get aiCompactionAdvanced => '進階壓縮參數';
+
+  @override
+  String get aiCompactionAdvancedSub => '觸發水位、摘要長度與推理強度';
+
+  @override
+  String get aiNetworkAdvanced => '網路與診斷（進階）';
+
+  @override
+  String get aiNetworkAdvancedSub => '重試、逾時、請求標頭與診斷記錄';
 
   @override
   String get aiCompactionToggle => '壓縮過長的對話';
@@ -7707,6 +7758,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get worldBookEntryTriggerHeader => '觸發條件';
 
   @override
+  String get worldBookEntryAdvanced => '進階規則';
+
+  @override
   String get worldBookEntryTriggerFooter => '機率每次重新擲骰；同一個種子下同一輪會得到相同結果。';
 
   @override
@@ -7940,7 +7994,25 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get worldBookEnabled => '啟用這本書';
 
   @override
-  String get settingsGroupCore => '核心與對話';
+  String get settingsGroupCore => '模型與語音';
+
+  @override
+  String get settingsGroupMemoryContext => '記憶與上下文';
+
+  @override
+  String get settingsGroupDisplaySystem => '顯示與系統';
+
+  @override
+  String get settingsGlobalDisplayHint => '這裡設定的是全域預設值，個別角色可以單獨覆寫。';
+
+  @override
+  String get recallGroupRetrieval => '檢索參數';
+
+  @override
+  String get recallGroupIndex => '索引與模型維護';
+
+  @override
+  String get recallGroupDistillation => '整理策略';
 
   @override
   String get settingsGroupGeneral => '通用與資料';
@@ -8154,7 +8226,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get aiCompactionAutoFooter =>
-      '當歷史訊息達到觸發門檻時自動壓縮早期對話，也可於每日首次開啟時對增量足夠的會話自動整理並同步更新記憶。';
+      '約 90% 時在背景靜默預壓縮；達到 100% 後立即切換到摘要與最近原文繼續對話。每日整理會在首次開啟時處理增量足夠的會話並同步更新記憶。';
 
   @override
   String get aiCompactionDaily => '每日首次開啟時自動整理';
@@ -8730,10 +8802,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get recallHybridMode => '混合向量檢索';
 
   @override
-  String get recallHybridOn => 'RRF · k=20';
+  String get recallHybridOn => 'BM25 + 向量 · RRF';
 
   @override
-  String get recallHybridOff => '僅使用 BM25';
+  String get recallHybridOff => '僅 BM25 · CJK Bi-gram';
+
+  @override
+  String get recallBackendLexical => 'BM25 · CJK Bi-gram';
+
+  @override
+  String get recallBackendHybrid => 'BM25 + 端側向量 · RRF';
 
   @override
   String get recallMinCosine => '最低向量相似度';

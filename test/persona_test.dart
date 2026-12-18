@@ -22,7 +22,11 @@ Future<void> settle(WidgetTester t, [int ms = 600]) async {
   }
 }
 
-PromptInput input({String desc = 'a tester', PersonaPosition pos = PersonaPosition.inPrompt, String bio = ''}) => PromptInput(
+PromptInput input(
+        {String desc = 'a tester',
+        PersonaPosition pos = PersonaPosition.inPrompt,
+        String bio = ''}) =>
+    PromptInput(
       personaName: 'Assistant',
       personaPrompt: 'You are helpful.',
       personaBio: '',
@@ -43,7 +47,11 @@ void main() {
     });
 
     test('legacy name bio and photo migrate into the first card', () async {
-      SharedPreferences.setMockInitialValues({'userName': 'Ada', 'userBio': '28, coder', 'userAvatar': '/tmp/a.png'});
+      SharedPreferences.setMockInitialValues({
+        'userName': 'Ada',
+        'userBio': '28, coder',
+        'userAvatar': '/tmp/a.png'
+      });
       final st = await Store.load();
       expect(st.personas.length, 1);
       expect(st.activePersona.name, 'Ada');
@@ -80,7 +88,8 @@ void main() {
 
       final st2 = await Store.load();
       expect(st2.personas.length, 2);
-      expect(st2.personas.firstWhere((p) => p.id == a.id).description, 'long text');
+      expect(st2.personas.firstWhere((p) => p.id == a.id).description,
+          'long text');
       expect(st2.activePersona.id, a.id);
       expect(st2.isDefault(a.id), true);
       expect(st2.personas.any((p) => p.id == b.id), true);
@@ -90,7 +99,8 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final st = await Store.load();
       final a = st.createPersonaCard(name: 'Ada', description: 'a tester');
-      st.updatePersonaCard(a.id, (p) => p.position = PersonaPosition.bottomNote);
+      st.updatePersonaCard(
+          a.id, (p) => p.position = PersonaPosition.bottomNote);
       final copy = st.duplicatePersonaCard(a.id);
       expect(copy.name, 'Ada copy');
       expect(copy.description, 'a tester');
@@ -177,8 +187,10 @@ void main() {
               Provider(id: 'p2', name: 'P2', models: [ModelEntry(id: 'm2')]),
             ],
             pool: const [
-              PoolEntry(id: 'n1', providerId: 'p1', modelId: 'm1', enabled: true),
-              PoolEntry(id: 'n2', providerId: 'p2', modelId: 'm2', enabled: true),
+              PoolEntry(
+                  id: 'n1', providerId: 'p1', modelId: 'm1', enabled: true),
+              PoolEntry(
+                  id: 'n2', providerId: 'p2', modelId: 'm2', enabled: true),
             ],
           ));
       ai.saveApiKey('p1', 'k1');
@@ -187,17 +199,18 @@ void main() {
       return st;
     }
 
-    List<String> orderedModels(Store st, Chat chat) => st.aiConfig.gateway.router
-        .orderTargets(
-          settings: st.aiConfig.settings,
-          keysOf: st.aiConfig.usableKeys,
-          sessionId: chat.id,
-          overrideProviderId: chat.persona.modelProvider,
-          overrideModelId: chat.persona.modelId,
-          allowFallback: chat.persona.modelFallback,
-        )
-        .map((t) => t.modelId)
-        .toList();
+    List<String> orderedModels(Store st, Chat chat) =>
+        st.aiConfig.gateway.router
+            .orderTargets(
+              settings: st.aiConfig.settings,
+              keysOf: st.aiConfig.usableKeys,
+              sessionId: chat.id,
+              overrideProviderId: chat.persona.modelProvider,
+              overrideModelId: chat.persona.modelId,
+              allowFallback: chat.persona.modelFallback,
+            )
+            .map((t) => t.modelId)
+            .toList();
 
     test('no override means the pool runs untouched', () async {
       final st = await withPool();
@@ -209,7 +222,8 @@ void main() {
 
     test('an override leads the targets, the rest stays as fallback', () async {
       final st = await withPool();
-      final chat = st.createChat('Assistant', 'be helpful', modelProvider: 'p2', modelId: 'm2');
+      final chat = st.createChat('Assistant', 'be helpful',
+          modelProvider: 'p2', modelId: 'm2');
       expect(chat.persona.modelLabel, 'm2');
       final models = orderedModels(st, chat);
       expect(models.first, 'm2');
@@ -218,14 +232,22 @@ void main() {
 
     test('the switch off leaves the override standing alone', () async {
       final st = await withPool();
-      final chat = st.createChat('Assistant', 'be helpful', modelProvider: 'p2', modelId: 'm2', modelFallback: false);
+      final chat = st.createChat('Assistant', 'be helpful',
+          modelProvider: 'p2', modelId: 'm2', modelFallback: false);
       expect(orderedModels(st, chat), ['m2']);
     });
 
-    test('an override on a different model keeps the whole pool behind it', () async {
+    test('an override on a different model keeps the whole pool behind it',
+        () async {
       final st = await withPool();
-      st.aiConfig.patchProvider('p2', (p) => p.copyWith(models: const [ModelEntry(id: 'm2'), ModelEntry(id: 'm2-turbo')]));
-      final chat = st.createChat('Assistant', 'be helpful', modelProvider: 'p2', modelId: 'm2-turbo');
+      st.aiConfig.patchProvider(
+          'p2',
+          (p) => p.copyWith(models: const [
+                ModelEntry(id: 'm2'),
+                ModelEntry(id: 'm2-turbo')
+              ]));
+      final chat = st.createChat('Assistant', 'be helpful',
+          modelProvider: 'p2', modelId: 'm2-turbo');
       final models = orderedModels(st, chat);
       expect(models.first, 'm2-turbo');
       expect(models.skip(1).toSet(), {'m1', 'm2'});
@@ -235,18 +257,22 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final st = await Store.load();
       final ai = await AiConfig.load();
-      ai.update((s) => s.copyWith(providers: const [Provider(id: 'p1', name: 'P1', models: [ModelEntry(id: 'm1')])]));
+      ai.update((s) => s.copyWith(providers: const [
+            Provider(id: 'p1', name: 'P1', models: [ModelEntry(id: 'm1')])
+          ]));
       ai.saveApiKey('p1', 'k1');
       st.attachAi(ai);
 
-      final chat = st.createChat('Assistant', 'be helpful', modelProvider: 'p1', modelId: 'm1');
+      final chat = st.createChat('Assistant', 'be helpful',
+          modelProvider: 'p1', modelId: 'm1');
       expect(ai.ready, false);
       expect(orderedModels(st, chat), ['m1']);
     });
 
     test('a half finished pick counts as no override at all', () async {
       final st = await withPool();
-      final chat = st.createChat('Assistant', 'be helpful', modelProvider: 'p2');
+      final chat =
+          st.createChat('Assistant', 'be helpful', modelProvider: 'p2');
       expect(chat.persona.hasModelOverride, false);
       expect(chat.persona.modelLabel, 'Global');
       expect(orderedModels(st, chat).toSet(), {'m1', 'm2'});
@@ -254,7 +280,8 @@ void main() {
 
     test('one persona overriding leaves the others on the pool', () async {
       final st = await withPool();
-      final a = st.createChat('Assistant', 'be helpful', modelProvider: 'p2', modelId: 'm2');
+      final a = st.createChat('Assistant', 'be helpful',
+          modelProvider: 'p2', modelId: 'm2');
       final b = st.createChat('Coder', 'write code');
       expect(orderedModels(st, b).toSet(), {'m1', 'm2'});
       expect(orderedModels(st, a).first, 'm2');
@@ -262,7 +289,8 @@ void main() {
 
     test('the override survives a reload and an edit round trip', () async {
       final st = await withPool();
-      st.createChat('Coder', 'write code', modelProvider: 'p2', modelId: 'm2', modelFallback: false);
+      st.createChat('Coder', 'write code',
+          modelProvider: 'p2', modelId: 'm2', modelFallback: false);
       // chats are written through a 400ms debounce
       await Future<void>.delayed(const Duration(milliseconds: 600));
       final st2 = await Store.load();
@@ -271,14 +299,17 @@ void main() {
       expect(chat.persona.modelId, 'm2');
       expect(chat.persona.modelFallback, false);
 
-      st2.editPersona(chat, 'Assistant', 'still helpful', modelProvider: 'p1', modelId: 'm1');
+      st2.editPersona(chat, 'Assistant', 'still helpful',
+          modelProvider: 'p1', modelId: 'm1');
       expect(chat.persona.modelId, 'm1');
       // the fallback switch is left alone when an edit does not mention it
       expect(chat.persona.modelFallback, false);
     });
 
-    test('a chat saved before the feature reads as following the chain', () async {
-      final p = Persona.fromJson({'name': 'Assistant', 'prompt': 'x', 'color': 1});
+    test('a chat saved before the feature reads as following the chain',
+        () async {
+      final p =
+          Persona.fromJson({'name': 'Assistant', 'prompt': 'x', 'color': 1});
       expect(p.hasModelOverride, false);
       expect(p.modelLabel, 'Global');
       // forgiving by default so an old persona keeps answering on the first error
@@ -289,7 +320,14 @@ void main() {
   group('provider logos', () {
     test('the six shipped providers all have a logo', () {
       // the seeded list is what a fresh install shows, none may fall back
-      for (final id in ['OpenAI', 'Anthropic', 'Google Gemini', 'DeepSeek', 'OpenRouter', 'SiliconFlow']) {
+      for (final id in [
+        'OpenAI',
+        'Anthropic',
+        'Google Gemini',
+        'DeepSeek',
+        'OpenRouter',
+        'SiliconFlow'
+      ]) {
         expect(provFor(id), isNotNull, reason: id);
       }
       expect(provFor('OpenAI'), Prov.openai);
@@ -338,7 +376,8 @@ void main() {
       // runtime, which no unit test on the matching would ever catch
       for (final prov in Prov.values) {
         final f = File(provAsset(prov));
-        expect(f.existsSync(), isTrue, reason: '${provAsset(prov)} is declared but not bundled');
+        expect(f.existsSync(), isTrue,
+            reason: '${provAsset(prov)} is declared but not bundled');
         expect(f.readAsStringSync(), contains('<svg'), reason: provAsset(prov));
       }
     });
@@ -362,24 +401,28 @@ void main() {
     await settle(t, 700);
 
     expect(find.byType(ProviderAvatar), findsWidgets);
-    ai.addProvider(const Provider(id: 'zebra', name: 'Zebra', baseUrl: 'http://10.0.0.2:8080/v1'));
+    ai.addProvider(const Provider(
+        id: 'zebra', name: 'Zebra', baseUrl: 'http://10.0.0.2:8080/v1'));
     await settle(t, 500);
     expect(find.text('Z'), findsOneWidget);
   });
 
   group('position in the system prompt', () {
     test('none keeps the card out of the request', () {
-      final s = buildSystemPrompt(input(desc: 'a tester', pos: PersonaPosition.none));
+      final s =
+          buildSystemPrompt(input(desc: 'a tester', pos: PersonaPosition.none));
       expect(s.contains('a tester'), false);
     });
 
     test('in prompt folds into the blurb slot', () {
-      final s = buildSystemPrompt(input(desc: 'a tester', pos: PersonaPosition.inPrompt, bio: 'short'));
+      final s = buildSystemPrompt(
+          input(desc: 'a tester', pos: PersonaPosition.inPrompt, bio: 'short'));
       expect(s.contains('About them:\nshort\n\na tester'), true);
     });
 
     test('top note follows the base instruction but leads the persona', () {
-      final s = buildSystemPrompt(input(desc: 'a tester', pos: PersonaPosition.topNote));
+      final s = buildSystemPrompt(
+          input(desc: 'a tester', pos: PersonaPosition.topNote));
       expect(s.startsWith('You are chatting with someone'), true);
       expect(s.indexOf('About the person you are talking to:\na tester'),
           greaterThan(s.indexOf('You are chatting with someone')));
@@ -388,137 +431,194 @@ void main() {
     });
 
     test('bottom note goes last', () {
-      final s = buildSystemPrompt(input(desc: 'a tester', pos: PersonaPosition.bottomNote));
-      expect(s.trimRight().endsWith('About the person you are talking to:\na tester'), true);
+      final s = buildSystemPrompt(
+          input(desc: 'a tester', pos: PersonaPosition.bottomNote));
+      expect(
+          s
+              .trimRight()
+              .endsWith('About the person you are talking to:\na tester'),
+          true);
     });
 
     test('at depth is left out of the system prompt', () {
-      final s = buildSystemPrompt(input(desc: 'a tester', pos: PersonaPosition.atDepth));
+      final s = buildSystemPrompt(
+          input(desc: 'a tester', pos: PersonaPosition.atDepth));
       expect(s.contains('a tester'), false);
     });
 
     test('an empty card adds nothing in any position', () {
       for (final pos in PersonaPosition.values) {
-        expect(buildSystemPrompt(input(desc: '   ', pos: pos)).contains('About the person'), false);
+        expect(
+            buildSystemPrompt(input(desc: '   ', pos: pos))
+                .contains('About the person'),
+            false);
       }
     });
   });
 
   group('in chat depth injection', () {
-  List<ChatTurn> chat(int n) => [
-        for (var i = 0; i < n; i++) ChatTurn(i.isEven ? 'user' : 'assistant', [TextPart('m$i')]),
+    List<ChatTurn> chat(int n) => [
+          for (var i = 0; i < n; i++)
+            ChatTurn(i.isEven ? 'user' : 'assistant', [TextPart('m$i')]),
+        ];
+
+    String textOf(ChatTurn t) => (t.content.first as TextPart).text;
+
+    /// index of the injected turn, found by its body rather than by arithmetic
+    int where(List<ChatTurn> turns) =>
+        turns.indexWhere((t) => textOf(t) == 'CARD');
+
+    test('the turn count grows by exactly one', () {
+      for (final d in [1, 2, 3, 5]) {
+        expect(
+            injectPersonaDepth(chat(6), 'CARD',
+                    depth: d, role: PersonaRole.system)
+                .length,
+            7,
+            reason: 'depth $d');
+      }
+    });
+
+    test('depth 1 lands near the end of the chat', () {
+      final t = injectPersonaDepth(chat(4), 'CARD',
+          depth: 1, role: PersonaRole.system);
+      expect(where(t), greaterThanOrEqualTo(3));
+      expect(t.map(textOf).toList(), ['m0', 'm1', 'm2', 'CARD', 'm3']);
+    });
+
+    test('a deeper depth lands further back', () {
+      final near = where(injectPersonaDepth(chat(10), 'CARD',
+          depth: 1, role: PersonaRole.system));
+      final mid = where(injectPersonaDepth(chat(10), 'CARD',
+          depth: 5, role: PersonaRole.system));
+      expect(mid, lessThan(near));
+    });
+
+    test('the card never opens right after an assistant turn', () {
+      // whatever the depth, the turn preceding the card must not be a reply,
+      // otherwise the model reads the card as part of its own last answer
+      for (var d = 1; d <= 5; d++) {
+        final t = injectPersonaDepth(chat(10), 'CARD',
+            depth: d, role: PersonaRole.system);
+        final i = where(t);
+        if (i > 0) {
+          expect(t[i - 1].role, 'user',
+              reason: 'depth $d landed right after an assistant turn');
+        }
+      }
+    });
+
+    test('the relative order of the real messages survives', () {
+      final t = injectPersonaDepth(chat(6), 'CARD',
+          depth: 3, role: PersonaRole.system);
+      expect(t.map(textOf).where((x) => x != 'CARD').toList(),
+          ['m0', 'm1', 'm2', 'm3', 'm4', 'm5']);
+    });
+
+    test('a depth past the start clamps without ever trailing a reply', () {
+      for (final n in [1, 2, 3, 4, 5, 10]) {
+        final t = injectPersonaDepth(chat(n), 'CARD',
+            depth: 999, role: PersonaRole.system);
+        expect(t.length, n + 1, reason: 'n=$n');
+        final i = where(t);
+        if (i > 0) expect(t[i - 1].role, 'user', reason: 'n=$n');
+      }
+      // clamped to the start, the card lands before the very first answer
+      expect(
+          where(injectPersonaDepth(chat(4), 'CARD',
+              depth: 999, role: PersonaRole.system)),
+          1);
+    });
+
+    test('depth below one still injects', () {
+      expect(
+          injectPersonaDepth(chat(3), 'CARD',
+                  depth: 0, role: PersonaRole.system)
+              .length,
+          4);
+    });
+
+    test('an empty history and an empty body are both no ops', () {
+      expect(injectPersonaDepth([], 'CARD', depth: 2, role: PersonaRole.system),
+          isEmpty);
+      expect(
+          injectPersonaDepth(chat(3), '   ', depth: 2, role: PersonaRole.system)
+              .length,
+          3);
+    });
+
+    test('the role travels through as chosen', () {
+      for (final r in PersonaRole.values) {
+        final t = injectPersonaDepth(chat(4), 'CARD', depth: 2, role: r);
+        expect(t[where(t)].role, r.name, reason: r.name);
+      }
+    });
+
+    test('the injected turn carries no source id so attachments skip it', () {
+      final t = injectPersonaDepth(chat(4), 'CARD',
+          depth: 2, role: PersonaRole.system);
+      expect(t[where(t)].sourceId, isNull);
+    });
+
+    test('every original turn keeps its source id', () {
+      final turns = [
+        ChatTurn('user', [TextPart('m0')], sourceId: 'm0'),
+        ChatTurn('assistant', [TextPart('m1')], sourceId: 'm1'),
+        ChatTurn('user', [TextPart('m2')], sourceId: 'm2'),
+        ChatTurn('assistant', [TextPart('m3')], sourceId: 'm3'),
       ];
-
-  String textOf(ChatTurn t) => (t.content.first as TextPart).text;
-
-  /// index of the injected turn, found by its body rather than by arithmetic
-  int where(List<ChatTurn> turns) => turns.indexWhere((t) => textOf(t) == 'CARD');
-
-  test('the turn count grows by exactly one', () {
-    for (final d in [1, 2, 3, 5]) {
-      expect(injectPersonaDepth(chat(6), 'CARD', depth: d, role: PersonaRole.system).length, 7, reason: 'depth $d');
-    }
+      final t =
+          injectPersonaDepth(turns, 'CARD', depth: 2, role: PersonaRole.system);
+      expect([for (final e in t) e.sourceId].where((e) => e != null).toList(),
+          ['m0', 'm1', 'm2', 'm3']);
+    });
   });
 
-  test('depth 1 lands near the end of the chat', () {
-    final t = injectPersonaDepth(chat(4), 'CARD', depth: 1, role: PersonaRole.system);
-    expect(where(t), greaterThanOrEqualTo(3));
-    expect(t.map(textOf).toList(), ['m0', 'm1', 'm2', 'CARD', 'm3']);
+  group('macros in the card', () {
+    test('user and char expand before the prompt', () {
+      expect(expandMacros('{{user}} talks to {{char}}', 'Ava', 'Ada'),
+          'Ada talks to Ava');
+    });
+
+    test('every spelling resolves', () {
+      expect(expandMacros('{{me}} / {{user}}', 'A', 'Ada'), 'Ada / Ada');
+      expect(expandMacros('{{persona}} / {{ai}} / {{char}}', 'Ava', 'Ada'),
+          'Ava / Ava / Ava');
+    });
+
+    test('matching ignores case', () {
+      expect(expandMacros('{{USER}} {{Char}}', 'Ava', 'Ada'), 'Ada Ava');
+    });
+
+    test('text with no macro is untouched', () {
+      expect(expandMacros('plain body', 'Ava', 'Ada'), 'plain body');
+    });
   });
 
-  test('a deeper depth lands further back', () {
-    final near = where(injectPersonaDepth(chat(10), 'CARD', depth: 1, role: PersonaRole.system));
-    final mid = where(injectPersonaDepth(chat(10), 'CARD', depth: 5, role: PersonaRole.system));
-    expect(mid, lessThan(near));
-  });
-
-  test('the card never opens right after an assistant turn', () {
-    // whatever the depth, the turn preceding the card must not be a reply,
-    // otherwise the model reads the card as part of its own last answer
-    for (var d = 1; d <= 5; d++) {
-      final t = injectPersonaDepth(chat(10), 'CARD', depth: d, role: PersonaRole.system);
-      final i = where(t);
-      if (i > 0) expect(t[i - 1].role, 'user', reason: 'depth $d landed right after an assistant turn');
-    }
-  });
-
-  test('the relative order of the real messages survives', () {
-    final t = injectPersonaDepth(chat(6), 'CARD', depth: 3, role: PersonaRole.system);
-    expect(t.map(textOf).where((x) => x != 'CARD').toList(), ['m0', 'm1', 'm2', 'm3', 'm4', 'm5']);
-  });
-
-  test('a depth past the start clamps without ever trailing a reply', () {
-    for (final n in [1, 2, 3, 4, 5, 10]) {
-      final t = injectPersonaDepth(chat(n), 'CARD', depth: 999, role: PersonaRole.system);
-      expect(t.length, n + 1, reason: 'n=$n');
-      final i = where(t);
-      if (i > 0) expect(t[i - 1].role, 'user', reason: 'n=$n');
-    }
-    // clamped to the start, the card lands before the very first answer
-    expect(where(injectPersonaDepth(chat(4), 'CARD', depth: 999, role: PersonaRole.system)), 1);
-  });
-
-  test('depth below one still injects', () {
-    expect(injectPersonaDepth(chat(3), 'CARD', depth: 0, role: PersonaRole.system).length, 4);
-  });
-
-  test('an empty history and an empty body are both no ops', () {
-    expect(injectPersonaDepth([], 'CARD', depth: 2, role: PersonaRole.system), isEmpty);
-    expect(injectPersonaDepth(chat(3), '   ', depth: 2, role: PersonaRole.system).length, 3);
-  });
-
-  test('the role travels through as chosen', () {
-    for (final r in PersonaRole.values) {
-      final t = injectPersonaDepth(chat(4), 'CARD', depth: 2, role: r);
-      expect(t[where(t)].role, r.name, reason: r.name);
-    }
-  });
-
-  test('the injected turn carries no source id so attachments skip it', () {
-    final t = injectPersonaDepth(chat(4), 'CARD', depth: 2, role: PersonaRole.system);
-    expect(t[where(t)].sourceId, isNull);
-  });
-
-  test('every original turn keeps its source id', () {
-    final turns = [
-      ChatTurn('user', [TextPart('m0')], sourceId: 'm0'),
-      ChatTurn('assistant', [TextPart('m1')], sourceId: 'm1'),
-      ChatTurn('user', [TextPart('m2')], sourceId: 'm2'),
-      ChatTurn('assistant', [TextPart('m3')], sourceId: 'm3'),
-    ];
-    final t = injectPersonaDepth(turns, 'CARD', depth: 2, role: PersonaRole.system);
-    expect([for (final e in t) e.sourceId].where((e) => e != null).toList(), ['m0', 'm1', 'm2', 'm3']);
-  });
-});
-
-group('macros in the card', () {
-  test('user and char expand before the prompt', () {
-    expect(expandMacros('{{user}} talks to {{char}}', 'Ava', 'Ada'), 'Ada talks to Ava');
-  });
-
-  test('every spelling resolves', () {
-    expect(expandMacros('{{me}} / {{user}}', 'A', 'Ada'), 'Ada / Ada');
-    expect(expandMacros('{{persona}} / {{ai}} / {{char}}', 'Ava', 'Ada'), 'Ava / Ava / Ava');
-  });
-
-  test('matching ignores case', () {
-    expect(expandMacros('{{USER}} {{Char}}', 'Ava', 'Ada'), 'Ada Ava');
-  });
-
-  test('text with no macro is untouched', () {
-    expect(expandMacros('plain body', 'Ava', 'Ada'), 'plain body');
-  });
-});
-
-group('card persistence shape', () {    test('an unknown position or role falls back instead of throwing', () {
-      final p = UserPersona.fromJson({'id': 'x', 'name': 'Ada', 'position': 'fromTheFuture', 'role': 'nope'});
+  group('card persistence shape', () {
+    test('an unknown position or role falls back instead of throwing', () {
+      final p = UserPersona.fromJson({
+        'id': 'x',
+        'name': 'Ada',
+        'position': 'fromTheFuture',
+        'role': 'nope'
+      });
       expect(p.position, PersonaPosition.inPrompt);
       expect(p.role, PersonaRole.system);
       expect(p.depth, 2);
     });
 
     test('a round trip keeps every field', () {
-      final p = UserPersona(id: 'a', name: 'Ada', title: 'dev', description: 'body', avatarPath: '/x.png', color: 3, position: PersonaPosition.atDepth, depth: 5, role: PersonaRole.user);
+      final p = UserPersona(
+          id: 'a',
+          name: 'Ada',
+          title: 'dev',
+          description: 'body',
+          avatarPath: '/x.png',
+          color: 3,
+          position: PersonaPosition.atDepth,
+          depth: 5,
+          role: PersonaRole.user);
       final back = UserPersona.fromJson(p.toJson());
       expect(back.id, 'a');
       expect(back.title, 'dev');
@@ -541,9 +641,9 @@ group('card persistence shape', () {    test('an unknown position or role falls 
     await t.pumpWidget(TgApp(store: store, ai: ai));
     await settle(t);
 
-    await t.tap(find.text('Settings').last);
+    await t.tap(find.text('Profile').last);
     await settle(t, 700);
-    await t.tap(find.text('My Account'));
+    await t.tap(find.text(AppLocalizationsEn().profileButtonEdit));
     await settle(t, 800);
 
     // nothing saved yet, so the empty state with the create button. The wording
@@ -566,9 +666,11 @@ group('card persistence shape', () {    test('an unknown position or role falls 
     await t.tap(find.text(l.cardPositionLabel));
     await settle(t, 700);
     for (final at in PersonaPosition.values) {
-      expect(find.text(positionOption(l, at).label), findsWidgets, reason: '$at');
+      expect(find.text(positionOption(l, at).label), findsWidgets,
+          reason: '$at');
     }
-    await t.tap(find.text(positionOption(l, PersonaPosition.atDepth).label).last);
+    await t
+        .tap(find.text(positionOption(l, PersonaPosition.atDepth).label).last);
     await settle(t, 700);
     expect(store.activePersona.position, PersonaPosition.atDepth);
 
@@ -589,9 +691,9 @@ group('card persistence shape', () {    test('an unknown position or role falls 
     await t.pumpWidget(TgApp(store: store, ai: ai));
     await settle(t);
 
-    await t.tap(find.text('Settings').last);
+    await t.tap(find.text('Profile').last);
     await settle(t, 700);
-    await t.tap(find.text('My Account'));
+    await t.tap(find.text(AppLocalizationsEn().profileButtonEdit));
     await settle(t, 800);
     await t.tap(find.text(AppLocalizationsEn().cardCreate));
     await settle(t, 800);
@@ -611,7 +713,8 @@ group('card persistence shape', () {    test('an unknown position or role falls 
     await settle(t, 800);
     expect(find.text(l.cardPickTitle), findsOneWidget);
     expect(find.text('Ada'), findsOneWidget);
-    expect(find.text('Blaze'), findsWidgets, reason: 'the sheet lists it, the row behind names it too');
+    expect(find.text('Blaze'), findsWidgets,
+        reason: 'the sheet lists it, the row behind names it too');
     await t.tap(find.text('Ada').last);
     await settle(t, 800);
     expect(store.activePersona.name, 'Ada');
@@ -628,7 +731,8 @@ group('card persistence shape', () {    test('an unknown position or role falls 
     expect(store.userName, 'Blaze');
   });
 
-  testWidgets('the persona editor offers Global and a model of its own', (t) async {
+  testWidgets('the persona editor offers Global and a model of its own',
+      (t) async {
     SharedPreferences.setMockInitialValues({});
     t.view.physicalSize = const Size(1080, 2600);
     t.view.devicePixelRatio = 2.75;
@@ -663,16 +767,26 @@ group('card persistence shape', () {    test('an unknown position or role falls 
     // scroll to the Global chain row itself, not the section label: another
     // section (clinginess) now sits between and the row can stay just below
     // the viewport when only the label is scrolled into view
-    Finder inEditor(String text) => find.descendant(of: find.byType(PersonaCardPage), matching: find.text(text));
-    final editorScroll = find.descendant(of: find.byType(PersonaCardPage), matching: find.byType(Scrollable)).first;
+    Finder inEditor(String text) => find.descendant(
+        of: find.byType(PersonaCardPage), matching: find.text(text));
+    final editorScroll = find
+        .descendant(
+            of: find.byType(PersonaCardPage), matching: find.byType(Scrollable))
+        .first;
     // scrollUntilVisible doubles as the wait: the Global chain row only builds
     // once the model catalog is ready, and the dragging pumps long enough
     // for that async load to land
-    await t.scrollUntilVisible(inEditor(AppLocalizationsEn().personaModelGlobalChain), 300, scrollable: editorScroll);
+    await t.scrollUntilVisible(
+        inEditor(AppLocalizationsEn().personaModelGlobalChain), 300,
+        scrollable: editorScroll);
     // a row merely intersecting the viewport (all scrollUntilVisible
     // guarantees) can sit under the floating header bar or the save bar,
     // where its center does not hit-test. center it instead
-    Scrollable.ensureVisible(inEditor(AppLocalizationsEn().personaModelGlobalChain).evaluate().single, alignment: .5);
+    Scrollable.ensureVisible(
+        inEditor(AppLocalizationsEn().personaModelGlobalChain)
+            .evaluate()
+            .single,
+        alignment: .5);
     await settle(t, 600);
 
     // the section starts on Global and the fallback switch stays hidden
@@ -700,8 +814,12 @@ group('card persistence shape', () {    test('an unknown position or role falls 
     // picking one reveals the switch and saves it on the persona
     // the editor is a plain Column inside the profile page, so the page's own
     // scrollable is the only thing that can move the save button into view
-    final pageScroll = find.descendant(of: find.byType(PersonaCardPage), matching: find.byType(Scrollable)).first;
-    await t.scrollUntilVisible(find.text(l.personaSave), 300, scrollable: pageScroll);
+    final pageScroll = find
+        .descendant(
+            of: find.byType(PersonaCardPage), matching: find.byType(Scrollable))
+        .first;
+    await t.scrollUntilVisible(find.text(l.personaSave), 300,
+        scrollable: pageScroll);
     await settle(t, 400);
     await t.tap(find.text(l.personaSave).last);
     await settle(t, 900);
@@ -711,7 +829,8 @@ group('card persistence shape', () {    test('an unknown position or role falls 
     expect(chat.persona.memoryAccess, MemoryAccess.readGlobal);
   });
 
-  testWidgets('the persona profile shows Global until one is picked', (t) async {
+  testWidgets('the persona profile shows Global until one is picked',
+      (t) async {
     SharedPreferences.setMockInitialValues({});
     t.view.physicalSize = const Size(1080, 2400);
     t.view.devicePixelRatio = 2.75;
@@ -733,13 +852,15 @@ group('card persistence shape', () {    test('an unknown position or role falls 
     expect(find.text('Global'), findsOneWidget);
 
     // once overridden the profile names the model instead of the word Global
-    store.editPersona(chat, 'Coder', 'be helpful', modelProvider: 'openai', modelId: 'gpt-4o');
+    store.editPersona(chat, 'Coder', 'be helpful',
+        modelProvider: 'openai', modelId: 'gpt-4o');
     await settle(t, 400);
     expect(find.text('gpt-4o'), findsOneWidget);
     expect(find.text('Global'), findsNothing);
   });
 
-  testWidgets('my own profile no longer lists a provider or a model', (t) async {
+  testWidgets('my own profile no longer lists a provider or a model',
+      (t) async {
     SharedPreferences.setMockInitialValues({});
     t.view.physicalSize = const Size(1080, 2400);
     t.view.devicePixelRatio = 2.75;
@@ -751,12 +872,9 @@ group('card persistence shape', () {    test('an unknown position or role falls 
     await t.pumpWidget(TgApp(store: store, ai: ai));
     await settle(t);
 
-    await t.tap(find.text('Settings').last);
+    await t.tap(find.text('Profile').last);
     await settle(t, 700);
-    final account = find.text('My Account');
-    await Scrollable.ensureVisible(t.element(account), alignment: 0.5);
-    await settle(t, 300);
-    await t.tap(account);
+    await t.tap(find.text(AppLocalizationsEn().profileButtonEdit));
     await settle(t, 800);
     expect(find.text(AppLocalizationsEn().cardEmptyTitle), findsOneWidget);
     expect(find.text('Provider'), findsNothing);
