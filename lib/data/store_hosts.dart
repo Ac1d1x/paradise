@@ -38,9 +38,10 @@ class StoreBackupHost implements BackupHost {
   @override
   Iterable<String> get chatIds => _s.chats.map((c) => c.id);
   @override
-  Future<({List<Map<String, dynamic>> chats, Map<String, dynamic>? recall})> exportChats() => _s.exportChatState();
+  Future<({List<Map<String, dynamic>> chats, Map<String, dynamic>? recall})>
+      exportChats() => _s.exportChatState();
   @override
-  List<Map<String,dynamic>> exportPersonas() => cardsStore.exportBackup();
+  List<Map<String, dynamic>> exportPersonas() => cardsStore.exportBackup();
   @override
   HumanHub? get human => _s.human;
   @override
@@ -57,15 +58,15 @@ class StoreBackupHost implements BackupHost {
   bool get onboarded => _s.onboarded;
 
   @override
-  Map<String,dynamic> exportSettings() => {
-    ...settings.exportBackup(),
-    'userBio': cardsStore.userBio,
-    'web': _s.webConfig.exportBackup(),
-    'tools': _s.tools.exportBackup(),
-  };
+  Map<String, dynamic> exportSettings() => {
+        ...settings.exportBackup(),
+        'userBio': cardsStore.userBio,
+        'web': _s.webConfig.exportBackup(),
+        'tools': _s.tools.exportBackup(),
+      };
 
   @override
-  int applySettings(Map<String,dynamic> settings, {required bool merge}) {
+  int applySettings(Map<String, dynamic> settings, {required bool merge}) {
     final previous = this.settings.recall;
     var n = this.settings.importBackup(settings, merge: merge);
     _s.recallCoordinator.settingsChanged(previous);
@@ -76,7 +77,7 @@ class StoreBackupHost implements BackupHost {
       );
       if (changed) n++;
     }
-    if (settings['tools'] case final Map<String,dynamic> tools) {
+    if (settings['tools'] case final Map<String, dynamic> tools) {
       if (_s.tools.importBackup(tools, overwrite: !merge)) n++;
     }
     return n;
@@ -92,6 +93,10 @@ class StoreBackupHost implements BackupHost {
   Future<void> restoreGlobalRecall(Object recall, {required bool overwrite}) =>
       _s.restoreGlobalRecall(recall, overwrite: overwrite);
 
+  @override
+  void migrateLegacyInnerMonologue(bool value) =>
+      settings.migrateLegacyInnerMonologue(value);
+
   void _installRestoredChat(Chat chat) {
     final at = _s.chats.indexWhere((e) => e.id == chat.id);
     if (at >= 0) {
@@ -105,7 +110,9 @@ class StoreBackupHost implements BackupHost {
   }
 
   @override
-  void importPersonas(BackupDoc doc, BackupReport report, {required bool overwrite}) => cardsStore.importBackup(doc, report, overwrite: overwrite);
+  void importPersonas(BackupDoc doc, BackupReport report,
+          {required bool overwrite}) =>
+      cardsStore.importBackup(doc, report, overwrite: overwrite);
   @override
   void chatsChanged() => _s.chatsChanged();
   @override
@@ -129,8 +136,7 @@ class StoreChatHost implements ChatRuntimeHost {
   @override
   bool get humanOn => _s.humanOn;
   @override
-  int get humanInboundDebounceMs =>
-      _s.human?.settings.inboundDebounceMs ?? 0;
+  int get humanInboundDebounceMs => _s.human?.settings.inboundDebounceMs ?? 0;
   @override
   void humanOnUser(Chat chat) => _s.humanOnUser(chat);
   @override
@@ -149,7 +155,7 @@ class StoreChatHost implements ChatRuntimeHost {
     required void Function(String text) service,
   }) {
     final task = trigger is ScheduledTask ? trigger : null;
-    if (_s.humanOn) {
+    if (_s.human?.settings.splitEngineEnabled == true) {
       final built = _s.humanMode.createSink(
         chat,
         run,
@@ -194,7 +200,8 @@ class StoreChatHost implements ChatRuntimeHost {
   }
 
   @override
-  bool workspaceActive(Chat chat) => _s.wsActive(chat) && _s.wsLocalToolCount(chat) > 0;
+  bool workspaceActive(Chat chat) =>
+      _s.wsActive(chat) && _s.wsLocalToolCount(chat) > 0;
   @override
   void closeWorkspaceSessions(String chatId) =>
       _s.closeWorkspaceSessions(chatId);
@@ -262,7 +269,8 @@ class _UnifiedReplySession implements ReplySession {
         : const <HTool>[];
     final canReadWorkspace =
         switches.workspaceEnabled && store.wsFor(chat) != null;
-    final transferEnabled = store.human?.settings.transferCards ?? false;
+    final transferEnabled = store.humanToolsOn(chat) &&
+        (store.human?.settings.transferCards ?? false);
     final sendCard = cards.sendCardTool(
       send: sendCardMsg,
       readBytes:
@@ -275,7 +283,7 @@ class _UnifiedReplySession implements ReplySession {
             }
           : null,
     );
-    final humanTools = humanEnv != null && switches.humanToolsEnabled
+    final humanTools = switches.humanToolsEnabled
         ? store.humanMode.buildTools(chat)
         : const <HTool>[];
 
@@ -291,9 +299,8 @@ class _UnifiedReplySession implements ReplySession {
         send: sendCardMsg,
       ),
       humanTools: humanTools,
-      humanEnginePrompt: humanEnv != null
-          ? () =>
-              store.humanMode.staticEnginePrompt(chat.id)
+      humanEnginePrompt: store.human != null
+          ? () => store.humanMode.staticEnginePrompt(chat.id)
           : null,
       workspaceTools: workspaceTools,
       workspacePrompt:
@@ -311,7 +318,7 @@ class _UnifiedReplySession implements ReplySession {
     List<ChatTurn> turns, {
     required bool hasAnyTools,
   }) {
-    if (humanEnv != null) {
+    if (humanEnv != null && store.humanOn) {
       return store.humanMode.decorateTurns(
         chat,
         turns,
@@ -343,8 +350,12 @@ class _UnifiedReplySession implements ReplySession {
       toolRuns: toolRuns,
     );
     if (!cancelled && failure == null && delivered > 0) {
-      unawaited(store.speech.autoPlay(chat, sink.spokenMessages, store.speechConfig,
-          store.aiOrNull, () => store.humanMode.isViewing(chat)));
+      unawaited(store.speech.autoPlay(
+          chat,
+          sink.spokenMessages,
+          store.speechConfig,
+          store.aiOrNull,
+          () => store.humanMode.isViewing(chat)));
     }
   }
 }

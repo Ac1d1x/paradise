@@ -47,6 +47,7 @@ class CapabilityComposer {
         workspacePrompt: workspacePrompt,
         skillsPrompt: skillsPrompt,
       ),
+      permFor: tools.permFor,
     );
   }
 

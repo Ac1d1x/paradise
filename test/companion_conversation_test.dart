@@ -472,7 +472,7 @@ void main() {
     protocolOverride = (_) => client;
 
     expect(await store.humanReply(chat), isTrue);
-    expect(toolOutput, contains('Permission denied'));
+    expect(toolOutput, contains('unknown tool remind'));
     expect(store.human!.scheduler.open(chatId: chat.id), isEmpty);
   });
 }

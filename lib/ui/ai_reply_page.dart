@@ -72,15 +72,6 @@ class AiReplyPage extends StatelessWidget {
             header: l.replyExecutionHeader,
             footer: l.replyExecutionFooter,
             children: [
-              TgTextCell(
-                icon: Ic.regen,
-                title: l.replyMaxPass,
-                subtitle: l.replyMaxPassSub,
-                value: st.agentMaxPass <= 0
-                    ? l.aiReplyAgentPassUnlimited
-                    : l.aiReplyAgentPassRounds(st.agentMaxPass),
-                onTap: () => _pickAgentMaxPass(context, st),
-              ),
               TgCheckCell(
                 icon: Ic.palette,
                 title: l.aiReplyMarkdown,
@@ -221,27 +212,6 @@ class AiReplyPage extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  Future<void> _pickAgentMaxPass(BuildContext context, Store st) async {
-    final l = context.l;
-    const steps = [2, 4, 8, 16, 32, 64];
-    final v = await showAiSelect<int>(
-      context,
-      title: l.replyMaxPass,
-      value: st.agentMaxPass,
-      options: [
-        for (final n in steps)
-          (value: n, label: l.aiReplyAgentPassRounds(n), sub: null),
-        (
-          value: 0,
-          label: l.aiReplyAgentPassUnlimited,
-          sub: l.aiReplyAgentPassUnlimitedSub,
-        ),
-      ],
-    );
-    if (v == null || v == st.agentMaxPass) return;
-    st.setAgentMaxPass(v);
   }
 }
 

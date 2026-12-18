@@ -194,7 +194,7 @@ class ReplyRunner {
       final loop = await runReplyPipeline(
         run: run,
         model: model,
-        maxPass: caps.tools.isEmpty ? 1 : settings.agentMaxPass,
+        maxPass: caps.tools.isEmpty ? 1 : 0,
         system: system,
         turns: turns,
         tools: caps.tools,

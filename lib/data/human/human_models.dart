@@ -11,14 +11,14 @@ String _s(Object? v, String f) => v as String? ?? f;
 class HumanSettings {
   HumanSettings();
 
-  // Master switches
-  bool enabled = true;
+  // Independent companion features.
+  bool promptEnabled = true;
+  bool splitEngineEnabled = true;
 
   /// Companion tool sub-switch. Keeping [enabled] on with [toolsEnabled] off
   /// gives a true zero-tool companion mode.
   bool toolsEnabled = true;
-
-  bool innerMonologueEnabled = true;
+  bool? legacyInnerMonologueEnabled;
 
   /// Pure gesture transfer/red-packet card in `send_card` (no balance ledger).
   bool transferCards = true;
@@ -56,6 +56,13 @@ class HumanSettings {
   double stickerFreq = 0.35;
   bool stickerOnly = true;
 
+  /// Compatibility view for older callers and backups.
+  bool get enabled => promptEnabled && splitEngineEnabled;
+  set enabled(bool value) {
+    promptEnabled = value;
+    splitEngineEnabled = value;
+  }
+
   bool inQuietHours(int nowMs) {
     if (!quiet) return false;
     final d = DateTime.fromMillisecondsSinceEpoch(nowMs);
@@ -76,8 +83,11 @@ class HumanSettings {
 
   Map<String, dynamic> toJson() => {
         'enabled': enabled,
+        'promptEnabled': promptEnabled,
+        'splitEngineEnabled': splitEngineEnabled,
         'toolsEnabled': toolsEnabled,
-        'innerMonologueEnabled': innerMonologueEnabled,
+        if (legacyInnerMonologueEnabled != null)
+          'innerMonologueEnabled': legacyInnerMonologueEnabled,
         'transferCards': transferCards,
         'splitBubbles': splitBubbles,
         'pauseMode': pauseMode,
@@ -98,10 +108,13 @@ class HumanSettings {
 
   factory HumanSettings.fromJson(Map<String, dynamic> j) {
     final s = HumanSettings();
-    s.enabled = _b(j['enabled'], s.enabled);
+    final legacyEnabled = _b(j['enabled'], s.enabled);
+    s.promptEnabled = _b(j['promptEnabled'], legacyEnabled);
+    s.splitEngineEnabled = _b(j['splitEngineEnabled'], legacyEnabled);
     s.toolsEnabled = _b(j['toolsEnabled'], s.toolsEnabled);
-    s.innerMonologueEnabled =
-        _b(j['innerMonologueEnabled'], s.innerMonologueEnabled);
+    s.legacyInnerMonologueEnabled = j['innerMonologueEnabled'] is bool
+        ? j['innerMonologueEnabled'] as bool
+        : null;
     s.transferCards = _b(j['transferCards'], s.transferCards);
     s.splitBubbles = _b(j['splitBubbles'], _b(j['br'], s.splitBubbles));
     final mode = _s(j['pauseMode'], s.pauseMode);

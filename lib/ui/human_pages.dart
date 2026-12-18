@@ -10,6 +10,7 @@ import 'human_data_pages.dart';
 import 'human_widgets.dart';
 import 'tg_cells.dart';
 import 'tool_descriptions.dart';
+import 'tool_toggle_cell.dart';
 
 void openHumanSettings(BuildContext c) => hOpen(c, const HumanSettingsPage());
 
@@ -47,26 +48,26 @@ class HumanSettingsPage extends StatelessWidget {
         return [
           TgSection(footer: l.humanFooter, children: [
             TgCheckCell(
-              title: l.humanEnabled,
+              title: l.humanPromptEnabled,
+              subtitle: l.humanPromptEnabledSub,
               icon: Ic.ai,
-              value: s.enabled,
-              onChanged: (v) => set(() => s.enabled = v),
+              value: s.promptEnabled,
+              onChanged: (v) => set(() => s.promptEnabled = v),
             ),
             TgCheckCell(
-              title: l.humanToolsEnabled,
-              subtitle: l.humanToolsEnabledSub,
+              title: l.humanSplitEnabled,
+              subtitle: l.humanSplitEnabledSub,
               icon: Ic.gear,
+              value: s.splitEngineEnabled,
+              onChanged: (v) => set(() => s.splitEngineEnabled = v),
+            ),
+            TgCheckCell(
+              title: l.humanToolsIndependent,
+              subtitle: l.humanToolsIndependentSub,
+              icon: Ic.list,
               value: s.toolsEnabled,
               divider: false,
               onChanged: (v) => set(() => s.toolsEnabled = v),
-            ),
-            TgCheckCell(
-              title: l.memoryMonologueHeader,
-              subtitle: l.memoryMonologueFooter,
-              icon: Ic.ai,
-              value: s.innerMonologueEnabled,
-              divider: false,
-              onChanged: (v) => set(() => s.innerMonologueEnabled = v),
             ),
           ]),
           TgSection(
@@ -163,22 +164,15 @@ class HumanAdvancedPage extends StatelessWidget {
             h.changed(settings: true);
           }
 
-          String permLabel(ToolPerm perm) => switch (perm) {
-                ToolPerm.allow => l.toolPermAllow,
-                ToolPerm.ask => l.toolPermAsk,
-                ToolPerm.deny => l.toolPermDeny,
-              };
-
-          Widget permCell(String name, {required bool last}) {
+          Widget permCell(String name) {
             final perm = st.tools.permFor(name, external: false);
-            return TgTextCell(
-              title: name,
-              subtitle: toolDescription(l, name) ?? name,
-              value: permLabel(perm),
-              divider: !last,
-              color: perm == ToolPerm.deny ? p.danger : null,
-              onTap: () =>
-                  st.tools.setPerm(name, ToolPerm.values[(perm.index + 1) % 3]),
+            return ToolToggleCell(
+              title: toolDescription(l, name) ?? name,
+              toolName: name,
+              enabled: toolEnabled(perm),
+              askBeforeUse: toolAskBeforeUse(perm),
+              onEnabledChanged: (value) => st.tools.setEnabled(name, value),
+              onAskChanged: (value) => st.tools.setAskBeforeUse(name, value),
             );
           }
 
@@ -281,24 +275,20 @@ class HumanAdvancedPage extends StatelessWidget {
                 onChanged: (v) => set(() => s.stickerOnly = v),
               ),
             ]),
-            TgSection(header: l.humanInteractionHeader, children: [
-              TgCheckCell(
-                title: l.humanTransferCards,
-                subtitle: l.humanTransferCardsSub,
-                value: s.transferCards,
-                divider: false,
-                onChanged: (v) => set(() => s.transferCards = v),
-              ),
-            ]),
             TgExpandable(
-              expanded: s.enabled && s.toolsEnabled,
+              expanded: s.toolsEnabled,
               child: TgSection(
                 header: l.humanToolsHeader,
                 footer: l.humanToolsFooter,
                 children: [
+                  TgCheckCell(
+                    title: l.humanTransferCards,
+                    subtitle: l.humanTransferCardsSub,
+                    value: s.transferCards,
+                    onChanged: (v) => set(() => s.transferCards = v),
+                  ),
                   for (var i = 0; i < kCompanionTools.length; i++)
-                    permCell(kCompanionTools[i],
-                        last: i == kCompanionTools.length - 1),
+                    permCell(kCompanionTools[i]),
                 ],
               ),
             ),

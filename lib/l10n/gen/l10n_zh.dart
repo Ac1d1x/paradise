@@ -4397,6 +4397,36 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get recallCapacityReached => '已达容量上限';
+
+  @override
+  String get toolContextEnabled => '已注入上下文，可供调用';
+
+  @override
+  String get toolContextDisabled => '已关闭，不注入上下文';
+
+  @override
+  String get toolContextModuleOff => '所属能力模块已关闭';
+
+  @override
+  String get toolAskBeforeUse => '使用前询问';
+
+  @override
+  String get humanPromptEnabled => '拟人化提示词';
+
+  @override
+  String get humanPromptEnabledSub => '注入拟人聊天风格与语气引导';
+
+  @override
+  String get humanSplitEnabled => '结构化拆条与外部引擎';
+
+  @override
+  String get humanSplitEnabledSub => '解析回复标签并控制拆条和节奏';
+
+  @override
+  String get humanToolsIndependent => '拟人化工具';
+
+  @override
+  String get humanToolsIndependentSub => '提醒和转账卡能力，可独立使用';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -8793,4 +8823,34 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get recallCapacityReached => '已達容量上限';
+
+  @override
+  String get toolContextEnabled => '已注入上下文，可供呼叫';
+
+  @override
+  String get toolContextDisabled => '已關閉，不注入上下文';
+
+  @override
+  String get toolContextModuleOff => '所屬能力模組已關閉';
+
+  @override
+  String get toolAskBeforeUse => '使用前詢問';
+
+  @override
+  String get humanPromptEnabled => '擬人化提示詞';
+
+  @override
+  String get humanPromptEnabledSub => '注入擬人聊天風格與語氣引導';
+
+  @override
+  String get humanSplitEnabled => '結構化拆條與外部引擎';
+
+  @override
+  String get humanSplitEnabledSub => '解析回覆標籤並控制拆條和節奏';
+
+  @override
+  String get humanToolsIndependent => '擬人化工具';
+
+  @override
+  String get humanToolsIndependentSub => '提醒和轉帳卡能力，可獨立使用';
 }

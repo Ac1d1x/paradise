@@ -4628,4 +4628,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recallCapacityReached => 'Capacity reached';
+
+  @override
+  String get toolContextEnabled => 'Injected into context and available';
+
+  @override
+  String get toolContextDisabled => 'Off and omitted from context';
+
+  @override
+  String get toolContextModuleOff => 'The parent capability is off';
+
+  @override
+  String get toolAskBeforeUse => 'Ask before use';
+
+  @override
+  String get humanPromptEnabled => 'Humanized prompts';
+
+  @override
+  String get humanPromptEnabledSub =>
+      'Add conversational style and tone guidance';
+
+  @override
+  String get humanSplitEnabled => 'Structured replies and pacing engine';
+
+  @override
+  String get humanSplitEnabledSub =>
+      'Parse reply tags and control splitting and pacing';
+
+  @override
+  String get humanToolsIndependent => 'Companion tools';
+
+  @override
+  String get humanToolsIndependentSub =>
+      'Reminders and transfer cards work independently';
 }

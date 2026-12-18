@@ -125,6 +125,14 @@ class RecallSettingsPage extends StatelessWidget {
                 value: settings.defaultAccess,
                 onChanged: (value) => store.setRecallSettings(
                     store.recallSettings.copyWith(defaultAccess: value))),
+            TgCheckCell(
+              title: l.memoryMonologueHeader,
+              subtitle: l.memoryMonologueFooter,
+              value: settings.innerMonologueEnabled,
+              divider: false,
+              onChanged: (value) => store.setRecallSettings(
+                  store.recallSettings.copyWith(innerMonologueEnabled: value)),
+            ),
           ]),
           TgExpandable.list(expanded: settings.enabled, children: [
             TgSection(header: l.recallEngineGroup, children: [

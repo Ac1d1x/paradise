@@ -53,7 +53,7 @@ class HumanModePlugin {
 
   bool isViewing(Chat chat) => _foreground && openChatId() == chat.id;
 
-  bool get enabled => hub()?.settings.enabled ?? false;
+  bool get enabled => hub()?.settings.promptEnabled ?? false;
   int get _nowMs => nowMs();
 
   void setForeground(bool value) {
@@ -226,8 +226,16 @@ class HumanModePlugin {
     return companionRemindTools(chat: c, hub: hh, nowMs: nowMs);
   }
 
-  String staticEnginePrompt(String chatId) => humanEngineStaticPrompt(hub()!,
-      chatId: chatId, voiceBubbles: voiceBubbles());
+  String staticEnginePrompt(String chatId) {
+    final settings = hub()!.settings;
+    return humanEngineStaticPrompt(
+      hub()!,
+      chatId: chatId,
+      voiceBubbles: voiceBubbles(),
+      promptEnabled: settings.promptEnabled,
+      splitEngineEnabled: settings.splitEngineEnabled,
+    );
+  }
 
   List<ChatTurn> decorateTurns(
     Chat c,

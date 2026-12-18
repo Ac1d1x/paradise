@@ -29,14 +29,11 @@ void main() {
       expect(again.showToolCalls, true);
     });
 
-    test('the pass cap defaults to eight and persists, zero is a decision', () async {
-      SharedPreferences.setMockInitialValues({});
+    test('legacy pass-cap preference is ignored after removing the setting',
+        () async {
+      SharedPreferences.setMockInitialValues({'agentMaxPass': 8});
       final st = await Store.load();
-      expect(st.agentMaxPass, 8);
-      st.setAgentMaxPass(16);
-      st.setAgentMaxPass(0);
-      final again = await Store.load();
-      expect(again.agentMaxPass, 0);
+      expect(st.prefs.getInt('agentMaxPass'), 8);
     });
 
     test('a persona with no override follows the global switch', () async {
@@ -94,7 +91,8 @@ void main() {
       expect(st.showToolCallsFor(b), true);
     });
 
-    testWidgets('an override survives a reload, a missing key means follow', (t) async {
+    testWidgets('an override survives a reload, a missing key means follow',
+        (t) async {
       SharedPreferences.setMockInitialValues({});
       final st = await Store.load();
       st.setShowThinking(true);
@@ -153,11 +151,13 @@ void main() {
       expect(c.msgs.where((m) => m.kind == MsgKind.trace).length, 1);
     });
 
-    test('a tool row records the server, the arguments and the result', () async {
+    test('a tool row records the server, the arguments and the result',
+        () async {
       SharedPreferences.setMockInitialValues({});
       final st = await Store.load();
       final c = st.createChat('A', 'p');
-      final call = ToolCallPart(id: '1', name: 'mcp_files_read', args: {'path': '/a.txt'});
+      final call = ToolCallPart(
+          id: '1', name: 'mcp_files_read', args: {'path': '/a.txt'});
       final row = st.traceTool(c, call, mcp: 'files');
       expect(row.data['type'], 'tool');
       expect(row.data['mcp'], 'files');
@@ -190,13 +190,15 @@ void main() {
       expect((row.data['result'] as String).length, 4001);
     });
 
-    test('a trace row never reaches the model, search or a dialog preview', () async {
+    test('a trace row never reaches the model, search or a dialog preview',
+        () async {
       SharedPreferences.setMockInitialValues({});
       final st = await Store.load();
       final c = st.createChat('A', 'p');
       st.addOut(c, text: 'hello');
       st.traceThinking(c, 'the secret sauce');
-      st.traceTool(c, ToolCallPart(id: '1', name: 'fetch_url', args: {'url': 'https://x'}));
+      st.traceTool(c,
+          ToolCallPart(id: '1', name: 'fetch_url', args: {'url': 'https://x'}));
       st.addOut(c, text: '');
       // a service row by construction, which is what keeps it out of the history
       for (final m in c.msgs.where((m) => m.kind == MsgKind.trace)) {
@@ -221,7 +223,8 @@ void main() {
       expect(row.data['state'], 'ok');
     });
 
-    test('regenerating drops the trace rows of the answer it replaces', () async {
+    test('regenerating drops the trace rows of the answer it replaces',
+        () async {
       SharedPreferences.setMockInitialValues({});
       final st = await Store.load();
       final c = st.createChat('A', 'p');

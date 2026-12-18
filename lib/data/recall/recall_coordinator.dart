@@ -4,7 +4,6 @@ import '../ai/conversation_model.dart' show ModelRef;
 import '../ai/errors.dart' show AiCancel;
 import '../ai_config.dart';
 import '../conversation/chat_persistence.dart';
-import '../human/hub.dart';
 import '../models.dart';
 import '../settings/store_settings.dart';
 import 'memory_gardener.dart';
@@ -21,8 +20,6 @@ class RecallCoordinator {
     required this.chats,
     required this.ai,
     required this.settings,
-    required this.human,
-    required this.humanOn,
     required this.nowMs,
     required this.nextId,
     required this.markBackupDirty,
@@ -35,8 +32,6 @@ class RecallCoordinator {
   final List<Chat> Function() chats;
   final AiConfig? Function() ai;
   final StoreSettings settings;
-  final HumanHub? Function() human;
-  final bool Function() humanOn;
   final int Function() nowMs;
   final String Function() nextId;
   final void Function() markBackupDirty;
@@ -120,8 +115,7 @@ class RecallCoordinator {
       return const RecallDistillResult(RecallDistillStatus.noModel);
     }
     final interaction = chat.human;
-    bool enabled() =>
-        humanOn() && (human()?.settings.innerMonologueEnabled ?? false);
+    bool enabled() => settings.recall.innerMonologueEnabled;
     final monologueEnabled = enabled();
     Future<RecallDistillResult> run() => gardener.distill(
           chat: chat,

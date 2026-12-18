@@ -4742,5 +4742,15 @@
   "recallBatchHint": "Messages per batch",
   "recallRoleCap": "Role Atom Cap",
   "recallGlobalCap": "Shared Atom Cap",
-  "recallCapacityReached": "Capacity reached"
+  "recallCapacityReached": "Capacity reached",
+  "toolContextEnabled": "Injected into context and available",
+  "toolContextDisabled": "Off and omitted from context",
+  "toolContextModuleOff": "The parent capability is off",
+  "toolAskBeforeUse": "Ask before use",
+  "humanPromptEnabled": "Humanized prompts",
+  "humanPromptEnabledSub": "Add conversational style and tone guidance",
+  "humanSplitEnabled": "Structured replies and pacing engine",
+  "humanSplitEnabledSub": "Parse reply tags and control splitting and pacing",
+  "humanToolsIndependent": "Companion tools",
+  "humanToolsIndependentSub": "Reminders and transfer cards work independently"
 }

@@ -34,7 +34,7 @@ class ProactiveEngine {
   Future<void> tick() async {
     final hh = hub();
     if (hh == null || hh.ticking) return;
-    if (!hh.settings.enabled || !hh.settings.proactive) {
+    if (!hh.settings.promptEnabled || !hh.settings.proactive) {
       await syncNudges();
       return;
     }
@@ -236,7 +236,9 @@ class ProactiveEngine {
 
   Future<void> runDueHeadless() async {
     final hh = hub();
-    if (hh == null || !hh.settings.enabled || !hh.settings.proactive) return;
+    if (hh == null || !hh.settings.promptEnabled || !hh.settings.proactive) {
+      return;
+    }
     hh.onNotify = (chatId, msgId, title, body) =>
         unawaited(Notifier.instance.show(msgId, title, body, payload: chatId));
     hh.onCancelNotify = (msgId) => unawaited(Notifier.instance.cancel(msgId));
@@ -262,7 +264,7 @@ class ProactiveEngine {
   Future<void> _sync(bool force) async {
     final hh = hub();
     if (hh == null) return;
-    if (!hh.settings.enabled || !hh.settings.proactive) {
+    if (!hh.settings.promptEnabled || !hh.settings.proactive) {
       await _cancelAllNudges(hh);
       return;
     }

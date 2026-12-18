@@ -249,6 +249,10 @@ class BackupCoordinator {
     }
     _host.importPersonas(doc, report, overwrite: overwrite);
     _host.human?.importBackup(doc, report, overwrite: overwrite);
+    final legacyMonologue = _host.human?.settings.legacyInnerMonologueEnabled;
+    if (legacyMonologue != null) {
+      _host.migrateLegacyInnerMonologue(legacyMonologue);
+    }
     if (doc.worldBooks != null && _host.worldBooks != null) {
       try {
         report.worldBooks = await _host.worldBooks!.importBackupJson(

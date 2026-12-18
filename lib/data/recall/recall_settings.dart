@@ -19,6 +19,7 @@ class RecallSettings {
     this.minCosine = 0.55,
     this.vectorWeight = 0.4,
     this.idleUnloadMinutes = 3,
+    this.innerMonologueEnabled = true,
   });
 
   final bool enabled;
@@ -37,6 +38,7 @@ class RecallSettings {
   final double minCosine;
   final double vectorWeight;
   final int idleUnloadMinutes;
+  final bool innerMonologueEnabled;
 
   bool get hybridEnabled => retrievalMode == RecallRetrievalMode.hybrid;
 
@@ -62,6 +64,7 @@ class RecallSettings {
     double? minCosine,
     double? vectorWeight,
     int? idleUnloadMinutes,
+    bool? innerMonologueEnabled,
   }) =>
       RecallSettings(
         enabled: enabled ?? this.enabled,
@@ -82,6 +85,8 @@ class RecallSettings {
         vectorWeight: (vectorWeight ?? this.vectorWeight).clamp(0.1, 0.8),
         idleUnloadMinutes:
             (idleUnloadMinutes ?? this.idleUnloadMinutes).clamp(1, 30),
+        innerMonologueEnabled:
+            innerMonologueEnabled ?? this.innerMonologueEnabled,
       );
 
   Map<String, dynamic> toJson() => {
@@ -101,6 +106,7 @@ class RecallSettings {
         'minCosine': minCosine,
         'vectorWeight': vectorWeight,
         'idleUnloadMinutes': idleUnloadMinutes,
+        'innerMonologueEnabled': innerMonologueEnabled,
       };
 
   factory RecallSettings.fromJson(Map<String, dynamic> json) {
@@ -125,6 +131,7 @@ class RecallSettings {
       minCosine: (json['minCosine'] as num?)?.toDouble(),
       vectorWeight: (json['vectorWeight'] as num?)?.toDouble(),
       idleUnloadMinutes: json['idleUnloadMinutes'] as int?,
+      innerMonologueEnabled: json['innerMonologueEnabled'] as bool?,
     );
   }
 }

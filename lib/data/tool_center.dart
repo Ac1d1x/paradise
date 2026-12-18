@@ -4,8 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ai/errors.dart';
-import 'conversation/reply_tool.dart' show ToolPerm, permOf;
+import 'conversation/reply_tool.dart' show ToolPerm;
 import 'mcp/mcp_client.dart';
+import 'tool_permissions.dart';
 
 // The permissions UI and persistence share the same built-in tool names.
 const kBaseTools = ['send_card', 'ask'];
@@ -28,17 +29,16 @@ const kBuiltinTools = [
 /// Independent owner of global tool permissions, interactive approval,
 /// MCP servers/discovery, and the rolling tool call log.
 class ToolCenter extends ChangeNotifier {
-  ToolCenter._(this._sp);
+  ToolCenter._(this._sp) : _permissions = ToolPermissions.load(_sp) {
+    _permissions.onChanged = () {
+      onBackupDirty?.call();
+      notifyListeners();
+    };
+  }
   final SharedPreferences _sp;
+  final ToolPermissions _permissions;
 
-  // Discard retired built-ins while keeping grants for undiscovered MCP servers.
-  static bool _knownTool(String name) =>
-      kBuiltinTools.contains(name) || name == 'mcp' || name.startsWith('mcp_');
-
-  static const _permsKey = 'tools.perms.v1';
   static const _mcpKey = 'tools.mcp.v1';
-
-  final Map<String, String> _perms = {};
   final List<McpServerConfig> _servers = [];
   int _mcpConfigVersion = 0;
   Future<void>? _mcpRefreshJob;
@@ -49,54 +49,30 @@ class ToolCenter extends ChangeNotifier {
   Future<bool> Function(String tool, Map<String, dynamic> args)? askHandler;
 
   List<McpServerConfig> get mcpServers => List.unmodifiable(_servers);
-  Map<String, String> get perms => Map.unmodifiable(_perms);
+  Map<String, String> get perms => _permissions.perms;
 
   bool loadReliable = true;
   VoidCallback? onBackupDirty;
 
-  // MCP endpoints, headers and grants belong to the local device. Only
-  // restrictive permissions are portable, never an automatic approval.
-  Map<String, dynamic> exportBackup() => {
-        for (final entry in _perms.entries)
-          if (entry.value != ToolPerm.allow.name) entry.key: entry.value,
-      };
-
-  bool importBackup(Map<String, dynamic> data, {required bool overwrite}) {
-    var changed = false;
-    for (final entry in data.entries) {
-      if (!_knownTool(entry.key) || entry.value is! String ||
-          (!overwrite && _perms.containsKey(entry.key))) {
-        continue;
-      }
-      final perm = permOf(entry.value as String);
-      if (perm == ToolPerm.allow || _perms[entry.key] == perm.name) continue;
-      _perms[entry.key] = perm.name;
-      changed = true;
-    }
-    if (changed) {
-      _savePerms();
-      notifyListeners();
-    }
-    return changed;
-  }
+  Map<String, dynamic> exportBackup() => _permissions.exportBackup();
+  bool importBackup(Map<String, dynamic> data, {required bool overwrite}) =>
+      _permissions.importBackup(data, overwrite: overwrite);
+  ToolPerm permFor(String tool, {required bool external}) =>
+      _permissions.permFor(tool, external: external);
+  bool enabledFor(String tool, {bool external = false}) =>
+      _permissions.enabledFor(tool, external: external);
+  bool askBeforeUse(String tool, {bool external = false}) =>
+      _permissions.askBeforeUse(tool, external: external);
+  void setEnabled(String tool, bool enabled, {bool external = false}) =>
+      _permissions.setEnabled(tool, enabled, external: external);
+  void setAskBeforeUse(String tool, bool ask, {bool external = false}) =>
+      _permissions.setAskBeforeUse(tool, ask, external: external);
+  void setPerm(String tool, ToolPerm perm) =>
+      _permissions.setPerm(tool, perm);
 
   static ToolCenter load(SharedPreferences sp) {
     final center = ToolCenter._(sp);
-    try {
-      final rawPerms = sp.getString(_permsKey);
-      if (rawPerms != null) {
-        final decoded = jsonDecode(rawPerms);
-        if (decoded is! Map) center.loadReliable = false;
-        if (decoded is Map) {
-          for (final e in decoded.entries) {
-            final name = e.key as String;
-            if (_knownTool(name)) center._perms[name] = '${e.value}';
-          }
-        }
-      }
-    } catch (_) {
-      center.loadReliable = false;
-    }
+    center.loadReliable = center._permissions.loadReliable;
     try {
       final rawMcp = sp.getString(_mcpKey);
       if (rawMcp != null) {
@@ -116,18 +92,6 @@ class ToolCenter extends ChangeNotifier {
       center.loadReliable = false;
     }
     return center;
-  }
-
-  ToolPerm permFor(String tool, {required bool external}) {
-    final raw = _perms[tool];
-    if (raw != null) return permOf(raw);
-    return external ? ToolPerm.ask : ToolPerm.allow;
-  }
-
-  void setPerm(String tool, ToolPerm perm) {
-    _perms[tool] = perm.name;
-    _savePerms();
-    notifyListeners();
   }
 
   void upsertServer(McpServerConfig config) {
@@ -180,15 +144,11 @@ class ToolCenter extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _savePerms() {
-    onBackupDirty?.call();
-    _sp.setString(_permsKey, jsonEncode(_perms));
-  }
-
   void _saveMcp() {
     _sp.setString(
       _mcpKey,
       jsonEncode([for (final s in _servers) s.toJson()]),
     );
   }
+
 }

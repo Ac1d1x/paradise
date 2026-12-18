@@ -48,7 +48,32 @@ void main() {
     expect(permOf('unknown'), ToolPerm.allow);
   });
 
+  test('disabling preserves the ask policy across reload and re-enable',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final sp = await SharedPreferences.getInstance();
+    final center = ToolCenter.load(sp);
+    center.setAskBeforeUse('mcp_search', true, external: true);
+    center.setEnabled('mcp_search', false, external: true);
+    final disabled = ToolCenter.load(sp);
+    expect(disabled.permFor('mcp_search', external: true), ToolPerm.deny);
+    disabled.setEnabled('mcp_search', true, external: true);
+    expect(ToolCenter.load(sp).permFor('mcp_search', external: true),
+        ToolPerm.ask);
+  });
+
   group('shared tools', () {
+    test('assembler omits denied tools and the tool prompt when none remain',
+        () {
+      final caps = const CapabilityAssembler().assemble(
+        switches: const CapabilitySwitches(),
+        inputs: CapabilityInputs(
+            baseTools: [HTool('send_card', '', {}, (_) async => '')]),
+        permFor: (_, {required external}) => ToolPerm.deny,
+      );
+      expect(caps.tools, isEmpty);
+      expect(caps.staticPrompt, isEmpty);
+    });
     test('base tools, workspace and MCP assemble in one stable table',
         () async {
       final mcpArgs = <String, dynamic>{'query': 'summary'};

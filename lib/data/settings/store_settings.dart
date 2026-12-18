@@ -50,7 +50,6 @@ class StoreSettings with PreferenceLoad {
   bool mcpEnabled = true;
   bool skillsEnabled = true;
 
-  int agentMaxPass = 8;
   bool stripMarkdownInCharacterMode = false;
   CompactionSettings compaction = const CompactionSettings();
   static const _recallKey = 'recall.settings';
@@ -71,7 +70,6 @@ class StoreSettings with PreferenceLoad {
         'baseToolsEnabled': baseToolsEnabled,
         'mcpEnabled': mcpEnabled,
         'skillsEnabled': skillsEnabled,
-        'agentMaxPass': agentMaxPass,
         'stripMarkdownInCharacterMode': stripMarkdownInCharacterMode,
         'compaction': compaction.toJson(),
         'recall': recall.toJson(),
@@ -107,7 +105,6 @@ class StoreSettings with PreferenceLoad {
         'baseToolsEnabled');
     put('mcpEnabled', mcpEnabled, setMcpEnabled, 'mcpEnabled');
     put('skillsEnabled', skillsEnabled, setSkillsEnabled, 'skillsEnabled');
-    put('agentMaxPass', agentMaxPass, setAgentMaxPass, 'agentMaxPass');
     put('stripMarkdownInCharacterMode', stripMarkdownInCharacterMode,
         setStripMarkdownInCharacterMode, 'stripMarkdownInCharacterMode');
     if (!keep('compaction.settings') && settings['compaction'] is Map) {
@@ -172,7 +169,6 @@ class StoreSettings with PreferenceLoad {
     baseToolsEnabled = readPref<bool>(prefs, 'baseToolsEnabled') ?? true;
     mcpEnabled = readPref<bool>(prefs, 'mcpEnabled') ?? true;
     skillsEnabled = readPref<bool>(prefs, 'skillsEnabled') ?? true;
-    agentMaxPass = readPref<int>(prefs, 'agentMaxPass') ?? 8;
     stripMarkdownInCharacterMode =
         readPref<bool>(prefs, 'stripMarkdownInCharacterMode') ?? false;
     final rawRecall = readPref<String>(prefs, _recallKey);
@@ -278,12 +274,6 @@ class StoreSettings with PreferenceLoad {
     notify();
   }
 
-  void setAgentMaxPass(int v) {
-    agentMaxPass = v;
-    prefs.setInt('agentMaxPass', v);
-    notify();
-  }
-
   void setStripMarkdownInCharacterMode(bool v) {
     if (stripMarkdownInCharacterMode == v) return;
     stripMarkdownInCharacterMode = v;
@@ -304,6 +294,20 @@ class StoreSettings with PreferenceLoad {
     recall = value.copyWith();
     prefs.setString(_recallKey, jsonEncode(recall.toJson()));
     notify();
+  }
+
+  void migrateLegacyInnerMonologue(bool? value) {
+    if (value == null) return;
+    final raw = prefs.getString(_recallKey);
+    if (raw != null) {
+      try {
+        if ((jsonDecode(raw) as Map).containsKey('innerMonologueEnabled')) {
+          return;
+        }
+      } catch (_) {}
+    }
+    recall = recall.copyWith(innerMonologueEnabled: value);
+    prefs.setString(_recallKey, jsonEncode(recall.toJson()));
   }
 
   void setCompaction(CompactionSettings v) {

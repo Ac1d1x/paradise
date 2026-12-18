@@ -49,7 +49,8 @@ typedef McpApproval = Future<bool> Function(
 ///
 /// The model discovers remotely callable tools through `list`, reads one
 /// compacted schema through `inspect`, and invokes a single tool through
-/// `call`. The per-tool permission gate is preserved on the `call` action:
+/// `call`. Per-tool permissions apply consistently to discovery, inspection,
+/// and invocation.
 /// the outer `mcp` wrapper is local, but every remote invocation still goes
 /// through [permFor] and [askHandler] under the remote tool's own key.
 HTool? progressiveMcpTool({
@@ -59,11 +60,12 @@ HTool? progressiveMcpTool({
   McpPermission? permFor,
   McpApproval? askHandler,
 }) {
-  // The tool stays on the wire as long as the user configured an enabled
-  // server. Discovery can be empty or temporarily broken; `list`/`call` have
-  // their own runtime fallback, and hiding the tool would make the tool list
-  // flip between turns.
-  if (!servers().any((server) => server.enabled)) return null;
+  if (!servers().any((server) => server.enabled) ||
+      !tools().any((entry) =>
+          (permFor?.call(entry.key, external: true) ?? ToolPerm.ask) !=
+          ToolPerm.deny)) {
+    return null;
+  }
 
   final enabled = [
     for (final server in servers().where((server) => server.enabled)) server
@@ -104,7 +106,12 @@ HTool? progressiveMcpTool({
     },
     (args) async {
       final action = (args['action'] ?? 'list').toString().trim().toLowerCase();
-      final all = tools().toList();
+      final all = [
+        for (final entry in tools())
+          if ((permFor?.call(entry.key, external: true) ?? ToolPerm.ask) !=
+              ToolPerm.deny)
+            entry,
+      ];
       if (all.isEmpty) return 'No MCP tool is available right now.';
       switch (action) {
         case 'list':
@@ -164,10 +171,9 @@ String _listTools(List<McpToolEntry> all, Map<String, dynamic> args) {
       if (term.isNotEmpty) term
   ];
   final asked = args['limit'];
-  final limit = (asked is num
-          ? asked.toInt()
-          : int.tryParse('${asked ?? ''}') ?? 12)
-      .clamp(1, 50);
+  final limit =
+      (asked is num ? asked.toInt() : int.tryParse('${asked ?? ''}') ?? 12)
+          .clamp(1, 50);
   final scored = <(McpToolEntry, int)>[];
   for (final entry in all) {
     if (server.isNotEmpty &&
@@ -225,8 +231,7 @@ McpToolEntry? _find(List<McpToolEntry> all, Map<String, dynamic> args) {
   }
   final lower = wanted.toLowerCase();
   for (final entry in all) {
-    if (entry.key.toLowerCase() == lower ||
-        entry.name.toLowerCase() == lower) {
+    if (entry.key.toLowerCase() == lower || entry.name.toLowerCase() == lower) {
       return entry;
     }
   }

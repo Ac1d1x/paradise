@@ -10,6 +10,8 @@ class CapabilitySwitches {
     this.baseToolsEnabled = true,
     this.humanEngineEnabled = false,
     this.humanToolsEnabled = false,
+    this.humanPromptEnabled,
+    this.humanSplitEngineEnabled,
     this.workspaceEnabled = false,
     this.mcpEnabled = true,
     this.skillsEnabled = true,
@@ -19,6 +21,8 @@ class CapabilitySwitches {
   final bool baseToolsEnabled;
   final bool humanEngineEnabled;
   final bool humanToolsEnabled;
+  final bool? humanPromptEnabled;
+  final bool? humanSplitEngineEnabled;
   final bool workspaceEnabled;
   final bool mcpEnabled;
   final bool skillsEnabled;
@@ -72,11 +76,16 @@ class CapabilityAssembler {
   AssembledCapabilities assemble({
     required CapabilitySwitches switches,
     required CapabilityInputs inputs,
+    ToolPerm? Function(String tool, {required bool external})? permFor,
   }) {
     final tools = <HTool>[];
     final seen = <String>{};
     void add(HTool? tool) {
-      if (tool == null || !seen.add(tool.name)) return;
+      if (tool == null ||
+          permFor?.call(tool.name, external: tool.external) == ToolPerm.deny ||
+          !seen.add(tool.name)) {
+        return;
+      }
       tools.add(tool);
     }
 
@@ -85,7 +94,7 @@ class CapabilityAssembler {
         add(tool);
       }
     }
-    if (switches.humanEngineEnabled && switches.humanToolsEnabled) {
+    if (switches.humanToolsEnabled) {
       for (final tool in inputs.humanTools) {
         add(tool);
       }
@@ -109,7 +118,8 @@ class CapabilityAssembler {
     if (hasTools) {
       blocks.add(baseToolPrompt);
     }
-    if (switches.humanEngineEnabled) {
+    if ((switches.humanPromptEnabled ?? switches.humanEngineEnabled) ||
+        (switches.humanSplitEngineEnabled ?? switches.humanEngineEnabled)) {
       final prompt = inputs.humanEnginePrompt?.call();
       if (_present(prompt)) blocks.add(prompt!.trim());
     }

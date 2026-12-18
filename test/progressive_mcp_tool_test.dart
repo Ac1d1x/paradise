@@ -17,7 +17,8 @@ McpToolEntry _entry(
       serverName: server,
       name: key,
       description: description,
-      schema: schema ?? const {'type': 'object', 'properties': <String, dynamic>{}},
+      schema:
+          schema ?? const {'type': 'object', 'properties': <String, dynamic>{}},
     );
 
 void main() {
@@ -31,21 +32,21 @@ void main() {
         isNull);
   });
 
-  test('an enabled server keeps the tool even while discovery is empty', () {
+  test('an enabled server with no available tools has no outer shell', () {
     final tool = progressiveMcpTool(
       servers: () => const [McpServerSummary(id: 's1', name: 'docs')],
       tools: () => const [],
       call: (_, __) async => '',
     );
-    expect(tool, isNotNull);
-    expect(tool!.description, contains('Configured servers: docs'));
+    expect(tool, isNull);
   });
 
   test('list filters, ranks and caps the catalogue', () async {
     final tools = [
       _entry('mcp_docs_search', description: 'Search documents and pages.'),
       _entry('mcp_docs_read', description: 'Read one document.'),
-      _entry('mcp_files_write', server: 'files', serverId: 's2', description: 'Write a file.'),
+      _entry('mcp_files_write',
+          server: 'files', serverId: 's2', description: 'Write a file.'),
     ];
     final tool = progressiveMcpTool(
       servers: () => const [
@@ -69,13 +70,36 @@ void main() {
     expect(write, isNot(contains('mcp_docs_search')));
 
     final limited = await tool.run({'action': 'list', 'limit': 1});
-    expect(limited.split('\n').where((line) => line.startsWith('- ')).length, 1);
+    expect(
+        limited.split('\n').where((line) => line.startsWith('- ')).length, 1);
 
     final huge = await tool.run({'action': 'list', 'query': 'search'});
     expect(utf8.encode(huge).length, lessThanOrEqualTo(4096));
   });
 
-  test('inspect returns the compacted schema and call keeps the remote permission gate',
+  test('denied remote tools disappear from list, inspect, calls and empty shell',
+      () async {
+    final entry = _entry('mcp_docs_secret');
+    var permission = ToolPerm.ask;
+    HTool? buildTool() => progressiveMcpTool(
+          servers: () => const [McpServerSummary(id: 's1', name: 'docs')],
+          tools: () => [entry],
+          call: (_, __) async => 'called',
+          permFor: (_, {required external}) => permission,
+        );
+    final tool = buildTool()!;
+    expect(await tool.run({'action': 'list'}), contains(entry.key));
+    permission = ToolPerm.deny;
+    expect(await tool.run({'action': 'list'}), contains('No MCP tool'));
+    expect(await tool.run({'action': 'inspect', 'tool': entry.key}),
+        contains('No MCP tool'));
+    expect(await tool.run({'action': 'call', 'tool': entry.key}),
+        contains('No MCP tool'));
+    expect(buildTool(), isNull);
+  });
+
+  test(
+      'inspect returns the compacted schema and call keeps the remote permission gate',
       () async {
     final schema = <String, dynamic>{
       'type': 'object',
@@ -113,7 +137,8 @@ void main() {
     expect(inspectedSchema, isNot(contains('description')));
     expect(inspectedSchema['type'], 'object');
 
-    expect(await tool.run({'action': 'inspect', 'tool': 'missing'}), contains('Error:'));
+    expect(await tool.run({'action': 'inspect', 'tool': 'missing'}),
+        contains('Error:'));
 
     approved = false;
     expect(
@@ -133,7 +158,7 @@ void main() {
           'tool': entry.key,
           'arguments': {'query': 'x'}
         }),
-        contains('Permission denied'));
+        contains('No MCP tool is available'));
     expect(calls, isEmpty);
 
     permission = ToolPerm.ask;
@@ -149,5 +174,4 @@ void main() {
       {'query': 'x'}
     ]);
   });
-
 }

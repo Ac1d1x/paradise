@@ -129,7 +129,7 @@ class Store extends ChangeNotifier {
   );
   late final RecallCoordinator recallCoordinator = RecallCoordinator(
     persistence: _chat.persistence, chats: () => chats, ai: () => _ai,
-    settings: _settings, human: () => human, humanOn: () => humanOn,
+    settings: _settings,
     nowMs: () => _nowMs, nextId: _id, markBackupDirty: markBackupDirty, bump: bump, leadModelFor: _chat.context.leadModelFor, isHeadless: () => headless);
   late final DailyConsolidator _daily = DailyConsolidator(prefs: _sp, nowMs: () => _nowMs, ai: () => _ai, compactionSettings: () => compaction, chats: () => chats, isBusy: busy, leadModelFor: _chat.context.leadModelFor, uncompactedSlice: _chat.context.uncompactedSliceFor, compactChat: (c, fb) async => await _chat.context.compact(c, fb) != null, beforeCompact: (chat) => _chat.context.invalidateStaged(chat.id));
 
@@ -198,8 +198,6 @@ class Store extends ChangeNotifier {
   set mcpEnabled(bool v) => _settings.mcpEnabled = v;
   bool get skillsEnabled => _settings.skillsEnabled;
   set skillsEnabled(bool v) => _settings.skillsEnabled = v;
-  int get agentMaxPass => _settings.agentMaxPass;
-  set agentMaxPass(int v) => _settings.agentMaxPass = v;
   bool get stripMarkdownInCharacterMode => _settings.stripMarkdownInCharacterMode;
   CompactionSettings get compaction => _settings.compaction;
   bool get onboarded => _settings.onboarded;
@@ -212,10 +210,12 @@ class Store extends ChangeNotifier {
 
   bool showThinkingFor(Chat c) => _settings.showThinkingFor(c);
   bool showToolCallsFor(Chat c) => _settings.showToolCallsFor(c);
-  bool humanToolsOn(Chat c) => human != null && human!.settings.enabled && human!.settings.toolsEnabled;
+  bool humanToolsOn(Chat c) => human?.settings.toolsEnabled ?? false;
   CapabilitySwitches capabilitySwitches(Chat chat) => CapabilitySwitches(
         baseToolsEnabled: _settings.baseToolsEnabled,
-        humanEngineEnabled: humanOn,
+        humanEngineEnabled: human?.settings.splitEngineEnabled ?? false,
+        humanPromptEnabled: human?.settings.promptEnabled ?? false,
+        humanSplitEngineEnabled: human?.settings.splitEngineEnabled ?? false,
         humanToolsEnabled: humanToolsOn(chat),
         workspaceEnabled: workspace.toolsEnabled,
         mcpEnabled: _settings.mcpEnabled,
@@ -232,7 +232,6 @@ class Store extends ChangeNotifier {
   void setBaseToolsEnabled(bool v) => _settings.setBaseToolsEnabled(v);
   void setMcpEnabled(bool v) => _settings.setMcpEnabled(v);
   void setSkillsEnabled(bool v) => _settings.setSkillsEnabled(v);
-  void setAgentMaxPass(int v) => _settings.setAgentMaxPass(v);
   void setStripMarkdownInCharacterMode(bool v) => _settings.setStripMarkdownInCharacterMode(v);
   void setCompaction(CompactionSettings v) {
     _settings.setCompaction(v);
@@ -285,6 +284,7 @@ class Store extends ChangeNotifier {
     s._personaStore.load();
     s.tools = ToolCenter.load(s._sp);
     s.human = await HumanHub.load(s._sp);
+    s._settings.migrateLegacyInnerMonologue(s.human?.settings.legacyInnerMonologueEnabled);
     s.workspace = await WorkspaceStore.load(s._sp);
     s.skills = await SkillStore.load(s._sp);
     s.worldBooks = await WorldStore.load(s._sp);

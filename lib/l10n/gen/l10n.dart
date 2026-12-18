@@ -8426,6 +8426,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Capacity reached'**
   String get recallCapacityReached;
+
+  /// No description provided for @toolContextEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Injected into context and available'**
+  String get toolContextEnabled;
+
+  /// No description provided for @toolContextDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Off and omitted from context'**
+  String get toolContextDisabled;
+
+  /// No description provided for @toolContextModuleOff.
+  ///
+  /// In en, this message translates to:
+  /// **'The parent capability is off'**
+  String get toolContextModuleOff;
+
+  /// No description provided for @toolAskBeforeUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask before use'**
+  String get toolAskBeforeUse;
+
+  /// No description provided for @humanPromptEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Humanized prompts'**
+  String get humanPromptEnabled;
+
+  /// No description provided for @humanPromptEnabledSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Add conversational style and tone guidance'**
+  String get humanPromptEnabledSub;
+
+  /// No description provided for @humanSplitEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Structured replies and pacing engine'**
+  String get humanSplitEnabled;
+
+  /// No description provided for @humanSplitEnabledSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Parse reply tags and control splitting and pacing'**
+  String get humanSplitEnabledSub;
+
+  /// No description provided for @humanToolsIndependent.
+  ///
+  /// In en, this message translates to:
+  /// **'Companion tools'**
+  String get humanToolsIndependent;
+
+  /// No description provided for @humanToolsIndependentSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders and transfer cards work independently'**
+  String get humanToolsIndependentSub;
 }
 
 class _AppLocalizationsDelegate

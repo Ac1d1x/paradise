@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/models.dart';
 import 'package:paradise/data/recall/conversation_recall.dart';
@@ -56,6 +58,23 @@ void main() {
     expect(store.loadReliable, isFalse);
     expect(store.haptics, isFalse);
     expect(store.recallSettings.toJson(), const RecallSettings().toJson());
+  });
+
+  test('legacy human backups migrate inner-monologue ownership to recall',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      'human.settings.v2': jsonEncode({
+        'enabled': true,
+        'innerMonologueEnabled': false,
+      }),
+    });
+    final store = await boot();
+    expect(store.recallSettings.innerMonologueEnabled, isFalse);
+    expect(
+      jsonDecode((await SharedPreferences.getInstance())
+          .getString('recall.settings')!)['innerMonologueEnabled'],
+      isFalse,
+    );
   });
 
   test('the default only applies to new roles without an explicit override',

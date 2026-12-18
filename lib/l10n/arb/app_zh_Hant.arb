@@ -3911,5 +3911,15 @@
   "recallBatchHint": "單批最多處理的訊息數",
   "recallRoleCap": "每個角色的卡片上限",
   "recallGlobalCap": "全域卡片上限",
-  "recallCapacityReached": "已達容量上限"
+  "recallCapacityReached": "已達容量上限",
+  "toolContextEnabled": "已注入上下文，可供呼叫",
+  "toolContextDisabled": "已關閉，不注入上下文",
+  "toolContextModuleOff": "所屬能力模組已關閉",
+  "toolAskBeforeUse": "使用前詢問",
+  "humanPromptEnabled": "擬人化提示詞",
+  "humanPromptEnabledSub": "注入擬人聊天風格與語氣引導",
+  "humanSplitEnabled": "結構化拆條與外部引擎",
+  "humanSplitEnabledSub": "解析回覆標籤並控制拆條和節奏",
+  "humanToolsIndependent": "擬人化工具",
+  "humanToolsIndependentSub": "提醒和轉帳卡能力，可獨立使用"
 }
