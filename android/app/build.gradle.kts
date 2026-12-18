@@ -24,7 +24,7 @@ val llamaCppRevision = "77ea610b2b9e84cc5b97ba6196b7066d0861f192"
 val llamaCppArchiveSha256 = "b4b599d2801a267ea34879b55a533fb5024dc99c2251508161f3a728b2716075"
 val llamaCacheRoot = providers.environmentVariable("BASS_LLAMA_CACHE_DIR").orNull?.let(::file)
     ?: if (System.getProperty("os.name").startsWith("Windows")) file("C:/llama-cache")
-       else file("${System.getProperty("user.home")}/.cache/bass/llama")
+       else file(System.getProperty("user.home") + "/.cache/bass/llama")
 val llamaSourceDir = llamaCacheRoot.resolve("llama.cpp-$llamaCppRevision")
 val bundleEmbedModel = providers.gradleProperty("bundleEmbedModel").orNull == "true"
 val bundledModel = file("model-assets/models/bge-small-zh-v1.5-q8_0.gguf")

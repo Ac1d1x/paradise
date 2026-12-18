@@ -121,13 +121,16 @@ class NativeEmbedder implements Embedder {
 
 class RecallEmbeddingRuntime {
   static NativeEmbedder? _worker;
+  static int _generation = 0;
 
   static bool get isLoaded => _worker != null;
+  static int get generation => _generation;
   static const modelTag = RecallModelInstaller.modelSha256;
 
   static Future<Duration> loadBundled() async {
     final started = DateTime.now();
     final path = await RecallModelInstaller.installBundled();
+    _generation++;
     await _worker?.unload();
     _worker = await NativeEmbedder.start(path);
     return DateTime.now().difference(started);
@@ -142,6 +145,7 @@ class RecallEmbeddingRuntime {
   static Future<void> unload() async {
     final worker = _worker;
     _worker = null;
+    _generation++;
     await worker?.unload();
   }
 

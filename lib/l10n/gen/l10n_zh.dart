@@ -4307,6 +4307,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recallVectorRun => '安装并运行本机基准测试';
 
   @override
+  String get recallVectorRebuild => '重建向量索引';
+
+  @override
+  String recallVectorCoverage(int indexed, int eligible) {
+    return '已索引 $indexed / $eligible 条';
+  }
+
+  @override
   String get recallVectorUnload => '卸载并移除模型';
 
   @override
@@ -8675,6 +8683,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get recallVectorRun => '安裝並執行本機基準測試';
+
+  @override
+  String get recallVectorRebuild => '重建向量索引';
+
+  @override
+  String recallVectorCoverage(int indexed, int eligible) {
+    return '已索引 $indexed / $eligible 條';
+  }
 
   @override
   String get recallVectorUnload => '卸載並移除模型';

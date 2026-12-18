@@ -130,7 +130,7 @@ class Store extends ChangeNotifier {
   late final RecallCoordinator recallCoordinator = RecallCoordinator(
     persistence: _chat.persistence, chats: () => chats, ai: () => _ai,
     settings: _settings, human: () => human, humanOn: () => humanOn,
-    nowMs: () => _nowMs, nextId: _id, markBackupDirty: markBackupDirty, bump: bump, leadModelFor: _chat.context.leadModelFor);
+    nowMs: () => _nowMs, nextId: _id, markBackupDirty: markBackupDirty, bump: bump, leadModelFor: _chat.context.leadModelFor, isHeadless: () => headless);
   late final DailyConsolidator _daily = DailyConsolidator(prefs: _sp, nowMs: () => _nowMs, ai: () => _ai, compactionSettings: () => compaction, chats: () => chats, isBusy: busy, leadModelFor: _chat.context.leadModelFor, uncompactedSlice: _chat.context.uncompactedSliceFor, compactChat: (c, fb) async => await _chat.context.compact(c, fb) != null);
 
   late final ProactiveEngine _proactive = ProactiveEngine(

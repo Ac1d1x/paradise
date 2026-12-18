@@ -36,6 +36,7 @@ class RecallVectorStore {
     required String modelTag,
     required List<double> vector,
     required int nowMs,
+    bool Function()? generationIsCurrent,
   }) async {
     if (vector.isEmpty || vector.any((value) => !value.isFinite)) return false;
     final hash = contentHash(atom);
@@ -44,6 +45,7 @@ class RecallVectorStore {
       data.setFloat32(i * 4, vector[i], Endian.little);
     }
     return _db.transaction((txn) async {
+      if (generationIsCurrent != null && !generationIsCurrent()) return false;
       final rows = await txn.query('recall_atoms',
           columns: [
             'scope',
@@ -65,6 +67,7 @@ class RecallVectorStore {
           row['version'] != atom.version) {
         return false;
       }
+      if (generationIsCurrent != null && !generationIsCurrent()) return false;
       await txn.insert(
           'recall_vectors',
           {
@@ -117,4 +120,20 @@ class RecallVectorStore {
 
   Future<void> removeModel(String modelTag) => _db
       .delete('recall_vectors', where: 'model_tag = ?', whereArgs: [modelTag]);
+
+  Future<void> clearModel(String modelTag) => removeModel(modelTag);
+
+  Future<({int indexed, int eligible})> coverage({
+    required Iterable<RecallAtom> atoms,
+    required String modelTag,
+    required int dimension,
+  }) async {
+    final eligible = atoms.where((atom) => !atom.alwaysOn).toList();
+    final valid = await loadValid(modelTag: modelTag, dimension: dimension);
+    final ids = eligible.map((atom) => atom.id).toSet();
+    return (
+      indexed: valid.where((row) => ids.contains(row.atomId)).length,
+      eligible: eligible.length
+    );
+  }
 }

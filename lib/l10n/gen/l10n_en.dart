@@ -4536,6 +4536,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recallVectorRun => 'Install and benchmark on this device';
 
   @override
+  String get recallVectorRebuild => 'Rebuild vector index';
+
+  @override
+  String recallVectorCoverage(int indexed, int eligible) {
+    return 'Indexed $indexed / $eligible cards';
+  }
+
+  @override
   String get recallVectorUnload => 'Unload and remove model';
 
   @override

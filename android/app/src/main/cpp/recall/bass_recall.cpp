@@ -1,11 +1,13 @@
 #include <android/log.h>
 #include <llama.h>
 #include <atomic>
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <cstdlib>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -43,7 +45,11 @@ extern "C" __attribute__((visibility("default"))) void *bass_recall_context_crea
     result->model = model;
     auto params = llama_context_default_params();
     params.n_ctx = 512; params.n_batch = 512; params.n_ubatch = 512; params.n_seq_max = 1;
-    params.n_threads = threads; params.n_threads_batch = threads;
+    const int device_threads =
+        static_cast<int>(std::thread::hardware_concurrency());
+    const int inference_threads = std::clamp(device_threads, 2, 4);
+    params.n_threads = inference_threads;
+    params.n_threads_batch = inference_threads;
     params.embeddings = true; params.pooling_type = LLAMA_POOLING_TYPE_CLS;
     params.attention_type = LLAMA_ATTENTION_TYPE_NON_CAUSAL;
     params.abort_callback = abort_callback; params.abort_callback_data = result;
@@ -59,12 +65,21 @@ extern "C" __attribute__((visibility("default"))) int bass_recall_run(void *hand
     if (capacity != dimension) return -2;
     state->cancelled.store(false, std::memory_order_relaxed);
     auto batch = llama_batch_init(count, 0, 1);
+    batch.n_tokens = count;
     for (int i = 0; i < count; ++i) {
         batch.token[i] = tokens[i]; batch.pos[i] = i;
-        batch.n_seq_id[i] = 1; batch.seq_id[i][0] = 0; batch.logits[i] = 0;
+        batch.n_seq_id[i] = 1; batch.seq_id[i][0] = 0; batch.logits[i] = 1;
     }
-    batch.logits[count - 1] = 1;
-    const int result = llama_encode(state->context, batch);
+    const bool encode_only =
+        llama_model_has_encoder(state->model) && !llama_model_has_decoder(state->model);
+    if (!encode_only) {
+        if (auto *mem = llama_get_memory(state->context)) {
+            llama_memory_clear(mem, true);
+        }
+    }
+    const int result = encode_only
+        ? llama_encode(state->context, batch)
+        : llama_decode(state->context, batch);
     llama_batch_free(batch);
     if (result != 0 || state->cancelled.load(std::memory_order_relaxed)) return -3;
     float *embedding = llama_get_embeddings_seq(state->context, 0);

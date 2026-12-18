@@ -73,7 +73,7 @@ Future<bool> prepareRecallSnapshot(
           atomVectors = {for (final row in rows) row.atomId: row.vector};
         }));
       }
-      await Future.wait(futures).timeout(const Duration(milliseconds: 150));
+      await Future.wait(futures).timeout(const Duration(milliseconds: 1500));
     } catch (_) {
       queryVector = null;
       atomVectors = {};

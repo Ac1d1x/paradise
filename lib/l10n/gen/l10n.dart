@@ -8247,6 +8247,18 @@ abstract class AppLocalizations {
   /// **'Install and benchmark on this device'**
   String get recallVectorRun;
 
+  /// Re-embed all eligible recall cards
+  ///
+  /// In en, this message translates to:
+  /// **'Rebuild vector index'**
+  String get recallVectorRebuild;
+
+  /// Number of eligible recall cards with a valid vector
+  ///
+  /// In en, this message translates to:
+  /// **'Indexed {indexed} / {eligible} cards'**
+  String recallVectorCoverage(int indexed, int eligible);
+
   /// Release the embedding model and remove its installed copy
   ///
   /// In en, this message translates to:

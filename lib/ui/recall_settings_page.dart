@@ -274,12 +274,35 @@ class _RecallModelDiagnosticsState extends State<RecallModelDiagnostics> {
   bool _busy = false;
   bool _available = false;
 
+  Future<({int indexed, int eligible})>? _coverage;
+
   @override
   void initState() {
     super.initState();
     RecallModelInstaller.isBundled.then((available) {
       if (mounted) setState(() => _available = available);
     }).catchError((_) {});
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final store = Store.of(context);
+    if (!store.recallSettings.hybridEnabled) {
+      _coverage = null;
+      return;
+    }
+    final recall = store.recallCoordinator.store;
+    final vectors = store.recallCoordinator.persistence.recallVectors;
+    _coverage = recall == null || vectors == null
+        ? null
+        : vectors
+            .coverage(
+              atoms: recall.allAtoms,
+              modelTag: RecallEmbeddingRuntime.modelTag,
+              dimension: 512,
+            )
+            .catchError((_) => (indexed: 0, eligible: 0));
   }
 
   Future<void> _runBenchmark() async {
@@ -322,16 +345,47 @@ class _RecallModelDiagnosticsState extends State<RecallModelDiagnostics> {
     }
   }
 
+  Future<void> _rebuild() async {
+    setState(() => _busy = true);
+    try {
+      await Store.of(context).recallCoordinator.rebuildVectorIndex();
+      if (mounted) setState(() => _status = 'Vector index rebuilt');
+    } catch (error) {
+      if (mounted) setState(() => _status = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_available) return const SizedBox.shrink();
     final l = context.l;
+    final hybridEnabled = Store.of(context).recallSettings.hybridEnabled;
     return Column(children: [
       TgTextCell(
         title: l.recallVectorModel,
         subtitle: _status ?? l.recallVectorIdle,
         divider: true,
       ),
+      if (hybridEnabled) ...[
+        FutureBuilder<({int indexed, int eligible})>(
+          future: _coverage,
+          builder: (context, snapshot) => TgTextCell(
+            title: snapshot.hasData
+                ? l.recallVectorCoverage(
+                    snapshot.data!.indexed, snapshot.data!.eligible)
+                : l.recallVectorCoverage(0, 0),
+            subtitle: snapshot.hasError ? snapshot.error.toString() : null,
+            divider: true,
+          ),
+        ),
+        TgTextCell(
+          title: l.recallVectorRebuild,
+          divider: true,
+          onTap: _busy ? null : _rebuild,
+        ),
+      ],
       TgTextCell(
         title: l.recallVectorRun,
         divider: true,

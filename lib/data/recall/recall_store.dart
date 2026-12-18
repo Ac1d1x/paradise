@@ -15,6 +15,7 @@ class RecallStore {
   RecallSettings Function() readSettings = () => const RecallSettings();
   RecallSettings get settings => readSettings();
   int get atomCount => _atoms.length;
+  List<RecallAtom> get allAtoms => List.unmodifiable(_atoms.values);
   int remaining(String scope) {
     final limit = settings.atomCap(scope);
     return (limit - atoms(scope).length).clamp(0, limit);
@@ -188,23 +189,34 @@ class RecallStore {
     final committed = await _db.transaction((txn) async {
       bool matches(RecallProfile expected) {
         final current = _profiles[expected.scope];
-        return current == null ? expected.version == 1 : identical(current, expected);
+        return current == null
+            ? expected.version == 1
+            : identical(current, expected);
       }
-      if (!loadReliable || !valid() || !matches(expectedProfile) ||
+
+      if (!loadReliable ||
+          !valid() ||
+          !matches(expectedProfile) ||
           (expectedGlobalProfile != null && !matches(expectedGlobalProfile))) {
         return false;
       }
-      final scopes = {scope, if (expectedGlobalProfile != null) globalRecallScope};
+      final scopes = {
+        scope,
+        if (expectedGlobalProfile != null) globalRecallScope
+      };
       final writable = {for (final atom in expectedAtoms) atom.id: atom};
       for (final expected in expectedAtoms) {
-        if (!identical(_atoms[expected.id], expected) || expected.locked || !scopes.contains(expected.scope)) {
+        if (!identical(_atoms[expected.id], expected) ||
+            expected.locked ||
+            !scopes.contains(expected.scope)) {
           return false;
         }
       }
       for (final atom in nextAtoms) {
         final old = writable[atom.id];
         if (!scopes.contains(atom.scope) ||
-            (old == null && (_atoms.containsKey(atom.id) || atom.version != 1)) ||
+            (old == null &&
+                (_atoms.containsKey(atom.id) || atom.version != 1)) ||
             (old != null && old.scope != atom.scope)) {
           return false;
         }
@@ -216,7 +228,9 @@ class RecallStore {
       }
       for (final atom in expectedAtoms) {
         if (nextAtoms.contains(atom)) continue;
-        final removed = await txn.delete('recall_atoms', where: 'id = ? AND version = ? AND locked = 0', whereArgs: [atom.id, atom.version]);
+        final removed = await txn.delete('recall_atoms',
+            where: 'id = ? AND version = ? AND locked = 0',
+            whereArgs: [atom.id, atom.version]);
         if (removed != 1) throw const RecallConflict();
       }
       for (final atom in nextAtoms) {

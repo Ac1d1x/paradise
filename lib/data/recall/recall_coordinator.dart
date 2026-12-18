@@ -12,6 +12,8 @@ import 'recall_models.dart';
 import 'recall_distill_result.dart';
 import 'recall_settings.dart';
 import 'recall_store.dart';
+import 'recall_vector_indexer.dart';
+import 'embedding/embedder.dart';
 
 class RecallCoordinator {
   RecallCoordinator({
@@ -26,6 +28,7 @@ class RecallCoordinator {
     required this.markBackupDirty,
     required this.bump,
     required this.leadModelFor,
+    required this.isHeadless,
   });
 
   final ChatPersistence persistence;
@@ -39,6 +42,8 @@ class RecallCoordinator {
   final void Function() markBackupDirty;
   final void Function() bump;
   final ModelRef? Function(Chat chat) leadModelFor;
+  final bool Function() isHeadless;
+  RecallVectorIndexer? _vectorIndexer;
   final Map<String, Future<RecallDistillResult>> _automaticJobs = {};
   final Map<String, int> _retryAfterMs = {};
   final Map<String, int> _retryAttempts = {};
@@ -75,6 +80,9 @@ class RecallCoordinator {
   }
 
   void resume() {
+    if (settings.recall.hybridEnabled && !isHeadless()) {
+      unawaited(indexVectors());
+    }
     if (!settings.recall.autoDistill) return;
     for (final chat in chats()) {
       if (store?.checkpoint(chat.id) != null) checkpointCommitted(chat);
@@ -130,6 +138,7 @@ class RecallCoordinator {
           onCommitted: () {
             markBackupDirty();
             bump();
+            unawaited(indexVectors());
           },
         );
     if (manual) return run();
@@ -193,8 +202,11 @@ class RecallCoordinator {
     await waitForAutomatic();
   }
 
-  Future<void> saveAtom(RecallAtom atom) =>
-      _save(atom.scope, (recall) => recall.saveAtom(atom));
+  Future<void> saveAtom(RecallAtom atom) async {
+    await _save(atom.scope, (recall) => recall.saveAtom(atom));
+    unawaited(indexVectors());
+  }
+
   Future<void> deleteAtom(RecallAtom atom) =>
       _save(atom.scope, (recall) => recall.deleteAtom(atom));
   Future<void> saveProfile(RecallProfile profile) =>
@@ -215,4 +227,40 @@ class RecallCoordinator {
     markBackupDirty();
     bump();
   }
+
+  RecallVectorIndexer? get vectorIndexer {
+    final recallStore = store;
+    final vectors = persistence.recallVectors;
+    if (recallStore == null || vectors == null) return null;
+    return _vectorIndexer ??= RecallVectorIndexer(
+      recall: recallStore,
+      vectors: vectors,
+      enabled: () =>
+          !isHeadless() &&
+          settings.recall.enabled &&
+          settings.recall.hybridEnabled,
+      modelTag: () => RecallEmbeddingRuntime.modelTag,
+      modelGeneration: () => RecallEmbeddingRuntime.generation,
+      ensureModel: () async {
+        if (!await RecallModelInstaller.isBundled) return;
+        if (!RecallEmbeddingRuntime.isLoaded) {
+          await RecallEmbeddingRuntime.loadBundled();
+        }
+      },
+      embed: RecallEmbeddingRuntime.embed,
+      nowMs: nowMs,
+      onChanged: bump,
+    );
+  }
+
+  Future<void> indexVectors({bool rebuild = false}) async {
+    if (!settings.recall.hybridEnabled || isHeadless()) return;
+    try {
+      await vectorIndexer?.schedule(rebuild: rebuild);
+    } catch (_) {
+      // Derived vectors can be retried without affecting committed memories.
+    }
+  }
+
+  Future<void> rebuildVectorIndex() => indexVectors(rebuild: true);
 }
