@@ -222,19 +222,19 @@ void main() {
               WorkspaceToolMeta(
                   tool: 'apply_patch', path: '/workspace/report.md'),
               'apply_patch'),
-          'Patch · report.md');
+          'Patch, report.md');
       expect(
           WsTraceBody.titleFor(
               WorkspaceToolMeta(
                   tool: 'exec_command', path: '/workspace/report.md'),
               'exec_command'),
-          'Run · report.md');
+          'Run, report.md');
       expect(
           WsTraceBody.titleFor(
               WorkspaceToolMeta(
                   tool: 'view_image', path: '/workspace/report.png'),
               'view_image'),
-          'Image · report.png');
+          'Image, report.png');
     });
 
     test('a refusal reads as a refusal, not as a write that happened', () {

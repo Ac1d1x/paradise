@@ -311,7 +311,7 @@ class SettingsTab extends StatelessWidget {
       TgGroup(header: l.dataUsage, children: [
         TgSettingsCell(icon: Ic.chats, colors: _blue, title: l.dataChats, value: L10n.number('#,##0').format(st.chats.length)),
         TgSettingsCell(icon: Ic.send, colors: _green, title: l.dataMessages, value: L10n.number('#,##0').format(msgs)),
-        TgSettingsCell(icon: Ic.image, colors: _orange, title: l.dataMedia, value: '${L10n.number('#,##0').format(media)} · ${fileSize(st.attachBytes)}', last: true),
+        TgSettingsCell(icon: Ic.image, colors: _orange, title: l.dataMedia, value: '${L10n.number('#,##0').format(media)}${l.listSep}${fileSize(st.attachBytes)}', last: true),
       ]),
       TgGroup(header: l.dataClear, children: [
         TgSettingsCell(icon: Ic.search, colors: _gray, title: l.dataClearSearch, onTap: st.clearRecentSearch),
@@ -350,7 +350,7 @@ class SettingsTab extends StatelessWidget {
     final cfg = st.remoteBackup;
     if (!cfg.isConfigured) return l.remoteBackupSub;
     final kind = cfg.kind == RemoteKind.s3 ? l.remoteBackupKindS3 : l.remoteBackupKindWebdav;
-    return '$kind · ${cfg.enabled ? l.remoteBackupOn : l.remoteBackupOff}';
+    return '$kind${l.listSep}${cfg.enabled ? l.remoteBackupOn : l.remoteBackupOff}';
   }
 
   static String _clockMin(int m) => '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
@@ -527,7 +527,7 @@ String speechSummary(BuildContext context, AppLocalizations l) {
   if (cfg.engine == TtsEngine.off) return l.profileOff;
   if (cfg.engine == TtsEngine.system) return l.speechSummarySystem;
   if (!cfg.apiReady) return l.speechNotReady;
-  return '${l.speechEngineApi} · ${cfg.model} · ${cfg.voice}';
+  return '${l.speechEngineApi}${l.listSep}${cfg.model}${l.listSep}${cfg.voice}';
 }
 
 String languageLabel(String? tag, AppLocalizations l) => switch (tag) {
@@ -625,14 +625,15 @@ class _Preview extends StatelessWidget {
 String wsSettingsSummary(Store st) {
   final ws = st.workspace;
   final n = ws.all.length;
-  return '${wsTitles(n)} · ${ws.toolsEnabled ? L10n.current.wsToolsOn : L10n.current.wsToolsOff}';
+  final l = L10n.current;
+  return '${ws.toolsEnabled ? l.wsToolsOn : l.wsToolsOff}${l.listSep}${wsTitles(n)}';
 }
 
 /// One line under the skills row: how many are installed, or the empty hint.
 String skillSettingsSummary(Store st, AppLocalizations l) {
   final n = st.skills.skills.length;
   final state = st.skillsEnabled ? l.profileOn : l.profileOff;
-  return '$state · ${n == 0 ? l.skillSubEmpty : l.skillSubCount(n)}';
+  return '$state${l.listSep}${n == 0 ? l.skillSubEmpty : l.skillSubCount(n)}';
 }
 
 String wsTitles(int n) => L10n.number('#,##0').format(n);
@@ -644,5 +645,5 @@ String humanSettingsSummary(Store st, AppLocalizations l) {
   final tools = h.settings.toolsEnabled
       ? l.humanToolsOnShort
       : l.humanToolsOffShort;
-  return '$engine · $tools';
+  return '$engine${l.listSep}$tools';
 }

@@ -20,14 +20,11 @@ import 'workspace/ws_trace_body.dart';
 
 // One step of the model's work, drawn in the chat stream where it happened: a
 // stretch of reasoning, or a tool call with what it got back. The shape follows
-// Kelivo, which keeps both as collapsible timeline steps rather than burying
-// them in a debug panel, but the skin is Telegram: a soft rounded card, a
-// hairline rail that ties consecutive steps together, a white glyph node and
-// the same chevron the settings rows use.
-//
-// Every piece of chrome on the row, rail, glyph, title, clock and chevron, is
-// painted the same white in both palettes. The theme only reaches the card the
-// step opens into, since that is a surface with text on it rather than a mark.
+// the timeline steps in Kelivo, RikkaHub and Cherry Studio, but the skin is
+// Telegram's incoming bubble: the same fill, radius and soft shadow, sitting on
+// the bubble column at 12 from the edge. Consecutive steps share one surface
+// with a hairline rail and a bare glyph node; day, night and wallpaper accents
+// all repaint it through the palette.
 //
 // Collapsed it is one line. While the step is still running it opens by itself
 // and follows the tail, so thinking is watchable without a single tap. The
@@ -36,14 +33,6 @@ import 'workspace/ws_trace_body.dart';
 
 /// How tall the running preview is, roughly six lines of small text.
 const _previewH = 108.0;
-
-/// The rail, the glyph node, the step title, the clock and the chevron ignore
-/// the palette and stay white in both. Those are the timeline itself: the marks
-/// that say a run of steps belongs together and which step you are looking at.
-/// A themed divider on the day palette is too faint to read as a rail, so one
-/// constant paints white wherever it lands. The card a step opens into is left
-/// on the theme, it is a surface with text on it rather than a mark.
-const _white = Color(0xFFFFFFFF);
 
 class TraceView extends StatefulWidget {
   const TraceView({super.key, required this.msg, this.linkedAbove = false, this.linkedBelow = false, this.titleKey, this.panelKey});
@@ -194,93 +183,147 @@ class _TraceViewState extends State<TraceView> {
     final p = context.p;
     final body = _body;
     final open = _open;
-    final meta = Row(mainAxisSize: MainAxisSize.min, children: [
-      if (_running) TypingDots(color: _white) else TgIcon(_bad ? Ic.info : Ic.check2, color: _white, size: 15, stroke: 2),
-      // the clock ticks in place, so the row never reflows while it thinks
-      ValueListenableBuilder<int>(
-        valueListenable: _pulse,
-        builder: (_, __, ___) => Text(_meta(), style: TextStyle(color: _white, fontSize: 12.5, height: 1.2, decoration: TextDecoration.none)),
-      ),
-    ]);
-
-    return Padding(
-      padding: EdgeInsets.only(top: widget.linkedAbove ? 1 : 5, left: 12, right: 12, bottom: widget.linkedBelow ? 1 : 5),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            // the rail: a glyph node with a hairline reaching the steps above
-            // and below, so a run of them reads as one timeline
-            SizedBox(
-              width: 26,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                if (widget.linkedAbove) Container(width: 1, height: 5, color: _white),
-                Container(
-                  width: 24,
-                  height: 24,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: _white.withAlpha(_running ? 46 : 26), borderRadius: BorderRadius.circular(8)),
-                  child: TgIcon(_ws != null ? _wsIcon(_ws!) : (_tool ? (_bad ? Ic.info : Ic.gear) : Ic.ai), color: _white, size: 15, stroke: 1.9),
-                ),
-                if (widget.linkedBelow) Container(width: 1, height: 5, color: _white),
-              ]),
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Tap(
-                onTap: body.isEmpty
-                    ? null
-                    : () {
-                        setState(() => _pinned = !_open);
-                        // an opened preview starts on the tail, the same
-                        // auto-chase a step that opens by itself gets
-                        _stick = true;
-                        _follow();
-                      },
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 3, bottom: 3),
-                  child: Row(children: [
-                    Expanded(
-                      child: Text(_title(), key: widget.titleKey, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: _white, fontSize: 14.5, height: 1.25, fontWeight: FontWeight.w500, decoration: TextDecoration.none)),
-                    ),
-                    const SizedBox(width: 8),
-                    meta,
-                    if (body.isNotEmpty) ...[
-                      const SizedBox(width: 6),
-                      AnimatedRotation(
-                        duration: const Duration(milliseconds: 220),
-                        curve: TgCurves.easeOut,
-                        turns: open ? .5 : 0,
-                        child: TgIcon(Ic.chevron, color: _white, size: 16, stroke: 2),
-                      ),
-                    ],
-                  ]),
+    final linkedTop = widget.linkedAbove;
+    final linkedBottom = widget.linkedBelow;
+    // 12 is the visual left edge of an incoming Telegram bubble (4 row margin
+    // plus the 8 the bubble path leaves for its tail). The trace card sits on
+    // that same column, with the bubble's own fill, radius and soft shadow, so
+    // the two kinds of row read as one conversation.
+    final radius = BorderRadius.vertical(
+      top: Radius.circular(linkedTop ? 0 : 17),
+      bottom: Radius.circular(linkedBottom ? 0 : 17),
+    );
+    final content = Stack(
+      children: [
+        // The rail below the icon has to cross the open panel too, or an
+        // expanded middle step leaves a break before the next card. The
+        // line sits in the 35px gutter, clear of the body column.
+        if (linkedBottom)
+          Positioned(
+            left: 18.5,
+            top: 42,
+            bottom: 0,
+            width: 1,
+            child: ColoredBox(color: _rail(p)),
+          ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // 10 + 18 + 7 = 35 inside the card, so the title lands at 47
+            // from the screen edge, matching the header's shipped geometry.
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: _header(p, body)),
+            // The panel key stays on the full-width wrapper at the card edge
+            // so the layout test keeps its 12px anchor; the body itself
+            // starts at the same 35px column as the title.
+            TgExpandable(
+              expanded: open,
+              child: Padding(
+                key: widget.panelKey,
+                padding: const EdgeInsets.only(bottom: 10),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 35, right: 10),
+                    child: _panel(p),
+                  ),
                 ),
               ),
             ),
-          ]),
-          // the body sits outside the rail column on purpose: once the step is
-          // open the reason or the result wants the whole width, indenting it
-          // past the icon only wastes the line the user is here to read
-          TgExpandable(
-            expanded: open,
-            child: Padding(
-              key: widget.panelKey,
-              padding: const EdgeInsets.only(top: 4, bottom: 3),
-              child: _panel(p),
+          ],
+        ),
+      ],
+    );
+    final linked = linkedTop || linkedBottom;
+    // A standalone row keeps the bubble's soft shadow. Linked rows share one
+    // continuous surface instead: the tail paints one pixel past its bounds
+    // under the next card, so no background seam (or shadow line) can show
+    // between consecutive steps.
+    final card = linked
+        ? Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                bottom: linkedBottom ? -1 : 0,
+                child: DecoratedBox(decoration: BoxDecoration(color: p.inBubble, borderRadius: radius)),
+              ),
+              content,
+            ],
+          )
+        : DecoratedBox(
+            decoration: BoxDecoration(
+              color: p.inBubble,
+              borderRadius: radius,
+              boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 1, offset: Offset(0, 1))],
             ),
+            child: ClipRRect(borderRadius: radius, child: content),
+          );
+    return Padding(
+      padding: EdgeInsets.only(top: linkedTop ? 0 : 5, left: 12, right: 12, bottom: linkedBottom ? 0 : 5),
+      child: card,
+    );
+  }
+
+  Color _rail(Pal p) => p.subtitle.withValues(alpha: p.dark ? .26 : .20);
+
+  Widget _header(Pal p, String body) {
+    final glyph = _bad ? p.danger : (_running ? p.accent : p.subtitle);
+    final rail = _rail(p);
+    final meta = _meta(p);
+    return Tap(
+      onTap: body.isEmpty ? null : _toggle,
+      child: SizedBox(
+        height: 42,
+        child: Row(children: [
+          // the rail: a bare glyph node with a hairline reaching the steps
+          // above and below, so a run of them reads as one timeline
+          SizedBox(
+            width: 18,
+            child: Column(children: [
+              if (widget.linkedAbove) Expanded(child: Center(child: Container(width: 1, color: rail))) else const Spacer(),
+              SizedBox(width: 18, height: 18, child: Center(child: TgIcon(_icon(), color: glyph, size: 18, stroke: 1.85))),
+              if (widget.linkedBelow) Expanded(child: Center(child: Container(width: 1, color: rail))) else const Spacer(),
+            ]),
           ),
-        ],
+          const SizedBox(width: 7),
+          Expanded(
+            child: Row(children: [
+              Expanded(
+                child: Text(_title(), key: widget.titleKey, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.title, fontSize: 15, height: 1.25, fontWeight: FontWeight.w500, decoration: TextDecoration.none)),
+              ),
+              if (meta != null) ...[const SizedBox(width: 8), meta],
+              if (body.isNotEmpty) ...[
+                const SizedBox(width: 6),
+                AnimatedRotation(
+                  duration: const Duration(milliseconds: 220),
+                  curve: TgCurves.easeOut,
+                  turns: _open ? .5 : 0,
+                  child: TgIcon(Ic.chevron, color: p.subtitle, size: 16, stroke: 2),
+                ),
+              ],
+            ]),
+          ),
+        ]),
       ),
     );
   }
 
-  /// The card under the header. While the step runs it is a clipped window onto
+  void _toggle() {
+    setState(() => _pinned = !_open);
+    // an opened preview starts on the tail, the same auto-chase a step that
+    // opens by itself gets
+    _stick = true;
+    _follow();
+  }
+
+  /// The body under the header. While the step runs it is a clipped window onto
   /// the tail, so a long think never pushes the answer off screen.
   Widget _panel(Pal p) {
     final mono = _args.isNotEmpty;
-    final style = TextStyle(color: p.msg, fontSize: mono ? 12 : 12.8, height: 1.4, fontFamily: mono ? 'monospace' : null, decoration: TextDecoration.none);
+    final style = TextStyle(color: p.textIn, fontSize: mono ? 12.5 : 14, height: 1.42, fontFamily: mono ? 'monospace' : null, decoration: TextDecoration.none);
     // reasoning and results are model text, so they read through the same
     // markdown lens the bubbles use; the code blocks a shell run prints belong
     // in fences, not in backtick soup
@@ -289,44 +332,72 @@ class _TraceViewState extends State<TraceView> {
           mainAxisSize: MainAxisSize.min,
           children: mdBlocks(context, text, style, p.codeIn, p.accent, 0),
         );
-    final card = Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
-      decoration: BoxDecoration(color: p.glassFill.withAlpha(p.dark ? 150 : 205), borderRadius: BorderRadius.circular(11), border: Border.all(color: p.divider, width: .5)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        if (_ws != null)
-          WsTraceBody(meta: _ws!, result: _result, running: _running, onOpenFile: _openWsFile)
-        else if (_tool) ...[
-          if (_args.isNotEmpty) ...[
-            _tag(p, L10n.current.traceArguments),
-            Text(_args, style: style.copyWith(color: p.subtitle)),
-            const SizedBox(height: 9),
-          ],
-          if (_result.isNotEmpty || _running) ...[
-            _tag(p, L10n.current.traceResult),
-            body(_result.isEmpty ? '…' : _result),
-          ],
-        ] else
-          body(_think.isEmpty ? '…' : _think),
-      ]),
-    );
+    final content = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      if (_ws != null)
+        WsTraceBody(meta: _ws!, result: _result, running: _running, onOpenFile: _openWsFile)
+      else if (_tool) ...[
+        if (_args.isNotEmpty) ...[
+          _tag(p, L10n.current.traceArguments),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(color: p.codeIn, borderRadius: BorderRadius.circular(12)),
+            child: Text(_args, style: style.copyWith(color: p.textIn)),
+          ),
+        ],
+        if (_result.isNotEmpty || _running) ...[
+          if (_args.isNotEmpty) const SizedBox(height: 10),
+          _tag(p, L10n.current.traceResult),
+          body(_result.isEmpty ? '…' : _result),
+        ],
+      ] else
+        body(_think.isEmpty ? '…' : _think),
+    ]);
 
-    if (!_running) return card;
+    if (!_running) return content;
     // the running preview is a plain clipped window: the scroll view crops the
-    // card at its own edge with no fade, so streaming text lands at the tail
+    // content at its own edge with no fade, so streaming text lands at the tail
     // fully opaque instead of dissolving in at the bottom of the mask
     return ConstrainedBox(
       constraints: const BoxConstraints(maxHeight: _previewH),
       child: NotificationListener<ScrollNotification>(
         onNotification: _onPreviewScroll,
-        child: SingleChildScrollView(controller: _win, physics: const ClampingScrollPhysics(), child: card),
+        child: SingleChildScrollView(controller: _win, physics: const ClampingScrollPhysics(), child: content),
       ),
     );
   }
 
   Widget _tag(Pal p, String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 4),
-        child: Text(text, style: TextStyle(color: p.accent, fontSize: 11.5, height: 1.2, fontWeight: FontWeight.w600, decoration: TextDecoration.none)),
+        padding: const EdgeInsets.only(bottom: 5),
+        child: Text(text, style: TextStyle(color: p.subtitle, fontSize: 11, height: 1.2, fontWeight: FontWeight.w600, letterSpacing: .2, decoration: TextDecoration.none)),
+      );
+
+  Color _okColor(Pal p) => p.dark ? p.sentCheck : p.jade;
+
+  Widget? _meta(Pal p) {
+    final l = L10n.current;
+    if (_bad) return _metaLine(Ic.info, p.danger, l.traceFailed, p.danger);
+    if (_running) {
+      return ValueListenableBuilder<int>(
+        valueListenable: _pulse,
+        builder: (_, __, ___) => Row(mainAxisSize: MainAxisSize.min, children: [
+          SizedBox(width: 14, height: 10, child: FittedBox(fit: BoxFit.contain, child: TypingDots(color: p.accent))),
+          const SizedBox(width: 4),
+          Text(traceSeconds(_ms), style: TextStyle(color: p.subtitle, fontSize: 12, height: 1.2, decoration: TextDecoration.none)),
+        ]),
+      );
+    }
+    if (_tool) return _metaLine(Ic.check2, _okColor(p), traceSeconds(_ms), p.subtitle);
+    return null;
+  }
+
+  Widget _metaLine(Ic icon, Color iconColor, String text, Color textColor) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TgIcon(icon, color: iconColor, size: 12.5, stroke: 2),
+          const SizedBox(width: 4),
+          Text(text, style: TextStyle(color: textColor, fontSize: 12, height: 1.2, decoration: TextDecoration.none)),
+        ],
       );
 
   /// 'Thinking…' while it runs, 'Thought for 2.4s' once it is done, and the tool
@@ -339,7 +410,8 @@ class _TraceViewState extends State<TraceView> {
     if (ws != null) return WsTraceBody.titleFor(ws, '${widget.msg.data['tool'] ?? ''}');
     final name = '${widget.msg.data['tool'] ?? ''}';
     final server = '${widget.msg.data['mcp'] ?? ''}';
-    return server.isEmpty ? name : '$name · $server';
+    final sep = L10n.current.listSep;
+    return server.isEmpty ? name : '$name$sep$server';
   }
 
   /// Turns a model path from the metadata into a file and opens the preview.
@@ -375,22 +447,36 @@ class _TraceViewState extends State<TraceView> {
     return null;
   }
 
+  Ic _icon() {
+    if (!_tool) return Ic.bulb;
+    final ws = _ws;
+    if (ws != null) return _wsIcon(ws);
+    return _toolIcon('${widget.msg.data['tool'] ?? ''}');
+  }
+
   /// A read and a search look different from a write, because the whole point of
   /// the row is whether something on the device changed.
   Ic _wsIcon(WorkspaceToolMeta m) {
-    if (_bad || m.status == 'denied') return Ic.info;
     return switch (m.tool) {
       'apply_patch' => Ic.pencil,
       'exec_command' || 'write_stdin' => Ic.terminal,
+      'view_image' => Ic.image,
       _ => Ic.file,
     };
   }
 
-  /// A finished think already carries its duration in the title, so it gets
-  /// nothing here. A tool keeps it on the right, next to the state glyph.
-  String _meta() {
-    if (_bad) return ' ${L10n.current.traceFailed}';
-    if (_running) return ' ${traceSeconds(_ms)}';
-    return _tool ? ' ${traceSeconds(_ms)}' : '';
+  Ic _toolIcon(String name) {
+    final n = name.toLowerCase();
+    if (n.contains('search')) return Ic.search;
+    if (n.contains('fetch') || n.contains('http') || n.contains('url') || n.contains('web')) return Ic.globe;
+    if (n.contains('exec') || n.contains('shell') || n.contains('command') || n.contains('terminal') || n.contains('stdin')) return Ic.terminal;
+    if (n.contains('apply') || n.contains('patch') || n.contains('edit') || n.contains('write')) return Ic.pencil;
+    if (n.contains('image') || n.contains('photo')) return Ic.image;
+    if (n.contains('skill') || n.contains('book') || n.contains('read')) return Ic.book;
+    if (n.contains('card')) return Ic.chats;
+    if (n.contains('remind') || n.contains('time') || n.contains('schedule')) return Ic.clock;
+    if (n.contains('ask') || n.contains('question')) return Ic.info;
+    if (n.contains('file') || n.contains('folder') || n.contains('dir')) return Ic.file;
+    return Ic.gear;
   }
 }

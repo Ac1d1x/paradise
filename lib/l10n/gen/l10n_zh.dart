@@ -474,10 +474,10 @@ class AppLocalizationsZh extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       chats,
       locale: localeName,
-      other: '$chats 个聊天',
-      one: '1 个聊天',
+      other: '聊天 $chats 个',
+      one: '聊天 1 个',
     );
-    return '$_temp0 · 媒体 $size';
+    return '$_temp0，媒体 $size';
   }
 
   @override
@@ -607,7 +607,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String aboutContributions(int n) {
-    return '$n 次贡献';
+    return '贡献 $n 次';
   }
 
   @override
@@ -1001,7 +1001,7 @@ class AppLocalizationsZh extends AppLocalizations {
       other: '已发送 $sent 条',
       one: '已发送 1 条',
     );
-    return '$_temp0 · $_temp1';
+    return '$_temp0，$_temp1';
   }
 
   @override
@@ -1086,14 +1086,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String pollKindMultiple(String kind) {
-    return '$kind · 多选';
+    return '$kind，多选';
   }
 
   @override
-  String get askKind => '提问 · 点击作答';
+  String get askKind => '提问，点击作答';
 
   @override
-  String get askKindMulti => '提问 · 可多选，选完提交';
+  String get askKindMulti => '提问，可多选，选完提交';
 
   @override
   String get askDone => '已回答';
@@ -2601,7 +2601,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String updateSubtitle(String current, String latest) {
-    return '当前 $current · 最新 $latest';
+    return '当前 $current，最新 $latest';
   }
 
   @override
@@ -3079,7 +3079,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String worldBookSummary(int on, int entries) {
-    return '$on 本 · $entries 条';
+    return '已启用 $on 本，共 $entries 条';
   }
 
   @override
@@ -3522,10 +3522,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get baseToolsTitle => '基础工具';
 
   @override
-  String get baseToolsSubEnabled => '已开 · 卡片、提问、时间与网页兜底';
+  String get baseToolsSubEnabled => '已开，卡片、提问、时间与网页兜底';
 
   @override
-  String get baseToolsSubDisabled => '已关 · 无基础工具';
+  String get baseToolsSubDisabled => '已关，无基础工具';
 
   @override
   String get baseToolsHeader => '基础工具权限';
@@ -3862,7 +3862,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String aiProviderModelCount(int n) {
-    return '$n 模型';
+    return '共 $n 个模型';
   }
 
   @override
@@ -3878,7 +3878,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String provConnectedLatency(int ms) {
-    return '连接成功 · ${ms}ms';
+    return '连接成功，${ms}ms';
   }
 
   @override
@@ -4851,10 +4851,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
     String _temp0 = intl.Intl.pluralLogic(
       chats,
       locale: localeName,
-      other: '$chats 個對話',
-      one: '1 個對話',
+      other: '對話 $chats 個',
+      one: '對話 1 個',
     );
-    return '$_temp0 · 媒體 $size';
+    return '$_temp0，媒體 $size';
   }
 
   @override
@@ -4984,7 +4984,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String aboutContributions(int n) {
-    return '$n 次貢獻';
+    return '貢獻 $n 次';
   }
 
   @override
@@ -5378,7 +5378,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       other: '已送出 $sent 則',
       one: '已送出 1 則',
     );
-    return '$_temp0 · $_temp1';
+    return '$_temp0，$_temp1';
   }
 
   @override
@@ -5463,14 +5463,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String pollKindMultiple(String kind) {
-    return '$kind · 多選';
+    return '$kind，多選';
   }
 
   @override
-  String get askKind => '提問 · 點擊作答';
+  String get askKind => '提問，點擊作答';
 
   @override
-  String get askKindMulti => '提問 · 可多選，選完提交';
+  String get askKindMulti => '提問，可多選，選完提交';
 
   @override
   String get askDone => '已回答';
@@ -6978,7 +6978,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String updateSubtitle(String current, String latest) {
-    return '目前 $current · 最新 $latest';
+    return '目前 $current，最新 $latest';
   }
 
   @override
@@ -7456,7 +7456,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String worldBookSummary(int on, int entries) {
-    return '$on 本 · $entries 條';
+    return '已啟用 $on 本，共 $entries 條';
   }
 
   @override
@@ -7898,10 +7898,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get baseToolsTitle => '基礎工具';
 
   @override
-  String get baseToolsSubEnabled => '已開 · 卡片、提問、時間與網頁備援';
+  String get baseToolsSubEnabled => '已開，卡片、提問、時間與網頁備援';
 
   @override
-  String get baseToolsSubDisabled => '已關 · 無基礎工具';
+  String get baseToolsSubDisabled => '已關，無基礎工具';
 
   @override
   String get baseToolsHeader => '基礎工具權限';
@@ -8239,7 +8239,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String aiProviderModelCount(int n) {
-    return '$n 模型';
+    return '共 $n 個模型';
   }
 
   @override
@@ -8255,7 +8255,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String provConnectedLatency(int ms) {
-    return '連線成功 · ${ms}ms';
+    return '連線成功，${ms}ms';
   }
 
   @override

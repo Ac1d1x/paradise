@@ -203,7 +203,7 @@ class AiPoolTab extends StatelessWidget {
             ? l.aiPoolProviderOff
             : !cfg.hasUsableKey(provider.id)
                 ? l.aiPoolNoKey
-                : '$proto · ${l.aiPoolWeightShort(entry.weight, pct)}';
+                : '$proto${l.listSep}${l.aiPoolWeightShort(entry.weight, pct)}';
 
     return Tap(
       scale: .995,
@@ -248,7 +248,7 @@ class AiPoolTab extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${provider?.name ?? entry.providerId} · $statusNote',
+                  '${provider?.name ?? entry.providerId}${l.listSep}$statusNote',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

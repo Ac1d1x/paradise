@@ -78,7 +78,7 @@ class SkillsPage extends StatelessWidget {
     final l = context.l;
     return TgTextCell(
       title: skill.name,
-      subtitle: '${skill.id} · ${skill.enabled ? l.skillEnabled : l.skillDisabled} · ${l.skillDetailUses(skill.useCount)}',
+      subtitle: '${skill.id}${l.listSep}${skill.enabled ? l.skillEnabled : l.skillDisabled}${l.listSep}${l.skillDetailUses(skill.useCount)}',
       icon: Ic.fileCode,
       divider: !last,
       trailing: TgSwitch(

@@ -16,7 +16,7 @@ import 'tg_cells.dart';
 String recallSettingsSummary(Store store, AppLocalizations l) {
   final settings = store.recallSettings;
   if (!settings.enabled) return l.profileOff;
-  return 'BM25 · Top-${settings.topK} · ${settings.budgetChars}';
+  return 'BM25${l.listSep}Top-${settings.topK}${l.listSep}${settings.budgetChars}';
 }
 
 class MemoryAccessCell extends StatelessWidget {
@@ -73,10 +73,10 @@ class RecallSettingsPage extends StatelessWidget {
     final summaryProvider = compaction.providerId.isEmpty
         ? null
         : findProvider(ai.settings, compaction.providerId);
-    final summaryLabel = compaction.providerId.isEmpty ||
-            compaction.modelId.isEmpty
-        ? l.aiCompactionFollowActive
-        : '${summaryProvider?.name ?? compaction.providerId} · ${compaction.modelId}';
+    final summaryLabel =
+        compaction.providerId.isEmpty || compaction.modelId.isEmpty
+            ? l.aiCompactionFollowActive
+            : '${summaryProvider?.name ?? compaction.providerId}${l.listSep}${compaction.modelId}';
 
     Widget number<T extends num>(
         String title, T value, List<T> levels, ValueChanged<T> change,
@@ -129,7 +129,8 @@ class RecallSettingsPage extends StatelessWidget {
           TgExpandable.list(expanded: settings.enabled, children: [
             TgSection(header: l.recallEngineGroup, children: [
               TgTextCell(
-                  title: l.recallBackend, subtitle: 'BM25 · CJK Bi-gram'),
+                  title: l.recallBackend,
+                  subtitle: 'BM25${l.listSep}CJK Bi-gram'),
               TgCheckCell(
                 title: l.recallHybridMode,
                 subtitle: settings.hybridEnabled
@@ -200,7 +201,7 @@ class RecallSettingsPage extends StatelessWidget {
             TgSection(header: l.recallPolicy, children: [
               TgTextCell(
                 title: l.aiSummaryModel,
-                subtitle: '$summaryLabel · ${l.memoryDistillSharedModelHint}',
+                subtitle: '$summaryLabel${l.listSep}${l.memoryDistillSharedModelHint}',
                 onTap: () async {
                   final picked = await showAiModelPicker(
                     context,

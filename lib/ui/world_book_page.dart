@@ -189,7 +189,7 @@ class _WorldBookPickerState extends State<WorldBookPickerPage> {
 }
 
 String _bookSubtitle(AppLocalizations l, WorldBook book) =>
-    '${l.worldBookEntries(book.entries.length)} · ${wbKindLabel(l, book.kind)}';
+    '${wbKindLabel(l, book.kind)}${l.listSep}${l.worldBookEntries(book.entries.length)}';
 
 // -------------------------------------------------------------- book list
 
@@ -475,8 +475,8 @@ class WorldBookPage extends StatelessWidget {
       if (e.useRegex) l.worldBookEntryRegex,
       if (e.matchWholeWords) l.worldBookEntryWholeWords,
     ];
-    final tail = flags.isEmpty ? '' : ' · ${flags.join(' · ')}';
-    return '$keys · $pos$tail';
+    final tail = flags.isEmpty ? '' : '${l.listSep}${flags.join(l.listSep)}';
+    return '$keys${l.listSep}$pos$tail';
   }
 
   Future<void> _rename(BuildContext c, WorldBook book) async {
@@ -1062,7 +1062,7 @@ class _WorldSandboxState extends State<WorldSandboxPage> {
                 for (final slot in EntryPosition.values)
                   if (eval.context.of(slot).isNotEmpty)
                     TgSection(
-                      header: '${wbPositionLabel(l, slot)} · ${l.worldBookEntries(eval.context.of(slot).length)}',
+                      header: '${wbPositionLabel(l, slot)}${l.listSep}${l.worldBookEntries(eval.context.of(slot).length)}',
                       children: [
                         Padding(
                           padding: const EdgeInsets.fromLTRB(21, 12, 21, 12),

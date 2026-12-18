@@ -614,7 +614,7 @@
   "@settingsData": {
     "description": "Settings row"
   },
-  "settingsDataSub": "{chats, plural, =1{1 個對話} other{{chats} 個對話}} · 媒體 {size}",
+  "settingsDataSub": "{chats, plural, =1{對話 1 個} other{對話 {chats} 個}}，媒體 {size}",
   "@settingsDataSub": {
     "description": "Settings row subtitle with chat count and media size"
   },
@@ -778,7 +778,7 @@
   "@aboutContributors": {
     "description": "About page row that opens the contributors list"
   },
-  "aboutContributions": "{n} 次貢獻",
+  "aboutContributions": "貢獻 {n} 次",
   "@aboutContributions": {
     "description": "Subtitle of a contributor row with their commit count"
   },
@@ -1294,7 +1294,7 @@
   "@profileCardEmpty": {
     "description": "Placeholder value of the persona card cell when it is still empty"
   },
-  "profileActivity": "{chats, plural, =1{1 個對話} other{{chats} 個對話}} · {sent, plural, =1{已送出 1 則} other{已送出 {sent} 則}}",
+  "profileActivity": "{chats, plural, =1{1 個對話} other{{chats} 個對話}}，{sent, plural, =1{已送出 1 則} other{已送出 {sent} 則}}",
   "@profileActivity": {
     "description": "Activity cell value, chats and messages I sent"
   },
@@ -1414,15 +1414,15 @@
   "@pollKindAnonymous": {
     "description": "Poll subtitle when results are hidden"
   },
-  "pollKindMultiple": "{kind} · 多選",
+  "pollKindMultiple": "{kind}，多選",
   "@pollKindMultiple": {
     "description": "Poll subtitle when more than one answer is allowed"
   },
-  "askKind": "提問 · 點擊作答",
+  "askKind": "提問，點擊作答",
   "@askKind": {
     "description": "Ask card subtitle, an answer unblocks the waiting tool call"
   },
-  "askKindMulti": "提問 · 可多選，選完提交",
+  "askKindMulti": "提問，可多選，選完提交",
   "@askKindMulti": {
     "description": "Ask card subtitle in multi choice mode"
   },
@@ -2636,7 +2636,7 @@
   "@updateTitle": {
     "description": "Title of the update bottom sheet"
   },
-  "updateSubtitle": "目前 {current} · 最新 {latest}",
+  "updateSubtitle": "目前 {current}，最新 {latest}",
   "@updateSubtitle": {
     "description": "Version line under the update title"
   },
@@ -2963,7 +2963,7 @@
   "@worldBookTitle": {
     "description": "World book UI"
   },
-  "worldBookSummary": "{on} 本 · {entries} 條",
+  "worldBookSummary": "已啟用 {on} 本，共 {entries} 條",
   "@worldBookSummary": {
     "description": "World book UI",
     "placeholders": {
@@ -3546,8 +3546,8 @@
   "toolDescSendCard": "傳送一張豐富內容卡片：html、svg、LaTeX、檔案、工作區圖片或虛擬轉帳",
   "settingsGroupCapabilities": "能力模組",
   "baseToolsTitle": "基礎工具",
-  "baseToolsSubEnabled": "已開 · 卡片、提問、時間與網頁備援",
-  "baseToolsSubDisabled": "已關 · 無基礎工具",
+  "baseToolsSubEnabled": "已開，卡片、提問、時間與網頁備援",
+  "baseToolsSubDisabled": "已關，無基礎工具",
   "baseToolsHeader": "基礎工具權限",
   "baseToolsFooter": "基礎包只保留富卡片（send_card）與提問卡（ask）。目前時間已自動注入上下文，無需呼叫工具。",
   "baseToolsEnabledSub": "即使其他套件都關閉，也能傳卡片、提問、讀取時間與抓取網頁。",
@@ -3673,7 +3673,7 @@
   "aiProvidersConfigured": "已設定渠道",
   "aiAddProviderSub": "OpenAI / Claude / DeepSeek / 中轉站範本",
   "aiProviderNoKey": "無 Key",
-  "aiProviderModelCount": "{n} 模型",
+  "aiProviderModelCount": "共 {n} 個模型",
   "@aiProviderModelCount": {
     "placeholders": {
       "n": {
@@ -3691,7 +3691,7 @@
       }
     }
   },
-  "provConnectedLatency": "連線成功 · {ms}ms",
+  "provConnectedLatency": "連線成功，{ms}ms",
   "@provConnectedLatency": {
     "placeholders": {
       "ms": {

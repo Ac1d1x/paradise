@@ -28,7 +28,7 @@ class AiReplyPage extends StatelessWidget {
         cp.providerId.isEmpty ? null : findProvider(ai.settings, cp.providerId);
     final sumLabel = (cp.providerId.isEmpty || cp.modelId.isEmpty)
         ? l.aiCompactionFollowActive
-        : '${sumProvider?.name ?? cp.providerId} · ${cp.modelId}';
+        : '${sumProvider?.name ?? cp.providerId}${l.listSep}${cp.modelId}';
 
     return TgSettingsPage(
       title: l.aiReplyTitle,
@@ -49,23 +49,26 @@ class AiReplyPage extends StatelessWidget {
                 divider: st.showProcessDetails,
                 onChanged: st.setShowProcessDetails,
               ),
-              if (st.showProcessDetails) ...[
-                TgCheckCell(
-                  icon: Ic.ai,
-                  title: l.processThinking,
-                  subtitle: l.processThinkingSub,
-                  value: st.showThinking,
-                  onChanged: st.setShowThinking,
-                ),
-                TgCheckCell(
-                  icon: Ic.gear,
-                  title: l.processToolCalls,
-                  subtitle: l.processToolCallsSub,
-                  value: st.showToolCalls,
-                  divider: false,
-                  onChanged: st.setShowToolCalls,
-                ),
-              ],
+              TgExpandable.list(
+                expanded: st.showProcessDetails,
+                children: [
+                  TgCheckCell(
+                    icon: Ic.ai,
+                    title: l.processThinking,
+                    subtitle: l.processThinkingSub,
+                    value: st.showThinking,
+                    onChanged: st.setShowThinking,
+                  ),
+                  TgCheckCell(
+                    icon: Ic.gear,
+                    title: l.processToolCalls,
+                    subtitle: l.processToolCallsSub,
+                    value: st.showToolCalls,
+                    divider: false,
+                    onChanged: st.setShowToolCalls,
+                  ),
+                ],
+              ),
             ],
           ),
           TgSection(
@@ -157,8 +160,9 @@ class AiReplyPage extends StatelessWidget {
                       }
                     },
                   ),
-                  if (cp.enabled)
-                    TgTextCell(
+                  TgExpandable(
+                    expanded: cp.enabled,
+                    child: TgTextCell(
                       icon: Ic.up,
                       title: l.aiCompactionThreshold,
                       value: '${(cp.triggerRatio * 100).round()}%',
@@ -188,6 +192,7 @@ class AiReplyPage extends StatelessWidget {
                         }
                       },
                     ),
+                  ),
                   TgTextCell(
                     icon: Ic.textSize,
                     title: l.aiSummaryLength,
@@ -252,5 +257,5 @@ String aiReplySummary(Store st) {
     if (st.showThinking) l.aiReplySummaryThinking,
     if (st.showToolCalls) l.aiReplySummaryTools,
   ];
-  return on.isEmpty ? l.aiReplySummaryNone : on.join(' · ');
+  return on.isEmpty ? l.aiReplySummaryNone : on.join(l.listSep);
 }

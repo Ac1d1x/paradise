@@ -21,7 +21,7 @@ String webSearchSummary(Store st, AppLocalizations l) {
   final cfg = st.webConfig;
   if (!cfg.enabled) return l.profileOff;
   const name = 'Exa';
-  return '$name · ${l.webSearchKeylessTag}';
+  return '$name${l.listSep}${l.webSearchKeylessTag}';
 }
 
 class WebSearchPage extends StatefulWidget {

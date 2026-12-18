@@ -107,7 +107,7 @@ class _CompactionTestPageState extends State<CompactionTestPage> {
     return TgTextCell(
       title: c.persona.name,
       icon: Ic.user,
-      subtitle: '${l.pluralMessages(real)}${done ? ' · ${l.aiCompactTestCompacted}' : ''}',
+      subtitle: '${l.pluralMessages(real)}${done ? '${l.listSep}${l.aiCompactTestCompacted}' : ''}',
       subtitleColor: done ? p.accent : null,
       divider: !last,
       trailing: running ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: p.accent)) : null,
@@ -120,7 +120,7 @@ class _CompactionTestPageState extends State<CompactionTestPage> {
     final p = context.p;
     // the picture the whole feature exists for: what the window cost before,
     // what it costs after, and what the summary itself weighs against its budget
-    String weigh(int chars, int tokens) => '${l.pluralChars(chars)} · ${formatTokens(tokens)}';
+    String weigh(int chars, int tokens) => '${l.pluralChars(chars)}${l.listSep}${formatTokens(tokens)}';
     final saved = r.beforeTokens - r.afterTokens;
     Widget row(String title, String? value, {String? subtitle, bool last = false, bool accent = false}) => TgTextCell(
           title: title,

@@ -55,10 +55,10 @@ void main() {
     }
 
     await tap('Settings');
-    expect(find.text('BM25 · Top-4 · 1000'), findsOneWidget);
+    expect(find.text('BM25, Top-4, 1000'), findsOneWidget);
     await tap('Memory & Recall');
     expect(find.byType(RecallSettingsPage), findsOneWidget);
-    expect(find.text('BM25 · CJK Bi-gram'), findsOneWidget);
+    expect(find.text('BM25, CJK Bi-gram'), findsOneWidget);
     expect(find.text('1'), findsOneWidget);
     await tap('New role access');
     await tap('Role only');
@@ -86,7 +86,7 @@ void main() {
     await tap('Enable memory');
     nav.pop();
     await settle(t);
-    expect(find.text('BM25 · Top-6 · 1000'), findsOneWidget);
+    expect(find.text('BM25, Top-6, 1000'), findsOneWidget);
     await t.runAsync(() => store.shutdownForReplace());
   });
 

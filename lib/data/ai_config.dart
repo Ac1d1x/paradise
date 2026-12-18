@@ -79,7 +79,7 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
     return entries.map((e) {
       final p = findProvider(_settings, e.providerId);
       final pct = total > 0 ? (e.weight * 100 / total).round() : 0;
-      return '${p?.name ?? e.providerId} · ${e.modelId} ($pct%)';
+      return '${p?.name ?? e.providerId}${L10n.current.listSep}${e.modelId} ($pct%)';
     }).join('  |  ');
   }
 

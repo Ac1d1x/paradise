@@ -996,7 +996,7 @@ abstract class AppLocalizations {
   /// Settings row subtitle with chat count and media size
   ///
   /// In en, this message translates to:
-  /// **'{chats, plural, =1{1 chat} other{{chats} chats}} · {size} of media'**
+  /// **'{chats, plural, =1{Chat 1} other{Chats {chats}}}, {size} of media'**
   String settingsDataSub(int chats, String size);
 
   /// Settings row
@@ -1998,7 +1998,7 @@ abstract class AppLocalizations {
   /// Activity cell value, chats and messages I sent
   ///
   /// In en, this message translates to:
-  /// **'{chats, plural, =1{1 chat} other{{chats} chats}} · {sent, plural, =1{1 sent} other{{sent} sent}}'**
+  /// **'{chats, plural, =1{1 chat} other{{chats} chats}}, {sent, plural, =1{1 sent} other{{sent} sent}}'**
   String profileActivity(int chats, int sent);
 
   /// Switch value when notifications are on
@@ -2160,19 +2160,19 @@ abstract class AppLocalizations {
   /// Poll subtitle when more than one answer is allowed
   ///
   /// In en, this message translates to:
-  /// **'{kind} · Multiple answers'**
+  /// **'{kind}, multiple answers'**
   String pollKindMultiple(String kind);
 
   /// Ask card subtitle, an answer unblocks the waiting tool call
   ///
   /// In en, this message translates to:
-  /// **'Question · tap to answer'**
+  /// **'Question, tap to answer'**
   String get askKind;
 
   /// Ask card subtitle in multi choice mode
   ///
   /// In en, this message translates to:
-  /// **'Question · pick any, then submit'**
+  /// **'Question, pick any, then submit'**
   String get askKindMulti;
 
   /// Ask card subtitle after the answer was submitted
@@ -4986,7 +4986,7 @@ abstract class AppLocalizations {
   /// Version line under the update title
   ///
   /// In en, this message translates to:
-  /// **'Current {current} · Latest {latest}'**
+  /// **'Current {current}, latest {latest}'**
   String updateSubtitle(String current, String latest);
 
   /// Primary button that opens the release page
@@ -5898,7 +5898,7 @@ abstract class AppLocalizations {
   /// World book UI
   ///
   /// In en, this message translates to:
-  /// **'{on} books · {entries} entries'**
+  /// **'Enabled {on} books, {entries} entries'**
   String worldBookSummary(int on, int entries);
 
   /// World book UI
@@ -6744,13 +6744,13 @@ abstract class AppLocalizations {
   /// No description provided for @baseToolsSubEnabled.
   ///
   /// In en, this message translates to:
-  /// **'On · cards, questions, time and web fallbacks'**
+  /// **'On, cards, questions, time and web fallbacks'**
   String get baseToolsSubEnabled;
 
   /// No description provided for @baseToolsSubDisabled.
   ///
   /// In en, this message translates to:
-  /// **'Off · no base tools'**
+  /// **'Off, no base tools'**
   String get baseToolsSubDisabled;
 
   /// No description provided for @baseToolsHeader.
@@ -7428,7 +7428,7 @@ abstract class AppLocalizations {
   /// No description provided for @provConnectedLatency.
   ///
   /// In en, this message translates to:
-  /// **'Connected · {ms}ms'**
+  /// **'Connected, {ms}ms'**
   String provConnectedLatency(int ms);
 
   /// No description provided for @provDefaultProtocol.
@@ -8328,7 +8328,7 @@ abstract class AppLocalizations {
   /// No description provided for @recallQueryHint.
   ///
   /// In en, this message translates to:
-  /// **'Skip shorter queries · 0 disables'**
+  /// **'Skip shorter queries, 0 disables'**
   String get recallQueryHint;
 
   /// No description provided for @recallPolicy.

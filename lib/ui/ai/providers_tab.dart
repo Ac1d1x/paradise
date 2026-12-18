@@ -110,7 +110,7 @@ class _AiProvidersTabState extends State<AiProvidersTab> {
         : (keyCount == totalKeys
             ? '$keyCount Key'
             : '$keyCount/$totalKeys Key');
-    final sub = '$proto · $keyText · ${l.aiProviderModelCount(modelCount)}';
+    final sub = '$proto${l.listSep}$keyText${l.listSep}${l.aiProviderModelCount(modelCount)}';
 
     return Tap(
       scale: .995,

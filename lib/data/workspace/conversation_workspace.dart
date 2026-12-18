@@ -360,11 +360,11 @@ class ConversationWorkspace {
     final ws = forChat(chat);
     if (ws == null) return L10n.current.wsNoWorkspace;
     if (!_workspace.toolsEnabled) {
-      return '${ws.name} · ${L10n.current.wsToolsOff}';
+      return '${ws.name}${L10n.current.listSep}${L10n.current.wsToolsOff}';
     }
     final on = _toolNamesFor(ws).where((tool) => available(tool)).length;
     final total = _toolNamesFor(ws, disabled: const {}).length;
-    return '${ws.name} · $on/$total';
+    return '${ws.name}${L10n.current.listSep}$on/$total';
   }
 
   int localToolCount(Chat chat) {

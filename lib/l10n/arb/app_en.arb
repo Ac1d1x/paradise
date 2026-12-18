@@ -608,7 +608,7 @@
   "@settingsData": {
     "description": "Settings row"
   },
-  "settingsDataSub": "{chats, plural, =1{1 chat} other{{chats} chats}} · {size} of media",
+  "settingsDataSub": "{chats, plural, =1{Chat 1} other{Chats {chats}}}, {size} of media",
   "@settingsDataSub": {
     "description": "Settings row subtitle with chat count and media size",
     "placeholders": {
@@ -1298,7 +1298,7 @@
   "@profileCardEmpty": {
     "description": "Placeholder value of the persona card cell when it is still empty"
   },
-  "profileActivity": "{chats, plural, =1{1 chat} other{{chats} chats}} · {sent, plural, =1{1 sent} other{{sent} sent}}",
+  "profileActivity": "{chats, plural, =1{1 chat} other{{chats} chats}}, {sent, plural, =1{1 sent} other{{sent} sent}}",
   "@profileActivity": {
     "description": "Activity cell value, chats and messages I sent",
     "placeholders": {
@@ -1419,7 +1419,7 @@
   "@pollKindAnonymous": {
     "description": "Poll subtitle when results are hidden"
   },
-  "pollKindMultiple": "{kind} · Multiple answers",
+  "pollKindMultiple": "{kind}, multiple answers",
   "@pollKindMultiple": {
     "description": "Poll subtitle when more than one answer is allowed",
     "placeholders": {
@@ -1428,11 +1428,11 @@
       }
     }
   },
-  "askKind": "Question · tap to answer",
+  "askKind": "Question, tap to answer",
   "@askKind": {
     "description": "Ask card subtitle, an answer unblocks the waiting tool call"
   },
-  "askKindMulti": "Question · pick any, then submit",
+  "askKindMulti": "Question, pick any, then submit",
   "@askKindMulti": {
     "description": "Ask card subtitle in multi choice mode"
   },
@@ -3327,7 +3327,7 @@
   "@updateTitle": {
     "description": "Title of the update bottom sheet"
   },
-  "updateSubtitle": "Current {current} · Latest {latest}",
+  "updateSubtitle": "Current {current}, latest {latest}",
   "@updateSubtitle": {
     "description": "Version line under the update title",
     "placeholders": {
@@ -3778,7 +3778,7 @@
   "@worldBookTitle": {
     "description": "World book UI"
   },
-  "worldBookSummary": "{on} books · {entries} entries",
+  "worldBookSummary": "Enabled {on} books, {entries} entries",
   "@worldBookSummary": {
     "description": "World book UI",
     "placeholders": {
@@ -4361,8 +4361,8 @@
   "toolDescSendCard": "Send one rich card: html, svg, LaTeX, file, workspace image or a pretend transfer",
   "settingsGroupCapabilities": "Capability modules",
   "baseToolsTitle": "Base tools",
-  "baseToolsSubEnabled": "On · cards, questions, time and web fallbacks",
-  "baseToolsSubDisabled": "Off · no base tools",
+  "baseToolsSubEnabled": "On, cards, questions, time and web fallbacks",
+  "baseToolsSubDisabled": "Off, no base tools",
   "baseToolsHeader": "Base tool permissions",
   "baseToolsFooter": "Lightweight defaults: rich cards (send_card) and interactive polls (ask). Current time is injected automatically.",
   "baseToolsEnabledSub": "Send cards, ask questions, read the clock and fetch pages even when no other pack is on.",
@@ -4506,7 +4506,7 @@
       }
     }
   },
-  "provConnectedLatency": "Connected · {ms}ms",
+  "provConnectedLatency": "Connected, {ms}ms",
   "@provConnectedLatency": {
     "placeholders": {
       "ms": {
@@ -4726,7 +4726,7 @@
   "recallBoost": "Trigger Boost",
   "recallBoostHint": "Weight of explicit trigger matches",
   "recallQuery": "Min Query Chars",
-  "recallQueryHint": "Skip shorter queries · 0 disables",
+  "recallQueryHint": "Skip shorter queries, 0 disables",
   "recallPolicy": "World books & distillation",
   "recallLore": "Keep triggered lore across turns",
   "recallLoreHint": "Ungrouped hits outside @D share the budget",

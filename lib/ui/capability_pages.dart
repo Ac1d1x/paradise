@@ -29,7 +29,7 @@ String mcpSettingsSummary(BuildContext c) {
   final l = c.l;
   final available = st.tools.mcp.tools.length;
   return st.mcpEnabled
-      ? '${l.mcpSubEnabled} · $available'
+      ? '${l.mcpSubEnabled}${l.listSep}$available'
       : l.mcpSubDisabled;
 }
 
@@ -287,7 +287,7 @@ class _McpSettingsPageState extends State<McpSettingsPage> {
                         tools,
                         tools.mcp.tools[i].key,
                         subtitle:
-                            '${tools.mcp.tools[i].serverName} · ${mcpToolDescription(tools.mcp.tools[i].name, tools.mcp.tools[i].description)}',
+                            '${tools.mcp.tools[i].serverName}${l.listSep}${mcpToolDescription(tools.mcp.tools[i].name, tools.mcp.tools[i].description)}',
                         external: true,
                         last: i == tools.mcp.tools.length - 1,
                       ),

@@ -481,10 +481,10 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       chats,
       locale: localeName,
-      other: '$chats chats',
-      one: '1 chat',
+      other: 'Chats $chats',
+      one: 'Chat 1',
     );
-    return '$_temp0 · $size of media';
+    return '$_temp0, $size of media';
   }
 
   @override
@@ -1045,7 +1045,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$sent sent',
       one: '1 sent',
     );
-    return '$_temp0 · $_temp1';
+    return '$_temp0, $_temp1';
   }
 
   @override
@@ -1130,14 +1130,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String pollKindMultiple(String kind) {
-    return '$kind · Multiple answers';
+    return '$kind, multiple answers';
   }
 
   @override
-  String get askKind => 'Question · tap to answer';
+  String get askKind => 'Question, tap to answer';
 
   @override
-  String get askKindMulti => 'Question · pick any, then submit';
+  String get askKindMulti => 'Question, pick any, then submit';
 
   @override
   String get askDone => 'Answered';
@@ -2716,7 +2716,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String updateSubtitle(String current, String latest) {
-    return 'Current $current · Latest $latest';
+    return 'Current $current, latest $latest';
   }
 
   @override
@@ -3232,7 +3232,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String worldBookSummary(int on, int entries) {
-    return '$on books · $entries entries';
+    return 'Enabled $on books, $entries entries';
   }
 
   @override
@@ -3702,10 +3702,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get baseToolsSubEnabled =>
-      'On · cards, questions, time and web fallbacks';
+      'On, cards, questions, time and web fallbacks';
 
   @override
-  String get baseToolsSubDisabled => 'Off · no base tools';
+  String get baseToolsSubDisabled => 'Off, no base tools';
 
   @override
   String get baseToolsHeader => 'Base tool permissions';
@@ -4081,7 +4081,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String provConnectedLatency(int ms) {
-    return 'Connected · ${ms}ms';
+    return 'Connected, ${ms}ms';
   }
 
   @override
@@ -4578,7 +4578,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recallQuery => 'Min Query Chars';
 
   @override
-  String get recallQueryHint => 'Skip shorter queries · 0 disables';
+  String get recallQueryHint => 'Skip shorter queries, 0 disables';
 
   @override
   String get recallPolicy => 'World books & distillation';

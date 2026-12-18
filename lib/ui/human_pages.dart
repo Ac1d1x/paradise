@@ -321,7 +321,7 @@ class HumanProactivePage extends StatelessWidget {
     final clock =
         '${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')} '
         '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
-    return '$clock · ${l.schedRemaining(left ~/ 60000, (left ~/ 1000) % 60)}';
+    return '$clock${l.listSep}${l.schedRemaining(left ~/ 60000, (left ~/ 1000) % 60)}';
   }
 
   @override
@@ -401,7 +401,7 @@ class HumanProactivePage extends StatelessWidget {
                   TgTextCell(
                     title: chatName(open[i].chatId),
                     subtitle:
-                        '${_formatFireAt(open[i].fireAt, now, l)}${open[i].urgent ? ' · ${l.schedUrgent}' : ''}\n${open[i].prompt}',
+                        '${_formatFireAt(open[i].fireAt, now, l)}${open[i].urgent ? '${l.listSep}${l.schedUrgent}' : ''}\n${open[i].prompt}',
                     divider: i < open.length - 1,
                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                       Tap(

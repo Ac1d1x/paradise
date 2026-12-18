@@ -413,7 +413,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
                 children: [
                   _preview(p, top, heroH),
                   const SizedBox(height: 12),
-                  _templates(p),
+                  if (!_editing) _templates(p),
                   TgSection(header: l.personaNameHeader, children: [
                     TgEditCell(
                         controller: _name, hint: l.personaNameHint, max: 32)
@@ -890,7 +890,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
         TgTextCell(
           icon: Ic.book,
           title: _worldBookIds.isEmpty ? l.worldBookBindNone : l.worldBookBindCount(_worldBookIds.length),
-          subtitle: bound.isEmpty ? null : bound.map((b) => b.name).join(' · '),
+          subtitle: bound.isEmpty ? null : bound.map((b) => b.name).join(l.listSep),
           value: l.actionEdit,
           divider: false,
           onTap: () => _pickWorldBooks(),
@@ -1002,7 +1002,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
           icon: Ic.ai,
           title: _override ? _modelId.trim() : l.personaModelGlobalChain,
           subtitle: _override
-              ? '${provider?.name ?? _modelProvider} · ${l.personaModelOnlyThis}'
+              ? '${provider?.name ?? _modelProvider}${l.listSep}${l.personaModelOnlyThis}'
               : l.personaModelFollowsSettings,
           value: _override ? null : l.personaModelChange,
           divider: _override,

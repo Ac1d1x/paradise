@@ -125,7 +125,7 @@ class _WriteReview extends StatelessWidget {
         if (loose)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: Text('${l.wsWriteLoose} · ${write.strategy}',
+            child: Text('${l.wsWriteLoose}${l.listSep}${write.strategy}',
                 style: TextStyle(
                     color: p.subtitle,
                     fontSize: 12.5,
