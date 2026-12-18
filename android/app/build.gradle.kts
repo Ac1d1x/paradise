@@ -1,6 +1,8 @@
 import java.io.FileInputStream
 import java.security.MessageDigest
+import java.net.URL
 import java.util.Properties
+import java.util.zip.ZipInputStream
 
 // Release signing material. The keystore and this file are both gitignored, so a
 // clone has neither and falls back to the debug signing config below, which
@@ -17,6 +19,15 @@ plugins {
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+val llamaCppRevision = "77ea610b2b9e84cc5b97ba6196b7066d0861f192"
+val llamaCppArchiveSha256 = "b4b599d2801a267ea34879b55a533fb5024dc99c2251508161f3a728b2716075"
+val llamaCacheRoot = providers.environmentVariable("BASS_LLAMA_CACHE_DIR").orNull?.let(::file)
+    ?: if (System.getProperty("os.name").startsWith("Windows")) file("C:/llama-cache")
+       else file("${System.getProperty("user.home")}/.cache/bass/llama")
+val llamaSourceDir = llamaCacheRoot.resolve("llama.cpp-$llamaCppRevision")
+val bundleEmbedModel = providers.gradleProperty("bundleEmbedModel").orNull == "true"
+val bundledModel = file("model-assets/models/bge-small-zh-v1.5-q8_0.gguf")
 
 android {
     namespace = "fan.x0.para"
@@ -46,20 +57,32 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        buildConfigField("boolean", "BUNDLE_EMBED_MODEL", bundleEmbedModel.toString())
 
         // Flutter owns the APK's ABI list, including under --split-per-abi, so
         // this only has to agree with it rather than drive it.
         externalNativeBuild {
             cmake {
                 abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
+                arguments += "-DLLAMA_CPP_SOURCE_DIR=${llamaSourceDir.absolutePath.replace('\\', '/')}"
             }
         }
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
         }
+    }
+
+    if (bundleEmbedModel) {
+        require(bundledModel.isFile) { "bundleEmbedModel=true requires $bundledModel" }
+        sourceSets.getByName("main").assets.srcDir(file("model-assets"))
+        androidResources.noCompress += "gguf"
     }
 
     packaging {
@@ -107,6 +130,50 @@ android {
             }
         }
     }
+}
+
+val fetchLlamaCpp = tasks.register("fetchLlamaCpp") {
+    outputs.dir(llamaSourceDir)
+    doLast {
+        if (!llamaSourceDir.resolve("CMakeLists.txt").isFile) {
+            llamaCacheRoot.mkdirs()
+            val archive = llamaCacheRoot.resolve("llama-$llamaCppRevision.zip")
+            if (!archive.isFile || MessageDigest.getInstance("SHA-256").digest(archive.readBytes())
+                    .joinToString("") { "%02x".format(it) } != llamaCppArchiveSha256) {
+                URL("https://github.com/ggml-org/llama.cpp/archive/$llamaCppRevision.zip").openStream().use { input ->
+                    archive.outputStream().use(input::copyTo)
+                }
+            }
+            val actual = MessageDigest.getInstance("SHA-256").digest(archive.readBytes())
+                .joinToString("") { "%02x".format(it) }
+            require(actual == llamaCppArchiveSha256) { "llama.cpp archive checksum mismatch: $actual" }
+            val temporary = llamaCacheRoot.resolve("llama-extract-$llamaCppRevision")
+            temporary.deleteRecursively()
+            temporary.mkdirs()
+            ZipInputStream(archive.inputStream().buffered()).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    val relative = entry.name.substringAfter('/', "")
+                    if (relative.isNotEmpty()) {
+                        val target = temporary.resolve(relative).normalize()
+                        require(target.toPath().startsWith(temporary.toPath())) { "Invalid llama.cpp archive path" }
+                        if (entry.isDirectory) target.mkdirs() else {
+                            target.parentFile.mkdirs()
+                            target.outputStream().use(zip::copyTo)
+                        }
+                    }
+                    zip.closeEntry()
+                }
+            }
+            require(temporary.resolve("CMakeLists.txt").isFile) { "Invalid llama.cpp archive" }
+            llamaSourceDir.deleteRecursively()
+            check(temporary.renameTo(llamaSourceDir)) { "Could not install llama.cpp cache" }
+        }
+    }
+}
+
+tasks.matching { it.name == "configureCMakeDebug[arm64-v8a]" || it.name == "configureCMakeRelease[arm64-v8a]" }.configureEach {
+    dependsOn(fetchLlamaCpp)
 }
 
 kotlin {

@@ -1089,6 +1089,12 @@ abstract class AppLocalizations {
   /// **'Verifying downloads and backup attachments, and signing S3 requests'**
   String get aboutDepCrypto;
 
+  /// What this app uses ffi for
+  ///
+  /// In en, this message translates to:
+  /// **'Allocating native memory for on-device embedding inference'**
+  String get aboutDepFfi;
+
   /// What this app uses file_picker for
   ///
   /// In en, this message translates to:
@@ -8198,6 +8204,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Backend'**
   String get recallBackend;
+
+  /// On-device recall embedding model details
+  ///
+  /// In en, this message translates to:
+  /// **'BGE-small-zh-v1.5 · Q8_0 · CLS · 512'**
+  String get recallVectorModel;
+
+  /// Install the bundled embedding model and run a device benchmark
+  ///
+  /// In en, this message translates to:
+  /// **'Install and benchmark on this device'**
+  String get recallVectorRun;
+
+  /// Release the embedding model and remove its installed copy
+  ///
+  /// In en, this message translates to:
+  /// **'Unload and remove model'**
+  String get recallVectorUnload;
+
+  /// Initial state of the on-device embedding status
+  ///
+  /// In en, this message translates to:
+  /// **'Bundled model · lazy load · single native worker'**
+  String get recallVectorIdle;
 
   /// No description provided for @recallTopK.
   ///

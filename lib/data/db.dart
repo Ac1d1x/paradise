@@ -4,6 +4,7 @@ import 'package:sqflite/sqflite.dart';
 
 import 'models.dart';
 import 'recall/recall_store.dart';
+import 'recall/recall_vector_store.dart';
 
 /// Message history on SQLite.
 ///
@@ -20,9 +21,10 @@ class ChatDb {
 
   final Database _db;
   late final recall = RecallStore(_db);
+  late final recallVectors = RecallVectorStore(_db);
 
   static const _file = 'paradise.db';
-  static const _version = 2;
+  static const _version = 3;
 
   /// Pages SQLite keeps in the write-ahead log before it checkpoints back into
   /// the database file. Kelivo pins the same 1000-page cadence explicitly
@@ -96,6 +98,7 @@ class ChatDb {
       },
       onUpgrade: (db, from, _) async {
         if (from < 2) await RecallStore.create(db);
+        if (from < 3) await RecallVectorStore.create(db);
       },
       onCreate: (db, _) async {
         await db.execute('''
@@ -114,6 +117,7 @@ class ChatDb {
           )
         ''');
         await RecallStore.create(db);
+        await RecallVectorStore.create(db);
       },
     );
     return ChatDb._(db);

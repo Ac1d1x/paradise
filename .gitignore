@@ -85,3 +85,7 @@ android/app/src/main/jniLibs/**/*.so
 # here is source, and the notes are already on the wiki of the fork that
 # publishes builds.
 apk/
+
+# Locally generated recall model weights
+android/app/model-assets/models/*.gguf
+tool/models/*.gguf

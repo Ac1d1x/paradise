@@ -22,7 +22,7 @@ void backgroundDispatcher() {
       lease = await StoreLease.acquire(background: true);
       if (lease == null) return true;
       await Notifier.instance.init();
-      store = await Store.load();
+      store = await Store.load(headless: true);
       if (!store.humanOn || !(store.human?.settings.proactive ?? false)) {
         return true;
       }

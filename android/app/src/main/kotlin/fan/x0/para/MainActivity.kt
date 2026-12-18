@@ -21,6 +21,7 @@ import java.util.concurrent.RejectedExecutionException
 class MainActivity : FlutterActivity() {
     private var workspacePlugin: WorkspacePlugin? = null
     private var storeLeasePlugin: StoreLeasePlugin? = null
+    private var recallModelPlugin: RecallModelPlugin? = null
     private var backupChannel: MethodChannel? = null
     private var backupExecutor: ExecutorService? = null
 
@@ -34,6 +35,9 @@ class MainActivity : FlutterActivity() {
         val leasePlugin = StoreLeasePlugin(applicationContext)
         storeLeasePlugin = leasePlugin
         leasePlugin.configure(flutterEngine.dartExecutor.binaryMessenger)
+        val modelPlugin = RecallModelPlugin(applicationContext)
+        recallModelPlugin = modelPlugin
+        modelPlugin.configure(flutterEngine.dartExecutor.binaryMessenger)
 
         val executor = Executors.newSingleThreadExecutor()
         val main = Handler(Looper.getMainLooper())
@@ -192,6 +196,8 @@ class MainActivity : FlutterActivity() {
         workspacePlugin = null
         storeLeasePlugin?.dispose()
         storeLeasePlugin = null
+        recallModelPlugin?.dispose()
+        recallModelPlugin = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

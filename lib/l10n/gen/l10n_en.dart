@@ -537,6 +537,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Verifying downloads and backup attachments, and signing S3 requests';
 
   @override
+  String get aboutDepFfi =>
+      'Allocating native memory for on-device embedding inference';
+
+  @override
   String get aboutDepFilePicker => 'Picking documents and audio files';
 
   @override
@@ -4509,6 +4513,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recallBackend => 'Backend';
+
+  @override
+  String get recallVectorModel => 'BGE-small-zh-v1.5 · Q8_0 · CLS · 512';
+
+  @override
+  String get recallVectorRun => 'Install and benchmark on this device';
+
+  @override
+  String get recallVectorUnload => 'Unload and remove model';
+
+  @override
+  String get recallVectorIdle =>
+      'Bundled model · lazy load · single native worker';
 
   @override
   String get recallTopK => 'Top-K';

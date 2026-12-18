@@ -1,7 +1,9 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
 
 import '../core/overlays.dart';
 import '../data/models.dart';
+import '../data/recall/embedding/embedder.dart';
 import '../data/store.dart';
 import '../data/ai/schema.dart' show findProvider;
 import '../l10n/x.dart';
@@ -70,10 +72,10 @@ class RecallSettingsPage extends StatelessWidget {
     final summaryProvider = compaction.providerId.isEmpty
         ? null
         : findProvider(ai.settings, compaction.providerId);
-    final summaryLabel =
-        compaction.providerId.isEmpty || compaction.modelId.isEmpty
-            ? l.aiCompactionFollowActive
-            : '${summaryProvider?.name ?? compaction.providerId} · ${compaction.modelId}';
+    final summaryLabel = compaction.providerId.isEmpty ||
+            compaction.modelId.isEmpty
+        ? l.aiCompactionFollowActive
+        : '${summaryProvider?.name ?? compaction.providerId} · ${compaction.modelId}';
 
     Widget number<T extends num>(
         String title, T value, List<T> levels, ValueChanged<T> change,
@@ -127,6 +129,7 @@ class RecallSettingsPage extends StatelessWidget {
             TgSection(header: l.recallEngineGroup, children: [
               TgTextCell(
                   title: l.recallBackend, subtitle: 'BM25 · CJK Bi-gram'),
+              const RecallModelDiagnostics(),
               number(
                   l.recallTopK,
                   settings.topK,
@@ -227,5 +230,89 @@ class RecallSettingsPage extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+class RecallModelDiagnostics extends StatefulWidget {
+  const RecallModelDiagnostics({super.key});
+
+  @override
+  State<RecallModelDiagnostics> createState() => _RecallModelDiagnosticsState();
+}
+
+class _RecallModelDiagnosticsState extends State<RecallModelDiagnostics> {
+  String? _status;
+  bool _busy = false;
+  bool _available = false;
+
+  @override
+  void initState() {
+    super.initState();
+    RecallModelInstaller.isBundled.then((available) {
+      if (mounted) setState(() => _available = available);
+    }).catchError((_) {});
+  }
+
+  Future<void> _runBenchmark() async {
+    setState(() => _busy = true);
+    try {
+      final load = await RecallEmbeddingRuntime.loadBundled();
+      final samples = <int>[];
+      List<double> vector = const [];
+      for (var i = 0; i < 20; i++) {
+        final started = DateTime.now();
+        vector =
+            await RecallEmbeddingRuntime.embed('我更喜欢无糖豆浆，也会使用 Android 手机。');
+        samples.add(DateTime.now().difference(started).inMilliseconds);
+      }
+      samples.sort();
+      final p50 = samples[(samples.length * .50).floor()];
+      final p95 =
+          samples[(samples.length * .95).floor().clamp(0, samples.length - 1)];
+      final norm = vector.fold<double>(0, (sum, value) => sum + value * value);
+      setState(() => _status =
+          'load ${load.inMilliseconds} ms · hot P50 $p50 ms · P95 $p95 ms · dim ${vector.length} · norm ${norm.toStringAsFixed(4)}');
+    } on PlatformException catch (error) {
+      setState(() => _status = error.message ?? error.code);
+    } catch (error) {
+      setState(() => _status = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _unload() async {
+    setState(() => _busy = true);
+    try {
+      await RecallEmbeddingRuntime.removeBundled();
+      setState(() => _status = 'Model unloaded and removed');
+    } catch (error) {
+      setState(() => _status = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_available) return const SizedBox.shrink();
+    final l = context.l;
+    return Column(children: [
+      TgTextCell(
+        title: l.recallVectorModel,
+        subtitle: _status ?? l.recallVectorIdle,
+        divider: true,
+      ),
+      TgTextCell(
+        title: l.recallVectorRun,
+        divider: true,
+        onTap: _busy ? null : _runBenchmark,
+      ),
+      TgTextCell(
+        title: l.recallVectorUnload,
+        divider: false,
+        onTap: _busy ? null : _unload,
+      ),
+    ]);
   }
 }

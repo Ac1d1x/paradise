@@ -528,6 +528,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutDepCrypto => '校验下载和备份附件，并为 S3 请求签名';
 
   @override
+  String get aboutDepFfi => '为端侧向量推理分配原生内存';
+
+  @override
   String get aboutDepFilePicker => '文件与音频选择';
 
   @override
@@ -4283,6 +4286,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recallBackend => '检索后端';
 
   @override
+  String get recallVectorModel => 'BGE-small-zh-v1.5 · Q8_0 · CLS · 512';
+
+  @override
+  String get recallVectorRun => '安装并运行本机基准测试';
+
+  @override
+  String get recallVectorUnload => '卸载并移除模型';
+
+  @override
+  String get recallVectorIdle => '体验包内置模型 · 按需加载 · 单原生工作线程';
+
+  @override
   String get recallTopK => 'Top-K';
 
   @override
@@ -4865,6 +4880,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get aboutDepCrypto => '驗證下載和備份附件，並為 S3 請求簽章';
+
+  @override
+  String get aboutDepFfi => '為端側向量推理配置原生記憶體';
 
   @override
   String get aboutDepFilePicker => '檔案與音訊選擇';
@@ -8621,6 +8639,18 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get recallBackend => '檢索後端';
+
+  @override
+  String get recallVectorModel => 'BGE-small-zh-v1.5 · Q8_0 · CLS · 512';
+
+  @override
+  String get recallVectorRun => '安裝並執行本機基準測試';
+
+  @override
+  String get recallVectorUnload => '卸載並移除模型';
+
+  @override
+  String get recallVectorIdle => '體驗包內建模型 · 按需載入 · 單原生工作執行緒';
 
   @override
   String get recallTopK => 'Top-K';

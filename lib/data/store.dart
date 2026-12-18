@@ -49,8 +49,9 @@ export 'human/engine/human_pacing.dart' show cleanBubble;
 
 /// Single source of truth for chats and settings, and the UI-facing facade.
 class Store extends ChangeNotifier {
-  Store._(this._sp);
+  Store._(this._sp, {this.headless = false});
   final SharedPreferences _sp;
+  final bool headless;
   int _seq = 0;
   late final StoreSettings _settings = StoreSettings(
     prefs: _sp,
@@ -279,9 +280,8 @@ class Store extends ChangeNotifier {
   void setAvatar(String path) => _personaStore.setAvatar(path);
 
   // --------------------------------------------------------------- lifecycle
-
-  static Future<Store> load({String? dbPath}) async {
-    final s = Store._(await SharedPreferences.getInstance());
+  static Future<Store> load({String? dbPath, bool headless = false}) async {
+    final s = Store._(await SharedPreferences.getInstance(), headless: headless);
     s._settings.load();
     s._personaStore.load();
     s.tools = ToolCenter.load(s._sp);

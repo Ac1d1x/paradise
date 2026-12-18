@@ -81,6 +81,15 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-${{ runner.os }}-
 
+      - name: Cache pinned llama.cpp source
+        uses: actions/cache@v4
+        with:
+          path: /tmp/bass-llama-cache
+          key: llama-${{ runner.os }}-77ea610b2b9e84cc5b97ba6196b7066d0861f192
+
+      - name: Set llama.cpp cache path
+        run: echo "BASS_LLAMA_CACHE_DIR=/tmp/bass-llama-cache" >> "$GITHUB_ENV"
+
       - name: Build
         run: flutter build apk --debug
 

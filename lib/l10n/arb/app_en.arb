@@ -679,6 +679,10 @@
     "description": "What this app uses characters for"
   },
   "aboutDepCrypto": "Verifying downloads and backup attachments, and signing S3 requests",
+  "aboutDepFfi": "Allocating native memory for on-device embedding inference",
+  "@aboutDepFfi": {
+    "description": "What this app uses ffi for"
+  },
   "@aboutDepCrypto": {
     "description": "What this app uses crypto for"
   },
@@ -4691,6 +4695,14 @@
   "recallDefaultAccess": "New role access",
   "recallEngineGroup": "Retrieval & budget",
   "recallBackend": "Backend",
+  "recallVectorModel": "BGE-small-zh-v1.5 · Q8_0 · CLS · 512",
+  "@recallVectorModel": { "description": "On-device recall embedding model details" },
+  "recallVectorRun": "Install and benchmark on this device",
+  "@recallVectorRun": { "description": "Install the bundled embedding model and run a device benchmark" },
+  "recallVectorUnload": "Unload and remove model",
+  "@recallVectorUnload": { "description": "Release the embedding model and remove its installed copy" },
+  "recallVectorIdle": "Bundled model · lazy load · single native worker",
+  "@recallVectorIdle": { "description": "Initial state of the on-device embedding status" },
   "recallTopK": "Top-K",
   "recallTopKHint": "Maximum results per turn",
   "recallBudget": "Recall Budget",

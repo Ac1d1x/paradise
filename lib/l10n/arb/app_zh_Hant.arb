@@ -677,6 +677,10 @@
     "description": "What this app uses characters for"
   },
   "aboutDepCrypto": "驗證下載和備份附件，並為 S3 請求簽章",
+  "aboutDepFfi": "為端側向量推理配置原生記憶體",
+  "@aboutDepFfi": {
+    "description": "What this app uses ffi for"
+  },
   "@aboutDepCrypto": {
     "description": "What this app uses crypto for"
   },
@@ -3860,6 +3864,14 @@
   "recallDefaultAccess": "新角色預設權限",
   "recallEngineGroup": "檢索引擎與預算",
   "recallBackend": "檢索後端",
+  "recallVectorModel": "BGE-small-zh-v1.5 · Q8_0 · CLS · 512",
+  "@recallVectorModel": { "description": "On-device recall embedding model details" },
+  "recallVectorRun": "安裝並執行本機基準測試",
+  "@recallVectorRun": { "description": "Install the bundled embedding model and run a device benchmark" },
+  "recallVectorUnload": "卸載並移除模型",
+  "@recallVectorUnload": { "description": "Release the embedding model and remove its installed copy" },
+  "recallVectorIdle": "體驗包內建模型 · 按需載入 · 單原生工作執行緒",
+  "@recallVectorIdle": { "description": "Initial state of the on-device embedding status" },
   "recallTopK": "Top-K",
   "recallTopKHint": "每輪最多召回的條目數",
   "recallBudget": "召回預算",
