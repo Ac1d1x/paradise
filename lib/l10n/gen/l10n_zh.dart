@@ -4283,6 +4283,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recallEngineGroup => '检索引擎与预算';
 
   @override
+  String get recallHybridMode => '混合向量检索';
+
+  @override
+  String get recallHybridOn => 'RRF · k=20';
+
+  @override
+  String get recallHybridOff => '仅使用 BM25';
+
+  @override
+  String get recallMinCosine => '最低向量相似度';
+
+  @override
+  String get recallVectorWeight => '向量融合权重';
+
+  @override
   String get recallBackend => '检索后端';
 
   @override
@@ -8636,6 +8651,21 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get recallEngineGroup => '檢索引擎與預算';
+
+  @override
+  String get recallHybridMode => '混合向量檢索';
+
+  @override
+  String get recallHybridOn => 'RRF · k=20';
+
+  @override
+  String get recallHybridOff => '僅使用 BM25';
+
+  @override
+  String get recallMinCosine => '最低向量相似度';
+
+  @override
+  String get recallVectorWeight => '向量融合權重';
 
   @override
   String get recallBackend => '檢索後端';

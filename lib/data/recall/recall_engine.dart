@@ -2,6 +2,7 @@ import '../models.dart';
 import '../world_book/world_book.dart';
 import 'recall_models.dart';
 import 'recall_scorer.dart';
+import 'recall_fusion.dart';
 import 'recall_store.dart';
 
 /// Read-only recall assembly. Snapshots contain the wording sent at the time,
@@ -40,7 +41,9 @@ class RecallEngine {
 
   List<Map<String, dynamic>> snapshot(Chat chat, String query,
       {Set<String> alreadyInjected = const {},
-      Iterable<WorldHit> worldHits = const []}) {
+      Iterable<WorldHit> worldHits = const [],
+      List<double>? queryVector,
+      Map<String, List<double>> atomVectors = const {}}) {
     final access = chat.persona.memoryAccess;
     final settings = store.settings;
     final text = query.trim();
@@ -68,7 +71,30 @@ class RecallEngine {
         minScore: settings.minScore,
         triggerBoost: settings.triggerBoost,
       );
-      for (final atom in ranked) {
+      final candidatesById = {for (final atom in candidates) atom.id: atom};
+      final vectorRanks = <({RecallAtom atom, double cosine})>[];
+      if (settings.hybridEnabled && queryVector != null) {
+        for (final entry in atomVectors.entries) {
+          final atom = candidatesById[entry.key];
+          if (atom == null ||
+              atom.alwaysOn ||
+              entry.value.length != queryVector.length) {
+            continue;
+          }
+          var cosine = 0.0;
+          for (var i = 0; i < queryVector.length; i++) {
+            cosine += queryVector[i] * entry.value[i];
+          }
+          vectorRanks.add((atom: atom, cosine: cosine));
+        }
+      }
+      final fused = settings.hybridEnabled && queryVector != null
+          ? RecallFusion(
+                  minCosine: settings.minCosine,
+                  vectorWeight: settings.vectorWeight)
+              .rank(lexical: ranked, vector: vectorRanks)
+          : ranked;
+      for (final atom in fused) {
         if (!fits(atom.id, atom.text)) continue;
         snapshot.add({'id': atom.id, 'scope': atom.scope, 'text': atom.text});
         if (snapshot.length == settings.topK) return snapshot;

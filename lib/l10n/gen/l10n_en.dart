@@ -4512,6 +4512,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recallEngineGroup => 'Retrieval & budget';
 
   @override
+  String get recallHybridMode => 'Hybrid vector retrieval';
+
+  @override
+  String get recallHybridOn => 'RRF · k=20';
+
+  @override
+  String get recallHybridOff => 'BM25 only';
+
+  @override
+  String get recallMinCosine => 'Minimum vector similarity';
+
+  @override
+  String get recallVectorWeight => 'Vector fusion weight';
+
+  @override
   String get recallBackend => 'Backend';
 
   @override

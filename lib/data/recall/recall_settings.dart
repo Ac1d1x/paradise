@@ -15,6 +15,10 @@ class RecallSettings {
     this.distillBatchLimit = 40,
     this.roleAtomCap = 150,
     this.globalAtomCap = 200,
+    this.retrievalMode = RecallRetrievalMode.lexical,
+    this.minCosine = 0.55,
+    this.vectorWeight = 0.4,
+    this.idleUnloadMinutes = 3,
   });
 
   final bool enabled;
@@ -29,6 +33,12 @@ class RecallSettings {
   final int distillBatchLimit;
   final int roleAtomCap;
   final int globalAtomCap;
+  final RecallRetrievalMode retrievalMode;
+  final double minCosine;
+  final double vectorWeight;
+  final int idleUnloadMinutes;
+
+  bool get hybridEnabled => retrievalMode == RecallRetrievalMode.hybrid;
 
   bool get absorbsLore => enabled && absorbWorldLore;
   bool get autoDistill => enabled && autoDistillOnCompact;
@@ -48,6 +58,10 @@ class RecallSettings {
     int? distillBatchLimit,
     int? roleAtomCap,
     int? globalAtomCap,
+    RecallRetrievalMode? retrievalMode,
+    double? minCosine,
+    double? vectorWeight,
+    int? idleUnloadMinutes,
   }) =>
       RecallSettings(
         enabled: enabled ?? this.enabled,
@@ -63,6 +77,11 @@ class RecallSettings {
             (distillBatchLimit ?? this.distillBatchLimit).clamp(20, 80),
         roleAtomCap: (roleAtomCap ?? this.roleAtomCap).clamp(1, 1000),
         globalAtomCap: (globalAtomCap ?? this.globalAtomCap).clamp(1, 1000),
+        retrievalMode: retrievalMode ?? this.retrievalMode,
+        minCosine: (minCosine ?? this.minCosine).clamp(0.55, 0.85),
+        vectorWeight: (vectorWeight ?? this.vectorWeight).clamp(0.1, 0.8),
+        idleUnloadMinutes:
+            (idleUnloadMinutes ?? this.idleUnloadMinutes).clamp(1, 30),
       );
 
   Map<String, dynamic> toJson() => {
@@ -78,6 +97,10 @@ class RecallSettings {
         'distillBatchLimit': distillBatchLimit,
         'roleAtomCap': roleAtomCap,
         'globalAtomCap': globalAtomCap,
+        'retrievalMode': retrievalMode.name,
+        'minCosine': minCosine,
+        'vectorWeight': vectorWeight,
+        'idleUnloadMinutes': idleUnloadMinutes,
       };
 
   factory RecallSettings.fromJson(Map<String, dynamic> json) {
@@ -95,6 +118,15 @@ class RecallSettings {
       distillBatchLimit: json['distillBatchLimit'] as int?,
       roleAtomCap: json['roleAtomCap'] as int?,
       globalAtomCap: json['globalAtomCap'] as int?,
+      retrievalMode: RecallRetrievalMode.values.firstWhere(
+        (mode) => mode.name == json['retrievalMode'],
+        orElse: () => RecallRetrievalMode.lexical,
+      ),
+      minCosine: (json['minCosine'] as num?)?.toDouble(),
+      vectorWeight: (json['vectorWeight'] as num?)?.toDouble(),
+      idleUnloadMinutes: json['idleUnloadMinutes'] as int?,
     );
   }
 }
+
+enum RecallRetrievalMode { lexical, hybrid }

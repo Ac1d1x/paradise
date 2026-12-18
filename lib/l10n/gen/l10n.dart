@@ -8199,6 +8199,36 @@ abstract class AppLocalizations {
   /// **'Retrieval & budget'**
   String get recallEngineGroup;
 
+  /// Toggle hybrid memory retrieval
+  ///
+  /// In en, this message translates to:
+  /// **'Hybrid vector retrieval'**
+  String get recallHybridMode;
+
+  /// Hybrid retrieval mode summary
+  ///
+  /// In en, this message translates to:
+  /// **'RRF · k=20'**
+  String get recallHybridOn;
+
+  /// Lexical retrieval mode summary
+  ///
+  /// In en, this message translates to:
+  /// **'BM25 only'**
+  String get recallHybridOff;
+
+  /// Minimum cosine similarity for a vector match
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum vector similarity'**
+  String get recallMinCosine;
+
+  /// Weight of the vector rank in reciprocal rank fusion
+  ///
+  /// In en, this message translates to:
+  /// **'Vector fusion weight'**
+  String get recallVectorWeight;
+
   /// No description provided for @recallBackend.
   ///
   /// In en, this message translates to:

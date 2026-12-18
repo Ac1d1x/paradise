@@ -9,6 +9,7 @@ import '../ai/compaction_types.dart';
 import '../db.dart';
 import '../recall/recall_models.dart';
 import '../recall/recall_store.dart';
+import '../recall/recall_vector_store.dart';
 import '../models.dart';
 import 'chat_host.dart';
 import 'chat_storage_load.dart';
@@ -30,6 +31,7 @@ class ChatPersistence {
 
   ChatDb? _db;
   RecallStore? get recall => _db?.recall;
+  RecallVectorStore? get recallVectors => _db?.recallVectors;
   final _resetHistory = <String, Object>{};
   bool owns(Chat chat) =>
       _chatListeners.containsKey(chat) && _chats().contains(chat);

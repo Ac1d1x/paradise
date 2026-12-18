@@ -83,11 +83,16 @@ extern "C" __attribute__((visibility("default"))) int bass_recall_run(void *hand
 extern "C" __attribute__((visibility("default"))) int bass_recall_embed_text(void *handle, const char *text, float *output, int capacity) {
     if (!handle || !text || !output) return -1;
     auto *state = static_cast<RecallContext *>(handle);
-    const int needed = -llama_tokenize(llama_model_get_vocab(state->model), text, static_cast<int32_t>(std::strlen(text)), nullptr, 0, true, false);
-    if (needed < 1 || needed > 512) return -2;
-    std::vector<llama_token> tokens(static_cast<size_t>(needed));
-    const int count = llama_tokenize(llama_model_get_vocab(state->model), text, static_cast<int32_t>(std::strlen(text)), tokens.data(), needed, true, false);
-    if (count != needed) return -3;
+    size_t length = std::strlen(text);
+    std::vector<llama_token> tokens(512);
+    int count = 0;
+    while (length > 0) {
+        count = llama_tokenize(llama_model_get_vocab(state->model), text, static_cast<int32_t>(length), tokens.data(), 512, true, false);
+        if (count > 0) break;
+        if (count != INT32_MIN) return -2;
+        do { --length; } while (length > 0 && (static_cast<unsigned char>(text[length]) & 0xC0) == 0x80);
+    }
+    if (count < 1 || count > 512) return -3;
     return bass_recall_run(handle, reinterpret_cast<const int32_t *>(tokens.data()), count, output, capacity);
 }
 

@@ -5,6 +5,7 @@ import '../conversation/chat_persistence.dart';
 import '../world_book/world_book.dart';
 import 'recall_engine.dart';
 import 'recall_store.dart';
+import 'embedding/embedder.dart';
 
 List<ChatTurn> renderRecallHistory(
     Chat chat, List<ChatTurn> turns, RecallStore? recall) {
@@ -54,6 +55,30 @@ Future<bool> prepareRecallSnapshot(
     return false;
   }
   final engine = RecallEngine(recall);
+  List<double>? queryVector;
+  var atomVectors = <String, List<double>>{};
+  if (recall.settings.hybridEnabled && RecallEmbeddingRuntime.isLoaded) {
+    try {
+      final vectorStore = persistence.recallVectors;
+      final futures = <Future<void>>[
+        RecallEmbeddingRuntime.embed(anchor.text).then((value) {
+          queryVector = value;
+        }),
+      ];
+      if (vectorStore != null) {
+        futures.add(vectorStore
+            .loadValid(
+                modelTag: RecallEmbeddingRuntime.modelTag, dimension: 512)
+            .then((rows) {
+          atomVectors = {for (final row in rows) row.atomId: row.vector};
+        }));
+      }
+      await Future.wait(futures).timeout(const Duration(milliseconds: 150));
+    } catch (_) {
+      queryVector = null;
+      atomVectors = {};
+    }
+  }
   final written = await persistence.committed(() async {
     if (!persistence.owns(chat) ||
         anchor.recalled ||
@@ -70,6 +95,8 @@ Future<bool> prepareRecallSnapshot(
     };
     anchor.data['recallSnapshot'] = engine.snapshot(chat, anchor.text,
         alreadyInjected: already,
+        queryVector: queryVector,
+        atomVectors: atomVectors,
         worldHits: EntryPosition.values.expand(world.of));
     return true;
   });

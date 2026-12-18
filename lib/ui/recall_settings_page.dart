@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../core/overlays.dart';
 import '../data/models.dart';
 import '../data/recall/embedding/embedder.dart';
+import '../data/recall/recall_settings.dart' show RecallRetrievalMode;
 import '../data/store.dart';
 import '../data/ai/schema.dart' show findProvider;
 import '../l10n/x.dart';
@@ -129,6 +130,34 @@ class RecallSettingsPage extends StatelessWidget {
             TgSection(header: l.recallEngineGroup, children: [
               TgTextCell(
                   title: l.recallBackend, subtitle: 'BM25 · CJK Bi-gram'),
+              TgCheckCell(
+                title: l.recallHybridMode,
+                subtitle: settings.hybridEnabled
+                    ? l.recallHybridOn
+                    : l.recallHybridOff,
+                value: settings.hybridEnabled,
+                onChanged: (enabled) => store.setRecallSettings(
+                    store.recallSettings.copyWith(
+                        retrievalMode: enabled
+                            ? RecallRetrievalMode.hybrid
+                            : RecallRetrievalMode.lexical)),
+              ),
+              if (settings.hybridEnabled) ...[
+                number<double>(
+                  l.recallMinCosine,
+                  settings.minCosine,
+                  const [0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85],
+                  (value) => store.setRecallSettings(
+                      store.recallSettings.copyWith(minCosine: value)),
+                ),
+                number<double>(
+                  l.recallVectorWeight,
+                  settings.vectorWeight,
+                  const [0.2, 0.3, 0.4, 0.5, 0.6],
+                  (value) => store.setRecallSettings(
+                      store.recallSettings.copyWith(vectorWeight: value)),
+                ),
+              ],
               const RecallModelDiagnostics(),
               number(
                   l.recallTopK,

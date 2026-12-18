@@ -97,6 +97,7 @@ class RecallEmbeddingRuntime {
   static NativeEmbedder? _worker;
 
   static bool get isLoaded => _worker != null;
+  static const modelTag = RecallModelInstaller.modelSha256;
 
   static Future<Duration> loadBundled() async {
     final started = DateTime.now();
@@ -209,6 +210,10 @@ void _embeddingWorker(SendPort main) {
         context = nullptr;
         model = nullptr;
       } else if (method == 'stop') {
+        if (context != nullptr) destroyContext(context);
+        if (model != nullptr) destroyModel(model);
+        context = nullptr;
+        model = nullptr;
         incoming.close();
       }
       reply.send({'id': id, 'value': result});
