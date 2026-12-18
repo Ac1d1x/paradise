@@ -1,10 +1,12 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paradise/core/ui_kit.dart';
 import 'package:paradise/data/ai_config.dart';
 import 'package:paradise/data/store.dart';
 import 'package:paradise/l10n/gen/l10n_en.dart';
 import 'package:paradise/main.dart';
 import 'package:paradise/ui/persona_card.dart';
+import 'package:paradise/ui/dialogs_page.dart' show ChatsTab;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Every way out of the persona editor has to pass the discard confirmation:
@@ -16,7 +18,8 @@ Future<void> settle(WidgetTester t, [int ms = 600]) async {
 }
 
 void main() {
-  testWidgets('system back on a dirty editor asks before discarding', (t) async {
+  testWidgets('system back on a dirty editor asks before discarding',
+      (t) async {
     SharedPreferences.setMockInitialValues({});
     t.view.physicalSize = const Size(1080, 2400);
     t.view.devicePixelRatio = 2.75;
@@ -39,7 +42,11 @@ void main() {
 
     // type something so the editor counts as dirty; scope to the page or the
     // chat input underneath would swallow the text
-    final nameField = find.descendant(of: find.byType(PersonaCardPage), matching: find.byType(EditableText)).first;
+    final nameField = find
+        .descendant(
+            of: find.byType(PersonaCardPage),
+            matching: find.byType(EditableText))
+        .first;
     await t.enterText(nameField, 'Her renamed');
     await settle(t, 200);
 
@@ -47,7 +54,8 @@ void main() {
     // system back: the route pop attempt must hit the confirm dialog
     Navigator.of(t.element(find.byType(PersonaCardPage))).maybePop();
     await settle(t, 900);
-    expect(find.text(l.accountDiscardTitle), findsOneWidget, reason: 'back on dirty editor must ask');
+    expect(find.text(l.accountDiscardTitle), findsOneWidget,
+        reason: 'back on dirty editor must ask');
 
     // declining keeps the editor open with the text intact
     await t.tap(find.text(l.actionCancel));
@@ -84,7 +92,11 @@ void main() {
     await t.tap(find.text('Edit').last);
     await settle(t, 900);
 
-    final nameField = find.descendant(of: find.byType(PersonaCardPage), matching: find.byType(EditableText)).first;
+    final nameField = find
+        .descendant(
+            of: find.byType(PersonaCardPage),
+            matching: find.byType(EditableText))
+        .first;
     await t.enterText(nameField, 'swipe test');
     await settle(t, 200);
 
@@ -100,11 +112,13 @@ void main() {
     await g.moveBy(const Offset(120, 0));
     await g.up();
     await settle(t, 900);
-    expect(find.text(l.accountDiscardTitle), findsOneWidget, reason: 'swipe on dirty editor must ask');
+    expect(find.text(l.accountDiscardTitle), findsOneWidget,
+        reason: 'swipe on dirty editor must ask');
 
     await t.tap(find.text(l.actionCancel));
     await settle(t, 900);
-    expect(find.byType(PersonaCardPage), findsOneWidget, reason: 'declining the swipe keeps the editor');
+    expect(find.byType(PersonaCardPage), findsOneWidget,
+        reason: 'declining the swipe keeps the editor');
     expect(find.text('swipe test'), findsWidgets);
   });
 
@@ -133,5 +147,50 @@ void main() {
     await settle(t, 900);
     expect(find.byType(PersonaCardPage), findsNothing);
     expect(find.text(AppLocalizationsEn().accountDiscardTitle), findsNothing);
+  });
+
+  testWidgets('a new persona editor offers import without an export action',
+      (t) async {
+    SharedPreferences.setMockInitialValues({});
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.75;
+    final store = await Store.load();
+    final ai = await AiConfig.load();
+    store.attachAi(ai);
+    store.onboarded = true;
+    await t.pumpWidget(TgApp(store: store, ai: ai));
+    await settle(t);
+
+    final l = AppLocalizationsEn();
+    await t.tap(find.text(l.chatsNewPersona).last);
+    await settle(t, 900);
+    expect(find.byType(PersonaCardPage), findsOneWidget);
+    expect(find.text(l.tavernImport), findsOneWidget);
+    expect(find.text(l.tavernExport), findsNothing);
+  });
+
+  testWidgets('the chats create menu opens the character-card importer',
+      (t) async {
+    SharedPreferences.setMockInitialValues({});
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.75;
+    final store = await Store.load();
+    final ai = await AiConfig.load();
+    store.attachAi(ai);
+    store.onboarded = true;
+    await t.pumpWidget(TgApp(store: store, ai: ai));
+    await settle(t);
+
+    final l = AppLocalizationsEn();
+    final plus = find.descendant(
+      of: find.byType(ChatsTab),
+      matching: find.byWidgetPredicate(
+          (widget) => widget is TgIcon && widget.ic == Ic.plus),
+    );
+    await t.tap(plus);
+    await settle(t, 300);
+    await t.tap(find.text(l.tavernImport));
+    await settle(t, 2600);
+    expect(find.byType(PersonaCardPage), findsOneWidget);
   });
 }

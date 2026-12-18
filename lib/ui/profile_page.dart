@@ -44,6 +44,23 @@ class ProfilePage extends StatefulWidget {
   State<ProfilePage> createState() => _ProfilePageState();
 }
 
+class MyProfilePage extends StatelessWidget {
+  const MyProfilePage({super.key});
+
+  @override
+  Widget build(BuildContext context) => const ProfilePage(mine: true);
+}
+
+class ChatPersonaProfilePage extends StatelessWidget {
+  const ChatPersonaProfilePage({super.key, required this.chat, this.fromChat = false});
+
+  final Chat chat;
+  final bool fromChat;
+
+  @override
+  Widget build(BuildContext context) => ProfilePage(chat: chat, fromChat: fromChat);
+}
+
 class _ProfilePageState extends State<ProfilePage> {
   // open on the default block, the spacer above it is the room the header grows into
   final ScrollController _scroll = ScrollController(initialScrollOffset: kExpanded);
@@ -150,7 +167,22 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
             Positioned(left: 0, right: 0, top: 0, height: top + h, child: _header(p, t, w, top, h)),
             if (_back != null) Positioned(left: 8, top: top + 6, child: Tap(scale: .9, onTap: _back, child: SizedBox(width: 44, height: 44, child: Center(child: TgIcon(Ic.back, color: t > .5 ? const Color(0xFFFFFFFF) : p.icon, size: 24))))),
-            Positioned(right: 8, top: top + 6, child: Builder(builder: (ctx) => Tap(scale: .9, onTap: () => _menu(ctx), child: SizedBox(width: 44, height: 44, child: Center(child: TgIcon(Ic.more, color: t > .5 ? const Color(0xFFFFFFFF) : p.icon, size: 24)))))),
+            if (!widget.mine)
+              Positioned(
+                right: 8,
+                top: top + 6,
+                child: Builder(
+                  builder: (ctx) => Tap(
+                    scale: .9,
+                    onTap: () => _menu(ctx),
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Center(child: TgIcon(Ic.more, color: t > .5 ? const Color(0xFFFFFFFF) : p.icon, size: 24)),
+                    ),
+                  ),
+                ),
+              ),
           ]),
         );
         return widget.mine ? page : SwipeBack(child: page);

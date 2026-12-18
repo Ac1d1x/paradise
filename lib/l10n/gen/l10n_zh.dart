@@ -12,6 +12,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tavernImport => '导入酒馆角色卡';
 
   @override
+  String get tavernImportFailed => '无法导入角色卡，请检查文件格式。';
+
+  @override
+  String tavernImportPreviewEntries(int count) {
+    return '$count 条世界书条目';
+  }
+
+  @override
+  String get personaAdvancedHeader => '高级设置与能力';
+
+  @override
+  String get cardAdvancedInjection => '高级注入选项';
+
+  @override
   String get tavernExport => '导出酒馆角色卡';
 
   @override
@@ -4474,6 +4488,20 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get tavernImport => '匯入酒館角色卡';
+
+  @override
+  String get tavernImportFailed => '無法匯入角色卡，請檢查檔案格式。';
+
+  @override
+  String tavernImportPreviewEntries(int count) {
+    return '$count 條世界書條目';
+  }
+
+  @override
+  String get personaAdvancedHeader => '進階設定與能力';
+
+  @override
+  String get cardAdvancedInjection => '進階注入選項';
 
   @override
   String get tavernExport => '匯出酒館角色卡';

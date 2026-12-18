@@ -12,6 +12,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tavernImport => 'Import character card';
 
   @override
+  String get tavernImportFailed =>
+      'Unable to import this character card. Check the file format.';
+
+  @override
+  String tavernImportPreviewEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count world-book entries',
+      one: '1 world-book entry',
+      zero: 'No world-book entries',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get personaAdvancedHeader => 'Advanced settings and abilities';
+
+  @override
+  String get cardAdvancedInjection => 'Advanced injection options';
+
+  @override
   String get tavernExport => 'Export character card';
 
   @override

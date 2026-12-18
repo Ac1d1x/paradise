@@ -105,6 +105,30 @@ abstract class AppLocalizations {
   /// **'Import character card'**
   String get tavernImport;
 
+  /// No description provided for @tavernImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to import this character card. Check the file format.'**
+  String get tavernImportFailed;
+
+  /// No description provided for @tavernImportPreviewEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No world-book entries} =1{1 world-book entry} other{{count} world-book entries}}'**
+  String tavernImportPreviewEntries(int count);
+
+  /// No description provided for @personaAdvancedHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced settings and abilities'**
+  String get personaAdvancedHeader;
+
+  /// No description provided for @cardAdvancedInjection.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced injection options'**
+  String get cardAdvancedInjection;
+
   /// No description provided for @tavernExport.
   ///
   /// In en, this message translates to:

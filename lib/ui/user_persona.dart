@@ -75,6 +75,7 @@ class _PersonaCardsSectionState extends State<PersonaCardsSection> {
   String _title0 = '';
   String _desc0 = '';
   bool _loaded = false;
+  bool _showAdvancedInjection = false;
 
   @override
   void didChangeDependencies() {
@@ -516,37 +517,57 @@ class _PersonaCardsSectionState extends State<PersonaCardsSection> {
     final card = _card;
     final atDepth = card.position == PersonaPosition.atDepth;
     final opt = positionOption(l, card.position);
-    return TgSection(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TgTextCell(
-            title: l.cardPositionLabel,
-            subtitle: opt.sub,
-            value: opt.label,
-            onTap: _pickPosition,
-            divider: atDepth),
+        TgSection(
+          children: [
+            TgTextCell(
+              icon: Ic.gear,
+              title: l.cardAdvancedInjection,
+              value: _showAdvancedInjection ? '−' : '+',
+              divider: false,
+              onTap: () => setState(
+                  () => _showAdvancedInjection = !_showAdvancedInjection),
+            ),
+          ],
+        ),
         TgExpandable(
-          expanded: atDepth,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          expanded: _showAdvancedInjection,
+          child: TgSection(
             children: [
               TgTextCell(
-                  title: l.cardDepthLabel,
-                  value: l.cardDepthMessages(card.depth),
-                  divider: true),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 7),
-                child: TgSlider(
-                    value: card.depth.toDouble(),
-                    min: 1,
-                    max: 20,
-                    onChanged: (v) => _st.updatePersonaCard(
-                        card.id, (c) => c.depth = v.toInt())),
+                  title: l.cardPositionLabel,
+                  subtitle: opt.sub,
+                  value: opt.label,
+                  onTap: _pickPosition,
+                  divider: atDepth),
+              TgExpandable(
+                expanded: atDepth,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TgTextCell(
+                        title: l.cardDepthLabel,
+                        value: l.cardDepthMessages(card.depth),
+                        divider: true),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 7),
+                      child: TgSlider(
+                          value: card.depth.toDouble(),
+                          min: 1,
+                          max: 20,
+                          onChanged: (v) => _st.updatePersonaCard(
+                              card.id, (c) => c.depth = v.toInt())),
+                    ),
+                    TgTextCell(
+                        title: l.cardRoleLabel,
+                        value: roleLabel(l, card.role),
+                        onTap: _pickRole,
+                        divider: false),
+                  ],
+                ),
               ),
-              TgTextCell(
-                  title: l.cardRoleLabel,
-                  value: roleLabel(l, card.role),
-                  onTap: _pickRole,
-                  divider: false),
             ],
           ),
         ),
@@ -577,17 +598,6 @@ class _PersonaCardsSectionState extends State<PersonaCardsSection> {
               ? TgIcon(Ic.check, color: p.accent, size: 22, stroke: 2.2)
               : null,
           onTap: () => _st.toggleDefaultPersona(card.id),
-          divider: true,
-        ),
-        TgTextCell(
-          icon: Ic.chats,
-          title: l.cardChatLabel,
-          subtitle: l.cardLockToChat,
-          onTap: () {
-            _commit();
-            showBulletin(
-                context, _st.chats.isEmpty ? l.cardNoChat : l.cardNoChatSub);
-          },
           divider: true,
         ),
         TgTextCell(
@@ -798,11 +808,12 @@ class _CharLinkSheet extends StatelessWidget {
                       for (var i = 0; i < names.length; i++)
                         TgTextCell(
                           title: names[i],
-                          trailing:
-                              store.lockedTo(names[i]).any((e) => e.id == cardId)
-                                  ? TgIcon(Ic.check,
-                                      color: p.accent, size: 22, stroke: 2.2)
-                                  : null,
+                          trailing: store
+                                  .lockedTo(names[i])
+                                  .any((e) => e.id == cardId)
+                              ? TgIcon(Ic.check,
+                                  color: p.accent, size: 22, stroke: 2.2)
+                              : null,
                           onTap: () => store.toggleCharLock(names[i], cardId),
                           divider: i != names.length - 1,
                         ),

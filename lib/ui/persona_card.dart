@@ -75,14 +75,16 @@ String _presetBio(AppLocalizations l, int i) => switch (_presets[i].$3) {
     };
 
 // full page persona card with a live profile style preview
-Future<Chat?> openPersonaCard(BuildContext context, {Chat? chat}) {
-  return Navigator.of(context)
-      .push<Chat>(TgRoute(builder: (_) => PersonaCardPage(chat: chat)));
+Future<Chat?> openPersonaCard(BuildContext context,
+    {Chat? chat, bool importCard = false}) {
+  return Navigator.of(context).push<Chat>(TgRoute(
+      builder: (_) => PersonaCardPage(chat: chat, importCard: importCard)));
 }
 
 class PersonaCardPage extends StatefulWidget {
-  const PersonaCardPage({super.key, this.chat});
+  const PersonaCardPage({super.key, this.chat, this.importCard = false});
   final Chat? chat;
+  final bool importCard;
 
   @override
   State<PersonaCardPage> createState() => _PersonaCardPageState();
@@ -133,6 +135,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
   late MemoryAccess _memoryAccess = widget.chat?.persona.memoryAccess ??
       Store.read(context).recallSettings.defaultAccess;
   int _preset = -1;
+  bool _advancedExpanded = false;
 
   bool get _editing => widget.chat != null;
 
@@ -147,6 +150,11 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
     // rebuild the page or the back button would act on a stale answer
     for (final c in [_name, _bio, _prompt, _greet, _examples]) {
       c.addListener(_onFieldChange);
+    }
+    if (widget.importCard) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _importCard();
+      });
     }
   }
 
@@ -407,11 +415,12 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
     final l = context.l;
     return TgSection(children: [
       TgTextCell(icon: Ic.ai, title: l.tavernImport, onTap: _importCard),
-      TgTextCell(
-          icon: Ic.share,
-          title: l.tavernExport,
-          divider: false,
-          onTap: _exportCard),
+      if (_editing)
+        TgTextCell(
+            icon: Ic.share,
+            title: l.tavernExport,
+            divider: false,
+            onTap: _exportCard),
     ]);
   }
 
@@ -435,7 +444,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
         context,
         title: card.name,
         message:
-            '${card.prompt.length > 220 ? '${card.prompt.substring(0, 220)}…' : card.prompt}\n\n${card.worldEntries.length} world-book entries',
+            '${card.prompt.length > 220 ? '${card.prompt.substring(0, 220)}…' : card.prompt}\n\n${l.tavernImportPreviewEntries(card.worldEntries.length)}',
         actions: [
           DialogAction(l.actionCancel, false),
           DialogAction(l.actionOk, true)
@@ -505,7 +514,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
         }
       });
     } catch (_) {
-      if (mounted) showBulletin(context, l.galleryUnavailable);
+      if (mounted) showBulletin(context, l.tavernImportFailed);
     }
   }
 
@@ -609,18 +618,14 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
                     _templates(p),
                     _cardIoSection(),
                     TgSection(header: l.personaNameHeader, children: [
-                      TgEditCell(
-                          controller: _name, hint: l.personaNameHint, max: 32)
+                      TgEditCell(controller: _name, hint: l.personaNameHint)
                     ]),
                     TgSection(
                       header: l.personaAboutHeader,
                       footer: l.personaAboutFooter,
                       children: [
                         TgEditCell(
-                            controller: _bio,
-                            hint: l.accountBioHint,
-                            lines: 3,
-                            max: 70)
+                            controller: _bio, hint: l.accountBioHint, lines: 3)
                       ],
                     ),
                     _appearance(p),
@@ -631,8 +636,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
                         TgEditCell(
                             controller: _prompt,
                             hint: l.personaInstructionsHint,
-                            lines: 8,
-                            max: 1200)
+                            lines: 8)
                       ],
                     ),
                     TgSection(
@@ -642,8 +646,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
                         TgEditCell(
                             controller: _greet,
                             hint: l.personaGreetingHint,
-                            lines: 4,
-                            max: 300)
+                            lines: 4)
                       ],
                     ),
                     TgSection(
@@ -652,17 +655,36 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
                         TgEditCell(
                             controller: _examples,
                             hint: l.personaExamplesHint,
-                            lines: 5,
-                            max: 1200)
+                            lines: 5)
                       ],
                     ),
-                    _modelSection(p),
-                    _replySection(),
-                    _proactiveSection(),
-                    _voiceSection(),
-                    _skillsSection(),
-                    _worldBookSection(),
-                    _memoryAccessSection(),
+                    TgSection(
+                      children: [
+                        TgCheckCell(
+                          icon: Ic.gear,
+                          title: l.personaAdvancedHeader,
+                          divider: false,
+                          value: _advancedExpanded,
+                          onChanged: (value) =>
+                              setState(() => _advancedExpanded = value),
+                        ),
+                      ],
+                    ),
+                    TgExpandable(
+                      expanded: _advancedExpanded,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _modelSection(p),
+                          _replySection(),
+                          _proactiveSection(),
+                          _voiceSection(),
+                          _skillsSection(),
+                          _worldBookSection(),
+                          _memoryAccessSection(),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),

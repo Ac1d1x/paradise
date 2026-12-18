@@ -658,6 +658,9 @@ void main() {
     // the editor, its description box and the connections row are all there
     expect(find.text(l.cardEditing), findsOneWidget);
     expect(find.text(l.cardFieldDescription), findsOneWidget);
+    expect(find.text(l.cardPositionLabel), findsNothing);
+    await t.tap(find.text(l.cardAdvancedInjection).last);
+    await settle(t, 300);
     expect(find.text(l.cardPositionLabel), findsOneWidget);
     expect(find.text(l.cardDefaultLabel), findsOneWidget);
     expect(find.text(l.cardSave), findsOneWidget);
@@ -773,6 +776,15 @@ void main() {
         .descendant(
             of: find.byType(PersonaCardPage), matching: find.byType(Scrollable))
         .first;
+    final l = AppLocalizationsEn();
+    await t.scrollUntilVisible(find.text(l.personaAdvancedHeader), 300,
+        scrollable: editorScroll);
+    await Scrollable.ensureVisible(
+        find.text(l.personaAdvancedHeader).evaluate().single,
+        alignment: .5);
+    await settle(t, 400);
+    await t.tap(find.text(l.personaAdvancedHeader).last);
+    await settle(t, 400);
     // scrollUntilVisible doubles as the wait: the Global chain row only builds
     // once the model catalog is ready, and the dragging pumps long enough
     // for that async load to land
@@ -782,7 +794,7 @@ void main() {
     // a row merely intersecting the viewport (all scrollUntilVisible
     // guarantees) can sit under the floating header bar or the save bar,
     // where its center does not hit-test. center it instead
-    Scrollable.ensureVisible(
+    await Scrollable.ensureVisible(
         inEditor(AppLocalizationsEn().personaModelGlobalChain)
             .evaluate()
             .single,
@@ -790,7 +802,6 @@ void main() {
     await settle(t, 600);
 
     // the section starts on Global and the fallback switch stays hidden
-    final l = AppLocalizationsEn();
     expect(inEditor(l.personaModelGlobalChain), findsOneWidget);
     expect(find.text(l.personaModelFallback), findsNothing);
 
@@ -803,9 +814,8 @@ void main() {
     await t.scrollUntilVisible(
         inEditor(AppLocalizationsEn().personaMemoryFull), 300,
         scrollable: editorScroll);
-    await Scrollable.ensureVisible(
-        inEditor(AppLocalizationsEn().personaMemoryFull).evaluate().single,
-        alignment: .5);
+    await t.ensureVisible(inEditor(AppLocalizationsEn().personaMemoryFull));
+    await settle(t, 400);
     await t.tap(inEditor(AppLocalizationsEn().personaMemoryFull));
     await settle(t, 300);
     await t.tap(find.text(AppLocalizationsEn().personaMemoryReadGlobal).last);

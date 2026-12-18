@@ -1,5 +1,10 @@
 {
   "tavernImport": "匯入酒館角色卡",
+  "tavernImportFailed": "無法匯入角色卡，請檢查檔案格式。",
+  "tavernImportPreviewEntries": "{count} 條世界書條目",
+  "@tavernImportPreviewEntries": { "placeholders": { "count": { "type": "int" } } },
+  "personaAdvancedHeader": "進階設定與能力",
+  "cardAdvancedInjection": "進階注入選項",
   "tavernExport": "匯出酒館角色卡",
   "tavernExportPng": "PNG 角色卡",
   "tavernExportJson": "JSON 角色卡",

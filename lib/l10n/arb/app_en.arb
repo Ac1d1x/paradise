@@ -1,5 +1,10 @@
 {
   "tavernImport": "Import character card",
+  "tavernImportFailed": "Unable to import this character card. Check the file format.",
+  "tavernImportPreviewEntries": "{count, plural, =0{No world-book entries} =1{1 world-book entry} other{{count} world-book entries}}",
+  "@tavernImportPreviewEntries": { "placeholders": { "count": { "type": "int" } } },
+  "personaAdvancedHeader": "Advanced settings and abilities",
+  "cardAdvancedInjection": "Advanced injection options",
   "tavernExport": "Export character card",
   "tavernExportPng": "PNG character card",
   "tavernExportJson": "JSON character card",

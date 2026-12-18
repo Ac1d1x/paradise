@@ -56,7 +56,7 @@ class _DialogsPageState extends State<DialogsPage> {
                   duration: const Duration(milliseconds: 320),
                   curve: TgCurves.easeOutQuint,
                   offset: Offset(_tab == i ? 0 : (i < _tab ? -.04 : .04), 0),
-                  child: i == 0 ? ChatsTab(active: _tab == 0) : (i == 1 ? const SettingsTab() : ProfilePage(mine: true, onBack: () => setState(() => _tab = 1))),
+                  child: i == 0 ? ChatsTab(active: _tab == 0) : (i == 1 ? const SettingsTab() : const MyProfilePage()),
                 ),
               ),
             ),
@@ -213,6 +213,11 @@ class _ChatsTabState extends State<ChatsTab> {
     if (c != null && mounted) openChat(context, c);
   }
 
+  Future<void> _importPersona() async {
+    final c = await openPersonaCard(context, importCard: true);
+    if (c != null && mounted) openChat(context, c);
+  }
+
   void _rowMenu(Chat c, Rect rect) {
     final st = Store.read(context);
     final l = context.l;
@@ -243,6 +248,7 @@ class _ChatsTabState extends State<ChatsTab> {
     final l = context.l;
     showTgMenu(context, anchor: Rect.fromLTWH(o.dx, o.dy, box.size.width, box.size.height), items: [
       MenuItem(l.chatsNewPersona, Ic.user, _newPersona),
+      MenuItem(l.tavernImport, Ic.download, _importPersona),
       MenuItem(l.chatsMenuReadAll, Ic.check2, () {
         for (final c in st.chats) {
           c.unread = 0;
@@ -318,15 +324,6 @@ class _ChatsTabState extends State<ChatsTab> {
                     child: Row(children: [
                       const SizedBox(width: 20),
                       Expanded(child: Text(context.l.chatsTitle, style: TextStyle(color: p.title, fontSize: 28, fontWeight: FontWeight.w700, decoration: TextDecoration.none))),
-                      Builder(
-                        builder: (ctx) => GlassCircle(
-                          icon: Ic.more,
-                          size: 40,
-                          iconSize: 20,
-                          color: p.icon,
-                          onTap: () => _topMenu(ctx),
-                        ),
-                      ),
                       const SizedBox(width: 14),
                     ]),
                   ),
@@ -366,17 +363,17 @@ class _ChatsTabState extends State<ChatsTab> {
               duration: const Duration(milliseconds: 380),
               curve: TgCurves.easeOutQuint,
               builder: (_, t, child) => Opacity(opacity: t.clamp(0.0, 1.0), child: Transform.translate(offset: Offset(0, 40 * (1 - t)), child: Transform.scale(scale: .4 + .6 * t, child: child))),
-              child: Tap(
+              child: Builder(builder: (ctx) => Tap(
                 scale: .92,
-                onTap: _newPersona,
+                onTap: () => _topMenu(ctx),
                 child: Glass(
                   radius: 27,
                   width: 54,
                   height: 54,
                   tint: p.primaryInkBg,
-                  child: Center(child: TgIcon(Ic.pencil, color: p.primaryInkFg, size: 24, stroke: 1.8)),
+                  child: Center(child: TgIcon(Ic.plus, color: p.primaryInkFg, size: 24, stroke: 1.8)),
                 ),
-              ),
+              )),
             ),
           ),
         ),

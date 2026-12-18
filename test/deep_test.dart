@@ -18,7 +18,8 @@ Future<void> settle(WidgetTester t, [int ms = 600]) async {
 }
 
 Finder icon(Ic ic) => find.byWidgetPredicate((w) => w is TgIcon && w.ic == ic);
-Finder inPanel(Finder f) => find.descendant(of: find.byType(EmojiPanel), matching: f);
+Finder inPanel(Finder f) =>
+    find.descendant(of: find.byType(EmojiPanel), matching: f);
 
 void main() {
   testWidgets('attach emoji search profile persona', (t) async {
@@ -52,10 +53,12 @@ void main() {
 
     // emoji panel then sticker: the panel has two tabs now, the sticker tab is
     // nothing but the user's own library
-    await t.tap(find.descendant(of: find.byType(InputBar), matching: icon(Ic.smile)));
+    await t.tap(
+        find.descendant(of: find.byType(InputBar), matching: icon(Ic.smile)));
     await settle(t, 700);
     expect(find.text('SMILEYS & PEOPLE'), findsNothing);
-    store.human!.stickers.add(kind: StickerKind.emoji, value: '🐶', name: 'puppy');
+    store.human!.stickers
+        .add(kind: StickerKind.emoji, value: '🐶', name: 'puppy');
     store.human!.changed();
     await settle(t, 600);
     await t.tap(inPanel(icon(Ic.sticker)));
@@ -117,7 +120,9 @@ void main() {
     store.onboarded = true;
     await t.pumpWidget(TgApp(store: store, ai: ai));
     await settle(t);
-    await t.tap(icon(Ic.pencil).first);
+    await t.tap(icon(Ic.plus).first);
+    await settle(t, 300);
+    await t.tap(find.text(AppLocalizationsEn().chatsNewPersona).last);
     await settle(t, 800);
     expect(find.text(AppLocalizationsEn().personaCreate), findsOneWidget);
     // the chip is the emoji and the name separated by two spaces

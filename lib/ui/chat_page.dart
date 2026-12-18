@@ -374,7 +374,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
   }
 
   Future<void> _openProfile() async {
-    final r = await Navigator.of(context).push<String>(TgRoute<String>(builder: (_) => ProfilePage(chat: chat, fromChat: true)));
+    final r = await Navigator.of(context).push<String>(TgRoute<String>(builder: (_) => ChatPersonaProfilePage(chat: chat, fromChat: true)));
     if (r == 'search' && mounted) _openSearch('');
   }
 
