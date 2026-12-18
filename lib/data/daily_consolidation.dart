@@ -32,6 +32,7 @@ class DailyConsolidator {
     required this.leadModelFor,
     required this.uncompactedSlice,
     required this.compactChat,
+    this.beforeCompact,
   });
 
   static const prefKey = 'daily.consolidation.date';
@@ -51,6 +52,7 @@ class DailyConsolidator {
   final ModelRef? Function(Chat chat) leadModelFor;
   final List<HistoryItem> Function(Chat chat) uncompactedSlice;
   final Future<bool> Function(Chat chat, ModelRef? fallback) compactChat;
+  final void Function(Chat chat)? beforeCompact;
 
   bool _running = false;
 
@@ -95,6 +97,7 @@ class DailyConsolidator {
       final doCompact = (cp.dailyEnabled || cp.enabled) &&
           isWorthCompacting(uncompactedSlice(chat));
       if (!doCompact) continue;
+      beforeCompact?.call(chat);
       final lead = leadModelFor(chat);
       if (isBusy(chat) || cfg.summaryTarget(cp, lead) == null) {
         completed = false;

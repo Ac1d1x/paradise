@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../l10n/x.dart' show L10n;
 import '../ai_config.dart' show AiConfig;
 import 'compaction.dart';
@@ -10,9 +12,27 @@ import 'tokenizer.dart'
     show estimateRequestTokens, estimateTokens, needsCompaction;
 import 'wire.dart' show ChatTurn;
 
+class StagedCompaction {
+  StagedCompaction({
+    required this.base,
+    required this.prefix,
+    required this.signature,
+    required this.generation,
+    required this.cancel,
+    required this.future,
+  });
+
+  final Compaction? base;
+  final List<HistoryItem> prefix;
+  final String signature;
+  final int generation;
+  final AiCancel cancel;
+  final Future<Compaction> future;
+}
+
 /// Compaction policy and diagnostics for one conversation.
 class ConversationCompaction {
-  const ConversationCompaction({
+  ConversationCompaction({
     required String chatId,
     required AiConfig? Function() config,
     required CompactionSettings Function() settings,
@@ -23,6 +43,10 @@ class ConversationCompaction {
     required Compaction? Function() checkpoint,
     required Future<bool> Function(Compaction?, Compaction, bool Function())
         commit,
+    Map<String, StagedCompaction>? staged,
+    int Function()? generation,
+    bool Function()? headless,
+    void Function()? invalidate,
   })  : _chatId = chatId,
         _config = config,
         _settings = settings,
@@ -31,7 +55,11 @@ class ConversationCompaction {
         _historyItems = historyItems,
         _history = history,
         _checkpoint = checkpoint,
-        _commit = commit;
+        _commit = commit,
+        _staged = staged ?? <String, StagedCompaction>{},
+        _generation = generation ?? _zeroGeneration,
+        _headless = headless ?? _notHeadless,
+        _invalidate = invalidate ?? _ignoreInvalidation;
 
   final String _chatId;
   final AiConfig? Function() _config;
@@ -42,6 +70,13 @@ class ConversationCompaction {
   final Future<List<ChatTurn>> Function(Compaction?) _history;
   final Compaction? Function() _checkpoint;
   final Future<bool> Function(Compaction?, Compaction, bool Function()) _commit;
+  final Map<String, StagedCompaction> _staged;
+  final int Function() _generation;
+  final bool Function() _headless;
+  final void Function() _invalidate;
+  static int _zeroGeneration() => 0;
+  static bool _notHeadless() => false;
+  static void _ignoreInvalidation() {}
 
   Future<List<ChatTurn>> prepare(String system, {AiCancel? cancel}) async =>
       (await prepareWithStatus(system, cancel: cancel)).turns;
@@ -60,19 +95,176 @@ class ConversationCompaction {
     if (lead == null) return (turns: turns, compacted: false);
     final window =
         contextWindowOf(config.settings, lead.providerId, lead.modelId);
-    if (window <= 0 ||
-        !needsCompaction(turns, window, cp.triggerRatio, system: system)) {
+    if (window <= 0) {
       return (turns: turns, compacted: false);
     }
+    final requestTokens = estimateRequestTokens(turns, system: system);
+    final threshold = window * cp.triggerRatio;
+    if (cp.enabled &&
+        !_headless() &&
+        requestTokens >= threshold * 0.9 &&
+        requestTokens < threshold) {
+      _startStaged(config, lead, cp, window);
+    }
+    if (requestTokens <= threshold) return (turns: turns, compacted: false);
+    final stage = _staged[_chatId];
+    List<ChatTurn>? stagedTurns;
+    if (stage != null && _stageValid(stage, config, lead, cp, window)) {
+      try {
+        late final Compaction checkpoint;
+        void cancelStaged() => stage.cancel.cancel();
+        cancel?.addListener(cancelStaged);
+        try {
+          checkpoint = await stage.future;
+        } finally {
+          cancel?.removeListener(cancelStaged);
+        }
+        if (cancel?.cancelled == true ||
+            !_stageValid(stage, config, lead, cp, window)) {
+          return await _fallback(lead, cancel);
+        }
+        if (await _commit(stage.base, checkpoint,
+            () => _stageValid(stage, config, lead, cp, window))) {
+          _staged.remove(_chatId);
+          final rebuilt = await _history(checkpoint);
+          stagedTurns = rebuilt;
+          if (!needsCompaction(rebuilt, window, cp.triggerRatio,
+              system: system)) {
+            return (turns: rebuilt, compacted: true);
+          }
+        }
+      } catch (_) {
+        _staged.remove(_chatId);
+      }
+    }
     final rebuilt = await compact(lead, cancel: cancel);
-    if (rebuilt == null) return (turns: turns, compacted: false);
+    if (rebuilt == null) {
+      return (turns: stagedTurns ?? turns, compacted: stagedTurns != null);
+    }
     return (turns: rebuilt, compacted: true);
+  }
+
+  void _startStaged(
+      AiConfig config, ModelRef lead, CompactionSettings cp, int window) {
+    final previous = _checkpoint();
+    final items = _historyItems();
+    final start = compactionCutIndex(items, previous);
+    final first = start < 0 ? 0 : start;
+    var anchor = -1;
+    for (var i = items.length - 1; i >= first; i--) {
+      if (items[i].role == 'assistant') {
+        anchor = i;
+        break;
+      }
+    }
+    if (anchor < first) return;
+    final prefix =
+        List<HistoryItem>.unmodifiable(items.sublist(first, anchor + 1));
+    if (prefix.fold<int>(0, (sum, item) => sum + item.content.length) < 256) {
+      return;
+    }
+    final resolved = config.summaryTarget(cp, lead);
+    if (resolved == null) return;
+    final signature = [
+      cp.toJson(),
+      lead.providerId,
+      lead.modelId,
+      window,
+      resolved.provider.id,
+      resolved.modelId,
+      config.settings.toJson(),
+    ].join('|');
+    final existing = _staged[_chatId];
+    final generation = _generation();
+    if (existing != null &&
+        existing.generation == generation &&
+        existing.signature == signature &&
+        _sameItems(existing.prefix, prefix)) {
+      return;
+    }
+    existing?.cancel.cancel();
+    final token = AiCancel();
+    final future = compactHistory(
+      gateway: config.gateway,
+      history: items,
+      previous: previous,
+      provider: resolved.provider,
+      modelId: resolved.modelId,
+      targetChars: cp.targetChars,
+      params: ModelParams(reasoning: cp.reasoning),
+      upToMessageId: items[anchor].id,
+      cancel: token,
+    );
+    unawaited(future.then<void>((_) {}, onError: (Object _) {}));
+    _staged[_chatId] = StagedCompaction(
+      base: previous,
+      prefix: prefix,
+      signature: signature,
+      generation: generation,
+      cancel: token,
+      future: future,
+    );
+  }
+
+  bool _stageValid(StagedCompaction stage, AiConfig config, ModelRef lead,
+      CompactionSettings cp, int window) {
+    final current = _historyItems();
+    final cut = compactionCutIndex(current, stage.base);
+    final start = cut < 0 ? 0 : cut;
+    final at =
+        current.indexWhere((item) => item.id == stage.prefix.last.id, start);
+    final resolved = config.summaryTarget(cp, lead);
+    final signature = [
+      cp.toJson(),
+      lead.providerId,
+      lead.modelId,
+      window,
+      resolved?.provider.id,
+      resolved?.modelId,
+      config.settings.toJson(),
+    ].join('|');
+    return !stage.cancel.cancelled &&
+        identical(_config(), config) &&
+        _settings().toJson().toString() == cp.toJson().toString() &&
+        _sameModel(_leadModel(), lead) &&
+        stage.generation == _generation() &&
+        identical(_checkpoint(), stage.base) &&
+        at >= start &&
+        _sameItems(stage.prefix, current.sublist(start, at + 1)) &&
+        signature == stage.signature;
+  }
+
+  static bool _sameModel(ModelRef? a, ModelRef b) =>
+      a?.providerId == b.providerId && a?.modelId == b.modelId;
+
+  static bool _sameItems(List<HistoryItem> a, List<HistoryItem> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].id != b[i].id ||
+          a[i].time != b[i].time ||
+          a[i].role != b[i].role ||
+          a[i].content != b[i].content ||
+          a[i].fingerprint != b[i].fingerprint) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  Future<({List<ChatTurn> turns, bool compacted})> _fallback(
+      ModelRef lead, AiCancel? cancel) async {
+    final rebuilt = await compact(lead, cancel: cancel);
+    return (
+      turns: rebuilt ?? await _history(_checkpoint()),
+      compacted: rebuilt != null
+    );
   }
 
   Future<List<ChatTurn>?> compact(
     ModelRef? fallback, {
     AiCancel? cancel,
   }) async {
+    _invalidate();
     final config = _config();
     if (config == null) return null;
     final resolved =
@@ -195,7 +387,7 @@ class ConversationCompaction {
 
   Future<Compaction> _summarize(AiConfig config, Provider provider,
           String modelId, List<HistoryItem> items, Compaction? previous,
-          {AiCancel? cancel}) =>
+          {AiCancel? cancel, String? upToMessageId}) =>
       compactHistory(
         gateway: config.gateway,
         history: items,
@@ -204,6 +396,7 @@ class ConversationCompaction {
         modelId: modelId,
         targetChars: _settings().targetChars,
         params: ModelParams(reasoning: _settings().reasoning),
+        upToMessageId: upToMessageId,
         cancel: cancel,
       );
 

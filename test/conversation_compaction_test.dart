@@ -133,6 +133,32 @@ void main() {
     expect(config.requestLog.entries.single.kind, 'compact');
   });
 
+  test('90 percent staging keeps the completed prefix and commits once', () async {
+    items = List.generate(10, (index) => HistoryItem(
+      id: 'stage-$index',
+      role: index.isEven ? 'user' : 'assistant',
+      content: 'x' * 29,
+    ));
+    settings = settings.copyWith(triggerRatio: 0.55);
+    final compaction = session();
+
+    final before = await compaction.prepareWithStatus(_personaSystem);
+    expect(before.compacted, isFalse);
+    expect(saved, isNull);
+    await Future<void>.delayed(Duration.zero);
+    expect(summarizer.requests, hasLength(1));
+
+    items.add(const HistoryItem(
+      id: 'current-user', role: 'user', content: 'new turn',
+    ));
+    final after = await compaction.prepareWithStatus(_personaSystem);
+
+    expect(after.compacted, isTrue);
+    expect(saved?.upToMessageId, 'stage-9');
+    expect(summarizer.requests, hasLength(1));
+    expect(after.turns.last.sourceId, 'current-user');
+  });
+
   test('overflow uses the given fallback and respects cancellation', () async {
     settings = settings.copyWith(enabled: false, modelId: 'missing-model');
     const checkpoint = Compaction(

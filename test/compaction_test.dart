@@ -38,7 +38,7 @@ class _Summarizer implements ProtocolClient {
 List<HistoryItem> _history(int n, {String body = 'a line of conversation that happened once'}) =>
     List.generate(n, (i) => HistoryItem(id: 'm$i', role: i.isEven ? 'user' : 'assistant', content: '$body $i'));
 
-Future<Compaction> _compact(_Summarizer fake, {List<HistoryItem>? history, Compaction? previous, int targetChars = 1200, int contextWindow = 32000}) async {
+Future<Compaction> _compact(_Summarizer fake, {List<HistoryItem>? history, Compaction? previous, String? upToMessageId, int targetChars = 1200, int contextWindow = 32000}) async {
   protocolOverride = (_) => fake;
   SharedPreferences.setMockInitialValues({});
   final config = await AiConfig.load();
@@ -58,6 +58,7 @@ Future<Compaction> _compact(_Summarizer fake, {List<HistoryItem>? history, Compa
     provider: config.providerOf('p1')!,
     modelId: 'm1',
     targetChars: targetChars,
+    upToMessageId: upToMessageId,
   );
 }
 void main() {
@@ -175,6 +176,19 @@ void main() {
   });
 
   group('compactHistory', () {
+    test('an explicit anchor excludes the current user message', () async {
+      final fake = _Summarizer((_) => 'summary');
+      final history = [
+        ..._history(8),
+        const HistoryItem(id: 'current-user', role: 'user', content: 'current question'),
+      ];
+      final checkpoint = await _compact(fake, history: history, upToMessageId: 'm7');
+
+      expect(checkpoint.upToMessageId, 'm7');
+      expect(fake.prompts.single, contains('happened once 7'));
+      expect(fake.prompts.single, isNot(contains('current question')));
+    });
+
     test('the prompt states the budget and the answer is capped to it', () async {
       final long = List.generate(80, (i) => 'Sentence number $i about the trip.').join(' ');
       final fake = _Summarizer((_) => long);

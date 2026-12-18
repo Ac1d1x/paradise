@@ -1,7 +1,7 @@
 import 'dart:math' show Random;
 import '../ai/compaction.dart';
-import '../ai/content.dart';
 import '../ai/conversation_compaction.dart';
+import '../ai/staged_compaction_state.dart';
 import '../ai/conversation_model.dart';
 import '../ai/prompt.dart';
 import '../ai/schema.dart';
@@ -20,6 +20,7 @@ import '../world_book/world_store.dart';
 import 'chat_host.dart';
 import 'chat_persistence.dart';
 import 'conversation_history.dart';
+import 'conversation_world_tail.dart';
 import 'reply_tool.dart';
 import 'skill_tool.dart';
 
@@ -34,6 +35,7 @@ class ConversationContext {
     required this.worldBooks,
     required this.host,
     required this.persistence,
+    required this.isHeadless,
   });
 
   final PersonaStore personas;
@@ -42,6 +44,9 @@ class ConversationContext {
   final WorldStore worldBooks;
   final ChatRuntimeHost host;
   final ChatPersistence persistence;
+  final bool Function() isHeadless;
+  final stagedCompactions = StagedCompactionState();
+  void invalidateStaged(String chatId) => stagedCompactions.invalidate(chatId);
 
   // ------------------------------------------------------------------ models
 
@@ -157,30 +162,6 @@ class ConversationContext {
     return [for (var i = start; i < real.length; i++) real[i].text];
   }
 
-  /// Adds keyword-triggered lore to the newest user turn so dynamic hits never
-  /// bust the static system prompt cache prefix.
-  List<ChatTurn> _attachWorldTail(Chat chat, WorldContext world, List<ChatTurn> turns) {
-    final lore = world.dynamicTriggerText(
-      include: (hit) => !settings.recall.absorbsLore || chat.persona.memoryAccess == MemoryAccess.off ||
-          hit.entry.inclusionGroup.trim().isNotEmpty,
-    ).trim();
-    if (lore.isEmpty) return turns;
-    final block = TextPart('\n\n[WORLD LORE — triggered this turn]\n$lore',
-        ephemeral: true);
-    for (var i = turns.length - 1; i >= 0; i--) {
-      if (turns[i].role != 'user') continue;
-      final out = List<ChatTurn>.of(turns);
-      final last = out[i];
-      out[i] = ChatTurn(last.role, [...last.content, block],
-          sourceId: last.sourceId);
-      return out;
-    }
-    return [
-      ...turns,
-      ChatTurn('user', [block])
-    ];
-  }
-
   void _injectDepth(Chat c, WorldContext world, List<ChatTurn> turns) {
     final card = personas.personaFor(c);
     if (card.position == PersonaPosition.atDepth) {
@@ -286,6 +267,10 @@ class ConversationContext {
           persistence.commitCheckpoint(chat, expected, next, valid: valid),
       historyItems: () => _historyItems(chat, persistence.checkpoint(chat.id)),
       history: (checkpoint) => _renderHistory(chat, checkpoint, snapshot),
+      staged: stagedCompactions.jobs,
+      generation: () => stagedCompactions.generationOf(chat.id),
+      headless: isHeadless,
+      invalidate: () => invalidateStaged(chat.id),
     );
   }
 
@@ -315,7 +300,7 @@ class ConversationContext {
   List<ChatTurn> _fitHistory(
           Chat chat, WorldContext world, List<ChatTurn> turns, String system) =>
       truncateHistory(
-          _attachWorldTail(chat, world, turns), contextWindowFor(chat) ?? 0,
+          attachWorldTail(settings, chat, world, turns), contextWindowFor(chat) ?? 0,
           system: system);
 
   Future<List<ChatTurn>> renderCurrentHistory(Chat chat, String system,

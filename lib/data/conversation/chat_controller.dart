@@ -26,10 +26,12 @@ class ChatController {
     required WorldStore worldBooks,
     required this.host,
     required this.nextId,
+    required this.isHeadless,
   }) : _prefs = prefs {
     context = ConversationContext(
       personas: personas, settings: settings, skills: skills,
       worldBooks: worldBooks, host: host, persistence: persistence,
+      isHeadless: isHeadless,
     );
   }
 
@@ -38,6 +40,7 @@ class ChatController {
   final TraceStore traces;
   final ChatRuntimeHost host;
   final String Function() nextId;
+  final bool Function() isHeadless;
 
   final List<Chat> chats = [];
 
@@ -74,6 +77,7 @@ class ChatController {
 
   Future<void> shutdownForReplace() async {
     runner.cancelTimers();
+    await context.stagedCompactions.shutdown();
     await persistence.shutdown();
   }
 
@@ -181,6 +185,7 @@ class ChatController {
   }
 
   void deleteChat(Chat c) {
+    context.invalidateStaged(c.id);
     runner.stop(c);
     host.closeWorkspaceSessions(c.id);
     c.resetInteraction();
@@ -192,6 +197,7 @@ class ChatController {
   }
 
   void clearHistory(Chat c) {
+    context.invalidateStaged(c.id);
     runner.stop(c);
     c.resetInteraction();
     persistence.resetHistory(c);
@@ -201,6 +207,7 @@ class ChatController {
   }
 
   void deleteMsg(Chat c, Msg m) {
+    context.invalidateStaged(c.id);
     persistence.replaceMessages(c, c.msgs.where((item) => item != m));
     c.touch();
   }
@@ -208,6 +215,7 @@ class ChatController {
   void editMsg(Chat c, Msg m, String text) {
     final t = text.trim();
     if (t.isEmpty || t == m.text || m.recalled) return;
+    context.invalidateStaged(c.id);
     m.edits.add(m.text);
     m.text = t;
     m.edited = true;

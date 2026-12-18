@@ -15,6 +15,7 @@ class HistoryItem implements MessageAnchor {
     required this.role,
     required this.content,
     this.time = 0,
+    this.fingerprint = '',
   });
   @override
   final String id;
@@ -24,6 +25,7 @@ class HistoryItem implements MessageAnchor {
   final String content;
   @override
   final int time;
+  final String fingerprint;
 }
 
 const _summaryHeader = 'Below is a compressed summary of your earlier conversation with the user. Use it to stay consistent in character and keep the story continuous:';
@@ -256,6 +258,7 @@ Future<Compaction> compactHistory({
   required Provider provider,
   required String modelId,
   required int targetChars,
+  String? upToMessageId,
   ModelParams params = const ModelParams(reasoning: ReasoningEffort.off),
   AiCancel? cancel,
 }) async {
@@ -263,9 +266,16 @@ Future<Compaction> compactHistory({
   final start = cutIndex >= 0 ? cutIndex : 0;
   final previousSummary = cutIndex >= 0 ? previous!.summary.trim() : '';
   // keep the recent turns verbatim, they carry the live thread
-  final end = max(start, history.length - _keepTurns);
+  final anchoredEnd = upToMessageId == null
+      ? -1
+      : history.indexWhere((item) => item.id == upToMessageId, start);
+  final end = upToMessageId == null
+      ? max(start, history.length - _keepTurns)
+      : anchoredEnd < start ? start : anchoredEnd + 1;
   final target = history.sublist(start, end);
-  if (target.isEmpty) throw StateError('There is no history worth compacting');
+  if (target.isEmpty || (upToMessageId != null && target.last.id != upToMessageId)) {
+    throw StateError('There is no history worth compacting');
+  }
 
   final parts = _chunk(target, summaryChunkChars(gateway.contextWindowFor(provider.id, modelId)));
 

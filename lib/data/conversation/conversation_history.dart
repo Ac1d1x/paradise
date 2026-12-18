@@ -308,6 +308,7 @@ List<HistoryItem> conversationHistoryItems(
       role: m.out ? 'user' : 'assistant',
       time: rows[i].time,
       content: body,
+      fingerprint: jsonEncode(m.data),
     ));
   }
   return items;

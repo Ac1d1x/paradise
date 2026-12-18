@@ -55,7 +55,10 @@ class Store extends ChangeNotifier {
   int _seq = 0;
   late final StoreSettings _settings = StoreSettings(
     prefs: _sp,
-    notify: ({bool dataChanged = true}) => bump(dataChanged: dataChanged),
+    notify: ({bool dataChanged = true}) {
+      _chat.context.stagedCompactions.invalidateAll();
+      bump(dataChanged: dataChanged);
+    },
   );
   late final PersonaStore _personaStore = PersonaStore(
     prefs: _sp,
@@ -76,8 +79,8 @@ class Store extends ChangeNotifier {
     worldBooks: worldBooks,
     host: StoreChatHost(this),
     nextId: _id,
+    isHeadless: () => headless,
   );
-
   /// Humanize layer: settings, stickers, proactive schedule.
   HumanHub? human;
 
@@ -86,7 +89,6 @@ class Store extends ChangeNotifier {
 
   /// Workspace list and feature switch.
   late final WorkspaceStore workspace;
-
   late final _conversationWorkspace = ConversationWorkspace(
     workspace: workspace,
     getStack: () => workspaceStack,
@@ -100,12 +102,10 @@ class Store extends ChangeNotifier {
   late final WebConfig webConfig = WebConfig.fromPrefs(_sp);
   WorkspaceStack? workspaceStack;
   Future<bool?> Function(WsPendingWrite write, Chat chat)? wsReviewHandler;
-
   AiConfig? _ai;
   final speech = SpeechService.instance;
   SpeechConfig? _speech;
   String? lastServedBy;
-
   AiConfig get aiConfig => _ai!;
   SpeechConfig get speechConfig => _speech!;
   AiConfig? get aiOrNull => _ai;
@@ -131,7 +131,7 @@ class Store extends ChangeNotifier {
     persistence: _chat.persistence, chats: () => chats, ai: () => _ai,
     settings: _settings, human: () => human, humanOn: () => humanOn,
     nowMs: () => _nowMs, nextId: _id, markBackupDirty: markBackupDirty, bump: bump, leadModelFor: _chat.context.leadModelFor, isHeadless: () => headless);
-  late final DailyConsolidator _daily = DailyConsolidator(prefs: _sp, nowMs: () => _nowMs, ai: () => _ai, compactionSettings: () => compaction, chats: () => chats, isBusy: busy, leadModelFor: _chat.context.leadModelFor, uncompactedSlice: _chat.context.uncompactedSliceFor, compactChat: (c, fb) async => await _chat.context.compact(c, fb) != null);
+  late final DailyConsolidator _daily = DailyConsolidator(prefs: _sp, nowMs: () => _nowMs, ai: () => _ai, compactionSettings: () => compaction, chats: () => chats, isBusy: busy, leadModelFor: _chat.context.leadModelFor, uncompactedSlice: _chat.context.uncompactedSliceFor, compactChat: (c, fb) async => await _chat.context.compact(c, fb) != null, beforeCompact: (chat) => _chat.context.invalidateStaged(chat.id));
 
   late final ProactiveEngine _proactive = ProactiveEngine(
     hub: () => human,
@@ -159,7 +159,6 @@ class Store extends ChangeNotifier {
       (_speech?.loadReliable ?? true);
 
   // ------------------------------------------------------------ settings API
-
   bool get haptics => _settings.haptics;
   set haptics(bool v) => _settings.haptics = v;
   bool get countMuted => _settings.countMuted;
@@ -319,6 +318,7 @@ class Store extends ChangeNotifier {
   }
 
   void _onAiChanged() {
+    _chat.context.stagedCompactions.invalidateAll();
     bump();
     recallCoordinator.configurationChanged();
   }
