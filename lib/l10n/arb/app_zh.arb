@@ -1,4 +1,10 @@
 {
+  "tavernImport": "导入酒馆角色卡",
+  "tavernExport": "导出酒馆角色卡",
+  "tavernExportPng": "PNG 角色卡",
+  "tavernExportJson": "JSON 角色卡",
+  "personaExamplesHeader": "对话示例",
+  "personaExamplesHint": "每行一位说话者，例如 用户：你好",
   "@@locale": "zh",
   "appTitle": "彼岸双生",
   "@appTitle": {

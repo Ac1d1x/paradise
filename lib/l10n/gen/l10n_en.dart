@@ -9,6 +9,25 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get tavernImport => 'Import character card';
+
+  @override
+  String get tavernExport => 'Export character card';
+
+  @override
+  String get tavernExportPng => 'PNG character card';
+
+  @override
+  String get tavernExportJson => 'JSON character card';
+
+  @override
+  String get personaExamplesHeader => 'Example dialogue';
+
+  @override
+  String get personaExamplesHint =>
+      'One speaker per line, for example User: Hello';
+
+  @override
   String get appTitle => 'Paradise';
 
   @override

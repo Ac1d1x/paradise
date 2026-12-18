@@ -106,9 +106,11 @@ class ConversationContext {
     final base = buildSystemPrompt(
       PromptInput(
         personaName: c.persona.name,
-        personaPrompt: c.persona.prompt,
+        personaPrompt:
+            expandMacros(c.persona.prompt, c.persona.name, card.name),
         personaBio: c.persona.bio,
-        personaExamples: c.persona.examples,
+        personaExamples:
+            expandMacros(c.persona.examples, c.persona.name, card.name),
         userName: card.name,
         userBio: personas.userBio,
         userDescription:
@@ -134,7 +136,15 @@ class ConversationContext {
 
   WorldContext worldContextFor(Chat c, {List<String>? recentMessages}) {
     try {
-      final books = worldBooks.resolve(c.persona.worldBookIds);
+      final books = [
+        for (final book in worldBooks.resolve(c.persona.worldBookIds))
+          book.copy(entries: [
+            for (final entry in book.entries)
+              entry.copy()
+                ..content = expandMacros(
+                    entry.content, c.persona.name, personas.personaFor(c).name),
+          ]),
+      ];
       if (books.isEmpty) return WorldContext();
       final messages = recentMessages ?? worldHistoryText(c);
       if (messages.isEmpty &&
@@ -247,8 +257,12 @@ class ConversationContext {
     required String? anchorId,
     required WorldContext world,
     required Set<String> visibleMessageIds,
-  }) => prepareRecallSnapshot(
-        chat, persistence, anchorId: anchorId, world: world,
+  }) =>
+      prepareRecallSnapshot(
+        chat,
+        persistence,
+        anchorId: anchorId,
+        world: world,
         visibleMessageIds: visibleMessageIds,
       );
 
@@ -299,8 +313,8 @@ class ConversationContext {
   // Measure the full checkpoint tail for compaction before cutting any turns.
   List<ChatTurn> _fitHistory(
           Chat chat, WorldContext world, List<ChatTurn> turns, String system) =>
-      truncateHistory(
-          attachWorldTail(settings, chat, world, turns), contextWindowFor(chat) ?? 0,
+      truncateHistory(attachWorldTail(settings, chat, world, turns),
+          contextWindowFor(chat) ?? 0,
           system: system);
 
   Future<List<ChatTurn>> renderCurrentHistory(Chat chat, String system,

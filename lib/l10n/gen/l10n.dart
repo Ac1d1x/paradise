@@ -99,6 +99,42 @@ abstract class AppLocalizations {
     Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')
   ];
 
+  /// No description provided for @tavernImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import character card'**
+  String get tavernImport;
+
+  /// No description provided for @tavernExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export character card'**
+  String get tavernExport;
+
+  /// No description provided for @tavernExportPng.
+  ///
+  /// In en, this message translates to:
+  /// **'PNG character card'**
+  String get tavernExportPng;
+
+  /// No description provided for @tavernExportJson.
+  ///
+  /// In en, this message translates to:
+  /// **'JSON character card'**
+  String get tavernExportJson;
+
+  /// No description provided for @personaExamplesHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Example dialogue'**
+  String get personaExamplesHeader;
+
+  /// No description provided for @personaExamplesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'One speaker per line, for example User: Hello'**
+  String get personaExamplesHint;
+
   /// Application name, launcher and task switcher
   ///
   /// In en, this message translates to:

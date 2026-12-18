@@ -1,4 +1,7 @@
+import 'dart:math';
+
 import '../models.dart';
+import '../../l10n/x.dart';
 import 'wire.dart';
 import 'content.dart';
 
@@ -8,7 +11,8 @@ final _baseInstruction = [
   r'Fence code with ```lang. Use LaTeX $..$ inline or $$..$$ on its own line. Never use TikZ.',
 ].join('\n');
 
-const _notesHeader = 'Author notes (for your understanding only, never mention them in conversation):';
+const _notesHeader =
+    'Author notes (for your understanding only, never mention them in conversation):';
 
 /// The persona card body, worded so the model reads it as a fact sheet about
 /// the person on the other side rather than as one more instruction block.
@@ -43,21 +47,30 @@ class PromptInput {
 
 // the user name and bio go in so the character knows who it is talking to
 String buildSystemPrompt(PromptInput input) {
-  final userName = input.userName.trim().isEmpty ? 'the user' : input.userName.trim();
+  final userName =
+      input.userName.trim().isEmpty ? 'the user' : input.userName.trim();
   final blocks = <String>[_baseInstruction];
 
   blocks.add('Your name is "${input.personaName}".');
   blocks.add('They are called "$userName".');
 
-  if (input.userBio.trim().isNotEmpty) blocks.add('About them:\n${input.userBio.trim()}');
-  if (input.personaPrompt.trim().isNotEmpty) blocks.add('Your persona:\n${input.personaPrompt.trim()}');
-  if (input.personaBio.trim().isNotEmpty) blocks.add('${_notesHeader}\n${input.personaBio.trim()}');
+  if (input.userBio.trim().isNotEmpty) {
+    blocks.add('About them:\n${input.userBio.trim()}');
+  }
+  if (input.personaPrompt.trim().isNotEmpty) {
+    blocks.add('Your persona:\n${input.personaPrompt.trim()}');
+  }
+  if (input.personaBio.trim().isNotEmpty) {
+    blocks.add('$_notesHeader\n${input.personaBio.trim()}');
+  }
   if (input.personaExamples.trim().isNotEmpty) {
-    blocks.add('Example dialogue (for rhythm and voice only, never to be quoted back):\n${formatExamples(input.personaExamples)}');
+    blocks.add(
+        'Example dialogue (for rhythm and voice only, never to be quoted back):\n${formatExamples(input.personaExamples)}');
   }
 
   // atDepth goes in as a real turn in the history instead, see the store
-  if (input.userPosition != PersonaPosition.none && input.userPosition != PersonaPosition.atDepth) {
+  if (input.userPosition != PersonaPosition.none &&
+      input.userPosition != PersonaPosition.atDepth) {
     final card = input.userDescription.trim();
     if (card.isNotEmpty) {
       switch (input.userPosition) {
@@ -86,9 +99,57 @@ String buildSystemPrompt(PromptInput input) {
 }
 
 // silentywaiver style macro expansion
-String expandMacros(String text, String charName, String userName) => text
-    .replaceAll(RegExp(r'\{\{char\}\}|\{\{persona\}\}|\{\{ai\}\}', caseSensitive: false), charName)
-    .replaceAll(RegExp(r'\{\{user\}\}|\{\{me\}\}', caseSensitive: false), userName);
+String expandMacros(String text, String charName, String userName,
+    {DateTime? now, Random? random}) {
+  final clock = now ?? DateTime.now();
+  final chooser = random ?? Random();
+  var result = text.replaceAll(RegExp(r'\{\{//.*?\}\}', dotAll: true), '');
+  result = result.replaceAllMapped(
+      RegExp(r'\{\{(random|pick)::(.*?)\}\}',
+          caseSensitive: false, dotAll: true), (match) {
+    final choices = match.group(2)!.split('::');
+    return choices.isEmpty ? '' : choices[chooser.nextInt(choices.length)];
+  });
+  result = result.replaceAllMapped(
+      RegExp(r'\{\{time\}\}', caseSensitive: false),
+      (_) =>
+          '${clock.hour.toString().padLeft(2, '0')}:${clock.minute.toString().padLeft(2, '0')}');
+  result = result.replaceAllMapped(
+      RegExp(r'\{\{date\}\}', caseSensitive: false),
+      (_) =>
+          '${clock.year.toString().padLeft(4, '0')}-${clock.month.toString().padLeft(2, '0')}-${clock.day.toString().padLeft(2, '0')}');
+  result = result.replaceAllMapped(
+      RegExp(r'\{\{weekday\}\}', caseSensitive: false),
+      (_) => _weekday(clock.weekday));
+  return result
+      .replaceAll(
+          RegExp(r'\{\{char\}\}|\{\{persona\}\}|\{\{ai\}\}',
+              caseSensitive: false),
+          charName)
+      .replaceAll(
+          RegExp(r'\{\{user\}\}|\{\{me\}\}', caseSensitive: false), userName);
+}
+
+String _weekday(int weekday) {
+  const english = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday'
+  ];
+  const chinese = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+  const traditional = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
+  final locale = L10n.current.localeName;
+  final names = locale == 'zh_Hant'
+      ? traditional
+      : locale.startsWith('zh')
+          ? chinese
+          : english;
+  return names[weekday - 1];
+}
 
 /// SillyTavern's in-chat depth injection. The persona block lands `depth`
 /// messages back from the newest one and carries no sourceId, so whatever
@@ -98,7 +159,8 @@ String expandMacros(String text, String charName, String userName) => text
 /// reply makes the card read as part of the assistant's own last message,
 /// while landing before a question reads as context the model is about to
 /// answer. Returns the same list, edited in place.
-List<ChatTurn> injectPersonaDepth(List<ChatTurn> turns, String text, {required int depth, required PersonaRole role}) {
+List<ChatTurn> injectPersonaDepth(List<ChatTurn> turns, String text,
+    {required int depth, required PersonaRole role}) {
   final body = text.trim();
   if (body.isEmpty || turns.isEmpty) return turns;
   final back = depth < 1 ? 1 : depth;
@@ -119,16 +181,17 @@ List<ChatTurn> injectPersonaDepth(List<ChatTurn> turns, String text, {required i
 
 // the example block reads as a transcript so the model can imitate the rhythm
 String formatExamples(String raw) => raw
-    .split(RegExp(r'\r?\n'))
-    .map((line) => line.trim())
-    .where((line) => line.isNotEmpty)
-    .map((line) {
+        .split(RegExp(r'\r?\n'))
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .map((line) {
       final m = RegExp(r'^(.+?)\s*[:：]\s*(.*)$').firstMatch(line);
       if (m == null) return line;
       final who = m.group(1)!.trim();
       final body = m.group(2)!;
-      if (RegExp(r'^(me|user|用户)$', caseSensitive: false).hasMatch(who)) return '{{user}}: $body';
-      if (RegExp(r'^(you|assistant|ai|char|助手)$', caseSensitive: false).hasMatch(who)) return '{{char}}: $body';
+      if (RegExp(r'^(me|user|用户)$', caseSensitive: false).hasMatch(who))
+        return '{{user}}: $body';
+      if (RegExp(r'^(you|assistant|ai|char|助手)$', caseSensitive: false)
+          .hasMatch(who)) return '{{char}}: $body';
       return line;
-    })
-    .join('\n');
+    }).join('\n');

@@ -9,6 +9,24 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get tavernImport => '导入酒馆角色卡';
+
+  @override
+  String get tavernExport => '导出酒馆角色卡';
+
+  @override
+  String get tavernExportPng => 'PNG 角色卡';
+
+  @override
+  String get tavernExportJson => 'JSON 角色卡';
+
+  @override
+  String get personaExamplesHeader => '对话示例';
+
+  @override
+  String get personaExamplesHint => '每行一位说话者，例如 用户：你好';
+
+  @override
   String get appTitle => '彼岸双生';
 
   @override
@@ -4384,6 +4402,24 @@ class AppLocalizationsZh extends AppLocalizations {
 /// The translations for Chinese, using the Han script (`zh_Hant`).
 class AppLocalizationsZhHant extends AppLocalizationsZh {
   AppLocalizationsZhHant() : super('zh_Hant');
+
+  @override
+  String get tavernImport => '匯入酒館角色卡';
+
+  @override
+  String get tavernExport => '匯出酒館角色卡';
+
+  @override
+  String get tavernExportPng => 'PNG 角色卡';
+
+  @override
+  String get tavernExportJson => 'JSON 角色卡';
+
+  @override
+  String get personaExamplesHeader => '對話範例';
+
+  @override
+  String get personaExamplesHint => '每行一位說話者，例如 使用者：你好';
 
   @override
   String get appTitle => '彼岸雙生';

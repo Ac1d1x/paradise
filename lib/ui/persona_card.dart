@@ -1,9 +1,15 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/widgets.dart';
+import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart' as ip;
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../core/anim.dart';
 import '../core/overlays.dart';
@@ -12,7 +18,9 @@ import '../core/ui_kit.dart';
 import '../data/ai/schema.dart';
 import '../data/models.dart';
 import '../data/picked_files.dart';
+import '../data/persona/tavern_card.dart';
 import '../data/store.dart';
+import '../data/world_book/world_book.dart';
 import '../l10n/x.dart';
 import 'ai_model_picker.dart';
 import 'ai_widgets.dart';
@@ -89,6 +97,9 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
       TextEditingController(text: widget.chat?.persona.prompt ?? '');
   late final TextEditingController _greet =
       TextEditingController(text: widget.chat?.persona.greeting ?? '');
+  late final TextEditingController _examples =
+      TextEditingController(text: widget.chat?.persona.examples ?? '');
+  List<WorldEntry> _importedEntries = [];
   late int _color = widget.chat?.persona.color ?? 5;
   late String _emoji = widget.chat?.persona.emoji ?? '';
 
@@ -111,14 +122,15 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
   late ProactiveFreq _proactiveFreq =
       widget.chat?.persona.proactiveFreq ?? ProactiveFreq.off;
   // skills this role may use, null follows the global set
-  late List<String>? _skillIds = widget.chat?.persona.skillIds == null ? null : [...widget.chat!.persona.skillIds!];
+  late List<String>? _skillIds = widget.chat?.persona.skillIds == null
+      ? null
+      : [...widget.chat!.persona.skillIds!];
   // world books this role plays with, an explicit list (empty means no world)
-  late List<String> _worldBookIds = [...? widget.chat?.persona.worldBookIds];
+  late List<String> _worldBookIds = [...?widget.chat?.persona.worldBookIds];
   late String _ttsVoice = widget.chat?.persona.ttsVoice ?? '';
   late AutoSpeakOverride _ttsAutoSpeak =
       widget.chat?.persona.ttsAutoSpeak ?? AutoSpeakOverride.inherit;
-  late MemoryAccess _memoryAccess =
-      widget.chat?.persona.memoryAccess ??
+  late MemoryAccess _memoryAccess = widget.chat?.persona.memoryAccess ??
       Store.read(context).recallSettings.defaultAccess;
   int _preset = -1;
 
@@ -133,7 +145,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
     super.initState();
     // PopScope.canPop reads _dirty at build time, so every keystroke has to
     // rebuild the page or the back button would act on a stale answer
-    for (final c in [_name, _bio, _prompt, _greet]) {
+    for (final c in [_name, _bio, _prompt, _greet, _examples]) {
       c.addListener(_onFieldChange);
     }
   }
@@ -142,13 +154,14 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
 
   @override
   void dispose() {
-    for (final c in [_name, _bio, _prompt, _greet]) {
+    for (final c in [_name, _bio, _prompt, _greet, _examples]) {
       c.removeListener(_onFieldChange);
     }
     _name.dispose();
     _bio.dispose();
     _prompt.dispose();
     _greet.dispose();
+    _examples.dispose();
     super.dispose();
   }
 
@@ -215,6 +228,18 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
         return;
       }
       _avatar = stored;
+      if (_importedEntries.isNotEmpty) {
+        final books = Store.read(context).worldBooks;
+        final book = await books.create(
+          name: '$name World',
+          entries: [
+            for (final entry in _importedEntries)
+              entry.copy(id: books.newEntryId())
+          ],
+        );
+        _worldBookIds = [..._worldBookIds, book.id];
+        _importedEntries = [];
+      }
       _commit(name);
     } catch (_) {
       if (mounted) showBulletin(context, context.l.galleryUnavailable);
@@ -236,6 +261,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
       st.editPersona(widget.chat!, name, prompt,
           bio: _bio.text.trim(),
           greeting: _greet.text.trim(),
+          examples: _examples.text.trim(),
           emoji: _emoji,
           avatarPath: _avatar,
           color: _color,
@@ -258,6 +284,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
       Navigator.of(context).pop(st.createChat(name, prompt,
           bio: _bio.text.trim(),
           greeting: _greet.text.trim(),
+          examples: _examples.text.trim(),
           emoji: _emoji,
           avatarPath: _avatar,
           color: _color,
@@ -314,12 +341,14 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
           _bio.text.trim().isNotEmpty ||
           _prompt.text.trim().isNotEmpty ||
           _greet.text.trim().isNotEmpty ||
+          _examples.text.trim().isNotEmpty ||
           _skillIds != null ||
           _memoryAccess != Store.read(context).recallSettings.defaultAccess;
     return _name.text != c.name ||
         _bio.text != c.bio ||
         _prompt.text != c.prompt ||
         _greet.text != c.greeting ||
+        _examples.text != c.examples ||
         _emoji != c.emoji ||
         _avatar != c.avatarPath ||
         _color != c.color ||
@@ -374,6 +403,169 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
 
   double _offset = 0;
 
+  Widget _cardIoSection() {
+    final l = context.l;
+    return TgSection(children: [
+      TgTextCell(icon: Ic.ai, title: l.tavernImport, onTap: _importCard),
+      TgTextCell(
+          icon: Ic.share,
+          title: l.tavernExport,
+          divider: false,
+          onTap: _exportCard),
+    ]);
+  }
+
+  Future<void> _importCard() async {
+    final l = context.l;
+    try {
+      final picked = await FilePicker.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: const ['png', 'json', 'charx']);
+      if (picked.isEmpty || !mounted) return;
+      final file = picked.single;
+      final bytes =
+          file.path == null ? null : await File(file.path!).readAsBytes();
+      if (bytes == null) {
+        throw const FormatException('Could not read card file');
+      }
+      if (!mounted) return;
+      final card = TavernCardCodec.decodeBytes(bytes,
+          name: p.basenameWithoutExtension(file.name));
+      final accepted = await showTgDialog<bool>(
+        context,
+        title: card.name,
+        message:
+            '${card.prompt.length > 220 ? '${card.prompt.substring(0, 220)}…' : card.prompt}\n\n${card.worldEntries.length} world-book entries',
+        actions: [
+          DialogAction(l.actionCancel, false),
+          DialogAction(l.actionOk, true)
+        ],
+      );
+      if (accepted != true || !mounted) return;
+      var greeting = card.greeting;
+      if (card.alternateGreetings.isNotEmpty) {
+        final selected = await showTgDialog<int>(
+          context,
+          title: l.personaGreetingHeader,
+          message: card.greeting,
+          actions: [
+            DialogAction(_greetingOption(card.greeting, 0), 0),
+            for (var index = 0; index < card.alternateGreetings.length; index++)
+              DialogAction(
+                _greetingOption(card.alternateGreetings[index], index + 1),
+                index + 1,
+              ),
+          ],
+        );
+        if (selected == null || !mounted) return;
+        greeting = selected == 0
+            ? card.greeting
+            : card.alternateGreetings[selected - 1];
+      }
+      String avatar = card.image == null ? '' : _avatar;
+      if (card.image != null) {
+        final temporary = await getTemporaryDirectory();
+        final source = File(p.join(temporary.path,
+            'tavern_${DateTime.now().microsecondsSinceEpoch}.png'));
+        final decoded = img.decodeImage(Uint8List.fromList(card.image!));
+        if (decoded == null) {
+          throw const FormatException('Invalid card image');
+        }
+        await source.writeAsBytes(img.encodePng(decoded), flush: true);
+        final saved = await persistAvatar(source.path);
+        await source.delete();
+        if (saved == null) {
+          throw const FormatException('Could not save avatar');
+        }
+        avatar = saved;
+      }
+      _name.text = card.name;
+      _prompt.text = card.prompt;
+      _greet.text = greeting;
+      _examples.text = card.examples;
+      _bio.text = card.bio;
+      setState(() {
+        _avatar = avatar;
+        _importedEntries = card.worldEntries;
+        final extension = card.paradise;
+        if (extension['emoji'] is String) _emoji = extension['emoji'] as String;
+        if (extension['color'] is num) {
+          _color = (extension['color'] as num)
+              .toInt()
+              .clamp(0, avatarColorCount - 1);
+        }
+        if (extension.containsKey('proactiveFreq')) {
+          _proactiveFreq = proactiveFreqOf(extension['proactiveFreq']);
+        }
+        if (extension.containsKey('memoryAccess')) {
+          _memoryAccess = MemoryAccess.values.firstWhere(
+            (value) => value.name == extension['memoryAccess'],
+            orElse: () => _memoryAccess,
+          );
+        }
+      });
+    } catch (_) {
+      if (mounted) showBulletin(context, l.galleryUnavailable);
+    }
+  }
+
+  String _greetingOption(String greeting, int index) {
+    final preview = greeting.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final label =
+        preview.length > 48 ? '${preview.substring(0, 48)}…' : preview;
+    return '${index + 1}. $label';
+  }
+
+  Future<void> _exportCard() async {
+    final l = context.l;
+    try {
+      final store = Store.read(context);
+      final persona = Persona(
+          name: _name.text.trim(),
+          prompt: _prompt.text.trim(),
+          color: _color,
+          bio: _bio.text.trim(),
+          greeting: _greet.text,
+          examples: _examples.text,
+          avatarPath: _avatar,
+          emoji: _emoji);
+      final data = TavernCardCodec.encodeJson(
+          persona, store.worldBooks.resolve(_worldBookIds));
+      var png = false;
+      if (_avatar.isNotEmpty) {
+        final choice = await showTgDialog<bool>(
+          context,
+          title: l.tavernExport,
+          actions: [
+            DialogAction(l.tavernExportPng, true),
+            DialogAction(l.tavernExportJson, false),
+            DialogAction(l.actionCancel, null),
+          ],
+        );
+        if (choice == null || !mounted) return;
+        png = choice;
+      }
+      final Uint8List bytes;
+      if (png) {
+        final decoded = img.decodeImage(await File(_avatar).readAsBytes());
+        if (decoded == null) {
+          throw const FormatException('Could not decode avatar');
+        }
+        bytes = Uint8List.fromList(
+            TavernCardCodec.encodePng(img.encodePng(decoded), data));
+      } else {
+        bytes = Uint8List.fromList(
+            utf8.encode(const JsonEncoder.withIndent('  ').convert(data)));
+      }
+      await FilePicker.saveFile(
+          fileName: '${persona.name}.${png ? 'png' : 'json'}',
+          bytes: bytes,
+          allowedExtensions: [png ? 'png' : 'json']);
+    } catch (_) {
+      if (mounted) showBulletin(context, l.dataBackupSaveFailed);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.p;
@@ -391,167 +583,179 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop || !mounted) return;
         // confirmed: a direct pop, so the guard does not see its own attempt
-        if (await _confirmLeave() && context.mounted) Navigator.of(context).pop();
+        if (await _confirmLeave() && context.mounted)
+          Navigator.of(context).pop();
       },
       child: SwipeBack(
         confirm: _confirmLeave,
-      child: ColoredBox(
-        color: p.gray,
-        child: Stack(children: [
-          Positioned.fill(
-            child: NotificationListener<ScrollNotification>(
-              onNotification: (n) {
-                if (n.metrics.axis == Axis.vertical &&
-                    n.metrics.pixels != _offset)
-                  setState(() => _offset = n.metrics.pixels);
-                return false;
-              },
-              child: ListView(
-                padding: EdgeInsets.only(
-                    bottom: mq.padding.bottom + mq.viewInsets.bottom + 96),
-                physics: const ClampingScrollPhysics(),
-                children: [
-                  _preview(p, top, heroH),
-                  const SizedBox(height: 12),
-                  _templates(p),
-                  TgSection(header: l.personaNameHeader, children: [
-                    TgEditCell(
-                        controller: _name, hint: l.personaNameHint, max: 32)
-                  ]),
-                  TgSection(
-                    header: l.personaAboutHeader,
-                    footer: l.personaAboutFooter,
-                    children: [
+        child: ColoredBox(
+          color: p.gray,
+          child: Stack(children: [
+            Positioned.fill(
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (n) {
+                  if (n.metrics.axis == Axis.vertical &&
+                      n.metrics.pixels != _offset)
+                    setState(() => _offset = n.metrics.pixels);
+                  return false;
+                },
+                child: ListView(
+                  padding: EdgeInsets.only(
+                      bottom: mq.padding.bottom + mq.viewInsets.bottom + 96),
+                  physics: const ClampingScrollPhysics(),
+                  children: [
+                    _preview(p, top, heroH),
+                    const SizedBox(height: 12),
+                    _templates(p),
+                    _cardIoSection(),
+                    TgSection(header: l.personaNameHeader, children: [
                       TgEditCell(
-                          controller: _bio,
-                          hint: l.accountBioHint,
-                          lines: 3,
-                          max: 70)
-                    ],
-                  ),
-                  _appearance(p),
-                  TgSection(
-                    header: l.personaInstructionsHeader,
-                    footer: l.personaInstructionsFooter,
-                    children: [
-                      TgEditCell(
-                          controller: _prompt,
-                          hint: l.personaInstructionsHint,
-                          lines: 8,
-                          max: 1200)
-                    ],
-                  ),
-                  TgSection(
-                    header: l.personaGreetingHeader,
-                    footer: l.personaGreetingFooter,
-                    children: [
-                      TgEditCell(
-                          controller: _greet,
-                          hint: l.personaGreetingHint,
-                          lines: 4,
-                          max: 300)
-                    ],
-                  ),
-                  _modelSection(p),
-                  _replySection(),
-                  _proactiveSection(),
-                  _voiceSection(),
-                  _skillsSection(),
-                  _worldBookSection(),
-                  _memoryAccessSection(),
-                ],
+                          controller: _name, hint: l.personaNameHint, max: 32)
+                    ]),
+                    TgSection(
+                      header: l.personaAboutHeader,
+                      footer: l.personaAboutFooter,
+                      children: [
+                        TgEditCell(
+                            controller: _bio,
+                            hint: l.accountBioHint,
+                            lines: 3,
+                            max: 70)
+                      ],
+                    ),
+                    _appearance(p),
+                    TgSection(
+                      header: l.personaInstructionsHeader,
+                      footer: l.personaInstructionsFooter,
+                      children: [
+                        TgEditCell(
+                            controller: _prompt,
+                            hint: l.personaInstructionsHint,
+                            lines: 8,
+                            max: 1200)
+                      ],
+                    ),
+                    TgSection(
+                      header: l.personaGreetingHeader,
+                      footer: l.personaGreetingFooter,
+                      children: [
+                        TgEditCell(
+                            controller: _greet,
+                            hint: l.personaGreetingHint,
+                            lines: 4,
+                            max: 300)
+                      ],
+                    ),
+                    TgSection(
+                      header: l.personaExamplesHeader,
+                      children: [
+                        TgEditCell(
+                            controller: _examples,
+                            hint: l.personaExamplesHint,
+                            lines: 5,
+                            max: 1200)
+                      ],
+                    ),
+                    _modelSection(p),
+                    _replySection(),
+                    _proactiveSection(),
+                    _voiceSection(),
+                    _skillsSection(),
+                    _worldBookSection(),
+                    _memoryAccessSection(),
+                  ],
+                ),
               ),
             ),
-          ),
-          // ActionBar over the cover, white icons that turn into the regular bar
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 0,
-            child: Container(
-              height: top + 56,
-              padding: EdgeInsets.only(top: top),
-              decoration: BoxDecoration(
-                color: Color.lerp(const Color(0x00000000), p.bar, solid),
-                boxShadow: [
-                  if (solid >= 1)
-                    BoxShadow(
-                        color: p.dark
-                            ? const Color(0x40000000)
-                            : const Color(0x1A000000),
-                        blurRadius: 3,
-                        offset: const Offset(0, 1))
-                ],
-              ),
-              child: Row(children: [
-                Tap(
-                    scale: .88,
-                    onTap: _back,
-                    child: SizedBox(
-                        width: 56,
-                        height: 56,
-                        child: Center(
-                            child: TgIcon(Ic.back,
-                                color: Color.lerp(
-                                    const Color(0xFFFFFFFF), p.icon, solid)!,
-                                size: 24)))),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Opacity(
-                    opacity: solid,
-                    child: ValueListenableBuilder<TextEditingValue>(
-                      valueListenable: _name,
-                      builder: (_, v, __) => Text(
-                          v.text.trim().isEmpty
-                              ? (_editing
-                                  ? l.headerMenuEditPersona
-                                  : l.chatsNewPersona)
-                              : v.text.trim(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: p.title,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w600,
-                              decoration: TextDecoration.none)),
+            // ActionBar over the cover, white icons that turn into the regular bar
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              child: Container(
+                height: top + 56,
+                padding: EdgeInsets.only(top: top),
+                decoration: BoxDecoration(
+                  color: Color.lerp(const Color(0x00000000), p.bar, solid),
+                  boxShadow: [
+                    if (solid >= 1)
+                      BoxShadow(
+                          color: p.dark
+                              ? const Color(0x40000000)
+                              : const Color(0x1A000000),
+                          blurRadius: 3,
+                          offset: const Offset(0, 1))
+                  ],
+                ),
+                child: Row(children: [
+                  Tap(
+                      scale: .88,
+                      onTap: _back,
+                      child: SizedBox(
+                          width: 56,
+                          height: 56,
+                          child: Center(
+                              child: TgIcon(Ic.back,
+                                  color: Color.lerp(
+                                      const Color(0xFFFFFFFF), p.icon, solid)!,
+                                  size: 24)))),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Opacity(
+                      opacity: solid,
+                      child: ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _name,
+                        builder: (_, v, __) => Text(
+                            v.text.trim().isEmpty
+                                ? (_editing
+                                    ? l.headerMenuEditPersona
+                                    : l.chatsNewPersona)
+                                : v.text.trim(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                color: p.title,
+                                fontSize: 20,
+                                fontWeight: FontWeight.w600,
+                                decoration: TextDecoration.none)),
+                      ),
                     ),
                   ),
-                ),
-                ValueListenableBuilder<TextEditingValue>(
-                  valueListenable: _name,
-                  builder: (_, v, __) => TgDoneAction(
-                      visible: v.text.trim().isNotEmpty,
-                      onTap: _save,
-                      color:
-                          Color.lerp(const Color(0xFFFFFFFF), p.icon, solid)!),
-                ),
-              ]),
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _name,
+                    builder: (_, v, __) => TgDoneAction(
+                        visible: v.text.trim().isNotEmpty,
+                        onTap: _save,
+                        color: Color.lerp(
+                            const Color(0xFFFFFFFF), p.icon, solid)!),
+                  ),
+                ]),
+              ),
             ),
-          ),
-          // the large bottom button newer Telegram flows end with
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              padding: EdgeInsets.fromLTRB(
-                  16, 12, 16, mq.padding.bottom + mq.viewInsets.bottom + 12),
-              decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [p.gray.withAlpha(0), p.gray, p.gray],
-                      stops: const [0, .35, 1])),
-              child: ValueListenableBuilder<TextEditingValue>(
-                  valueListenable: _name,
-                  builder: (_, v, __) => TgButton(
-                      label: _editing ? l.personaSave : l.personaCreate,
-                      enabled: v.text.trim().isNotEmpty,
-                      onTap: _save)),
+            // the large bottom button newer Telegram flows end with
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                padding: EdgeInsets.fromLTRB(
+                    16, 12, 16, mq.padding.bottom + mq.viewInsets.bottom + 12),
+                decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [p.gray.withAlpha(0), p.gray, p.gray],
+                        stops: const [0, .35, 1])),
+                child: ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _name,
+                    builder: (_, v, __) => TgButton(
+                        label: _editing ? l.personaSave : l.personaCreate,
+                        enabled: v.text.trim().isNotEmpty,
+                        onTap: _save)),
+              ),
             ),
-          ),
-        ]),
-      ),
+          ]),
+        ),
       ),
     );
   }
@@ -764,7 +968,8 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
   // The unified process model as a per persona decision. Three states
   // instead of two because a persona that says nothing has to be able to follow
   // the global switch it was born before it was ever edited.
-  Widget _replySection() {    final l = context.l;
+  Widget _replySection() {
+    final l = context.l;
     return TgSection(
       header: l.personaProcessHeader,
       footer: l.personaReplyFooter,
@@ -772,8 +977,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
         TgTextCell(
           icon: Ic.list,
           title: l.personaProcessTitle,
-          subtitle:
-              _processDetails == null ? l.personaProcessFollowing : null,
+          subtitle: _processDetails == null ? l.personaProcessFollowing : null,
           value: _tri(_processDetails),
           divider: _processDetails != false,
           onTap: () => _pickOverride(l.personaProcessTitle, _processDetails,
@@ -785,7 +989,8 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
             TgTextCell(
               icon: Ic.ai,
               title: l.personaProcessThinking,
-              subtitle: _thinking == null ? l.personaReplyFollowingGlobal : null,
+              subtitle:
+                  _thinking == null ? l.personaReplyFollowingGlobal : null,
               value: _tri(_thinking),
               onTap: () => _pickOverride(
                   l.personaProcessThinking, _thinking, (v) => _thinking = v),
@@ -793,13 +998,12 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
             TgTextCell(
               icon: Ic.gear,
               title: l.personaProcessTools,
-              subtitle: _showToolCalls == null
-                  ? l.personaReplyFollowingGlobal
-                  : null,
+              subtitle:
+                  _showToolCalls == null ? l.personaReplyFollowingGlobal : null,
               value: _tri(_showToolCalls),
               divider: false,
-              onTap: () => _pickOverride(l.personaProcessTools,
-                  _showToolCalls, (v) => _showToolCalls = v),
+              onTap: () => _pickOverride(l.personaProcessTools, _showToolCalls,
+                  (v) => _showToolCalls = v),
             ),
           ],
         ),
@@ -856,10 +1060,13 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
 
   // Skills this role may use. Null follows the global set (every enabled
   // skill), an explicit list names exactly the ones in its prompt.
-  Widget _skillsSection() {    final l = context.l;
+  Widget _skillsSection() {
+    final l = context.l;
     final st = Store.read(context);
     final installed = st.skills.skills;
-    final label = _skillIds == null ? l.personaSkillsFollowGlobal : l.personaSkillsCount(_skillIds!.length);
+    final label = _skillIds == null
+        ? l.personaSkillsFollowGlobal
+        : l.personaSkillsCount(_skillIds!.length);
     return TgSection(
       header: l.personaSkillsHeader,
       footer: l.personaSkillsFooter,
@@ -889,7 +1096,9 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
       children: [
         TgTextCell(
           icon: Ic.book,
-          title: _worldBookIds.isEmpty ? l.worldBookBindNone : l.worldBookBindCount(_worldBookIds.length),
+          title: _worldBookIds.isEmpty
+              ? l.worldBookBindNone
+              : l.worldBookBindCount(_worldBookIds.length),
           subtitle: bound.isEmpty ? null : bound.map((b) => b.name).join(' · '),
           value: l.actionEdit,
           divider: false,
@@ -954,7 +1163,11 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
       title: l.speechAutoSpeak,
       value: _ttsAutoSpeak,
       options: [
-        (value: AutoSpeakOverride.inherit, label: l.personaReplyFollowGlobal, sub: null),
+        (
+          value: AutoSpeakOverride.inherit,
+          label: l.personaReplyFollowGlobal,
+          sub: null
+        ),
         (value: AutoSpeakOverride.off, label: l.profileOff, sub: null),
         (value: AutoSpeakOverride.on, label: l.profileOn, sub: l.speechAll),
       ],

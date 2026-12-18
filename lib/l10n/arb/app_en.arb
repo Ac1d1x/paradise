@@ -1,4 +1,10 @@
 {
+  "tavernImport": "Import character card",
+  "tavernExport": "Export character card",
+  "tavernExportPng": "PNG character card",
+  "tavernExportJson": "JSON character card",
+  "personaExamplesHeader": "Example dialogue",
+  "personaExamplesHint": "One speaker per line, for example User: Hello",
   "@@locale": "en",
   "appTitle": "Paradise",
   "@appTitle": {

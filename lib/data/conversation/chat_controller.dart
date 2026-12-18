@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/perf.dart';
+import '../ai/prompt.dart';
 import '../models.dart';
 import '../persona/persona_store.dart';
 import '../settings/store_settings.dart';
@@ -19,7 +20,7 @@ import 'trace_store.dart';
 class ChatController {
   ChatController({
     required SharedPreferences prefs,
-    required PersonaStore personas,
+    required this.personas,
     required this.settings,
     required this.traces,
     required SkillStore skills,
@@ -29,13 +30,18 @@ class ChatController {
     required this.isHeadless,
   }) : _prefs = prefs {
     context = ConversationContext(
-      personas: personas, settings: settings, skills: skills,
-      worldBooks: worldBooks, host: host, persistence: persistence,
+      personas: personas,
+      settings: settings,
+      skills: skills,
+      worldBooks: worldBooks,
+      host: host,
+      persistence: persistence,
       isHeadless: isHeadless,
     );
   }
 
   final SharedPreferences _prefs;
+  final PersonaStore personas;
   final StoreSettings settings;
   final TraceStore traces;
   final ChatRuntimeHost host;
@@ -158,7 +164,11 @@ class ChatController {
 
   Chat addChat(Persona persona) {
     final c = Chat(id: nextId(), persona: persona);
-    final greetingText = persona.greeting.trim();
+    final greetingText = expandMacros(
+      persona.greeting,
+      persona.name,
+      personas.activePersona.name,
+    ).trim();
     if (greetingText.isNotEmpty) {
       persistence.appendMsg(
           c,
@@ -383,10 +393,8 @@ class ChatController {
     }
     persistence.replaceMessages(c, history);
     c.touch();
-    final anchorId = c.msgs
-        .where((item) => item.out && !item.service)
-        .lastOrNull
-        ?.id;
+    final anchorId =
+        c.msgs.where((item) => item.out && !item.service).lastOrNull?.id;
     runner.replyTo(c, recallAnchorId: anchorId);
   }
 
