@@ -3522,7 +3522,7 @@ abstract class AppLocalizations {
   /// Body of the one-time whats-new dialog, one bullet per line
   ///
   /// In en, this message translates to:
-  /// **'v1.11.0 brings a ground-up refresh across the AI gateway, humanized companion engine, keyless web search, unified backup, and core reliability:\n\n• Modern AI Gateway & Sticky Model Pool: Weighted model pool with per-chat sticky routing, multi-key round-robin pool, HTTP error retry/backoff, and clean 3-protocol support (OpenAI Chat, OpenAI Responses, Anthropic Claude).\n• Human Engine v2 & Proactive System v2: Codex-style external Markdown memory, visible & editable per-role inner monologue, structured Markdown bubble splitting, inline stickers & quotes, explicit remind reminders, and per-role check-in cadence.\n• Keyless Web Search & Fetch: Built-in Exa MCP & Bing web search plus clean HTML content fetching with zero API keys required.\n• Unified v2 ZIP Backup: Single archive format covering chats, attachments, World Books, Skills, and optional API key pools, with local auto-backup and WebDAV/S3 sync.\n• Liquid Glass UI & Core Reliability: Calibrated typography, concentric content cards, frosted floating bars, modular conversation engine with O(1) incremental persistence, and hardened workspace/MCP/world-book stability.\n\nFull release notes and builds are on GitHub Releases.'**
+  /// **'v1.11.0 brings a ground-up refresh across the AI gateway, humanized companion engine, keyless web search, unified backup, and core reliability:\n\n• Modern AI Gateway & Sticky Model Pool: Weighted model pool with per-chat sticky routing, multi-key round-robin pool, HTTP error retry/backoff, and clean 3-protocol support (OpenAI Chat, OpenAI Responses, Anthropic Claude).\n• Human Engine v2 & Proactive System v2: Codex-style external Markdown memory, visible & editable per-role inner monologue, structured Markdown bubble splitting, inline stickers & quotes, explicit remind reminders, and per-role check-in cadence.\n• Keyless Web Search & Fetch: Built-in Exa MCP web search plus clean HTML content fetching with zero API keys required.\n• Unified v2 ZIP Backup: Single archive format covering chats, attachments, World Books, Skills, and optional API key pools, with local auto-backup and WebDAV/S3 sync.\n• Liquid Glass UI & Core Reliability: Calibrated typography, concentric content cards, frosted floating bars, modular conversation engine with O(1) incremental persistence, and hardened workspace/MCP/world-book stability.\n\nFull release notes and builds are on GitHub Releases.'**
   String get whatsNewBody;
 
   /// Label of the camera tile at the top of the gallery grid
@@ -8114,6 +8114,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove from prompt'**
   String get memoryUnpin;
+
+  /// No description provided for @memoryTriggersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Trigger keywords'**
+  String get memoryTriggersTitle;
+
+  /// No description provided for @memoryTriggersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional keywords, one per line or comma-separated (e.g. coffee, allergy)'**
+  String get memoryTriggersHint;
 
   /// No description provided for @personaMemoryAccess.
   ///

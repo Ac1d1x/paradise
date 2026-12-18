@@ -3846,6 +3846,8 @@
   "memoryUnlock": "解除锁定",
   "memoryPin": "常驻提示词",
   "memoryUnpin": "取消常驻",
+  "memoryTriggersTitle": "触发关键词",
+  "memoryTriggersHint": "可选，每行或用逗号分隔一个触发词（例如：海鲜, 过敏, 火锅）",
   "personaMemoryAccess": "记忆权限",
   "personaMemoryFull": "完整访问",
   "personaMemoryReadGlobal": "可读共享记忆",

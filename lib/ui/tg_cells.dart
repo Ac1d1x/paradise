@@ -689,9 +689,11 @@ class TgActionBar extends StatelessWidget {
 
 /// The animated done check: scales in only once something changed.
 class TgDoneAction extends StatelessWidget {
-  const TgDoneAction({super.key, required this.visible, required this.onTap});
+  const TgDoneAction(
+      {super.key, required this.visible, required this.onTap, this.color});
   final bool visible;
   final VoidCallback onTap;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -712,7 +714,8 @@ class TgDoneAction extends StatelessWidget {
                   width: 56,
                   height: 56,
                   child: Center(
-                      child: TgIcon(Ic.check, color: p.icon, size: 24)))),
+                      child: TgIcon(Ic.check,
+                          color: color ?? p.icon, size: 24)))),
         ),
       ),
     );

@@ -520,7 +520,10 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
                 ValueListenableBuilder<TextEditingValue>(
                   valueListenable: _name,
                   builder: (_, v, __) => TgDoneAction(
-                      visible: v.text.trim().isNotEmpty, onTap: _save),
+                      visible: v.text.trim().isNotEmpty,
+                      onTap: _save,
+                      color:
+                          Color.lerp(const Color(0xFFFFFFFF), p.icon, solid)!),
                 ),
               ]),
             ),

@@ -80,6 +80,9 @@ class _TgAppState extends State<TgApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       widget.store.setForeground(true);
+    } else if (state == AppLifecycleState.detached) {
+      widget.store.setForeground(false);
+      unawaited(widget.store.shutdownForReplace());
     } else {
       widget.store.setForeground(false);
     }

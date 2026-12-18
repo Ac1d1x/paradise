@@ -4677,6 +4677,8 @@
   "memoryUnlock": "Unlock",
   "memoryPin": "Keep in prompt",
   "memoryUnpin": "Remove from prompt",
+  "memoryTriggersTitle": "Trigger keywords",
+  "memoryTriggersHint": "Optional keywords, one per line or comma-separated (e.g. coffee, allergy)",
   "personaMemoryAccess": "Memory access",
   "personaMemoryFull": "Full access",
   "personaMemoryReadGlobal": "Read shared memory",

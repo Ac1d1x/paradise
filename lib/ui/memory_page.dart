@@ -54,11 +54,14 @@ class _MemoryState extends State<MemoryPage> {
   Future<void> _editAtom(
       BuildContext context, Store store, RecallAtom? atom, String scope) async {
     final l = context.l;
-    final text = await _input(
-        context, l.memoryRoleHeader, atom?.text ?? '', l.memoryRoleHint);
+    final cardTitle =
+        scope == globalRecallScope ? l.memoryGlobalProfile : l.memoryRoleHeader;
+    final cardHint =
+        scope == globalRecallScope ? l.memoryGlobalHint : l.memoryRoleHint;
+    final text = await _input(context, cardTitle, atom?.text ?? '', cardHint);
     if (text == null || !context.mounted || text.trim().isEmpty) return;
-    final triggers = await _input(context, l.memoryFilter,
-        atom?.triggers.join('\n') ?? '', l.memoryGlobalHint,
+    final triggers = await _input(context, l.memoryTriggersTitle,
+        atom?.triggers.join('\n') ?? '', l.memoryTriggersHint,
         maxLines: 4);
     if (triggers == null || !context.mounted) return;
     final cleaned = triggers
@@ -78,6 +81,21 @@ class _MemoryState extends State<MemoryPage> {
             createdAt: now,
             updatedAt: now)
         : _copy(atom, text: text.trim(), triggers: cleaned));
+  }
+
+  void _showAtomMenu(
+      BuildContext c, Store store, RecallAtom atom, AppLocalizations l) {
+    final center = MediaQuery.sizeOf(c).center(Offset.zero);
+    showTgMenu(c,
+        anchor: Rect.fromCenter(center: center, width: 1, height: 1),
+        items: [
+          MenuItem(atom.locked ? l.memoryUnlock : l.memoryLock, Ic.lock,
+              () => store.saveRecallAtom(_copy(atom, locked: !atom.locked))),
+          MenuItem(atom.alwaysOn ? l.memoryUnpin : l.memoryPin, Ic.pin,
+              () => store.saveRecallAtom(_copy(atom, alwaysOn: !atom.alwaysOn))),
+          MenuItem(l.actionDelete, Ic.trash, () => store.deleteRecallAtom(atom),
+              danger: true),
+        ]);
   }
 
   @override
@@ -135,7 +153,6 @@ class _MemoryState extends State<MemoryPage> {
           TgSection(
             header:
                 selected == null ? l.memoryGlobalProfile : l.memoryRoleHeader,
-            footer: l.memoryTapToEdit,
             children: [
               TgTextCell(
                 title: profile.core.isEmpty ? l.memoryEmptyDoc : profile.core,
@@ -161,15 +178,25 @@ class _MemoryState extends State<MemoryPage> {
               header: l.memoryMonologueHeader,
               footer: l.memoryMonologueFooter,
               children: [
-                TgTextCell(
-                    title: profile.monologue.isEmpty
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  child: Text(
+                    profile.monologue.isEmpty
                         ? l.memoryMonologueEmpty
                         : profile.monologue,
-                    divider: false),
+                    style: TextStyle(
+                      color: profile.monologue.isEmpty ? p.subtitle : p.title,
+                      fontSize: 15,
+                      height: 1.4,
+                      decoration: TextDecoration.none,
+                    ),
+                  ),
+                ),
               ],
             ),
           TgSection(
-            header: l.memoryRoleHeader,
+            header: l.recallManage,
             footer: l.memoryFooter,
             children: [
               for (final atom in atoms)
@@ -182,28 +209,16 @@ class _MemoryState extends State<MemoryPage> {
                           ? Ic.pin
                           : Ic.list,
                   color: atom.locked ? p.subtitle : null,
+                  trailing: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _showAtomMenu(c, store, atom, l),
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: TgIcon(Ic.more, color: p.subtitle, size: 18),
+                    ),
+                  ),
                   onTap: () => _editAtom(c, store, atom, scope),
-                  onLongPress: () {
-                    final center = MediaQuery.sizeOf(c).center(Offset.zero);
-                    showTgMenu(c,
-                        anchor: Rect.fromCenter(
-                            center: center, width: 1, height: 1),
-                        items: [
-                          MenuItem(
-                              atom.locked ? l.memoryUnlock : l.memoryLock,
-                              Ic.lock,
-                              () => store.saveRecallAtom(
-                                  _copy(atom, locked: !atom.locked))),
-                          MenuItem(
-                              atom.alwaysOn ? l.memoryUnpin : l.memoryPin,
-                              Ic.pin,
-                              () => store.saveRecallAtom(
-                                  _copy(atom, alwaysOn: !atom.alwaysOn))),
-                          MenuItem(l.actionDelete, Ic.trash,
-                              () => store.deleteRecallAtom(atom),
-                              danger: true),
-                        ]);
-                  },
+                  onLongPress: () => _showAtomMenu(c, store, atom, l),
                 ),
               TgTextCell(
                 title: l.actionAdd,

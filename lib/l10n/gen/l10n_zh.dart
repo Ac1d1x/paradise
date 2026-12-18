@@ -1845,7 +1845,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get whatsNewBody =>
-      '1.11.0 对 AI 网关、拟人引擎、联网搜索、备份系统与核心可靠性进行了全面重构：\n\n• 现代 AI 网关与粘性权重模型池：用带权重的粘性模型池替代旧兜底链，支持多 Key 轮询池、HTTP 自动重试与退避，聚焦 OpenAI Chat / OpenAI Responses / Anthropic Claude 三协议。\n• 拟人引擎 v2 与主动消息 v2：外部 Markdown 记忆与可见可编辑的「内心独白」，结构化 Markdown 拆气泡与零往返内联贴图/引用；收口为显式 remind 提醒与按角色主动频率，支持点击通知直达聊天。\n• 免 Key 联网搜索与网页抓取：内置 Exa MCP 与 Bing 双引擎搜索及正文抽取，开箱即用无需额外配置密钥。\n• 统一 v2 ZIP 备份系统：单一归档格式完整覆盖会话、附件、世界书、Skills 与可选 API Key 池，支持本地自动备份与 WebDAV/S3 云同步。\n• 液态玻璃质感与底层稳定性：在保留 Telegram 布局与全部壁纸的前提下打磨视觉与光学图标；拆分对话引擎实现 O(1) 增量落盘，并加固 Workspace、MCP 与世界书持久化稳定性。\n\n完整更新说明和安装包见 GitHub Releases。';
+      '1.11.0 对 AI 网关、拟人引擎、联网搜索、备份系统与核心可靠性进行了全面重构：\n\n• 现代 AI 网关与粘性权重模型池：用带权重的粘性模型池替代旧兜底链，支持多 Key 轮询池、HTTP 自动重试与退避，聚焦 OpenAI Chat / OpenAI Responses / Anthropic Claude 三协议。\n• 拟人引擎 v2 与主动消息 v2：外部 Markdown 记忆与可见可编辑的「内心独白」，结构化 Markdown 拆气泡与零往返内联贴图/引用；收口为显式 remind 提醒与按角色主动频率，支持点击通知直达聊天。\n• 免 Key 联网搜索与网页抓取：内置 Exa MCP 搜索及正文抽取，开箱即用无需额外配置密钥。\n• 统一 v2 ZIP 备份系统：单一归档格式完整覆盖会话、附件、世界书、Skills 与可选 API Key 池，支持本地自动备份与 WebDAV/S3 云同步。\n• 液态玻璃质感与底层稳定性：在保留 Telegram 布局与全部壁纸的前提下打磨视觉与光学图标；拆分对话引擎实现 O(1) 增量落盘，并加固 Workspace、MCP 与世界书持久化稳定性。\n\n完整更新说明和安装包见 GitHub Releases。';
 
   @override
   String get attachCamera => '相机';
@@ -4241,6 +4241,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get memoryUnpin => '取消常驻';
 
   @override
+  String get memoryTriggersTitle => '触发关键词';
+
+  @override
+  String get memoryTriggersHint => '可选，每行或用逗号分隔一个触发词（例如：海鲜, 过敏, 火锅）';
+
+  @override
   String get personaMemoryAccess => '记忆权限';
 
   @override
@@ -6178,7 +6184,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get whatsNewBody =>
-      '1.11.0 對 AI 閘道、擬人引擎、聯網搜尋、備份系統與核心可靠性進行了全面重構：\n\n• 現代 AI 閘道與黏性權重模型池：以帶權重的黏性模型池取代舊備援鏈，支援多 Key 輪詢池、HTTP 自動重試與退避，聚焦 OpenAI Chat / OpenAI Responses / Anthropic Claude 三協議。\n• 擬人引擎 v2 與主動訊息 v2：外部 Markdown 記憶與可見可編輯的「內心獨白」，結構化 Markdown 拆氣泡與零往返內聯貼圖/引用；收斂為顯式 remind 提醒與按角色主動頻率，支援點擊通知直達聊天。\n• 免 Key 聯網搜尋與網頁抓取：內建 Exa MCP 與 Bing 雙引擎搜尋及正文抽取，開箱即用無需額外設定金鑰。\n• 統一 v2 ZIP 備份系統：單一封存格式完整涵蓋對話、附件、世界書、Skills 與可選 API Key 池，支援本機自動備份與 WebDAV/S3 雲端同步。\n• 液態玻璃質感與底層穩定性：在保留 Telegram 版面與全部桌布的前提下打磨視覺與光學圖示；拆分對話引擎實現 O(1) 增量落盤，並加固 Workspace、MCP 與世界書持久化穩定性。\n\n完整更新說明與安裝包見 GitHub Releases。';
+      '1.11.0 對 AI 閘道、擬人引擎、聯網搜尋、備份系統與核心可靠性進行了全面重構：\n\n• 現代 AI 閘道與黏性權重模型池：以帶權重的黏性模型池取代舊備援鏈，支援多 Key 輪詢池、HTTP 自動重試與退避，聚焦 OpenAI Chat / OpenAI Responses / Anthropic Claude 三協議。\n• 擬人引擎 v2 與主動訊息 v2：外部 Markdown 記憶與可見可編輯的「內心獨白」，結構化 Markdown 拆氣泡與零往返內聯貼圖/引用；收斂為顯式 remind 提醒與按角色主動頻率，支援點擊通知直達聊天。\n• 免 Key 聯網搜尋與網頁抓取：內建 Exa MCP 搜尋及正文抽取，開箱即用無需額外設定金鑰。\n• 統一 v2 ZIP 備份系統：單一封存格式完整涵蓋對話、附件、世界書、Skills 與可選 API Key 池，支援本機自動備份與 WebDAV/S3 雲端同步。\n• 液態玻璃質感與底層穩定性：在保留 Telegram 版面與全部桌布的前提下打磨視覺與光學圖示；拆分對話引擎實現 O(1) 增量落盤，並加固 Workspace、MCP 與世界書持久化穩定性。\n\n完整更新說明與安裝包見 GitHub Releases。';
 
   @override
   String get attachCamera => '相機';
@@ -8573,6 +8579,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get memoryUnpin => '取消常駐';
+
+  @override
+  String get memoryTriggersTitle => '觸發關鍵詞';
+
+  @override
+  String get memoryTriggersHint => '可選，每行或用逗號分隔一個觸發詞（例如：海鮮, 過敏, 火鍋）';
 
   @override
   String get personaMemoryAccess => '記憶權限';
