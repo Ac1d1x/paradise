@@ -1,0 +1,40 @@
+import 'dart:isolate';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:paradise/data/recall/embedding/embedder.dart';
+
+void _fakeEmbeddingWorker(SendPort main) {
+  final commands = ReceivePort();
+  main.send(commands.sendPort);
+  commands.listen((message) {
+    final request = message as Map<Object?, Object?>;
+    final reply = request['reply']! as SendPort;
+    final method = request['method']! as String;
+    final id = request['id']! as int;
+    final value = request['value'];
+    reply.send({
+      'id': id,
+      'value': method == 'embed'
+          ? <double>[value.toString().length.toDouble(), 1]
+          : null,
+    });
+    if (method == 'stop') commands.close();
+  });
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('handshake and multiple responses use one ReceivePort subscription',
+      () async {
+    final embedder = await NativeEmbedder.startWithWorkerForTesting(
+      'test-model.gguf',
+      _fakeEmbeddingWorker,
+    );
+
+    expect(await embedder.embed('semantic query'), [14, 1]);
+    expect(await embedder.embed('a'), [1, 1]);
+
+    await embedder.unload();
+  });
+}

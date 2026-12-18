@@ -5,6 +5,7 @@ import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:ffi/ffi.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 
 abstract interface class Embedder {
@@ -38,22 +39,40 @@ class RecallModelInstaller {
 }
 
 class NativeEmbedder implements Embedder {
-  NativeEmbedder._(this._commands, this._responses);
+  NativeEmbedder._(this._responses);
 
-  final SendPort _commands;
+  SendPort? _commands;
   int _requestId = 0;
   final Map<int, Completer<Object?>> _pending = {};
   final ReceivePort _responses;
+  final Completer<SendPort> _ready = Completer<SendPort>();
+  late final StreamSubscription<Object?> _subscription;
 
   static Future<NativeEmbedder> start(String modelPath) async {
     if (!Platform.isAndroid) {
       throw UnsupportedError('Native embedder requires Android');
     }
+    return _start(modelPath, _embeddingWorker);
+  }
+
+  @visibleForTesting
+  static Future<NativeEmbedder> startWithWorkerForTesting(
+    String modelPath,
+    void Function(SendPort) worker,
+  ) =>
+      _start(modelPath, worker);
+
+  static Future<NativeEmbedder> _start(
+    String modelPath,
+    void Function(SendPort) workerEntry,
+  ) async {
     final responses = ReceivePort();
-    await Isolate.spawn(_embeddingWorker, responses.sendPort);
-    final commands = await responses.first as SendPort;
-    final worker = NativeEmbedder._(commands, responses);
-    worker._responses.listen((message) {
+    final worker = NativeEmbedder._(responses);
+    worker._subscription = responses.listen((message) {
+      if (message is SendPort) {
+        if (!worker._ready.isCompleted) worker._ready.complete(message);
+        return;
+      }
       final values = message as Map<Object?, Object?>;
       final id = values['id']! as int;
       final completer = worker._pending.remove(id);
@@ -64,6 +83,8 @@ class NativeEmbedder implements Embedder {
         completer.complete(values['value']);
       }
     });
+    await Isolate.spawn(workerEntry, responses.sendPort);
+    worker._commands = await worker._ready.future;
     await worker._request('load', modelPath);
     return worker;
   }
@@ -71,8 +92,12 @@ class NativeEmbedder implements Embedder {
   Future<Object?> _request(String method, [Object? value]) {
     final id = ++_requestId;
     final completer = Completer<Object?>();
+    final commands = _commands;
+    if (commands == null) {
+      return Future<Object?>.error(StateError('Embedding worker is not ready'));
+    }
     _pending[id] = completer;
-    _commands.send({
+    commands.send({
       'id': id,
       'reply': _responses.sendPort,
       'method': method,
@@ -89,6 +114,7 @@ class NativeEmbedder implements Embedder {
   Future<void> unload() async {
     await _request('unload');
     await _request('stop');
+    await _subscription.cancel();
     _responses.close();
   }
 }

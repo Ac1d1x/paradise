@@ -16,8 +16,7 @@ import java.io.File
  */
 class StoreLeasePlugin(private val context: Context) : MethodChannel.MethodCallHandler {
     private var channel: MethodChannel? = null
-    private val lock = Any()
-    private var db: SQLiteDatabase? = null
+    private var ownerId = 0L
 
     fun configure(messenger: BinaryMessenger) {
         val ch = MethodChannel(messenger, CHANNEL)
@@ -44,8 +43,13 @@ class StoreLeasePlugin(private val context: Context) : MethodChannel.MethodCallH
         }
     }
 
-    private fun tryAcquire(rawPath: String): Boolean = synchronized(lock) {
-        if (db != null) return true
+    private fun tryAcquire(rawPath: String): Boolean = synchronized(processLock) {
+        val nextOwner = ++nextOwnerId
+        if (processDatabase != null) {
+            processOwnerId = nextOwner
+            ownerId = nextOwner
+            return true
+        }
         val file = if (rawPath.startsWith("/")) File(rawPath) else context.getDatabasePath(rawPath)
         file.parentFile?.mkdirs()
         var opened: SQLiteDatabase? = null
@@ -57,7 +61,9 @@ class StoreLeasePlugin(private val context: Context) : MethodChannel.MethodCallH
             )
             opened.rawQuery("PRAGMA busy_timeout = 0", null).use { }
             opened.beginTransaction()
-            db = opened
+            processDatabase = opened
+            processOwnerId = nextOwner
+            ownerId = nextOwner
             true
         } catch (error: SQLiteDatabaseLockedException) {
             runCatching { opened?.close() }
@@ -74,9 +80,12 @@ class StoreLeasePlugin(private val context: Context) : MethodChannel.MethodCallH
     }
 
     fun release() {
-        synchronized(lock) {
-            val current = db ?: return
-            db = null
+        synchronized(processLock) {
+            if (ownerId == 0L || ownerId != processOwnerId) return
+            val current = processDatabase ?: return
+            processDatabase = null
+            processOwnerId = 0L
+            ownerId = 0L
             runCatching {
                 if (current.inTransaction()) current.endTransaction()
             }
@@ -92,5 +101,9 @@ class StoreLeasePlugin(private val context: Context) : MethodChannel.MethodCallH
 
     companion object {
         const val CHANNEL = "paradise/lease"
+        private val processLock = Any()
+        private var processDatabase: SQLiteDatabase? = null
+        private var processOwnerId = 0L
+        private var nextOwnerId = 0L
     }
 }
