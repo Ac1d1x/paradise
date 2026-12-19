@@ -9,6 +9,7 @@ import '../ai/compaction_types.dart';
 import '../models.dart';
 import '../preference_load.dart';
 import '../recall/recall_settings.dart';
+import '../recall/embedding/embedder.dart';
 
 /// User preferences and transient UI selection detached from the Store facade.
 ///
@@ -176,6 +177,7 @@ class StoreSettings with PreferenceLoad {
       final loaded = _readRecall(rawRecall);
       if (loaded == null) loadReliable = false;
       recall = loaded ?? const RecallSettings();
+      RecallEmbeddingRuntime.configureIdleUnloadMinutes(recall.idleUnloadMinutes);
     }
     final rawCompaction = readPref<String>(prefs, 'compaction.settings');
     if (rawCompaction != null) {

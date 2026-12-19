@@ -279,18 +279,6 @@ abstract class AppLocalizations {
   /// **'Hold the avatar above to remove the photo quickly.'**
   String get accountPhotoFooter;
 
-  /// Photo row when one is already set
-  ///
-  /// In en, this message translates to:
-  /// **'Set New Photo'**
-  String get accountSetNewPhoto;
-
-  /// Photo row when none is set
-  ///
-  /// In en, this message translates to:
-  /// **'Set Profile Photo'**
-  String get accountSetPhoto;
-
   /// Photo row that drops the current photo
   ///
   /// In en, this message translates to:
@@ -1017,18 +1005,6 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get settingsTitle;
 
-  /// Settings row
-  ///
-  /// In en, this message translates to:
-  /// **'My Account'**
-  String get settingsAccount;
-
-  /// Settings row subtitle
-  ///
-  /// In en, this message translates to:
-  /// **'Name and bio'**
-  String get settingsAccountSub;
-
   /// Settings row for the model chain
   ///
   /// In en, this message translates to:
@@ -1340,12 +1316,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t load the list. Tap to retry.'**
   String get aboutContributorsFailed;
-
-  /// Settings footer that opens the contributors list
-  ///
-  /// In en, this message translates to:
-  /// **'Thanks to all contributors'**
-  String get settingsContributorsThanks;
 
   /// Incoming bubble text in the message preview on the appearance page
   ///
@@ -2745,42 +2715,6 @@ abstract class AppLocalizations {
   /// **'Render bold, code blocks, math and links in bubbles; turn off to display plain text'**
   String get aiReplyMarkdownSub;
 
-  /// Label of the no cap option
-  ///
-  /// In en, this message translates to:
-  /// **'Unlimited'**
-  String get aiReplyAgentPassUnlimited;
-
-  /// Subtitle of the no cap option
-  ///
-  /// In en, this message translates to:
-  /// **'Run tool rounds until the model stops on its own'**
-  String get aiReplyAgentPassUnlimitedSub;
-
-  /// Value of a numeric cap option
-  ///
-  /// In en, this message translates to:
-  /// **'{count} rounds'**
-  String aiReplyAgentPassRounds(int count);
-
-  /// Note explaining the per persona override
-  ///
-  /// In en, this message translates to:
-  /// **'A persona card can override Process details, Thinking and Tool calls for its own chats. Choosing Follow global uses the settings above.'**
-  String get aiReplyPersonaFooter;
-
-  /// Chip in the settings row summary
-  ///
-  /// In en, this message translates to:
-  /// **'thinking'**
-  String get aiReplySummaryThinking;
-
-  /// Settings row summary when both switches are off
-  ///
-  /// In en, this message translates to:
-  /// **'Results only'**
-  String get aiReplySummaryNone;
-
   /// Option subtitle of the follow global state
   ///
   /// In en, this message translates to:
@@ -3069,23 +3003,11 @@ abstract class AppLocalizations {
   /// **'Humanize'**
   String get humanTitle;
 
-  /// Settings row subtitle of the humanize entry
-  ///
-  /// In en, this message translates to:
-  /// **'Typing, proactive messages, stickers, memory'**
-  String get humanSubtitle;
-
   /// Note at the top of the humanize page
   ///
   /// In en, this message translates to:
   /// **'Split bubbles naturally, paced typing, inline stickers & quotes, external memory, inner monologue and proactive wake-ups. Turn off to return to plain streaming.'**
   String get humanFooter;
-
-  /// Master switch of the humanize layer
-  ///
-  /// In en, this message translates to:
-  /// **'Humanized mode'**
-  String get humanEnabled;
 
   /// Row and page title of the proactive settings
   ///
@@ -3098,12 +3020,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stickers'**
   String get humanStickersRow;
-
-  /// Row that opens the memory page
-  ///
-  /// In en, this message translates to:
-  /// **'Long term memory'**
-  String get humanMemoryRow;
 
   /// Section header
   ///
@@ -3327,12 +3243,6 @@ abstract class AppLocalizations {
   /// **'Merge'**
   String get humanMerge;
 
-  /// Bulletin after a successful import
-  ///
-  /// In en, this message translates to:
-  /// **'Imported {count} entries'**
-  String humanImported(int count);
-
   /// Bulletin when the import payload is broken
   ///
   /// In en, this message translates to:
@@ -3350,18 +3260,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Import from file'**
   String get humanImportFile;
-
-  /// Section header of the sticker export group
-  ///
-  /// In en, this message translates to:
-  /// **'Stickers and tags'**
-  String get humanStickersGroup;
-
-  /// Section header of the memory export group
-  ///
-  /// In en, this message translates to:
-  /// **'Memory'**
-  String get humanMemoryGroup;
 
   /// Title of the memory page
   ///
@@ -3392,12 +3290,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Allow'**
   String get toolPermAllow;
-
-  /// Permission state that confirms before every call
-  ///
-  /// In en, this message translates to:
-  /// **'Ask'**
-  String get toolPermAsk;
 
   /// Dialog title when adding a server
   ///
@@ -3573,12 +3465,6 @@ abstract class AppLocalizations {
   /// **'Gallery'**
   String get attachTabGallery;
 
-  /// Hint when the user tries to attach an image to a model without image input
-  ///
-  /// In en, this message translates to:
-  /// **'The current model does not accept images, so only plain text files can be sent'**
-  String get attachNoVision;
-
   /// Hint when the user tries to attach a video to a model without video input
   ///
   /// In en, this message translates to:
@@ -3651,23 +3537,11 @@ abstract class AppLocalizations {
   /// **'Set as the fallback card'**
   String get cardSetFallback;
 
-  /// Row that pins this card to the current chat
-  ///
-  /// In en, this message translates to:
-  /// **'Lock this card to the chat you are in'**
-  String get cardLockToChat;
-
   /// Shown when there is no chat to lock the card to
   ///
   /// In en, this message translates to:
   /// **'Create a chat first'**
   String get cardNoChat;
-
-  /// Explains why no chat means no lock
-  ///
-  /// In en, this message translates to:
-  /// **'Open a chat and use the header menu to lock a card'**
-  String get cardNoChatSub;
 
   /// Row that links the card to a persona
   ///
@@ -3710,12 +3584,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Default'**
   String get cardDefaultLabel;
-
-  /// Row that locks the card to a chat
-  ///
-  /// In en, this message translates to:
-  /// **'Chat'**
-  String get cardChatLabel;
 
   /// Row that links the card to a persona
   ///
@@ -4875,12 +4743,6 @@ abstract class AppLocalizations {
   /// **'Use local semantic search to recall relevant details from past conversations.'**
   String get onboardVectorSubtitle;
 
-  /// Humanize master switch
-  ///
-  /// In en, this message translates to:
-  /// **'Immersive replies'**
-  String get onboardHumanEnabled;
-
   /// Self persona step title
   ///
   /// In en, this message translates to:
@@ -4922,18 +4784,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Set photo'**
   String get onboardSelfPhoto;
-
-  /// Self prompt position label
-  ///
-  /// In en, this message translates to:
-  /// **'Injected as'**
-  String get onboardSelfInjected;
-
-  /// Self role label
-  ///
-  /// In en, this message translates to:
-  /// **'Injected as role'**
-  String get onboardSelfRole;
 
   /// Persona templates step title
   ///
@@ -6594,18 +6444,6 @@ abstract class AppLocalizations {
   /// World book UI
   ///
   /// In en, this message translates to:
-  /// **'AI may refine'**
-  String get worldBookEntryAiEditable;
-
-  /// World book UI
-  ///
-  /// In en, this message translates to:
-  /// **'The assistant may slowly edit this entry with memory action \'update_world\''**
-  String get worldBookEntryAiEditableSub;
-
-  /// World book UI
-  ///
-  /// In en, this message translates to:
   /// **'Delete entry'**
   String get worldBookEntryDelete;
 
@@ -6837,12 +6675,6 @@ abstract class AppLocalizations {
   /// **'Memory consolidation'**
   String get recallGroupDistillation;
 
-  /// No description provided for @settingsGroupGeneral.
-  ///
-  /// In en, this message translates to:
-  /// **'General and data'**
-  String get settingsGroupGeneral;
-
   /// No description provided for @toolWorkspaceHeader.
   ///
   /// In en, this message translates to:
@@ -6993,18 +6825,6 @@ abstract class AppLocalizations {
   /// **'This sub-switch is independent of the engine switch above. Off means no companion tools at all, not a menu of dead actions.'**
   String get humanToolsFooter;
 
-  /// No description provided for @processDetailsHeader.
-  ///
-  /// In en, this message translates to:
-  /// **'Process details'**
-  String get processDetailsHeader;
-
-  /// No description provided for @processDetailsFooter.
-  ///
-  /// In en, this message translates to:
-  /// **'One master switch for everything the user sees of the work. Tool confirmations and polls still appear when details are hidden.'**
-  String get processDetailsFooter;
-
   /// No description provided for @processDetailsTitle.
   ///
   /// In en, this message translates to:
@@ -7040,36 +6860,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show a trace row for every tool call'**
   String get processToolCallsSub;
-
-  /// No description provided for @replyExecutionHeader.
-  ///
-  /// In en, this message translates to:
-  /// **'Reply and execution'**
-  String get replyExecutionHeader;
-
-  /// No description provided for @replyExecutionFooter.
-  ///
-  /// In en, this message translates to:
-  /// **'These limits apply to every capability module. The stop button stays available while a reply or tool is running.'**
-  String get replyExecutionFooter;
-
-  /// No description provided for @replyMaxPass.
-  ///
-  /// In en, this message translates to:
-  /// **'Tool rounds per reply'**
-  String get replyMaxPass;
-
-  /// No description provided for @replyMaxPassSub.
-  ///
-  /// In en, this message translates to:
-  /// **'Only applies when at least one tool is available'**
-  String get replyMaxPassSub;
-
-  /// No description provided for @aiReplySummaryTools.
-  ///
-  /// In en, this message translates to:
-  /// **'tools'**
-  String get aiReplySummaryTools;
 
   /// No description provided for @personaProcessHeader.
   ///
@@ -7209,12 +6999,6 @@ abstract class AppLocalizations {
   /// **'Advanced fine-tuning'**
   String get humanAdvancedTitle;
 
-  /// No description provided for @humanInteractionHeader.
-  ///
-  /// In en, this message translates to:
-  /// **'Interaction and expression'**
-  String get humanInteractionHeader;
-
   /// No description provided for @humanTransferCards.
   ///
   /// In en, this message translates to:
@@ -7238,18 +7022,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Global profile'**
   String get memoryGlobalProfile;
-
-  /// No description provided for @extendedToolsHeader.
-  ///
-  /// In en, this message translates to:
-  /// **'EXTENDED TOOLS'**
-  String get extendedToolsHeader;
-
-  /// No description provided for @extendedToolsFooter.
-  ///
-  /// In en, this message translates to:
-  /// **'Manage permissions for web and skill tools.'**
-  String get extendedToolsFooter;
 
   /// No description provided for @aiCompactionAutoFooter.
   ///
@@ -7911,12 +7683,6 @@ abstract class AppLocalizations {
   /// **'Schedule or cancel a future reminder using local clock time or minutes'**
   String get toolDescRemind;
 
-  /// No description provided for @memoryGlobalFooter.
-  ///
-  /// In en, this message translates to:
-  /// **'Shared across every persona: your name, routine, preferences and boundaries. Automatically refined in the background.'**
-  String get memoryGlobalFooter;
-
   /// No description provided for @memoryGlobalHint.
   ///
   /// In en, this message translates to:
@@ -7953,12 +7719,6 @@ abstract class AppLocalizations {
   /// **'No inner monologue yet — chat a little or tap Distill now.'**
   String get memoryMonologueEmpty;
 
-  /// No description provided for @memoryMonologueHint.
-  ///
-  /// In en, this message translates to:
-  /// **'1-2 first-person sentences in this persona\'s voice...'**
-  String get memoryMonologueHint;
-
   /// No description provided for @memoryRoleHeader.
   ///
   /// In en, this message translates to:
@@ -7982,12 +7742,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Distilling...'**
   String get memoryDistilling;
-
-  /// No description provided for @memoryPendingCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{n} new messages since last update'**
-  String memoryPendingCount(int n);
 
   /// No description provided for @memoryDistillDone.
   ///
@@ -8048,12 +7802,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Used by history compaction and memory distillation'**
   String get memoryDistillSharedModelHint;
-
-  /// No description provided for @memoryClearChat.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear this role\'s memory & monologue'**
-  String get memoryClearChat;
 
   /// No description provided for @proactiveNotifTap.
   ///
@@ -8331,12 +8079,6 @@ abstract class AppLocalizations {
   /// **'New role access'**
   String get recallDefaultAccess;
 
-  /// No description provided for @recallEngineGroup.
-  ///
-  /// In en, this message translates to:
-  /// **'Retrieval & budget'**
-  String get recallEngineGroup;
-
   /// Toggle hybrid memory retrieval
   ///
   /// In en, this message translates to:
@@ -8480,12 +8222,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Skip shorter queries · 0 disables'**
   String get recallQueryHint;
-
-  /// No description provided for @recallPolicy.
-  ///
-  /// In en, this message translates to:
-  /// **'World books & distillation'**
-  String get recallPolicy;
 
   /// No description provided for @recallLore.
   ///

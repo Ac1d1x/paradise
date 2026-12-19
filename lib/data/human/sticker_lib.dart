@@ -170,14 +170,6 @@ class StickerLib {
     return l.take(limit).toList();
   }
 
-  /// The catalogue shown to the model, id plus emotion plus tags. It is
-  /// sorted by id and never by usage: sends bump `uses`, and that must not
-  /// rewrite the cached system prefix between turns.
-  String catalogue({int limit = 30}) {
-    final l = [...items]..sort((a, b) => a.id.compareTo(b.id));
-    return l.take(limit).map((s) => '${s.id} [${s.emotion.isEmpty ? '-' : s.emotion}] ${s.tags.take(4).join('/')}${s.kind == StickerKind.emoji ? ' ${s.value}' : ' (${s.kind.name})'}').join('\n');
-  }
-
   /// Chooses a sticker for a mood word or free text. The score is tag and
   /// emotion overlap, a little favour for favourites, a penalty for what was
   /// just used so the same one is not sent twice in a row. The pick among the

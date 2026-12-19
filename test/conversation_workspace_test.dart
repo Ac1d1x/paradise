@@ -169,6 +169,17 @@ void main() {
         isFalse);
   });
 
+  test('workspace replacement drains and rejects captured tool calls', () async {
+    workspaceRuntimeProvider.debugSetStatus(ready);
+    final tool = (await service.tools(chat))
+        .singleWhere((candidate) => candidate.name == 'exec_command');
+    await service.prepareWorkspaceBindingChange(chat.id);
+    final result = jsonOf(await tool.run({'cmd': 'printf blocked'}));
+    expect(result['error'], 'workspace_unavailable');
+    expect(await service.tools(chat), isEmpty);
+    service.finishWorkspaceBindingChange(chat.id);
+  });
+
   test('approved patches keep the diff in metadata and record only first use',
       () async {
     final reviewed = <(Chat, WsPendingWrite)>[];

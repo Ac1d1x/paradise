@@ -13,10 +13,12 @@ import 'workspace_paths.dart';
 /// One workspace tool call: what the model gets back, what the step row shows,
 /// and any images that must accompany the text result.
 class WsResult {
-  const WsResult(this.text, this.meta, {this.images = const []});
+  const WsResult(this.text, this.meta,
+      {this.images = const [], this.isError = false});
   final String text;
   final WorkspaceToolMeta meta;
   final List<ImagePart> images;
+  final bool isError;
 }
 
 /// Everything one tool call needs. Built once per reply by
@@ -54,7 +56,8 @@ class WsContext {
       WsResult(
           toolError(code, message),
           WorkspaceToolMeta(
-              tool: tool, status: 'denied', code: code, path: path));
+              tool: tool, status: 'denied', code: code, path: path),
+          isError: true);
 }
 
 /// One file in a pending multi-file write.

@@ -6,12 +6,14 @@ import 'recall_models.dart';
 import 'recall_distill_result.dart';
 import 'recall_settings.dart';
 import 'recall_store.dart';
+import 'embedding/embedder.dart';
 
 extension StoreRecall on Store {
   RecallSettings get recallSettings => recallCoordinator.settings.recall;
   void setRecallSettings(RecallSettings value) {
     final previous = recallSettings;
     recallCoordinator.settings.setRecall(value);
+    RecallEmbeddingRuntime.configureIdleUnloadMinutes(value.idleUnloadMinutes);
     recallCoordinator.settingsChanged(previous);
   }
 

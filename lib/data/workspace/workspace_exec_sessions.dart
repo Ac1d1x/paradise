@@ -157,7 +157,8 @@ class WorkspaceExecSessions {
     }
     final exit = session.exited;
     final payload = <String, dynamic>{
-      'ok': exit == null || exit.exitCode == 0 || exit.cancelled,
+      'ok': exit == null ||
+          (exit.exitCode == 0 && !exit.cancelled && !session.cancelledByUser),
       'output': text,
       'truncated': excess,
       if (session.spoolTruncated) 'spool_truncated': true,
@@ -176,16 +177,22 @@ class WorkspaceExecSessions {
       _sessions.remove(session.runId);
       await session.dispose(keepFile: session.keepOutputFile);
     }
+    final isError = exit != null &&
+        (exit.exitCode != 0 || exit.cancelled || session.cancelledByUser ||
+            exit.timedOut || session.failure != null);
     return WsResult(
       jsonEncode(payload),
       WorkspaceToolMeta(
         tool: tool,
+        status: isError ? 'error' : 'ok',
+        code: isError ? 'command_failed' : '',
         path: fullPath ?? '',
         bytes: utf8.encode(text).length,
         count: 1,
         truncated: excess,
         lines: text.isEmpty ? 0 : '\n'.allMatches(text).length + 1,
       ),
+      isError: isError,
     );
   }
 
@@ -214,7 +221,8 @@ class WorkspaceExecSessions {
 
   WsResult _error(String tool, String code, String message) => WsResult(
       toolError(code, message),
-      WorkspaceToolMeta(tool: tool, status: 'error', code: code));
+      WorkspaceToolMeta(tool: tool, status: 'error', code: code),
+      isError: true);
 }
 
 int clampMaxOutputTokens(int? requested) {

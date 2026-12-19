@@ -692,9 +692,12 @@ class _ViewerState extends State<_Viewer> {
             onPageChanged: (i) => setState(() => _i = i),
             itemBuilder: (_, i) {
               final path = widget.photos[i].data['path'] as String?;
+              final decodeWidth = (mq.size.width * mq.devicePixelRatio)
+                  .round()
+                  .clamp(1, 4096);
               return InteractiveViewer(
                 maxScale: 5,
-                child: Center(child: path != null ? Image.file(File(path), fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()) : const SizedBox.shrink()),
+                child: Center(child: path != null ? Image.file(File(path), fit: BoxFit.contain, cacheWidth: decodeWidth, errorBuilder: (_, __, ___) => const SizedBox.shrink()) : const SizedBox.shrink()),
               );
             },
           ),

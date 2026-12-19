@@ -13,7 +13,6 @@ import 'reply_tool.dart';
 /// from `lib/data/human/`.
 abstract class ReplySession {
   ReplySink get sink;
-  bool get isProactive;
 
   Future<AssembledCapabilities> assembleCapabilities();
 

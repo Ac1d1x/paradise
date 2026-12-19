@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
@@ -19,6 +20,27 @@ class WorkspaceChannelException implements Exception {
 /// Two channels: a method channel for commands and an event channel for their
 /// output. The event channel is broadcast and never closed, so one subscription
 /// serves every run and a late run still gets its events.
+class _ExecRoute {
+  _ExecRoute(this.id, this.events, this.output, this.routes, this.onFinish);
+
+  final String id;
+  final StreamController<CommandEvent> events;
+  final StreamController<CommandOutput> output;
+  final Map<String, _ExecRoute> routes;
+  final void Function() onFinish;
+  bool _closed = false;
+
+  void finish([Object? error]) {
+    if (_closed) return;
+    _closed = true;
+    if (identical(routes[id], this)) routes.remove(id);
+    if (error != null) events.addError(error);
+    unawaited(events.close());
+    unawaited(output.close());
+    onFinish();
+  }
+}
+
 class WorkspaceChannel {
   WorkspaceChannel({MethodChannel? method, EventChannel? events}) {
     _method = method ?? const MethodChannel('app.workspace');
@@ -27,7 +49,97 @@ class WorkspaceChannel {
 
   late final MethodChannel _method;
   late final EventChannel _events;
-  Stream<dynamic>? _raw;
+  StreamSubscription<dynamic>? _eventSubscription;
+  final Map<String, _ExecRoute> _execRoutes = {};
+  final Map<String, StreamController<Map<dynamic, dynamic>>> _ptyRoutes = {};
+  void Function(int entries, int bytes, String currentEntry)? _extractHandler;
+
+  void _ensureEvents() {
+    if (_eventSubscription != null) return;
+    _eventSubscription = _events.receiveBroadcastStream().listen(
+      _dispatchEvent,
+      onError: (Object error) {
+        _eventSubscription = null;
+        for (final route in _execRoutes.values.toList()) {
+          route.finish(error);
+        }
+        for (final route in _ptyRoutes.values.toList()) {
+          route.addError(error);
+          unawaited(route.close());
+        }
+        _ptyRoutes.clear();
+      },
+      onDone: () {
+        _eventSubscription = null;
+        for (final route in _execRoutes.values.toList()) {
+          route.finish();
+        }
+        for (final route in _ptyRoutes.values.toList()) {
+          unawaited(route.close());
+        }
+        _ptyRoutes.clear();
+      },
+    );
+  }
+
+  void _maybeStopEvents() {
+    if (_extractHandler != null ||
+        _execRoutes.isNotEmpty ||
+        _ptyRoutes.isNotEmpty) {
+      return;
+    }
+    final subscription = _eventSubscription;
+    _eventSubscription = null;
+    if (subscription != null) unawaited(subscription.cancel());
+  }
+
+  void _dispatchEvent(dynamic event) {
+    if (event is! Map) return;
+    final type = '${event['type'] ?? ''}';
+    if (type == 'extract') {
+      _extractHandler?.call(
+        (event['entries'] as num?)?.toInt() ?? 0,
+        (event['bytes'] as num?)?.toInt() ?? 0,
+        '${event['currentEntry'] ?? ''}',
+      );
+      return;
+    }
+    final runId = '${event['runId'] ?? ''}';
+    final route = _execRoutes[runId];
+    if (route != null) {
+      switch (type) {
+        case 'started':
+          route.events
+              .add(CommandStarted((event['pid'] as num?)?.toInt() ?? -1));
+        case 'stdout':
+        case 'stderr':
+          final data = event['data'];
+          if (data is Uint8List) {
+            route.output.add(CommandOutput(data, isStderr: type == 'stderr'));
+          }
+        case 'truncated':
+          route.output.add(CommandOutput(
+            Uint8List.fromList(utf8.encode('[workspace output truncated]')),
+            isStderr: true,
+          ));
+        case 'exit':
+          route.events.add(CommandExited(
+            exitCode: (event['exitCode'] as num?)?.toInt() ?? -1,
+            timedOut: _flag(event['timedOut']),
+            cancelled: _flag(event['cancelled']),
+            duration: Duration(
+                milliseconds: (event['durationMs'] as num?)?.toInt() ?? 0),
+          ));
+          route.finish();
+      }
+      return;
+    }
+    final sessionId = '${event['sessionId'] ?? ''}';
+    final pty = _ptyRoutes[sessionId];
+    if (pty != null && !pty.isClosed) {
+      pty.add(Map<dynamic, dynamic>.from(event));
+    }
+  }
 
   /// Where the rootfs lives and whether proot can be exec'd at all.
   Future<RuntimeStatus> probe() async {
@@ -115,44 +227,12 @@ class WorkspaceChannel {
       CommandRequest r) {
     final events = StreamController<CommandEvent>();
     final output = StreamController<CommandOutput>();
-    late StreamSubscription<dynamic> sub;
-
-    var closed = false;
-    Future<void> finish([Object? error]) async {
-      if (closed) return;
-      closed = true;
-      if (error != null) events.addError(error);
-      unawaited(events.close());
-      unawaited(output.close());
-      await sub.cancel();
-    }
-
-    events.onCancel = finish;
-    sub = _eventStream().listen((e) {
-      if (closed) return;
-      if (e is! Map) return;
-      final id = '${e['runId'] ?? ''}';
-      if (id != r.runId) return;
-      switch ('${e['type'] ?? ''}') {
-        case 'started':
-          events.add(CommandStarted((e['pid'] as num?)?.toInt() ?? -1));
-        case 'stdout':
-          final d = e['data'];
-          if (d is Uint8List) output.add(CommandOutput(d, isStderr: false));
-        case 'stderr':
-          final d = e['data'];
-          if (d is Uint8List) output.add(CommandOutput(d, isStderr: true));
-        case 'exit':
-          events.add(CommandExited(
-            exitCode: (e['exitCode'] as num?)?.toInt() ?? -1,
-            timedOut: _flag(e['timedOut']),
-            cancelled: _flag(e['cancelled']),
-            duration:
-                Duration(milliseconds: (e['durationMs'] as num?)?.toInt() ?? 0),
-          ));
-          unawaited(finish());
-      }
-    }, onError: (Object error) => finish(error), onDone: finish);
+    _execRoutes[r.runId]?.finish(StateError('Duplicate workspace run id'));
+    final route =
+        _ExecRoute(r.runId, events, output, _execRoutes, _maybeStopEvents);
+    _execRoutes[r.runId] = route;
+    events.onCancel = route.finish;
+    _ensureEvents();
 
     // The native side answers a map ("started" to true) rather than a bare
     // bool, and invokeMethod<bool> would cast that map to bool and throw on
@@ -176,7 +256,7 @@ class WorkspaceChannel {
     }).catchError((Object e) {
       // the command never started, so there will be no exit event to close
       // this stream. without this the caller waits on a stream that never ends
-      unawaited(finish(e));
+      route.finish(e);
       return false;
     }));
 
@@ -243,31 +323,33 @@ class WorkspaceChannel {
   /// repainting on each.
   void onExtract(
       void Function(int entries, int bytes, String currentEntry) onEvent) {
-    _extractSub ??= _eventStream().listen((e) {
-      if (e is! Map || '${e['type']}' != 'extract') return;
-      onEvent((e['entries'] as num?)?.toInt() ?? 0,
-          (e['bytes'] as num?)?.toInt() ?? 0, '${e['currentEntry'] ?? ''}');
-    });
+    _extractHandler = onEvent;
+    _ensureEvents();
   }
-
-  StreamSubscription<dynamic>? _extractSub;
 
   /// The raw output of one pty session, demultiplexed out of the shared event
   /// stream. Taken as a stream rather than a callback so a session has one owner
   /// and cannot end up with two listeners fighting over the same bytes.
-  Stream<Map<dynamic, dynamic>> ptyEvents(String sessionId) => _eventStream()
-      .where((e) => e is Map && '${e['sessionId']}' == sessionId)
-      .cast<Map<dynamic, dynamic>>();
+  Stream<Map<dynamic, dynamic>> ptyEvents(String sessionId) {
+    final route = _ptyRoutes.putIfAbsent(sessionId, () {
+      final controller = StreamController<Map<dynamic, dynamic>>();
+      controller.onCancel = () {
+        if (identical(_ptyRoutes[sessionId], controller)) {
+          _ptyRoutes.remove(sessionId);
+          _maybeStopEvents();
+        }
+      };
+      return controller;
+    });
+    _ensureEvents();
+    return route.stream;
+  }
 
   Stream<Uint8List> ptyOutput(String sessionId) => ptyEvents(sessionId)
       .where((e) => '${e['type']}' == 'pty')
       .map((e) => e['data'] is Uint8List
           ? e['data'] as Uint8List
           : Uint8List.fromList((e['data'] as List?)?.cast<int>() ?? const []));
-
-  Stream<dynamic> _eventStream() {
-    return _raw ??= _events.receiveBroadcastStream();
-  }
 
   /// NSNumber decodes as a number and a JS bridge would decode as a string, so
   /// every boolean flag is normalised in one place.

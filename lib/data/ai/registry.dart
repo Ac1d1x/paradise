@@ -329,20 +329,6 @@ ModelEntry enrich(ModelEntry model, String providerId, {bool crossProvider = tru
   );
 }
 
-// used when the provider exposes no model list endpoint
-Future<List<ModelEntry>> catalogModels(String providerId) async {
-  final remote = await _loadRemote();
-  for (final key in _candidateKeys(providerId)) {
-    final models = remote[key]?.models;
-    if (models != null) return models.entries.map((e) => _toEntry(e.value, e.key, null, ModelSource.catalog)).toList();
-  }
-  for (final key in _candidateKeys(providerId)) {
-    final models = modelCatalog[key]?.models;
-    if (models != null) return models.entries.map((e) => _toEntry(e.value, e.key, null, ModelSource.catalog)).toList();
-  }
-  return const [];
-}
-
 /// Every successful pull replaces the previous upstream list: an id the server
 /// no longer returns disappears instead of lingering as a zombie. Hand-added
 /// entries and per-model protocol overrides survive the pull.

@@ -23,6 +23,7 @@ import 'human/engine/proactive_queue.dart';
 import 'human/hub.dart';
 import 'human/human_models.dart';
 import 'models.dart';
+import 'recall/embedding/embedder.dart';
 import 'skills/skill_store.dart';
 import 'speech_config.dart';
 import 'store.dart';
@@ -73,6 +74,8 @@ class StoreBackupHost implements BackupHost {
   int applySettings(Map<String, dynamic> settings, {required bool merge}) {
     final previous = this.settings.recall;
     var n = this.settings.importBackup(settings, merge: merge);
+    RecallEmbeddingRuntime.configureIdleUnloadMinutes(
+        this.settings.recall.idleUnloadMinutes);
     _s.recallCoordinator.settingsChanged(previous);
     if (settings['web'] is Map) {
       final changed = _s.webConfig.importBackup(
@@ -288,9 +291,6 @@ class _UnifiedReplySession implements ReplySession {
   final HumanRunState? humanEnv;
   final StatusKind? restoreStatus;
   final cards.CardSend sendCardMsg;
-
-  @override
-  bool get isProactive => task != null;
 
   @override
   Future<AssembledCapabilities> assembleCapabilities() async {

@@ -29,14 +29,13 @@ List<HTool> buildWebTools({
       },
       (args) async {
         final query = '${args['query'] ?? ''}'.trim();
-        if (query.isEmpty) return 'Error: query is required.';
+        if (query.isEmpty) throw ArgumentError('query is required');
         final maxResults = args['max_results'] is num
             ? (args['max_results'] as num).round()
             : 5;
         try {
           final hits = await http().search(
             query,
-            engine: config.engine,
             maxResults: maxResults,
           );
           if (hits.isEmpty) return 'No search results for "$query".';
@@ -52,9 +51,9 @@ List<HTool> buildWebTools({
           }
           return lines.join('\n');
         } on WebSearchException catch (e) {
-          return 'Error: ${e.message}';
+          throw WebSearchException(e.message);
         } catch (e) {
-          return 'Error: web search failed ($e).';
+          throw WebSearchException('web search failed ($e)');
         }
       },
       required: const ['query'],
@@ -70,7 +69,7 @@ List<HTool> buildWebTools({
       },
       (args) async {
         final url = '${args['url'] ?? ''}'.trim();
-        if (url.isEmpty) return 'Error: url is required.';
+        if (url.isEmpty) throw ArgumentError('url is required');
         try {
           final page = await http().fetch(
             url,
@@ -84,9 +83,9 @@ List<HTool> buildWebTools({
           ];
           return out.join('\n');
         } on WebSearchException catch (e) {
-          return 'Error: ${e.message}';
+          throw WebSearchException(e.message);
         } catch (e) {
-          return 'Error: failed to fetch page ($e).';
+          throw WebSearchException('failed to fetch page ($e)');
         }
       },
       required: const ['url'],

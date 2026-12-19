@@ -215,7 +215,6 @@ class HumanModePlugin {
       proactive: env.proactive,
     );
     env.quote = null;
-    env.toolMsgs++;
     env.nextAt = _nowMs + env.rng.jitter(350, hs.jitter);
     return m;
   }

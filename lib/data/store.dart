@@ -88,10 +88,8 @@ class Store extends ChangeNotifier {
   );
   /// Humanize layer: settings, stickers, proactive schedule.
   HumanHub? human;
-
   /// Global tool permissions, interactive approval, MCP servers & tool log.
   late final ToolCenter tools;
-
   /// Workspace list and feature switch.
   late final WorkspaceStore workspace;
   late final _conversationWorkspace = ConversationWorkspace(
@@ -631,6 +629,8 @@ class Store extends ChangeNotifier {
   bool wsAvailable(String name) => _conversationWorkspace.available(name);
 
   void closeWorkspaceSessions(String chatId) => unawaited(_conversationWorkspace.closeExecSessions(chatId));
+  Future<void> prepareWorkspaceBindingChange(String chatId) => _conversationWorkspace.prepareWorkspaceBindingChange(chatId);
+  void finishWorkspaceBindingChange(String chatId) => _conversationWorkspace.finishWorkspaceBindingChange(chatId);
 
   Future<List<HTool>> wsTools(Chat chat, [ConversationRun? run]) => _conversationWorkspace.tools(
         chat,

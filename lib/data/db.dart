@@ -168,17 +168,6 @@ class ChatDb {
     return out;
   }
 
-  /// The list position of every chat, keyed by id. [loadChats] returns chats
-  /// already in this order; the caller keeps the number so a chat written
-  /// later lands back in the same slot.
-  Future<Map<String, int>> chatOrds() async {
-    final rows =
-        await _db.query('chats', columns: ['id', 'ord'], orderBy: 'ord ASC');
-    return {
-      for (final r in rows) r['id']! as String: (r['ord']! as num).toInt()
-    };
-  }
-
   /// Walk the existing composite key in bounded batches, including legacy
   /// REAL ordinals. Only decoded messages stay resident between batches.
   Future<void> loadTranscripts(List<Chat> chats,

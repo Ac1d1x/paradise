@@ -88,6 +88,7 @@ Future<ToolResultPart> executeReplyTool(
         maxOutputChars: maxOutputChars,
       ),
       images: outcome.images,
+      isError: outcome.isError,
     );
   } catch (error) {
     child.cancel();

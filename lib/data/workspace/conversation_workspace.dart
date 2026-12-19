@@ -42,6 +42,7 @@ class ConversationWorkspace {
   final Future<bool?> Function(Chat, WsPendingWrite) _confirmWrite;
   final void Function() _scheduleSave;
   final Map<String, WorkspaceExecSessions> _execSessions = {};
+  final Set<String> _changingBindings = {};
 
   Workspace? forChat(Chat chat) {
     final id = chat.ws.workspaceId;
@@ -99,7 +100,9 @@ class ConversationWorkspace {
   }) async {
     final ctx = await context(chat);
     final ws = forChat(chat);
-    if (ctx == null || ws == null) return const [];
+    if (ctx == null || ws == null || _changingBindings.contains(chat.id)) {
+      return const [];
+    }
     return [
       for (final name in _toolNamesFor(ws))
         if (available(name) && ctx.allows(name))
@@ -109,7 +112,8 @@ class ConversationWorkspace {
             WorkspaceTools.schemaFor(name),
             (args) async {
               final result = await _run(chat, ctx, name, args, onMeta);
-              return ToolRunResult(result.text, images: result.images);
+              return ToolRunResult(result.text,
+                  images: result.images, isError: result.isError);
             },
             required: WorkspaceTools.requiredFor(name),
           ),
@@ -142,6 +146,7 @@ class ConversationWorkspace {
   ) async {
     final ws = forChat(chat);
     if (ws == null ||
+        _changingBindings.contains(chat.id) ||
         !_workspace.toolsEnabled ||
         !identical(ctx.binding, chat.ws)) {
       return WsResult(
@@ -182,7 +187,11 @@ class ConversationWorkspace {
       out = WsResult(
         'Error: $error',
         WorkspaceToolMeta(tool: name, status: 'error', code: 'exception'),
+        isError: true,
       );
+    }
+    if (out.meta.status == 'error' || out.meta.status == 'denied') {
+      out = WsResult(out.text, out.meta, images: out.images, isError: true);
     }
     onMeta?.call(out.meta);
     _recordUse(chat);
@@ -330,6 +339,15 @@ class ConversationWorkspace {
   Future<void> closeExecSessions(String chatId) async {
     final sessions = _execSessions.remove(chatId);
     await sessions?.closeAll();
+  }
+
+  Future<void> prepareWorkspaceBindingChange(String chatId) async {
+    _changingBindings.add(chatId);
+    await closeExecSessions(chatId);
+  }
+
+  void finishWorkspaceBindingChange(String chatId) {
+    _changingBindings.remove(chatId);
   }
 
   Future<void> closeAllExecSessions() async {

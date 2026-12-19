@@ -503,7 +503,8 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
                   phase: _phase.toDouble(),
               ),
             ),
-            AnimatedBuilder(animation: _panel, builder: (_, __) => Positioned.fill(
+            AnimatedBuilder(
+              animation: _panel,
               child: ListView.builder(
                 controller: _scroll,
                 reverse: true,
@@ -515,7 +516,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
                   final j = ms.indexWhere((m) => m.id == id);
                   return j < 0 ? null : ms.length - 1 - j;
                 },
-                padding: EdgeInsets.only(top: headTop + 44 + 10, bottom: inset() + _inputH + 6),
+                padding: EdgeInsets.only(top: headTop + 44 + 10, bottom: 6),
                 itemCount: ms.length,
                 itemBuilder: (context, i) {
                   final j = ms.length - 1 - i;
@@ -532,7 +533,11 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
                   );
                 },
               ),
-            )),
+              builder: (_, child) => Positioned.fill(
+                bottom: inset() + _inputH + 6,
+                child: child!,
+              ),
+            ),
             if (ms.isEmpty)
               Center(
                 child: Container(

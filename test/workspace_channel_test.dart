@@ -45,8 +45,8 @@ void main() {
             const MethodChannel('app.workspace/events'), null);
   });
 
-  CommandRequest makeRequest() => CommandRequest(
-        runId: 'r1',
+  CommandRequest makeRequest([String id = 'r1']) => CommandRequest(
+        runId: id,
         command: 'echo hi',
         rootfsDir: '/rootfs',
         tmpDir: '/tmp',
@@ -105,6 +105,50 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 20));
     await sub.cancel();
     expect(errors, isEmpty);
+  });
+
+  test('one event listener routes interleaved runs by run id', () async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    late MockStreamHandlerEventSink sink;
+    var listens = 0;
+    var cancels = 0;
+    messenger.setMockStreamHandler(
+      const EventChannel('app.workspace/events'),
+      MockStreamHandler.inline(
+        onListen: (_, events) {
+          listens++;
+          sink = events;
+        },
+        onCancel: (_) => cancels++,
+      ),
+    );
+    final first = channel.exec(makeRequest('one'));
+    final second = channel.exec(makeRequest('two'));
+    final firstEvents = <CommandEvent>[];
+    final secondEvents = <CommandEvent>[];
+    final firstSub = first.events.listen(firstEvents.add);
+    final secondSub = second.events.listen(secondEvents.add);
+    final firstOutput = <CommandOutput>[];
+    final secondOutput = <CommandOutput>[];
+    final firstOutSub = first.output.listen(firstOutput.add);
+    final secondOutSub = second.output.listen(secondOutput.add);
+    await Future<void>.delayed(Duration.zero);
+    sink.success({'type': 'stdout', 'runId': 'two', 'data': Uint8List.fromList([2])});
+    sink.success({'type': 'started', 'runId': 'one', 'pid': 11});
+    sink.success({'type': 'stdout', 'runId': 'one', 'data': Uint8List.fromList([1])});
+    sink.success({'type': 'exit', 'runId': 'two', 'exitCode': 2});
+    sink.success({'type': 'exit', 'runId': 'one', 'exitCode': 0});
+    await Future<void>.delayed(Duration.zero);
+    expect(listens, 1);
+    expect(firstEvents.whereType<CommandStarted>().single.pid, 11);
+    expect(firstEvents.whereType<CommandExited>().single.exitCode, 0);
+    expect(secondEvents.whereType<CommandExited>().single.exitCode, 2);
+    expect(firstOutput.single.bytes, [1]);
+    expect(secondOutput.single.bytes, [2]);
+    await Future.wait([firstSub.cancel(), secondSub.cancel(), firstOutSub.cancel(), secondOutSub.cancel()]);
+    await Future<void>.delayed(Duration.zero);
+    expect(cancels, 1);
   });
 
   test('cancel reads the boolean the native side answers with', () async {

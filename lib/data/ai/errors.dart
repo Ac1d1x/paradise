@@ -297,8 +297,6 @@ AiError? classifyStreamError(
   return AiError(kind, _short(redactSecrets(message, secrets)), status);
 }
 
-String extractMessage(String body) => _short(_extractMessage(body));
-
 String _extractMessage(String body) {
   try {
     final parsed = jsonDecode(body);

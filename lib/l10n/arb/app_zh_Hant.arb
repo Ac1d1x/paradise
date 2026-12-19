@@ -91,14 +91,6 @@
   "@accountPhotoFooter": {
     "description": "Section footer when a photo is set"
   },
-  "accountSetNewPhoto": "設定新照片",
-  "@accountSetNewPhoto": {
-    "description": "Photo row when one is already set"
-  },
-  "accountSetPhoto": "設定頭像",
-  "@accountSetPhoto": {
-    "description": "Photo row when none is set"
-  },
   "accountRemovePhoto": "移除照片",
   "@accountRemovePhoto": {
     "description": "Photo row that drops the current photo"
@@ -589,14 +581,6 @@
   "@settingsTitle": {
     "description": "Settings tab header"
   },
-  "settingsAccount": "我的帳號",
-  "@settingsAccount": {
-    "description": "Settings row"
-  },
-  "settingsAccountSub": "名稱與簡介",
-  "@settingsAccountSub": {
-    "description": "Settings row subtitle"
-  },
   "settingsAi": "AI",
   "@settingsAi": {
     "description": "Settings row for the model chain"
@@ -800,10 +784,6 @@
   "aboutContributorsFailed": "載入失敗，點按重試。",
   "@aboutContributorsFailed": {
     "description": "Row shown when the contributors list cannot be loaded"
-  },
-  "settingsContributorsThanks": "感謝所有貢獻者",
-  "@settingsContributorsThanks": {
-    "description": "Settings footer that opens the contributors list"
   },
   "previewSampleIncoming": "早安！今天有什麼可以幫你的？",
   "@previewSampleIncoming": {
@@ -1746,35 +1726,6 @@
   "@aiReplyMarkdownSub": {
     "description": "Switch subtitle"
   },
-  "aiReplyAgentPassUnlimited": "無限制",
-  "@aiReplyAgentPassUnlimited": {
-    "description": "Label of the no cap option"
-  },
-  "aiReplyAgentPassUnlimitedSub": "一直執行工具輪次，直到模型自己停下",
-  "@aiReplyAgentPassUnlimitedSub": {
-    "description": "Subtitle of the no cap option"
-  },
-  "aiReplyAgentPassRounds": "{count} 輪",
-  "@aiReplyAgentPassRounds": {
-    "description": "Value of a numeric cap option",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "aiReplyPersonaFooter": "人設卡片可以為單一對話單獨覆寫「詳細流程 / 思考 / 工具」顯示開關；選擇跟隨全域則沿用上方設定。",
-  "@aiReplyPersonaFooter": {
-    "description": "Note explaining the per persona override"
-  },
-  "aiReplySummaryThinking": "思考",
-  "@aiReplySummaryThinking": {
-    "description": "Chip in the settings row summary"
-  },
-  "aiReplySummaryNone": "僅結果",
-  "@aiReplySummaryNone": {
-    "description": "Settings row summary when both switches are off"
-  },
   "personaReplyUseGlobal": "使用「設定」裡的全域開關",
   "@personaReplyUseGlobal": {
     "description": "Option subtitle of the follow global state"
@@ -1967,17 +1918,9 @@
   "@humanTitle": {
     "description": "Title of the humanize settings page"
   },
-  "humanSubtitle": "正在輸入、主動發信、表情、記憶",
-  "@humanSubtitle": {
-    "description": "Settings row subtitle of the humanize entry"
-  },
   "humanFooter": "自然拆氣泡、擬真打字節奏、零往返內嵌表情與引用、外部記憶、內心獨白與主動發信。關閉後回到樸素串流助理。",
   "@humanFooter": {
     "description": "Note at the top of the humanize page"
-  },
-  "humanEnabled": "擬人化模式",
-  "@humanEnabled": {
-    "description": "Master switch of the humanize layer"
   },
   "humanProactive": "主動發信",
   "@humanProactive": {
@@ -1986,10 +1929,6 @@
   "humanStickersRow": "表情",
   "@humanStickersRow": {
     "description": "Row that opens the sticker library"
-  },
-  "humanMemoryRow": "長期記憶",
-  "@humanMemoryRow": {
-    "description": "Row that opens the memory page"
   },
   "humanToolsHeader": "工具",
   "@humanToolsHeader": {
@@ -2139,10 +2078,6 @@
   "@humanMerge": {
     "description": "Import mode that adds the new entries"
   },
-  "humanImported": "已匯入 {count} 筆",
-  "@humanImported": {
-    "description": "Bulletin after a successful import"
-  },
   "humanInvalidFile": "檔案無效",
   "@humanInvalidFile": {
     "description": "Bulletin when the import payload is broken"
@@ -2154,14 +2089,6 @@
   "humanImportFile": "從檔案匯入",
   "@humanImportFile": {
     "description": "Row that reads the import from a file"
-  },
-  "humanStickersGroup": "表情與標籤",
-  "@humanStickersGroup": {
-    "description": "Section header of the sticker export group"
-  },
-  "humanMemoryGroup": "記憶",
-  "@humanMemoryGroup": {
-    "description": "Section header of the memory export group"
   },
   "memoryTitle": "記憶",
   "@memoryTitle": {
@@ -2182,10 +2109,6 @@
   "toolPermAllow": "允許",
   "@toolPermAllow": {
     "description": "Dialog button that lets the call through"
-  },
-  "toolPermAsk": "詢問",
-  "@toolPermAsk": {
-    "description": "Permission state that confirms before every call"
   },
   "toolAddServer": "新增 MCP 伺服器",
   "@toolAddServer": {
@@ -2318,17 +2241,9 @@
   "@cardSetFallback": {
     "description": "Row that makes this card the fallback"
   },
-  "cardLockToChat": "把這張卡片鎖定到目前聊天",
-  "@cardLockToChat": {
-    "description": "Row that pins this card to the current chat"
-  },
   "cardNoChat": "請先建立聊天",
   "@cardNoChat": {
     "description": "Shown when there is no chat to lock the card to"
-  },
-  "cardNoChatSub": "開啟一個聊天，透過頂部選單鎖定卡片",
-  "@cardNoChatSub": {
-    "description": "Explains why no chat means no lock"
   },
   "cardLinkPersona": "連結到指定的 AI 人設",
   "@cardLinkPersona": {
@@ -2349,10 +2264,6 @@
   "attachTabGallery": "相簿",
   "@attachTabGallery": {
     "description": ""
-  },
-  "attachNoVision": "目前模型不支援圖片輸入，只能傳送普通文字檔案",
-  "@attachNoVision": {
-    "description": "使用者給不支援圖片的模型選擇圖片時的提示"
   },
   "attachNoVideo": "目前模型不支援影片輸入，無法傳送此影片",
   "@attachNoVideo": {
@@ -2401,10 +2312,6 @@
   },
   "cardDefaultLabel": "預設",
   "@cardDefaultLabel": {
-    "description": ""
-  },
-  "cardChatLabel": "對話",
-  "@cardChatLabel": {
     "description": ""
   },
   "cardCharacterLabel": "角色",
@@ -2616,7 +2523,6 @@
   "onboardHumanBody": "擬人化陪伴、長期記憶和本機工作區各有獨立開關，之後都可以在設定中變更。",
   "onboardVectorTitle": "端側向量長期記憶",
   "onboardVectorSubtitle": "在裝置本機進行語意檢索，找回過往對話中的相關資訊。",
-  "onboardHumanEnabled": "沉浸式回覆",
   "onboardSelfTitle": "你自己",
   "onboardSelfBody": "助手們在和誰聊天。你的名片會進入每一段提示詞，名字和頭像也會出現在應用的各個角落。",
   "onboardSelfName": "你的名字",
@@ -2624,8 +2530,6 @@
   "onboardSelfDesc": "關於你",
   "onboardSelfDescHint": "任何想讓角色知道的事：怎麼稱呼你、你是做什麼的、喜歡什麼。",
   "onboardSelfPhoto": "設定頭像",
-  "onboardSelfInjected": "注入方式",
-  "onboardSelfRole": "注入角色",
   "onboardPersonaTitle": "人設",
   "onboardPersonaBody": "選好誰在彼岸等你。點一下加入，再點一下移除。之後都可以隨意修改。",
   "personaBoyfriendName": "沈嶼",
@@ -3410,14 +3314,6 @@
   "@worldBookEntryPrioritySub": {
     "description": "World book UI"
   },
-  "worldBookEntryAiEditable": "允許 AI 微調",
-  "@worldBookEntryAiEditable": {
-    "description": "World book UI"
-  },
-  "worldBookEntryAiEditableSub": "助理可透過 memory 工具的 update_world 動作緩慢修改這一條",
-  "@worldBookEntryAiEditableSub": {
-    "description": "World book UI"
-  },
   "worldBookEntryDelete": "刪除條目",
   "@worldBookEntryDelete": {
     "description": "World book UI"
@@ -3563,7 +3459,6 @@
   "recallGroupRetrieval": "檢索參數",
   "recallGroupIndex": "索引與模型維護",
   "recallGroupDistillation": "整理策略",
-  "settingsGroupGeneral": "通用與資料",
   "toolWorkspaceHeader": "工作區外掛包",
   "toolWorkspaceFooter": "依會話插拔：命令工作階段、stdin、補丁與圖片檢視。",
   "toolMcpFooter": "模型只看到一個漸進式 mcp 工具，按需列出、檢視並呼叫這些遠端工具。",
@@ -3589,19 +3484,12 @@
   "humanToolsEnabled": "配套工具",
   "humanToolsEnabledSub": "remind（定時提醒與主動回訪）。記憶、表情與引用均已外置或內嵌，零工具往返。",
   "humanToolsFooter": "這個子開關獨立於上方的引擎總開關。關閉就是徹底沒有伴侶工具，而不是留下一排只能拒絕的動作。",
-  "processDetailsHeader": "詳細流程",
-  "processDetailsFooter": "統一控制使用者能看到哪些內部過程。隱藏詳細流程時，工具確認與提問卡片仍會正常彈出。",
   "processDetailsTitle": "顯示詳細流程",
   "processDetailsSub": "在回答上方顯示思考與工具呼叫步驟",
   "processThinking": "思考過程",
   "processThinkingSub": "顯示思考模型的推理內容",
   "processToolCalls": "工具呼叫",
   "processToolCallsSub": "為每次工具呼叫顯示一筆過程紀錄",
-  "replyExecutionHeader": "回覆與執行",
-  "replyExecutionFooter": "這些限制對所有能力模組生效。回覆或工具執行期間，停止按鈕始終可用。",
-  "replyMaxPass": "單次回覆工具輪數",
-  "replyMaxPassSub": "僅在至少有一個工具可用時生效",
-  "aiReplySummaryTools": "工具",
   "personaProcessHeader": "詳細流程",
   "personaProcessTitle": "顯示詳細流程",
   "personaProcessThinking": "思考過程",
@@ -3625,13 +3513,10 @@
   "humanAdvancedRow": "進階微調",
   "humanAdvancedSub": "節奏、貼圖、轉帳與工具權限",
   "humanAdvancedTitle": "進階微調",
-  "humanInteractionHeader": "互動與表達",
   "humanTransferCards": "紅包 / 轉帳卡片",
   "humanTransferCardsSub": "只發漂亮的卡片，不再維護假餘額。",
   "memoryFilter": "篩選範圍",
   "memoryGlobalProfile": "全域畫像",
-  "extendedToolsHeader": "擴充工具權限",
-  "extendedToolsFooter": "管理連網和技能工具的呼叫權限。",
   "aiCompactionAutoFooter": "約 90% 時在背景靜默預壓縮；達到 100% 後立即切換到摘要與最近原文繼續對話。每日整理會在首次開啟時處理增量足夠的會話並同步更新記憶。",
   "aiCompactionDaily": "每日首次開啟時自動整理",
   "aiCompactionDailySub": "每天首次開啟時，對增量足夠的對話自動壓縮並蒸餾記憶",
@@ -3808,26 +3693,16 @@
   "provModelStreaming": "串流輸出 (Streaming)",
   "provModelDelete": "刪除模型",
   "toolDescRemind": "依本地時間或分鐘數設定或取消定時提醒",
-  "memoryGlobalFooter": "所有角色共享的使用者核心畫像（稱呼、作息、偏好、雷區），由背景自動維護，也可手動修改。",
   "memoryGlobalHint": "例如：稱呼我小白；習慣熬夜；喜歡簡潔直接的溝通方式。",
   "memoryEmptyDoc": "（空白，點擊可手動填寫）",
   "memoryTapToEdit": "點擊檢視或編輯",
   "memoryMonologueHeader": "目前內心獨白",
   "memoryMonologueFooter": "角色此刻最真實的一兩句階段心境獨白，隨上下文壓縮與每日首次整理同步刷新，取代生硬的好感度數值。",
   "memoryMonologueEmpty": "還沒有獨白，聊幾句或點下方立即整理即可產生。",
-  "memoryMonologueHint": "以該角色第一人稱寫一兩句當下的心裡話……",
   "memoryRoleHeader": "角色專屬記憶",
   "memoryRoleHint": "記錄你和這個角色的共同經歷、約定與相處梗……",
   "memoryDistillNow": "立即整理記憶與獨白",
   "memoryDistilling": "整理中...",
-  "memoryPendingCount": "距上次整理新增 {n} 則訊息",
-  "@memoryPendingCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "memoryDistillDone": "已更新外部記憶與內心獨白",
   "memoryDistillNothing": "暫無需要整理的新對話",
   "memoryDistillFailed": "整理記憶失敗",
@@ -3839,7 +3714,6 @@
   "memoryDistillProcessed": "已檢查 {count} 則訊息，無需更新記憶",
   "@memoryDistillProcessed": {"placeholders": {"count": {"type": "int"}}},
   "memoryDistillSharedModelHint": "壓縮對話與整理記憶共用此模型",
-  "memoryClearChat": "清除該角色的記憶與獨白",
   "proactiveNotifTap": "你有一則提醒",
   "proactiveLimitsFooter": "緊急提醒可穿透勿擾時段；連續主動次數在你回覆後自動歸零。",
   "proactiveRemindersHeader": "待觸發提醒（{count}）",
@@ -3886,7 +3760,6 @@
   "recallEnabledHint": "在對話中讀取和整理記憶",
   "recallManage": "管理記憶卡片",
   "recallDefaultAccess": "新角色預設權限",
-  "recallEngineGroup": "檢索引擎與預算",
   "recallHybridMode": "混合向量檢索",
   "@recallHybridMode": { "description": "Toggle hybrid memory retrieval" },
   "recallHybridOn": "BM25 + 向量 · RRF",
@@ -3922,7 +3795,6 @@
   "recallBoostHint": "提高明確觸發詞命中的權重",
   "recallQuery": "最短查詢字數",
   "recallQueryHint": "短於此字數略過檢索，0 為關閉門控",
-  "recallPolicy": "世界書與整理策略",
   "recallLore": "綠燈世界書跨輪駐留",
   "recallLoreHint": "無互斥組的非 @D 綠燈命中共用預算",
   "recallAuto": "壓縮後自動整理",

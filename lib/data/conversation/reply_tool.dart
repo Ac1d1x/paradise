@@ -17,9 +17,10 @@ ToolPerm permOf(String? raw) => ToolPerm.values.firstWhere(
 /// that should travel with it; keeping them out of [text] means a text-only
 /// model can still read the result without receiving base64 noise.
 class ToolRunResult {
-  const ToolRunResult(this.text, {this.images = const []});
+  const ToolRunResult(this.text, {this.images = const [], this.isError = false});
   final String text;
   final List<ImagePart> images;
+  final bool isError;
 }
 
 class HTool {

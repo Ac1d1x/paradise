@@ -150,13 +150,9 @@ HTool? progressiveMcpTool({
                   'Do not retry it.';
             }
           }
-          try {
-            return await call(entry, arguments);
-          } catch (error) {
-            return 'Error: $error';
-          }
+          return call(entry, arguments);
         default:
-          return 'Error: action must be list, inspect or call.';
+          throw StateError('Action must be list, inspect or call.');
       }
     },
     required: ['action'],

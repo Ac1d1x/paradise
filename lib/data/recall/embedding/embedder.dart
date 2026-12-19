@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:ffi';
 import 'dart:isolate';
-import 'dart:io' show Platform;
+import 'dart:io' show FileSystemException, Platform;
 import 'dart:math' as math;
 
 import 'package:ffi/ffi.dart';
@@ -9,7 +9,9 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 
 abstract interface class Embedder {
-  Future<List<double>> embed(String text);
+  bool get alive;
+  Future<List<double>> embed(String text,
+      {Duration timeout = const Duration(seconds: 15)});
   Future<void> unload();
 }
 
@@ -28,8 +30,8 @@ class RecallModelInstaller {
         (throw StateError('Native model installer returned no path'));
   }
 
-  static Future<void> removeInstalled() async {
-    await _channel.invokeMethod<bool>('removeInstalled');
+  static Future<bool> removeInstalled() async {
+    return await _channel.invokeMethod<bool>('removeInstalled') ?? false;
   }
 
   static Future<bool> get isBundled async {
@@ -42,6 +44,7 @@ class NativeEmbedder implements Embedder {
   NativeEmbedder._(this._responses);
 
   SendPort? _commands;
+  @override
   bool get alive => _commands != null;
   Future<void> _tail = Future.value();
   Future<void>? _shutdown;
@@ -186,13 +189,17 @@ class NativeEmbedder implements Embedder {
 enum _ModelState { unloaded, loading, ready, draining }
 
 class RecallEmbeddingRuntime {
-  static NativeEmbedder? _worker;
+  static Embedder? _worker;
+  static Future<Embedder> Function()? _testLoader;
+  static Duration? _testIdleTimeout;
   static _ModelState _state = _ModelState.unloaded;
   static Future<void>? _loading;
   static Future<void>? _draining;
   static int _active = 0;
   static Completer<void>? _idle;
   static bool _removed = false;
+  static Timer? _idleTimer;
+  static int _idleMinutes = 3;
   static Future<void>? _removing;
   static int _generation = 0;
   static int get generation => _generation;
@@ -200,30 +207,63 @@ class RecallEmbeddingRuntime {
       _state == _ModelState.ready && (_worker?.alive ?? false);
   static const modelTag = RecallModelInstaller.modelSha256;
 
+  static void configureIdleUnloadMinutes(int minutes) {
+    _idleMinutes = minutes.clamp(1, 30);
+    _scheduleIdleUnload();
+  }
+
+  @visibleForTesting
+  static void configureForTesting({
+    required Future<Embedder> Function() loader,
+    required Duration idleTimeout,
+  }) {
+    _idleTimer?.cancel();
+    _idleTimer = null;
+    _testLoader = loader;
+    _testIdleTimeout = idleTimeout;
+    _removed = false;
+    _generation++;
+    _worker = null;
+    _state = _ModelState.unloaded;
+    _loading = null;
+    _draining = null;
+    _active = 0;
+    _idle = null;
+  }
+
   static Future<Duration> loadBundled() async {
     final started = Stopwatch()..start();
     if (_removing != null) throw StateError('Model removal pending');
     final epoch = generation;
     await _draining;
-    if (epoch != generation || _removing != null) throw StateError('Load interrupted');
+    if (epoch != generation || _removing != null) {
+      throw StateError('Load interrupted');
+    }
     _removed = false;
     await ensureLoaded();
     return started.elapsed;
   }
 
   static Future<void> ensureLoaded() async {
-    if (_state == _ModelState.draining || _removed) {
-      throw StateError('Model unavailable');
-    }
+    if (_removed) throw StateError('Model unavailable');
+    if (_state == _ModelState.draining) await _draining;
+    if (_removed) throw StateError('Model unavailable');
     if (isLoaded) return;
     await (_loading ??= _load());
     if (!isLoaded) throw StateError('Load interrupted');
+    _scheduleIdleUnload();
   }
 
   static Future<void> _load() async {
     _state = _ModelState.loading;
     _generation++;
     try {
+      final testLoader = _testLoader;
+      if (testLoader != null) {
+        _worker = await testLoader();
+        if (_state == _ModelState.loading) _state = _ModelState.ready;
+        return;
+      }
       if (!await RecallModelInstaller.isBundled) {
         throw StateError('Model unavailable');
       }
@@ -250,17 +290,24 @@ class RecallEmbeddingRuntime {
   static Future<List<double>> embed(String text,
       {Duration timeout = const Duration(seconds: 15)}) async {
     if (!isLoaded || _removed) throw StateError('Model unavailable');
+    _idleTimer?.cancel();
+    _idleTimer = null;
     _active++;
     try {
       return await _worker!.embed(text, timeout: timeout);
     } finally {
-      if (--_active == 0) _idle?.complete();
+      if (--_active == 0) {
+        _idle?.complete();
+        _scheduleIdleUnload();
+      }
     }
   }
 
   static Future<void> unload() => _draining ??= _drain();
 
   static Future<void> _drain() async {
+    _idleTimer?.cancel();
+    _idleTimer = null;
     _state = _ModelState.draining;
     _generation++;
     try {
@@ -278,22 +325,42 @@ class RecallEmbeddingRuntime {
     }
   }
 
+  static void _scheduleIdleUnload() {
+    _idleTimer?.cancel();
+    if (!isLoaded || _active != 0 || _removed) return;
+    final epoch = _generation;
+    _idleTimer = Timer(_testIdleTimeout ?? Duration(minutes: _idleMinutes), () {
+      if (epoch != _generation || _active != 0 || !isLoaded) return;
+      unawaited(unload());
+    });
+  }
+
   static Future<void> removeBundled() => _removing ??= _remove();
 
   static Future<void> _remove() async {
     _removed = true;
+    var removed = false;
     try {
       await unload();
-      await RecallModelInstaller.removeInstalled();
+      if (!await RecallModelInstaller.removeInstalled()) {
+        throw FileSystemException('Could not remove installed recall model');
+      }
+      removed = true;
     } finally {
+      if (!removed) _removed = false;
       _removing = null;
     }
   }
 }
 
 class FakeEmbedder implements Embedder {
+  bool _alive = true;
   @override
-  Future<List<double>> embed(String text) async {
+  bool get alive => _alive;
+
+  @override
+  Future<List<double>> embed(String text,
+      {Duration timeout = const Duration(seconds: 15)}) async {
     final values = List<double>.filled(512, 0);
     for (final rune in text.runes) {
       values[rune % values.length] += 1;
@@ -305,7 +372,9 @@ class FakeEmbedder implements Embedder {
   }
 
   @override
-  Future<void> unload() async {}
+  Future<void> unload() async {
+    _alive = false;
+  }
 }
 
 void _embeddingWorker(SendPort main) {

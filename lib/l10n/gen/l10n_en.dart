@@ -113,12 +113,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Hold the avatar above to remove the photo quickly.';
 
   @override
-  String get accountSetNewPhoto => 'Set New Photo';
-
-  @override
-  String get accountSetPhoto => 'Set Profile Photo';
-
-  @override
   String get accountRemovePhoto => 'Remove Photo';
 
   @override
@@ -502,12 +496,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsTitle => 'Settings';
 
   @override
-  String get settingsAccount => 'My Account';
-
-  @override
-  String get settingsAccountSub => 'Name and bio';
-
-  @override
   String get settingsAi => 'AI';
 
   @override
@@ -691,9 +679,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aboutContributorsFailed =>
       'Couldn\'t load the list. Tap to retry.';
-
-  @override
-  String get settingsContributorsThanks => 'Thanks to all contributors';
 
   @override
   String get previewSampleIncoming => 'Good morning! How can I help today?';
@@ -1496,28 +1481,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Render bold, code blocks, math and links in bubbles; turn off to display plain text';
 
   @override
-  String get aiReplyAgentPassUnlimited => 'Unlimited';
-
-  @override
-  String get aiReplyAgentPassUnlimitedSub =>
-      'Run tool rounds until the model stops on its own';
-
-  @override
-  String aiReplyAgentPassRounds(int count) {
-    return '$count rounds';
-  }
-
-  @override
-  String get aiReplyPersonaFooter =>
-      'A persona card can override Process details, Thinking and Tool calls for its own chats. Choosing Follow global uses the settings above.';
-
-  @override
-  String get aiReplySummaryThinking => 'thinking';
-
-  @override
-  String get aiReplySummaryNone => 'Results only';
-
-  @override
   String get personaReplyUseGlobal => 'Use the global switch in Settings';
 
   @override
@@ -1676,23 +1639,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get humanTitle => 'Humanize';
 
   @override
-  String get humanSubtitle => 'Typing, proactive messages, stickers, memory';
-
-  @override
   String get humanFooter =>
       'Split bubbles naturally, paced typing, inline stickers & quotes, external memory, inner monologue and proactive wake-ups. Turn off to return to plain streaming.';
-
-  @override
-  String get humanEnabled => 'Humanized mode';
 
   @override
   String get humanProactive => 'Proactive messages';
 
   @override
   String get humanStickersRow => 'Stickers';
-
-  @override
-  String get humanMemoryRow => 'Long term memory';
 
   @override
   String get humanToolsHeader => 'Tools';
@@ -1812,11 +1766,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get humanMerge => 'Merge';
 
   @override
-  String humanImported(int count) {
-    return 'Imported $count entries';
-  }
-
-  @override
   String get humanInvalidFile => 'Not a valid file';
 
   @override
@@ -1824,12 +1773,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get humanImportFile => 'Import from file';
-
-  @override
-  String get humanStickersGroup => 'Stickers and tags';
-
-  @override
-  String get humanMemoryGroup => 'Memory';
 
   @override
   String get memoryTitle => 'Memory';
@@ -1846,9 +1789,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get toolPermAllow => 'Allow';
-
-  @override
-  String get toolPermAsk => 'Ask';
 
   @override
   String get toolAddServer => 'Add MCP server';
@@ -1940,10 +1880,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get attachTabGallery => 'Gallery';
 
   @override
-  String get attachNoVision =>
-      'The current model does not accept images, so only plain text files can be sent';
-
-  @override
   String get attachNoVideo =>
       'The current model does not accept videos, so this clip cannot be sent to it';
 
@@ -1989,14 +1925,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cardSetFallback => 'Set as the fallback card';
 
   @override
-  String get cardLockToChat => 'Lock this card to the chat you are in';
-
-  @override
   String get cardNoChat => 'Create a chat first';
-
-  @override
-  String get cardNoChatSub =>
-      'Open a chat and use the header menu to lock a card';
 
   @override
   String get cardLinkPersona => 'Link to a specific AI persona';
@@ -2018,9 +1947,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cardDefaultLabel => 'Default';
-
-  @override
-  String get cardChatLabel => 'Chat';
 
   @override
   String get cardCharacterLabel => 'Character';
@@ -2659,9 +2585,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Use local semantic search to recall relevant details from past conversations.';
 
   @override
-  String get onboardHumanEnabled => 'Immersive replies';
-
-  @override
   String get onboardSelfTitle => 'You';
 
   @override
@@ -2683,12 +2606,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardSelfPhoto => 'Set photo';
-
-  @override
-  String get onboardSelfInjected => 'Injected as';
-
-  @override
-  String get onboardSelfRole => 'Injected as role';
 
   @override
   String get onboardPersonaTitle => 'Personas';
@@ -3628,13 +3545,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Higher survives a tight budget first';
 
   @override
-  String get worldBookEntryAiEditable => 'AI may refine';
-
-  @override
-  String get worldBookEntryAiEditableSub =>
-      'The assistant may slowly edit this entry with memory action \'update_world\'';
-
-  @override
   String get worldBookEntryDelete => 'Delete entry';
 
   @override
@@ -3761,9 +3671,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recallGroupDistillation => 'Memory consolidation';
 
   @override
-  String get settingsGroupGeneral => 'General and data';
-
-  @override
   String get toolWorkspaceHeader => 'Workspace pack';
 
   @override
@@ -3852,13 +3759,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'This sub-switch is independent of the engine switch above. Off means no companion tools at all, not a menu of dead actions.';
 
   @override
-  String get processDetailsHeader => 'Process details';
-
-  @override
-  String get processDetailsFooter =>
-      'One master switch for everything the user sees of the work. Tool confirmations and polls still appear when details are hidden.';
-
-  @override
   String get processDetailsTitle => 'Show process details';
 
   @override
@@ -3876,23 +3776,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get processToolCallsSub => 'Show a trace row for every tool call';
-
-  @override
-  String get replyExecutionHeader => 'Reply and execution';
-
-  @override
-  String get replyExecutionFooter =>
-      'These limits apply to every capability module. The stop button stays available while a reply or tool is running.';
-
-  @override
-  String get replyMaxPass => 'Tool rounds per reply';
-
-  @override
-  String get replyMaxPassSub =>
-      'Only applies when at least one tool is available';
-
-  @override
-  String get aiReplySummaryTools => 'tools';
 
   @override
   String get personaProcessHeader => 'Process details';
@@ -3970,9 +3853,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get humanAdvancedTitle => 'Advanced fine-tuning';
 
   @override
-  String get humanInteractionHeader => 'Interaction and expression';
-
-  @override
   String get humanTransferCards => 'Transfer and red-packet cards';
 
   @override
@@ -3984,13 +3864,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memoryGlobalProfile => 'Global profile';
-
-  @override
-  String get extendedToolsHeader => 'EXTENDED TOOLS';
-
-  @override
-  String get extendedToolsFooter =>
-      'Manage permissions for web and skill tools.';
 
   @override
   String get aiCompactionAutoFooter =>
@@ -4351,10 +4224,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Schedule or cancel a future reminder using local clock time or minutes';
 
   @override
-  String get memoryGlobalFooter =>
-      'Shared across every persona: your name, routine, preferences and boundaries. Automatically refined in the background.';
-
-  @override
   String get memoryGlobalHint =>
       'e.g. Call me Alex. Night owl. Prefers concise replies.';
 
@@ -4376,10 +4245,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'No inner monologue yet — chat a little or tap Distill now.';
 
   @override
-  String get memoryMonologueHint =>
-      '1-2 first-person sentences in this persona\'s voice...';
-
-  @override
   String get memoryRoleHeader => 'Role memory';
 
   @override
@@ -4391,11 +4256,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memoryDistilling => 'Distilling...';
-
-  @override
-  String memoryPendingCount(int n) {
-    return '$n new messages since last update';
-  }
 
   @override
   String get memoryDistillDone => 'Memory & monologue updated';
@@ -4434,9 +4294,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get memoryDistillSharedModelHint =>
       'Used by history compaction and memory distillation';
-
-  @override
-  String get memoryClearChat => 'Clear this role\'s memory & monologue';
 
   @override
   String get proactiveNotifTap => 'You have a reminder';
@@ -4592,9 +4449,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recallDefaultAccess => 'New role access';
 
   @override
-  String get recallEngineGroup => 'Retrieval & budget';
-
-  @override
   String get recallHybridMode => 'Hybrid vector retrieval';
 
   @override
@@ -4668,9 +4522,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recallQueryHint => 'Skip shorter queries · 0 disables';
-
-  @override
-  String get recallPolicy => 'World books & distillation';
 
   @override
   String get recallLore => 'Keep triggered lore across turns';

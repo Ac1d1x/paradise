@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'backup.dart';
 
 import '../ai_config.dart';
@@ -57,6 +55,3 @@ abstract class BackupHost {
   /// must not schedule another backup.
   void bump({bool dataChanged = true});
 }
-
-/// A coordinator-owned source of the archive bytes handed to transports.
-typedef BackupArchiveExporter = Future<Uint8List> Function();

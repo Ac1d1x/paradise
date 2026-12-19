@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'conversation/ask_tool.dart';
 import 'conversation/capability_assembler.dart';
 import 'conversation/mcp_tool.dart';
+import 'mcp/mcp_client.dart' show McpException;
 import 'conversation/reply_tool.dart';
 import 'tool_center.dart';
 
@@ -52,6 +55,7 @@ class CapabilityComposer {
   }
 
   HTool? _mcpTool() {
+    final directoryVersion = tools.mcpConfigVersion;
     final servers = [
       for (final server in tools.mcpServers)
         McpServerSummary(
@@ -79,8 +83,13 @@ class CapabilityComposer {
         final tool = tools.mcp.tools
             .where((candidate) => candidate.key == entry.key)
             .firstOrNull;
-        if (tool == null) {
-          return Future.value('Error: that MCP tool is gone.');
+        if (directoryVersion != tools.mcpConfigVersion ||
+            tool == null ||
+            tool.serverId != entry.serverId ||
+            tool.name != entry.name ||
+            jsonEncode(tool.schema) != jsonEncode(entry.schema)) {
+          throw McpException(
+              'MCP tool changed after this request was prepared. Refresh the tool list before calling it.');
         }
         return tools.mcp.call(tool, args, cancel: HTool.cancellation);
       },

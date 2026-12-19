@@ -498,10 +498,20 @@ Future<void> bindWorkspace(BuildContext context, Store st, Chat chat) async {
           confirmLabel: l.wsUnbind);
       if (!ok || !context.mounted) return;
     }
-    chat.ws = WorkspaceBinding();
+    await st.prepareWorkspaceBindingChange(chat.id);
+    try {
+      chat.ws = WorkspaceBinding();
+    } finally {
+      st.finishWorkspaceBindingChange(chat.id);
+    }
   } else {
-    chat.ws = WorkspaceBinding(
-        workspaceId: pick, cwd: st.workspace.byId(pick)?.defaultCwd ?? '');
+    await st.prepareWorkspaceBindingChange(chat.id);
+    try {
+      chat.ws = WorkspaceBinding(
+          workspaceId: pick, cwd: st.workspace.byId(pick)?.defaultCwd ?? '');
+    } finally {
+      st.finishWorkspaceBindingChange(chat.id);
+    }
   }
   chat.touch();
   st.saveChat(chat);

@@ -91,14 +91,6 @@
   "@accountPhotoFooter": {
     "description": "Section footer when a photo is set"
   },
-  "accountSetNewPhoto": "Set New Photo",
-  "@accountSetNewPhoto": {
-    "description": "Photo row when one is already set"
-  },
-  "accountSetPhoto": "Set Profile Photo",
-  "@accountSetPhoto": {
-    "description": "Photo row when none is set"
-  },
   "accountRemovePhoto": "Remove Photo",
   "@accountRemovePhoto": {
     "description": "Photo row that drops the current photo"
@@ -583,14 +575,6 @@
   "@settingsTitle": {
     "description": "Settings tab header"
   },
-  "settingsAccount": "My Account",
-  "@settingsAccount": {
-    "description": "Settings row"
-  },
-  "settingsAccountSub": "Name and bio",
-  "@settingsAccountSub": {
-    "description": "Settings row subtitle"
-  },
   "settingsAi": "AI",
   "@settingsAi": {
     "description": "Settings row for the model chain"
@@ -807,10 +791,6 @@
   "aboutContributorsFailed": "Couldn't load the list. Tap to retry.",
   "@aboutContributorsFailed": {
     "description": "Row shown when the contributors list cannot be loaded"
-  },
-  "settingsContributorsThanks": "Thanks to all contributors",
-  "@settingsContributorsThanks": {
-    "description": "Settings footer that opens the contributors list"
   },
   "previewSampleIncoming": "Good morning! How can I help today?",
   "@previewSampleIncoming": {
@@ -1733,35 +1713,6 @@
   "@aiReplyMarkdownSub": {
     "description": "Switch subtitle"
   },
-  "aiReplyAgentPassUnlimited": "Unlimited",
-  "@aiReplyAgentPassUnlimited": {
-    "description": "Label of the no cap option"
-  },
-  "aiReplyAgentPassUnlimitedSub": "Run tool rounds until the model stops on its own",
-  "@aiReplyAgentPassUnlimitedSub": {
-    "description": "Subtitle of the no cap option"
-  },
-  "aiReplyAgentPassRounds": "{count} rounds",
-  "@aiReplyAgentPassRounds": {
-    "description": "Value of a numeric cap option",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "aiReplyPersonaFooter": "A persona card can override Process details, Thinking and Tool calls for its own chats. Choosing Follow global uses the settings above.",
-  "@aiReplyPersonaFooter": {
-    "description": "Note explaining the per persona override"
-  },
-  "aiReplySummaryThinking": "thinking",
-  "@aiReplySummaryThinking": {
-    "description": "Chip in the settings row summary"
-  },
-  "aiReplySummaryNone": "Results only",
-  "@aiReplySummaryNone": {
-    "description": "Settings row summary when both switches are off"
-  },
   "personaReplyUseGlobal": "Use the global switch in Settings",
   "@personaReplyUseGlobal": {
     "description": "Option subtitle of the follow global state"
@@ -1979,17 +1930,9 @@
   "@humanTitle": {
     "description": "Title of the humanize settings page"
   },
-  "humanSubtitle": "Typing, proactive messages, stickers, memory",
-  "@humanSubtitle": {
-    "description": "Settings row subtitle of the humanize entry"
-  },
   "humanFooter": "Split bubbles naturally, paced typing, inline stickers & quotes, external memory, inner monologue and proactive wake-ups. Turn off to return to plain streaming.",
   "@humanFooter": {
     "description": "Note at the top of the humanize page"
-  },
-  "humanEnabled": "Humanized mode",
-  "@humanEnabled": {
-    "description": "Master switch of the humanize layer"
   },
   "humanProactive": "Proactive messages",
   "@humanProactive": {
@@ -1998,10 +1941,6 @@
   "humanStickersRow": "Stickers",
   "@humanStickersRow": {
     "description": "Row that opens the sticker library"
-  },
-  "humanMemoryRow": "Long term memory",
-  "@humanMemoryRow": {
-    "description": "Row that opens the memory page"
   },
   "humanToolsHeader": "Tools",
   "@humanToolsHeader": {
@@ -2159,15 +2098,6 @@
   "@humanMerge": {
     "description": "Import mode that adds the new entries"
   },
-  "humanImported": "Imported {count} entries",
-  "@humanImported": {
-    "description": "Bulletin after a successful import",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "humanInvalidFile": "Not a valid file",
   "@humanInvalidFile": {
     "description": "Bulletin when the import payload is broken"
@@ -2179,14 +2109,6 @@
   "humanImportFile": "Import from file",
   "@humanImportFile": {
     "description": "Row that reads the import from a file"
-  },
-  "humanStickersGroup": "Stickers and tags",
-  "@humanStickersGroup": {
-    "description": "Section header of the sticker export group"
-  },
-  "humanMemoryGroup": "Memory",
-  "@humanMemoryGroup": {
-    "description": "Section header of the memory export group"
   },
   "memoryTitle": "Memory",
   "@memoryTitle": {
@@ -2207,10 +2129,6 @@
   "toolPermAllow": "Allow",
   "@toolPermAllow": {
     "description": "Dialog button that lets the call through"
-  },
-  "toolPermAsk": "Ask",
-  "@toolPermAsk": {
-    "description": "Permission state that confirms before every call"
   },
   "toolAddServer": "Add MCP server",
   "@toolAddServer": {
@@ -2324,10 +2242,6 @@
   "@attachTabGallery": {
     "description": "Title of the attachment sheet tab"
   },
-  "attachNoVision": "The current model does not accept images, so only plain text files can be sent",
-  "@attachNoVision": {
-    "description": "Hint when the user tries to attach an image to a model without image input"
-  },
   "attachNoVideo": "The current model does not accept videos, so this clip cannot be sent to it",
   "@attachNoVideo": {
     "description": "Hint when the user tries to attach a video to a model without video input"
@@ -2391,17 +2305,9 @@
   "@cardSetFallback": {
     "description": "Row that makes this card the fallback"
   },
-  "cardLockToChat": "Lock this card to the chat you are in",
-  "@cardLockToChat": {
-    "description": "Row that pins this card to the current chat"
-  },
   "cardNoChat": "Create a chat first",
   "@cardNoChat": {
     "description": "Shown when there is no chat to lock the card to"
-  },
-  "cardNoChatSub": "Open a chat and use the header menu to lock a card",
-  "@cardNoChatSub": {
-    "description": "Explains why no chat means no lock"
   },
   "cardLinkPersona": "Link to a specific AI persona",
   "@cardLinkPersona": {
@@ -2430,10 +2336,6 @@
   "cardDefaultLabel": "Default",
   "@cardDefaultLabel": {
     "description": "Row that makes this card the global fallback"
-  },
-  "cardChatLabel": "Chat",
-  "@cardChatLabel": {
-    "description": "Row that locks the card to a chat"
   },
   "cardCharacterLabel": "Character",
   "@cardCharacterLabel": {
@@ -3211,10 +3113,6 @@
   "@onboardHumanBody": {
     "description": "Humanize step body"
   },
-  "onboardHumanEnabled": "Immersive replies",
-  "@onboardHumanEnabled": {
-    "description": "Humanize master switch"
-  },
   "onboardSelfTitle": "You",
   "@onboardSelfTitle": {
     "description": "Self persona step title"
@@ -3242,14 +3140,6 @@
   "onboardSelfPhoto": "Set photo",
   "@onboardSelfPhoto": {
     "description": "Self avatar button"
-  },
-  "onboardSelfInjected": "Injected as",
-  "@onboardSelfInjected": {
-    "description": "Self prompt position label"
-  },
-  "onboardSelfRole": "Injected as role",
-  "@onboardSelfRole": {
-    "description": "Self role label"
   },
   "onboardPersonaTitle": "Personas",
   "@onboardPersonaTitle": {
@@ -4225,14 +4115,6 @@
   "@worldBookEntryPrioritySub": {
     "description": "World book UI"
   },
-  "worldBookEntryAiEditable": "AI may refine",
-  "@worldBookEntryAiEditable": {
-    "description": "World book UI"
-  },
-  "worldBookEntryAiEditableSub": "The assistant may slowly edit this entry with memory action 'update_world'",
-  "@worldBookEntryAiEditableSub": {
-    "description": "World book UI"
-  },
   "worldBookEntryDelete": "Delete entry",
   "@worldBookEntryDelete": {
     "description": "World book UI"
@@ -4378,7 +4260,6 @@
   "recallGroupRetrieval": "Retrieval parameters",
   "recallGroupIndex": "Index and model maintenance",
   "recallGroupDistillation": "Memory consolidation",
-  "settingsGroupGeneral": "General and data",
   "toolWorkspaceHeader": "Workspace pack",
   "toolWorkspaceFooter": "Pluggable per conversation: a command session, its stdin, patches and image view.",
   "toolMcpFooter": "The model sees one progressive mcp tool that lists, inspects and calls these remote tools on demand.",
@@ -4404,19 +4285,12 @@
   "humanToolsEnabled": "Companion tools",
   "humanToolsEnabledSub": "remind (scheduled reminders & check-ins). Memory, stickers and quotes work inline with zero tool round-trips.",
   "humanToolsFooter": "This sub-switch is independent of the engine switch above. Off means no companion tools at all, not a menu of dead actions.",
-  "processDetailsHeader": "Process details",
-  "processDetailsFooter": "One master switch for everything the user sees of the work. Tool confirmations and polls still appear when details are hidden.",
   "processDetailsTitle": "Show process details",
   "processDetailsSub": "Show thinking and tool calls as steps above the answer",
   "processThinking": "Thinking",
   "processThinkingSub": "Show the reasoning of a thinking model",
   "processToolCalls": "Tool calls",
   "processToolCallsSub": "Show a trace row for every tool call",
-  "replyExecutionHeader": "Reply and execution",
-  "replyExecutionFooter": "These limits apply to every capability module. The stop button stays available while a reply or tool is running.",
-  "replyMaxPass": "Tool rounds per reply",
-  "replyMaxPassSub": "Only applies when at least one tool is available",
-  "aiReplySummaryTools": "tools",
   "personaProcessHeader": "Process details",
   "personaProcessTitle": "Show process details",
   "personaProcessThinking": "Thinking",
@@ -4440,13 +4314,10 @@
   "humanAdvancedRow": "Advanced fine-tuning",
   "humanAdvancedSub": "Pacing, stickers, transfers and tool permissions",
   "humanAdvancedTitle": "Advanced fine-tuning",
-  "humanInteractionHeader": "Interaction and expression",
   "humanTransferCards": "Transfer and red-packet cards",
   "humanTransferCardsSub": "Offer the pretty card without any fake balance.",
   "memoryFilter": "Showing",
   "memoryGlobalProfile": "Global profile",
-  "extendedToolsHeader": "EXTENDED TOOLS",
-  "extendedToolsFooter": "Manage permissions for web and skill tools.",
   "aiCompactionAutoFooter": "Silently prepares a summary in the background at about 90%. At 100%, the summary and recent original messages take over immediately. Daily consolidation also updates memory for chats with enough new activity when first opened each day.",
   "aiCompactionDaily": "Consolidate on first open each day",
   "aiCompactionDailySub": "Compact and distill memory once per day for chats with enough new messages",
@@ -4623,26 +4494,16 @@
   "provModelStreaming": "Streaming (SSE)",
   "provModelDelete": "Delete model",
   "toolDescRemind": "Schedule or cancel a future reminder using local clock time or minutes",
-  "memoryGlobalFooter": "Shared across every persona: your name, routine, preferences and boundaries. Automatically refined in the background.",
   "memoryGlobalHint": "e.g. Call me Alex. Night owl. Prefers concise replies.",
   "memoryEmptyDoc": "(Empty — tap to write)",
   "memoryTapToEdit": "Tap to view or edit",
   "memoryMonologueHeader": "Inner monologue",
   "memoryMonologueFooter": "1-2 quiet first-person sentences reflecting how this persona currently feels. Refreshed automatically alongside compaction and daily consolidation.",
   "memoryMonologueEmpty": "No inner monologue yet — chat a little or tap Distill now.",
-  "memoryMonologueHint": "1-2 first-person sentences in this persona's voice...",
   "memoryRoleHeader": "Role memory",
   "memoryRoleHint": "Shared experiences, promises, and running jokes with this persona...",
   "memoryDistillNow": "Distill memory & monologue now",
   "memoryDistilling": "Distilling...",
-  "memoryPendingCount": "{n} new messages since last update",
-  "@memoryPendingCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "memoryDistillDone": "Memory & monologue updated",
   "memoryDistillNothing": "No new messages to distill",
   "memoryDistillFailed": "Could not distill memory",
@@ -4654,7 +4515,6 @@
   "memoryDistillProcessed": "Checked {count} messages. No memory changes were needed",
   "@memoryDistillProcessed": {"placeholders": {"count": {"type": "int"}}},
   "memoryDistillSharedModelHint": "Used by history compaction and memory distillation",
-  "memoryClearChat": "Clear this role's memory & monologue",
   "proactiveNotifTap": "You have a reminder",
   "proactiveLimitsFooter": "Urgent reminders still pass through quiet hours. Consecutive cap resets as soon as you reply.",
   "proactiveRemindersHeader": "Pending reminders ({count})",
@@ -4717,7 +4577,6 @@
   "recallEnabledHint": "Use and update memories in chats",
   "recallManage": "Manage cards",
   "recallDefaultAccess": "New role access",
-  "recallEngineGroup": "Retrieval & budget",
   "recallHybridMode": "Hybrid vector retrieval",
   "@recallHybridMode": { "description": "Toggle hybrid memory retrieval" },
   "recallHybridOn": "BM25 + vectors · RRF",
@@ -4753,7 +4612,6 @@
   "recallBoostHint": "Weight of explicit trigger matches",
   "recallQuery": "Min Query Chars",
   "recallQueryHint": "Skip shorter queries · 0 disables",
-  "recallPolicy": "World books & distillation",
   "recallLore": "Keep triggered lore across turns",
   "recallLoreHint": "Ungrouped hits outside @D share the budget",
   "recallAuto": "Distill after compaction",

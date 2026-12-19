@@ -18,8 +18,17 @@ class RecallModelPlugin(private val context: Context) {
             methodChannel.setMethodCallHandler { call, result ->
                 if (call.method == "isBundled") { result.success(BuildConfig.BUNDLE_EMBED_MODEL); return@setMethodCallHandler }
                 if (call.method == "removeInstalled") {
-                    val removed = File(context.noBackupFilesDir, "recall/models").deleteRecursively()
-                    result.success(removed)
+                    executor.execute {
+                        try {
+                            val directory = File(context.noBackupFilesDir, "recall/models")
+                            val removed = !directory.exists() || directory.deleteRecursively()
+                            android.os.Handler(context.mainLooper).post { result.success(removed) }
+                        } catch (error: Exception) {
+                            android.os.Handler(context.mainLooper).post {
+                                result.error("remove", error.message, null)
+                            }
+                        }
+                    }
                     return@setMethodCallHandler
                 }
                 if (call.method != "installBundled") { result.notImplemented(); return@setMethodCallHandler }

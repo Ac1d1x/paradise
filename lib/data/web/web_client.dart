@@ -3,7 +3,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'web_config.dart';
 import 'web_html.dart';
 
 class WebFetchResult {
@@ -80,7 +79,6 @@ class WebClient {
 
   Future<List<WebSearchHit>> search(
     String query, {
-    WebSearchEngine engine = WebSearchEngine.exa,
     int maxResults = 5,
   }) async {
     final q = query.trim();

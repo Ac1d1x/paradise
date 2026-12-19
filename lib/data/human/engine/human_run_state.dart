@@ -25,6 +25,5 @@ class HumanRunState {
 
   String? quote;
   int textSent = 0;
-  int toolMsgs = 0;
   int nextAt = 0;
 }

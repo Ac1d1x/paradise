@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart'
     show CircularProgressIndicator, SelectableText;
@@ -175,8 +174,7 @@ class _FilePreviewPageState extends State<FilePreviewPage> {
   /// A `.svg` routes to the html kind and previews as a rendered image, but
   /// only while the bytes really are markup; the flip to source is always
   /// available, so a broken file can still be read.
-  bool get _isSvg =>
-      widget.file.path.toLowerCase().endsWith('.svg');
+  bool get _isSvg => widget.file.path.toLowerCase().endsWith('.svg');
 
   /// The rendered half of an html or svg file, reading the file itself.
   Widget _RenderedBody({required File file}) {
@@ -234,12 +232,6 @@ class _ImageBodyState extends State<_ImageBody> {
         return;
       }
       final bytes = await widget.file.readAsBytes();
-      final codec = await ui.instantiateImageCodec(bytes);
-      final frame = await codec.getNextFrame();
-      // read only to prove it decodes at all, so it goes back rather than being
-      // held alongside the Image.memory below, which decodes its own
-      frame.image.dispose();
-      codec.dispose();
       if (!mounted) return;
       setState(() => _bytes = bytes);
     } catch (e) {
@@ -255,6 +247,8 @@ class _ImageBodyState extends State<_ImageBody> {
       return Center(
           child: CircularProgressIndicator(
               strokeWidth: 2, color: context.p.subtitle));
+    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final size = MediaQuery.sizeOf(context);
     return Center(
       child: InteractiveViewer(
         minScale: 0.5,
@@ -267,6 +261,8 @@ class _ImageBodyState extends State<_ImageBody> {
             // instead of being blown up to fill the screen
             fit: BoxFit.scaleDown,
             filterQuality: FilterQuality.medium,
+            cacheWidth: (size.width * pixelRatio).round().clamp(1, 8192),
+            cacheHeight: (size.height * pixelRatio).round().clamp(1, 8192),
             errorBuilder: (_, __, ___) =>
                 WsEmpty(icon: Ic.image, title: context.l.wsPreviewBinary),
           ),

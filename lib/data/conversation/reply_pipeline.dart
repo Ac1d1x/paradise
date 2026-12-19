@@ -7,12 +7,6 @@ import 'reply_sink.dart';
 import 'reply_tool.dart';
 import 'tool_loop.dart';
 
-typedef PreparedReply = ({
-  String system,
-  List<ChatTurn> turns,
-  List<HTool> tools
-});
-
 /// Runs one prepared reply through the shared loop.
 ///
 /// This is the only place the app calls [runToolLoop]. Both the standard

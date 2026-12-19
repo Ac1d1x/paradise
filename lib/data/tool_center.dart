@@ -41,6 +41,7 @@ class ToolCenter extends ChangeNotifier {
   static const _mcpKey = 'tools.mcp.v1';
   final List<McpServerConfig> _servers = [];
   int _mcpConfigVersion = 0;
+  int get mcpConfigVersion => _mcpConfigVersion;
   Future<void>? _mcpRefreshJob;
   final McpHub mcp = McpHub();
   final List<String> toolLog = [];

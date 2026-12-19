@@ -101,12 +101,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accountPhotoFooter => '长按上方头像即可快速移除照片。';
 
   @override
-  String get accountSetNewPhoto => '设置新照片';
-
-  @override
-  String get accountSetPhoto => '设置头像';
-
-  @override
   String get accountRemovePhoto => '移除照片';
 
   @override
@@ -484,12 +478,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsTitle => '设置';
 
   @override
-  String get settingsAccount => '我的账号';
-
-  @override
-  String get settingsAccountSub => '名称和简介';
-
-  @override
   String get settingsAi => 'AI';
 
   @override
@@ -656,9 +644,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aboutContributorsFailed => '加载失败，点击重试。';
-
-  @override
-  String get settingsContributorsThanks => '感谢所有贡献者';
 
   @override
   String get previewSampleIncoming => '早上好！今天有什么可以帮你的？';
@@ -1433,27 +1418,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiReplyMarkdownSub => '气泡里渲染加粗、代码块、公式与链接；关闭后按纯文本显示';
 
   @override
-  String get aiReplyAgentPassUnlimited => '无限制';
-
-  @override
-  String get aiReplyAgentPassUnlimitedSub => '一直执行工具轮次，直到模型自己停下';
-
-  @override
-  String aiReplyAgentPassRounds(int count) {
-    return '$count 轮';
-  }
-
-  @override
-  String get aiReplyPersonaFooter =>
-      '人设卡片可以为单个聊天单独覆盖「详细流程 / 思考 / 工具」显示开关；选择跟随全局则沿用上方设置。';
-
-  @override
-  String get aiReplySummaryThinking => '思考';
-
-  @override
-  String get aiReplySummaryNone => '仅结果';
-
-  @override
   String get personaReplyUseGlobal => '使用「设置」里的全局开关';
 
   @override
@@ -1610,23 +1574,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get humanTitle => '拟人化';
 
   @override
-  String get humanSubtitle => '正在输入、主动发信、表情、记忆';
-
-  @override
   String get humanFooter =>
       '自然拆气泡、拟真打字节奏、零往返内联表情与引用、外部记忆、内心独白与主动发信。关闭后回到朴素流式助手。';
-
-  @override
-  String get humanEnabled => '拟人化模式';
 
   @override
   String get humanProactive => '主动发信';
 
   @override
   String get humanStickersRow => '表情';
-
-  @override
-  String get humanMemoryRow => '长期记忆';
 
   @override
   String get humanToolsHeader => '工具';
@@ -1742,11 +1697,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get humanMerge => '合并';
 
   @override
-  String humanImported(int count) {
-    return '已导入 $count 条';
-  }
-
-  @override
   String get humanInvalidFile => '文件无效';
 
   @override
@@ -1754,12 +1704,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get humanImportFile => '从文件导入';
-
-  @override
-  String get humanStickersGroup => '表情与标签';
-
-  @override
-  String get humanMemoryGroup => '记忆';
 
   @override
   String get memoryTitle => '记忆';
@@ -1776,9 +1720,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get toolPermAllow => '允许';
-
-  @override
-  String get toolPermAsk => '询问';
 
   @override
   String get toolAddServer => '添加 MCP 服务器';
@@ -1870,9 +1811,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get attachTabGallery => '相册';
 
   @override
-  String get attachNoVision => '当前模型不支持图片输入，只能发送普通文字文件';
-
-  @override
   String get attachNoVideo => '当前模型不支持视频输入，无法发送此视频';
 
   @override
@@ -1917,13 +1855,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cardSetFallback => '设为兜底卡片';
 
   @override
-  String get cardLockToChat => '把此卡片锁定到当前聊天';
-
-  @override
   String get cardNoChat => '请先创建聊天';
-
-  @override
-  String get cardNoChatSub => '打开一个聊天，通过顶部菜单锁定卡片';
 
   @override
   String get cardLinkPersona => '关联到指定的 AI 人设';
@@ -1945,9 +1877,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cardDefaultLabel => '默认';
-
-  @override
-  String get cardChatLabel => '会话';
 
   @override
   String get cardCharacterLabel => '角色';
@@ -2547,9 +2476,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onboardVectorSubtitle => '在设备本地进行语义检索，找回过往对话中的相关信息。';
 
   @override
-  String get onboardHumanEnabled => '沉浸式回复';
-
-  @override
   String get onboardSelfTitle => '你自己';
 
   @override
@@ -2569,12 +2495,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get onboardSelfPhoto => '设置头像';
-
-  @override
-  String get onboardSelfInjected => '注入方式';
-
-  @override
-  String get onboardSelfRole => '注入角色';
 
   @override
   String get onboardPersonaTitle => '人设';
@@ -3443,13 +3363,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get worldBookEntryPrioritySub => '预算不足时，优先级高的先保留';
 
   @override
-  String get worldBookEntryAiEditable => '允许 AI 微调';
-
-  @override
-  String get worldBookEntryAiEditableSub =>
-      '助手可通过 memory 工具的 update_world 动作缓慢修改这一条';
-
-  @override
   String get worldBookEntryDelete => '删除条目';
 
   @override
@@ -3571,9 +3484,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recallGroupDistillation => '整理策略';
 
   @override
-  String get settingsGroupGeneral => '通用与数据';
-
-  @override
   String get toolWorkspaceHeader => '工作区外挂包';
 
   @override
@@ -3651,12 +3561,6 @@ class AppLocalizationsZh extends AppLocalizations {
       '这个子开关独立于上方的引擎总开关。关闭就是彻底没有伴侣工具，而不是留下一排只能拒绝的动作。';
 
   @override
-  String get processDetailsHeader => '详细流程';
-
-  @override
-  String get processDetailsFooter => '统一控制用户能看到哪些内部过程。隐藏详细流程时，工具确认与提问卡片仍会正常弹出。';
-
-  @override
   String get processDetailsTitle => '显示详细流程';
 
   @override
@@ -3673,21 +3577,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get processToolCallsSub => '为每次工具调用显示一条过程记录';
-
-  @override
-  String get replyExecutionHeader => '回复与执行';
-
-  @override
-  String get replyExecutionFooter => '这些限制对所有能力模块生效。回复或工具执行期间，停止按钮始终可用。';
-
-  @override
-  String get replyMaxPass => '单次回复工具轮数';
-
-  @override
-  String get replyMaxPassSub => '仅在至少有一个工具可用时生效';
-
-  @override
-  String get aiReplySummaryTools => '工具';
 
   @override
   String get personaProcessHeader => '详细流程';
@@ -3759,9 +3648,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get humanAdvancedTitle => '高级微调';
 
   @override
-  String get humanInteractionHeader => '互动与表达';
-
-  @override
   String get humanTransferCards => '红包 / 转账卡片';
 
   @override
@@ -3772,12 +3658,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get memoryGlobalProfile => '全局画像';
-
-  @override
-  String get extendedToolsHeader => '扩展工具权限';
-
-  @override
-  String get extendedToolsFooter => '管理联网和技能工具的调用权限。';
 
   @override
   String get aiCompactionAutoFooter =>
@@ -4132,9 +4012,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get toolDescRemind => '按本地时间或分钟数设定或取消定时提醒';
 
   @override
-  String get memoryGlobalFooter => '所有角色共享的用户核心画像（称呼、作息、偏好、雷区），由后台自动维护，也可手动修改。';
-
-  @override
   String get memoryGlobalHint => '例如：称呼我小白；习惯熬夜；喜欢简洁直接的沟通方式。';
 
   @override
@@ -4154,9 +4031,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get memoryMonologueEmpty => '还没有独白，聊几句或点下方立即整理即可生成。';
 
   @override
-  String get memoryMonologueHint => '以该角色第一人称写一两句当下的心里话……';
-
-  @override
   String get memoryRoleHeader => '角色专属记忆';
 
   @override
@@ -4167,11 +4041,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get memoryDistilling => '整理中...';
-
-  @override
-  String memoryPendingCount(int n) {
-    return '距上次整理新增 $n 条消息';
-  }
 
   @override
   String get memoryDistillDone => '已更新外部记忆与内心独白';
@@ -4204,9 +4073,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get memoryDistillSharedModelHint => '压缩对话与整理记忆共用此模型';
-
-  @override
-  String get memoryClearChat => '清空该角色的记忆与独白';
 
   @override
   String get proactiveNotifTap => '你有一条提醒';
@@ -4350,9 +4216,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recallDefaultAccess => '新角色默认权限';
 
   @override
-  String get recallEngineGroup => '检索引擎与预算';
-
-  @override
   String get recallHybridMode => '混合向量检索';
 
   @override
@@ -4425,9 +4288,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get recallQueryHint => '短于此字数跳过检索，0 为关闭门控';
-
-  @override
-  String get recallPolicy => '世界书与整理策略';
 
   @override
   String get recallLore => '绿灯世界书跨轮驻留';
@@ -4582,12 +4442,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get accountPhotoFooter => '長按上方頭像即可快速移除照片。';
-
-  @override
-  String get accountSetNewPhoto => '設定新照片';
-
-  @override
-  String get accountSetPhoto => '設定頭像';
 
   @override
   String get accountRemovePhoto => '移除照片';
@@ -4967,12 +4821,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsTitle => '設定';
 
   @override
-  String get settingsAccount => '我的帳號';
-
-  @override
-  String get settingsAccountSub => '名稱與簡介';
-
-  @override
   String get settingsAi => 'AI';
 
   @override
@@ -5139,9 +4987,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get aboutContributorsFailed => '載入失敗，點按重試。';
-
-  @override
-  String get settingsContributorsThanks => '感謝所有貢獻者';
 
   @override
   String get previewSampleIncoming => '早安！今天有什麼可以幫你的？';
@@ -5916,27 +5761,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get aiReplyMarkdownSub => '在氣泡裡渲染粗體、程式碼區塊、公式與連結；關閉後以純文字顯示';
 
   @override
-  String get aiReplyAgentPassUnlimited => '無限制';
-
-  @override
-  String get aiReplyAgentPassUnlimitedSub => '一直執行工具輪次，直到模型自己停下';
-
-  @override
-  String aiReplyAgentPassRounds(int count) {
-    return '$count 輪';
-  }
-
-  @override
-  String get aiReplyPersonaFooter =>
-      '人設卡片可以為單一對話單獨覆寫「詳細流程 / 思考 / 工具」顯示開關；選擇跟隨全域則沿用上方設定。';
-
-  @override
-  String get aiReplySummaryThinking => '思考';
-
-  @override
-  String get aiReplySummaryNone => '僅結果';
-
-  @override
   String get personaReplyUseGlobal => '使用「設定」裡的全域開關';
 
   @override
@@ -6093,23 +5917,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get humanTitle => '擬人化';
 
   @override
-  String get humanSubtitle => '正在輸入、主動發信、表情、記憶';
-
-  @override
   String get humanFooter =>
       '自然拆氣泡、擬真打字節奏、零往返內嵌表情與引用、外部記憶、內心獨白與主動發信。關閉後回到樸素串流助理。';
-
-  @override
-  String get humanEnabled => '擬人化模式';
 
   @override
   String get humanProactive => '主動發信';
 
   @override
   String get humanStickersRow => '表情';
-
-  @override
-  String get humanMemoryRow => '長期記憶';
 
   @override
   String get humanToolsHeader => '工具';
@@ -6225,11 +6040,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get humanMerge => '合併';
 
   @override
-  String humanImported(int count) {
-    return '已匯入 $count 筆';
-  }
-
-  @override
   String get humanInvalidFile => '檔案無效';
 
   @override
@@ -6237,12 +6047,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get humanImportFile => '從檔案匯入';
-
-  @override
-  String get humanStickersGroup => '表情與標籤';
-
-  @override
-  String get humanMemoryGroup => '記憶';
 
   @override
   String get memoryTitle => '記憶';
@@ -6259,9 +6063,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get toolPermAllow => '允許';
-
-  @override
-  String get toolPermAsk => '詢問';
 
   @override
   String get toolAddServer => '新增 MCP 伺服器';
@@ -6353,9 +6154,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get attachTabGallery => '相簿';
 
   @override
-  String get attachNoVision => '目前模型不支援圖片輸入，只能傳送普通文字檔案';
-
-  @override
   String get attachNoVideo => '目前模型不支援影片輸入，無法傳送此影片';
 
   @override
@@ -6400,13 +6198,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get cardSetFallback => '設為兜底卡片';
 
   @override
-  String get cardLockToChat => '把這張卡片鎖定到目前聊天';
-
-  @override
   String get cardNoChat => '請先建立聊天';
-
-  @override
-  String get cardNoChatSub => '開啟一個聊天，透過頂部選單鎖定卡片';
 
   @override
   String get cardLinkPersona => '連結到指定的 AI 人設';
@@ -6428,9 +6220,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get cardDefaultLabel => '預設';
-
-  @override
-  String get cardChatLabel => '對話';
 
   @override
   String get cardCharacterLabel => '角色';
@@ -7030,9 +6819,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get onboardVectorSubtitle => '在裝置本機進行語意檢索，找回過往對話中的相關資訊。';
 
   @override
-  String get onboardHumanEnabled => '沉浸式回覆';
-
-  @override
   String get onboardSelfTitle => '你自己';
 
   @override
@@ -7052,12 +6838,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get onboardSelfPhoto => '設定頭像';
-
-  @override
-  String get onboardSelfInjected => '注入方式';
-
-  @override
-  String get onboardSelfRole => '注入角色';
 
   @override
   String get onboardPersonaTitle => '人設';
@@ -7925,13 +7705,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get worldBookEntryPrioritySub => '預算不足時，優先權高的先保留';
 
   @override
-  String get worldBookEntryAiEditable => '允許 AI 微調';
-
-  @override
-  String get worldBookEntryAiEditableSub =>
-      '助理可透過 memory 工具的 update_world 動作緩慢修改這一條';
-
-  @override
   String get worldBookEntryDelete => '刪除條目';
 
   @override
@@ -8053,9 +7826,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get recallGroupDistillation => '整理策略';
 
   @override
-  String get settingsGroupGeneral => '通用與資料';
-
-  @override
   String get toolWorkspaceHeader => '工作區外掛包';
 
   @override
@@ -8133,13 +7903,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       '這個子開關獨立於上方的引擎總開關。關閉就是徹底沒有伴侶工具，而不是留下一排只能拒絕的動作。';
 
   @override
-  String get processDetailsHeader => '詳細流程';
-
-  @override
-  String get processDetailsFooter =>
-      '統一控制使用者能看到哪些內部過程。隱藏詳細流程時，工具確認與提問卡片仍會正常彈出。';
-
-  @override
   String get processDetailsTitle => '顯示詳細流程';
 
   @override
@@ -8156,21 +7919,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get processToolCallsSub => '為每次工具呼叫顯示一筆過程紀錄';
-
-  @override
-  String get replyExecutionHeader => '回覆與執行';
-
-  @override
-  String get replyExecutionFooter => '這些限制對所有能力模組生效。回覆或工具執行期間，停止按鈕始終可用。';
-
-  @override
-  String get replyMaxPass => '單次回覆工具輪數';
-
-  @override
-  String get replyMaxPassSub => '僅在至少有一個工具可用時生效';
-
-  @override
-  String get aiReplySummaryTools => '工具';
 
   @override
   String get personaProcessHeader => '詳細流程';
@@ -8242,9 +7990,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get humanAdvancedTitle => '進階微調';
 
   @override
-  String get humanInteractionHeader => '互動與表達';
-
-  @override
   String get humanTransferCards => '紅包 / 轉帳卡片';
 
   @override
@@ -8255,12 +8000,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get memoryGlobalProfile => '全域畫像';
-
-  @override
-  String get extendedToolsHeader => '擴充工具權限';
-
-  @override
-  String get extendedToolsFooter => '管理連網和技能工具的呼叫權限。';
 
   @override
   String get aiCompactionAutoFooter =>
@@ -8615,10 +8354,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get toolDescRemind => '依本地時間或分鐘數設定或取消定時提醒';
 
   @override
-  String get memoryGlobalFooter =>
-      '所有角色共享的使用者核心畫像（稱呼、作息、偏好、雷區），由背景自動維護，也可手動修改。';
-
-  @override
   String get memoryGlobalHint => '例如：稱呼我小白；習慣熬夜；喜歡簡潔直接的溝通方式。';
 
   @override
@@ -8638,9 +8373,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get memoryMonologueEmpty => '還沒有獨白，聊幾句或點下方立即整理即可產生。';
 
   @override
-  String get memoryMonologueHint => '以該角色第一人稱寫一兩句當下的心裡話……';
-
-  @override
   String get memoryRoleHeader => '角色專屬記憶';
 
   @override
@@ -8651,11 +8383,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get memoryDistilling => '整理中...';
-
-  @override
-  String memoryPendingCount(int n) {
-    return '距上次整理新增 $n 則訊息';
-  }
 
   @override
   String get memoryDistillDone => '已更新外部記憶與內心獨白';
@@ -8688,9 +8415,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get memoryDistillSharedModelHint => '壓縮對話與整理記憶共用此模型';
-
-  @override
-  String get memoryClearChat => '清除該角色的記憶與獨白';
 
   @override
   String get proactiveNotifTap => '你有一則提醒';
@@ -8834,9 +8558,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get recallDefaultAccess => '新角色預設權限';
 
   @override
-  String get recallEngineGroup => '檢索引擎與預算';
-
-  @override
   String get recallHybridMode => '混合向量檢索';
 
   @override
@@ -8909,9 +8630,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get recallQueryHint => '短於此字數略過檢索，0 為關閉門控';
-
-  @override
-  String get recallPolicy => '世界書與整理策略';
 
   @override
   String get recallLore => '綠燈世界書跨輪駐留';

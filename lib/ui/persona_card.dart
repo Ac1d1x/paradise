@@ -136,6 +136,7 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
       Store.read(context).recallSettings.defaultAccess;
   int _preset = -1;
   bool _advancedExpanded = false;
+  bool? _lastDirty;
 
   bool get _editing => widget.chat != null;
 
@@ -146,11 +147,11 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
   @override
   void initState() {
     super.initState();
-    // PopScope.canPop reads _dirty at build time, so every keystroke has to
-    // rebuild the page or the back button would act on a stale answer
+    // PopScope.canPop is refreshed when the dirty state changes.
     for (final c in [_name, _bio, _prompt, _greet, _examples]) {
       c.addListener(_onFieldChange);
     }
+    _lastDirty = _dirty;
     if (widget.importCard) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _importCard();
@@ -158,7 +159,12 @@ class _PersonaCardPageState extends State<PersonaCardPage> {
     }
   }
 
-  void _onFieldChange() => setState(() {});
+  void _onFieldChange() {
+    final dirty = _dirty;
+    if (dirty == _lastDirty) return;
+    _lastDirty = dirty;
+    setState(() {});
+  }
 
   @override
   void dispose() {

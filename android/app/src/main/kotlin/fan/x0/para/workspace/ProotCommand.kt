@@ -119,16 +119,3 @@ object ProotCommand {
         source.copyTo(staged, overwrite = true)
     }
 }
-
-
-internal fun validateExternalMounts(mounts: List<BindMount>) {
-    val prefix = "/mounts/"
-    require(mounts.size <= 10 && mounts.map { it.guest.lowercase() }.distinct().size == mounts.size)
-    for (mount in mounts) {
-        require(mount.guest.startsWith(prefix))
-        val name = mount.guest.removePrefix(prefix)
-        require(name.isNotEmpty() && name == name.trim() && name != "." && name != "..")
-        require(name.none { it == '/' || it == '\\' || it == ':' || it.code < 32 || it.code == 127 })
-        require(File(mount.host).isAbsolute && mount.host.none { it == ':' || it == '\u0000' })
-    }
-}

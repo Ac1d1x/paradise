@@ -261,6 +261,22 @@ void main() {
   });
 
   group('executeReplyTool', () {
+    test('preserves a tool error result through the reply boundary', () async {
+      final result = await executeReplyTool(
+        _call('exec_command'),
+        {
+          'exec_command': HTool.rich(
+            'exec_command',
+            '',
+            {},
+            (_) async => const ToolRunResult('exit 2', isError: true),
+          ),
+        },
+      );
+      expect(result.result, 'exit 2');
+      expect(result.isError, isTrue);
+    });
+
     test('rejects unknown tools before resolving permissions', () async {
       final result = await executeReplyTool(
         _call('missing'),
