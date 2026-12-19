@@ -180,7 +180,7 @@ class ReplyRunner {
       );
       if (recalled) {
         final turns =
-            await context.renderCurrentHistory(chat, system, snapshot: world);
+            context.applyRecall(chat, system, prepared.turns, recallAnchorId!);
         prepared = (turns: turns, compacted: prepared.compacted);
       }
       if (run.cancelled) {

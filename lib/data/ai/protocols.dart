@@ -1,3 +1,4 @@
+import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -10,6 +11,7 @@ import 'wire.dart';
 
 class ModelRequest {
   const ModelRequest({
+    this.client,
     required this.provider,
     required this.key,
     required this.modelId,
@@ -27,6 +29,7 @@ class ModelRequest {
     this.supportsVision = false,
   });
 
+  final http.Client? client;
   final Provider provider;
   final ApiKeyEntry key;
   final String modelId;
@@ -712,6 +715,7 @@ Stream<StreamChunk> _executeHttp(
       sessionId: req.sessionId,
     ),
     body: body,
+    client: req.client,
     timeout: Duration(milliseconds: connectMs),
     cancel: req.cancel,
     secrets: secrets,

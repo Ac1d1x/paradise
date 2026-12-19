@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:isolate';
 import 'dart:convert';
 import 'dart:io';
 
@@ -57,11 +59,47 @@ final _samples = ByteLruCache<String, ({String? text})>(
   sizeOf: (key, value) => 2 * (key.length + (value.text?.length ?? 0)) + 64,
 );
 
+// Compaction and rendering share a request-local snapshot, including misses.
+final _sampleScope = Object();
+typedef _FileKey = (String, String?);
+
+Future<T> withFileSamples<T>(Iterable<Msg> messages, Future<T> Function() build) async {
+  if (Zone.current[_sampleScope] != null) return build();
+  final files = <_FileKey>{
+    for (final m in messages)
+      if (m.kind == MsgKind.file && !m.isVoice && m.data['path'] is String)
+        (m.data['path'] as String, m.data['name'] as String?),
+  };
+  final prepared = <_FileKey, String?>{};
+  for (final file in files) {
+    prepared[file] = await _readSample(file);
+  }
+  return runZoned(build, zoneValues: {_sampleScope: prepared});
+}
+
+Future<String?> _readSample(_FileKey file) async {
+  final (path, name) = file;
+  try {
+    final stat = await File(path).stat();
+    if (stat.type != FileSystemEntityType.file || stat.size > sampleMaxBytes) return null;
+    final key = [path, name, stat.size, stat.modified.microsecondsSinceEpoch].join('|');
+    final hit = _samples.get(key);
+    if (hit != null) return hit.text;
+    final text = await Isolate.run(() => sampleTextFile(path, _inlineFileMaxChars, name: name)?.text);
+    _samples.put(key, (text: text));
+    return text;
+  } catch (_) {
+    return null;
+  }
+}
+
 String? _sample(Msg message) {
   final path = message.data['path'] as String?;
   if (path == null || path.isEmpty) return null;
   try {
     final name = message.data['name'] as String?;
+    final prepared = Zone.current[_sampleScope] as Map<_FileKey, String?>?;
+    if (prepared != null) return prepared[(path, name)];
     final stat = File(path).statSync();
     if (stat.type != FileSystemEntityType.file || stat.size > sampleMaxBytes) {
       return null;

@@ -1,3 +1,4 @@
+import 'package:http/http.dart' as http;
 import '../../l10n/x.dart';
 import '../ai_config.dart';
 import 'content.dart';
@@ -28,6 +29,13 @@ class AiGateway {
       : router = router ?? StickyPoolRouter();
 
   final AiConfig _config;
+  http.Client? _client;
+  http.Client? get _connection => httpClientFactory == null ? (_client ??= http.Client()) : null;
+
+  void close() {
+    _client?.close();
+    _client = null;
+  }
   final StickyPoolRouter router;
 
   RequestLog get log => _config.requestLog;
@@ -162,6 +170,7 @@ class AiGateway {
       }
       onTarget?.call(target);
       final result = await executeTarget(
+      client: _connection,
         health: router.health,
         target: target,
         system: system,
@@ -252,6 +261,7 @@ class AiGateway {
       params: params,
     );
     return executeTarget(
+      client: _connection,
       health: router.health,
       target: target,
       system: system,
@@ -411,6 +421,7 @@ class AiGateway {
     return fetchProviderModels(
       provider,
       key?.secret ?? '',
+      client: _connection,
       settings: settings,
       cancel: cancel,
       timeout: settings.timeout.merge(provider.timeout),

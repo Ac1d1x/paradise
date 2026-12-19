@@ -53,9 +53,11 @@ int imageTokens({int? width, int? height}) {
 /// What one content part adds to the window. A tool call and its result are
 /// replayed with the next request, so they belong here too even though the
 /// user never sees them.
+// TextPart is immutable. Estimates live only as long as their source part.
+final _textCosts = Expando<int>();
 int estimatePartTokens(ContentPart part) => switch (part) {
       PdfPart(:final data) => (data.length * 0.75 / 4).ceil(),
-      TextPart(:final text) => estimateTokens(text),
+      TextPart(:final text) => _textCosts[part] ??= estimateTokens(text),
       ImagePart(:final pixelWidth, :final pixelHeight) => imageTokens(width: pixelWidth, height: pixelHeight),
       ReasoningPart(:final text, :final signature, :final encrypted, :final redacted) =>
         16 + estimateTokens(text) + estimateTokens(signature ?? '') + estimateTokens(encrypted ?? '') + estimateTokens(redacted ?? ''),

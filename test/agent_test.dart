@@ -127,6 +127,25 @@ void main() {
       expect(rows.first.data['state'], 'run');
     });
 
+    test('long thinking publishes locally and recovers the flushed prefix', () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = await Store.load();
+      final chat = store.createChat('A', 'p');
+      store.traceThinking(chat, 'first');
+      final msg = chat.msgs.last;
+      final revision = store.streams.revisionOf(msg.id);
+      var touches = 0;
+      chat.addListener(() => touches++);
+      store.traceThinking(chat, 'x' * 200);
+      await store.flush();
+      expect(touches, 0);
+      expect(revision.value, greaterThan(0));
+      final recovered = Msg.fromJson(msg.toJson());
+      expect(recovered.data['body'], 'first${'x' * 200}');
+      expect(recovered.data['state'], 'ok');
+      store.endThinking(chat);
+    });
+
     test('reasoning that resumes after an answer opens a new row', () async {
       SharedPreferences.setMockInitialValues({});
       final st = await Store.load();

@@ -1,3 +1,4 @@
+import 'package:http/http.dart' as http;
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -185,6 +186,7 @@ class _ReasoningSlot {
 ///   and restart from Key 1 for up to [retry.maxRetries] extra rounds.
 /// - Mid-stream failure after visible output never retries or switches.
 Future<ExecutionResult> executeTarget({
+  http.Client? client,
   RouteHealth? health,
   required ExecutionTarget target,
   required String system,
@@ -246,6 +248,7 @@ Future<ExecutionResult> executeTarget({
       );
 
       final outcome = await _tryOnce(
+      client: client,
         target: target,
         key: key,
         keyLabel: keyLabel,
@@ -362,6 +365,7 @@ Future<ExecutionResult> executeTarget({
 }
 
 Future<({ExecutionResult result, AttemptLog attempt})> _tryOnce({
+  http.Client? client,
   required ExecutionTarget target,
   required ApiKeyEntry key,
   required String keyLabel,
@@ -405,8 +409,9 @@ Future<({ExecutionResult result, AttemptLog attempt})> _tryOnce({
   final caps = capsOf(settings, target.provider.id, target.modelId);
 
   try {
-    final client = protocolClientFor(protocol);
+    final protocolClient = protocolClientFor(protocol);
     final req = ModelRequest(
+      client: client,
       provider: target.provider,
       key: key,
       modelId: target.modelId,
@@ -424,7 +429,7 @@ Future<({ExecutionResult result, AttemptLog attempt})> _tryOnce({
       supportsVision: caps.vision,
     );
 
-    await for (final chunk in client.stream(req)) {
+    await for (final chunk in protocolClient.stream(req)) {
       if (cancel?.cancelled == true) throw _stopped;
       if (chunk.isUsage) {
         usage = usage.merge(chunk.usage!);

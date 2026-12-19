@@ -8,10 +8,10 @@ import 'recall_store.dart';
 import 'embedding/embedder.dart';
 
 List<ChatTurn> renderRecallHistory(
-    Chat chat, List<ChatTurn> turns, RecallStore? recall) {
+    Chat chat, List<ChatTurn> turns, RecallStore? recall, {String? only}) {
   if (recall == null || !recall.settings.enabled) return turns;
   final engine = RecallEngine(recall);
-  final messages = {for (final message in chat.msgs) message.id: message};
+  final messages = {for (final message in chat.msgs) if (only == null || message.id == only) message.id: message};
   final out = List<ChatTurn>.of(turns);
   for (var i = 0; i < out.length; i++) {
     final turn = out[i];
@@ -102,5 +102,5 @@ Future<bool> prepareRecallSnapshot(
     return true;
   });
   if (written) await persistence.flush();
-  return written;
+  return written && engine.replay(chat, anchor).isNotEmpty;
 }

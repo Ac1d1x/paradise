@@ -556,6 +556,7 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
 
   @override
   void dispose() {
+    gateway.close();
     requestLog.dispose();
     super.dispose();
   }

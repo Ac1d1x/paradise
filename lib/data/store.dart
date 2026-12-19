@@ -156,7 +156,7 @@ class Store extends ChangeNotifier {
   int get outgoingCount => _chat.outgoingCount;
   int get attachBytes => _chat.attachBytes;
   void clearMedia() => _chat.clearMedia();
-  List<(Chat, Msg)> searchAll(String q, {Chat? only, bool Function(Msg)? where}) => _chat.searchAll(q, only: only, where: where);
+  List<(Chat, Msg)> searchAll(String q, {Chat? only, bool Function(Msg)? where, int? limit}) => _chat.searchAll(q, only: only, where: where, limit: limit);
   bool get loadReliable => _chat.loadReliable && worldBooks.loadReliable &&
       skills.loadReliable && _settings.loadReliable && _personaStore.loadReliable &&
       workspace.loadReliable && tools.loadReliable && webConfig.loadReliable &&
@@ -374,6 +374,7 @@ class Store extends ChangeNotifier {
   Future<void> Function()? releaseWriter;
   Future<void> Function(String? chatId)? closeTerminals;
   Future<void> flush() async {
+    _traces.flush();
     await _chat.flush();
     await human?.flush();
   }
@@ -388,6 +389,7 @@ class Store extends ChangeNotifier {
     await closeTerminals?.call(null);
     await _backup.waitForWrites();
     await _conversationWorkspace.closeAllExecSessions();
+    _ai?.gateway.close();
     await _chat.shutdownForReplace();
     await human?.flush();
     await releaseWriter?.call();

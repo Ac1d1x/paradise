@@ -239,7 +239,7 @@ class ConversationContext {
       _renderHistory(chat, persistence.checkpoint(chat.id), snapshot);
 
   Future<List<ChatTurn>> _renderHistory(
-      Chat chat, Compaction? checkpoint, WorldContext? snapshot) async {
+      Chat chat, Compaction? checkpoint, WorldContext? snapshot) => withFileSamples(chat.msgs, () async {
     final turns = await buildConversationTurns(
       items: _historyItems(chat, checkpoint),
       messages: chat.msgs,
@@ -250,7 +250,7 @@ class ConversationContext {
           _injectDepth(chat, snapshot ?? worldContextFor(chat), turns),
     );
     return renderRecallHistory(chat, turns, persistence.recall);
-  }
+  });
 
   Future<bool> prepareRecall(
     Chat chat, {
@@ -298,7 +298,7 @@ class ConversationContext {
     String system, {
     WorldContext? snapshot,
     AiCancel? cancel,
-  }) async {
+  }) => withFileSamples(chat.msgs, () async {
     final world = snapshot ?? worldContextFor(chat);
     final res = await _compactionFor(chat, world).prepareWithStatus(
       system,
@@ -308,7 +308,7 @@ class ConversationContext {
       turns: _fitHistory(chat, world, res.turns, system),
       compacted: res.compacted
     );
-  }
+  });
 
   // Measure the full checkpoint tail for compaction before cutting any turns.
   List<ChatTurn> _fitHistory(
@@ -317,13 +317,9 @@ class ConversationContext {
           contextWindowFor(chat) ?? 0,
           system: system);
 
-  Future<List<ChatTurn>> renderCurrentHistory(Chat chat, String system,
-      {WorldContext? snapshot}) async {
-    final world = snapshot ?? worldContextFor(chat);
-    final turns =
-        await _renderHistory(chat, persistence.checkpoint(chat.id), world);
-    return _fitHistory(chat, world, turns, system);
-  }
+  List<ChatTurn> applyRecall(Chat chat, String system, List<ChatTurn> turns, String anchor) =>
+      truncateHistory(renderRecallHistory(chat, turns, persistence.recall, only: anchor),
+          contextWindowFor(chat) ?? 0, system: system);
 
   Future<List<ChatTurn>> preparedHistory(Chat chat, String system,
           {AiCancel? cancel}) async =>

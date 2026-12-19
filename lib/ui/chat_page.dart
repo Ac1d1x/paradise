@@ -617,7 +617,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
       // one step of the model's work. Consecutive steps link their rails, so a
       // think followed by three tool calls reads as one timeline.
       bool step(Msg? x) => x != null && x.kind == MsgKind.trace;
-      row = TraceView(msg: m, linkedAbove: step(older), linkedBelow: step(newer));
+      row = TraceView(msg: m, revision: m.data['state'] == 'run' ? st.streams.revisionOf(m.id) : null, linkedAbove: step(older), linkedBelow: step(newer));
     } else if (m.service) {
       row = Center(
         child: Padding(

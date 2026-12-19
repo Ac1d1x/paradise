@@ -559,6 +559,10 @@ class Msg implements MessageAnchor {
     var st = j['state'] as int? ?? ((j['read'] as bool? ?? false) ? St.read : St.sent);
     if (st == St.sending) st = St.failed;
     final data = <String, dynamic>{...Map<String, dynamic>.from((j['data'] as Map?) ?? {})};
+    if (kind == MsgKind.trace && data['type'] == 'think' && data['state'] == 'run') {
+      data['state'] = 'ok';
+      data['ms'] ??= 0;
+    }
     for (final k in const ['path', 'name', 'size']) {
       if (data[k] == null && j[k] != null) data[k] = j[k];
     }

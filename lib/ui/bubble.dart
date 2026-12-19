@@ -131,6 +131,8 @@ class BubbleView extends StatefulWidget {
 }
 
 class _BubbleViewState extends State<BubbleView> {
+  (String, TextStyle)? _stampKey;
+  double _stampWidth = 0;
   final GlobalKey _gk = GlobalKey();
   bool _voiceExpanded = false;
 
@@ -272,12 +274,11 @@ class _BubbleViewState extends State<BubbleView> {
             child: TgIcon(Ic.pin, color: timeStyle.color!, size: 9, stroke: 3.2),
           )
         : null;
-    final timePainter = TextPainter(
-      text: TextSpan(text: stamp, style: timeStyle),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final spacer = timePainter.width + (pinMark != null ? 12 : 0) + (out ? 25 : 8);
-    timePainter.dispose();
+    if (_stampKey != (stamp, timeStyle)) {
+      _stampKey = (stamp, timeStyle);
+      _stampWidth = TextPainter.computeWidth(text: TextSpan(text: stamp, style: timeStyle), textDirection: TextDirection.ltr);
+    }
+    final spacer = _stampWidth + (pinMark != null ? 12 : 0) + (out ? 25 : 8);
     final time = Row(mainAxisSize: MainAxisSize.min, children: [
       if (pinMark != null) pinMark,
       Text(stamp, style: timeStyle),
@@ -307,7 +308,7 @@ class _BubbleViewState extends State<BubbleView> {
                   WidgetSpan(alignment: PlaceholderAlignment.bottom, child: SizedBox(width: spacer, height: 14)),
                 ]), textWidthBasis: TextWidthBasis.longestLine),
               ]
-            : mdBlocks(context, m.text, base, out ? p.codeOut : p.codeIn, p.accent, spacer, onFileLink: widget.onFileLink);
+            : mdBlocks(context, m.text, base, out ? p.codeOut : p.codeIn, p.accent, spacer, streaming: m.streaming, onFileLink: widget.onFileLink);
     final media = m.kind == MsgKind.text ? null : m.isVoice
         ? VoiceBubble(message: m, chat: widget.chat, expanded: _voiceExpanded, time: time, style: base)
         : mediaBody(context, m: m, p: p, width: math.min(widget.maxWidth - 28, 280), out: out, timePill: overlay ? pill : null, onPhoto: widget.onPhoto, onVote: widget.onVote, onAction: widget.onAction, onAskVote: widget.onAskVote, onAskSubmit: widget.onAskSubmit, onAskSkip: widget.onAskSkip, onAskCustom: widget.onAskCustom);
@@ -420,7 +421,8 @@ class _BubbleViewState extends State<BubbleView> {
 }
 
 class _Blk {
-  _Blk(this.code, this.text, this.lang);
+  _Blk(this.code, this.text, this.lang, {this.growing = false});
+  final bool growing;
   final bool code;
   final String text;
   final String lang;
@@ -428,7 +430,7 @@ class _Blk {
 
 // tiny markdown fences bold italic inline code headings bullets and links, plus
 // latex spans and syntax highlighted code blocks
-List<Widget> mdBlocks(BuildContext context, String text, TextStyle base, Color codeBg, Color accent, double spacer, {void Function(String link)? onFileLink, void Function(String link)? onWebLink}) {
+List<Widget> mdBlocks(BuildContext context, String text, TextStyle base, Color codeBg, Color accent, double spacer, {bool streaming = false, void Function(String link)? onFileLink, void Function(String link)? onWebLink}) {
   final blocks = <_Blk>[];
   final buf = <String>[];
   var inCode = false;
@@ -450,7 +452,7 @@ List<Widget> mdBlocks(BuildContext context, String text, TextStyle base, Color c
       buf.add(line);
     }
   }
-  if (buf.isNotEmpty || inCode) blocks.add(_Blk(inCode, buf.join('\n'), lang));
+  if (buf.isNotEmpty || inCode) blocks.add(_Blk(inCode, buf.join('\n'), lang, growing: streaming && inCode));
   while (blocks.isNotEmpty && !blocks.last.code && blocks.last.text.trim().isEmpty) {
     blocks.removeLast();
   }
@@ -602,7 +604,7 @@ class _CodeBlockState extends State<_CodeBlock> {
     final dark = p.dark;
     final theme = dark ? atomOneDarkTheme : githubTheme;
     final codeStyle = widget.mono.copyWith(color: dark ? const Color(0xFFABB2BF) : const Color(0xFF383A42));
-    final spans = previewSpans(b.text, _langForHighlight(b.lang), theme, codeStyle);
+    final spans = previewSpans(b.text, b.growing ? null : _langForHighlight(b.lang), theme, codeStyle);
     final accent = widget.accent;
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 3),
@@ -715,6 +717,11 @@ final _mdLink = RegExp(r'\[([^\]\n]+)\]\((paradise://[^)\s]+)\)');
 /// Splits a stretch of plain text on the file links it cites. A link with a
 /// handler becomes the label underlined and tinted with its own tap target; a
 /// bare `paradise://…` url is the same thing with the url as its label.
+final _bareFile = RegExp('paradise://[^\\s)]+');
+final _inlinePattern = RegExp(r'(\*\*[^*\n]+\*\*|`[^`\n]+`|\*[^*\n\s][^*\n]*\*)');
+final _heading = RegExp(r'^\s{0,3}#{1,6}\s+');
+final _bullet = RegExp(r'^(\s*)[-*]\s+');
+
 List<TextSpan> _withLinks(String text, TextStyle style, _LinkBuilder? link) {
   if (!text.contains('paradise://') || link == null) return [TextSpan(text: text, style: style)];
   final out = <TextSpan>[];
@@ -726,7 +733,7 @@ List<TextSpan> _withLinks(String text, TextStyle style, _LinkBuilder? link) {
   }
   // a bare link with no label: the url itself, up to whitespace
   final rest = text.substring(at);
-  final bare = RegExp('paradise://[^\\s)]+');
+  final bare = _bareFile;
   var b = 0;
   for (final m in bare.allMatches(rest)) {
     if (m.start > b) out.add(TextSpan(text: rest.substring(b, m.start), style: style));
@@ -810,16 +817,16 @@ List<InlineSpan> _inline(
 }) {
   final spans = <InlineSpan>[];
   final lines = text.split('\n');
-  final re = RegExp(r'(\*\*[^*\n]+\*\*|`[^`\n]+`|\*[^*\n\s][^*\n]*\*)');
+  final re = _inlinePattern;
   for (var li = 0; li < lines.length; li++) {
     var line = lines[li];
     var style = base;
-    final h = RegExp(r'^\s{0,3}#{1,6}\s+').firstMatch(line);
+    final h = _heading.firstMatch(line);
     if (h != null) {
       line = line.substring(h.end);
       style = base.copyWith(fontWeight: FontWeight.w600);
     }
-    final b = RegExp(r'^(\s*)[-*]\s+').firstMatch(line);
+    final b = _bullet.firstMatch(line);
     if (b != null) line = '${b.group(1)}\u2022 ${line.substring(b.end)}';
     var at = 0;
     for (final m in re.allMatches(line)) {

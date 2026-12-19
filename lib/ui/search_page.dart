@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../core/anim.dart';
@@ -36,16 +37,26 @@ class _SearchPageState extends State<SearchPage> {
   final TextEditingController _ctl = TextEditingController();
   final FocusNode _focus = FocusNode();
   int _filter = 0;
+  Timer? _delay;
+  String _query = '';
+  Object? _lastSearch;
+  List<(Chat, Msg)> _matches = [];
 
   @override
   void initState() {
     super.initState();
-    _ctl.addListener(() => setState(() {}));
+    _ctl.addListener(() {
+      final next = _ctl.text.trim();
+      _delay?.cancel();
+      if (next == _query) return;
+      _delay = Timer(const Duration(milliseconds: 150), () => setState(() => _query = next));
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _focus.requestFocus());
   }
 
   @override
   void dispose() {
+    _delay?.cancel();
     _ctl.dispose();
     _focus.dispose();
     super.dispose();
@@ -75,7 +86,7 @@ class _SearchPageState extends State<SearchPage> {
     final l = context.l;
     final st = context.store;
     final mq = MediaQuery.of(context);
-    final q = _ctl.text.trim();
+    final q = _query;
     final labels = searchFilters(l);
     return SwipeBack(
       child: ColoredBox(
@@ -202,7 +213,12 @@ class _SearchPageState extends State<SearchPage> {
   Widget _results(Pal p, Store st, String q) {
     final low = q.toLowerCase();
     final chats = _filter <= 1 && q.isNotEmpty ? st.sorted.where((c) => c.persona.name.toLowerCase().contains(low) || c.persona.bio.toLowerCase().contains(low)).toList() : <Chat>[];
-    final msgs = _filter == 1 ? <(Chat, Msg)>[] : st.searchAll(q, where: _match);
+    final key = (st, st.messageRevision, low, _filter);
+    if (key != _lastSearch) {
+      _matches = _filter == 1 ? [] : st.searchAll(low, where: _match, limit: 120);
+      _lastSearch = key;
+    }
+    final msgs = _matches;
     if (chats.isEmpty && msgs.isEmpty) {
       return Center(
         child: Padding(

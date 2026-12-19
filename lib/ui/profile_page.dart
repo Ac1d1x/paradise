@@ -145,19 +145,17 @@ class _ProfilePageState extends State<ProfilePage> {
         final content = Positioned.fill(
               child: NotificationListener<ScrollNotification>(
                 onNotification: _settle,
-                child: ListView(
+                child: CustomScrollView(
                   controller: _scroll,
                   physics: const ClampingScrollPhysics(),
-                  padding: EdgeInsets.only(top: top + kBar, bottom: bottom),
-                  // the list is padded by the action bar only, the 274 spacer
-                  // below is what the header slides over
-                  children: [
-                    ConstrainedBox(
-                      // always leave room for the whole 274 travel so the
-                      // collapsed state stays reachable even on a short page
-                      constraints: BoxConstraints(minHeight: mq.size.height - top - kBar + kSpacer),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _body(context, p, st)),
-                    ),
+                  slivers: [
+                    SliverToBoxAdapter(child: SizedBox(height: top + kBar)),
+                    SliverToBoxAdapter(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _body(context, p, st))),
+                    ..._shared(context, p, st),
+                    SliverLayoutBuilder(builder: (_, constraints) {
+                      final remaining = mq.size.height + kSpacer - constraints.precedingScrollExtent;
+                      return SliverToBoxAdapter(child: SizedBox(height: math.max(bottom, remaining)));
+                    }),
                   ],
                 ),
               ),
@@ -402,7 +400,6 @@ class _ProfilePageState extends State<ProfilePage> {
     }
     items.add(Container(color: p.bg, child: Column(children: cells)));
     items.add(const SizedBox(height: 10));
-    items.add(_shared(context, p, st));
     return items;
   }
 
@@ -439,7 +436,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   // shared media tabs media files music links
-  Widget _shared(BuildContext context, Pal p, Store st) {
+  List<Widget> _shared(BuildContext context, Pal p, Store st) {
     final l = context.l;
     final names = [l.profileTabMedia, l.profileTabFiles, l.profileTabMusic, l.profileTabLinks];
     final empties = [l.profileSharedEmptyMedia, l.profileSharedEmptyFiles, l.profileSharedEmptyMusic, l.profileSharedEmptyLinks];
@@ -465,38 +462,34 @@ class _ProfilePageState extends State<ProfilePage> {
     final rows = _rows;
     Widget body;
     if (rows.isEmpty) {
-      body = Padding(
+      body = SliverToBoxAdapter(child: ColoredBox(color: p.bg, child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 40),
         child: Column(children: [
           TgIcon(_tab == 0 ? Ic.image : (_tab == 1 ? Ic.file : (_tab == 2 ? Ic.music : Ic.link)), color: p.subtitle.withAlpha(140), size: 44),
           const SizedBox(height: 10),
           Text(empties[_tab], style: TextStyle(color: p.subtitle, fontSize: 15, decoration: TextDecoration.none, fontWeight: FontWeight.w400)),
         ]),
-      );
+      )));
     } else if (_tab == 0) {
-      body = GridView.count(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        crossAxisCount: 3,
-        mainAxisSpacing: 2,
-        crossAxisSpacing: 2,
-        padding: const EdgeInsets.all(2),
-        children: [
-          for (final r in rows)
-            Tap(
+      body = SliverPadding(padding: const EdgeInsets.all(2), sliver: SliverGrid.builder(
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 2, crossAxisSpacing: 2),
+        itemCount: rows.length,
+        itemBuilder: (context, index) {
+          final r = rows[index];
+          return Tap(
               onTap: () => openChat(context, r.$1, jumpTo: r.$2.id),
               child: r.$2.kind == MsgKind.photo && r.$2.data['path'] != null
-                  ? ClipRect(child: Image.file(File(r.$2.data['path'] as String), fit: BoxFit.cover, width: 300, errorBuilder: (_, __, ___) => const SizedBox.shrink()))
+                  ? ClipRect(child: Image.file(File(r.$2.data['path'] as String), fit: BoxFit.cover, cacheWidth: 300, width: 300, errorBuilder: (_, __, ___) => const SizedBox.shrink()))
                   : r.$2.kind == MsgKind.video && r.$2.data['thumb'] != null
-                      ? ClipRect(child: Image.file(File(r.$2.data['thumb'] as String), fit: BoxFit.cover, width: 300, errorBuilder: (_, __, ___) => const SizedBox.shrink()))
+                      ? ClipRect(child: Image.file(File(r.$2.data['thumb'] as String), fit: BoxFit.cover, cacheWidth: 300, width: 300, errorBuilder: (_, __, ___) => const SizedBox.shrink()))
                       : Container(color: const Color(0xFF26303B), child: Center(child: TgIcon(Ic.video, color: const Color(0xFFFFFFFF), size: 30))),
-            ),
-        ],
-      );
+            );
+        },
+      ));
     } else {
-      body = Column(children: [
-        for (final r in rows)
-          Tap(
+      body = SliverList.builder(itemCount: rows.length, itemBuilder: (context, index) {
+        final r = rows[index];
+        return ColoredBox(color: p.bg, child: Tap(
             highlight: true,
             onTap: () => openChat(context, r.$1, jumpTo: r.$2.id),
             child: SizedBox(
@@ -514,13 +507,11 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
               ]),
             ),
-          ),
-      ]);
+          ));
+      });
     }
-    return Container(
-      color: p.bg,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SizedBox(
+    return [
+      SliverToBoxAdapter(child: ColoredBox(color: p.bg, child: SizedBox(
           height: 48,
           child: LayoutBuilder(builder: (_, box) {
             final tw = box.maxWidth / names.length;
@@ -545,12 +536,8 @@ class _ProfilePageState extends State<ProfilePage> {
               Positioned(left: 0, right: 0, bottom: 0, child: Container(height: .5, color: p.divider)),
             ]);
           }),
-        ),
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 220),
-          child: KeyedSubtree(key: ValueKey('$_tab${rows.length}'), child: body),
-        ),
-      ]),
-    );
+        ))),
+      body,
+    ];
   }
 }

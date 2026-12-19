@@ -35,8 +35,9 @@ import 'workspace/ws_trace_body.dart';
 const _previewH = 108.0;
 
 class TraceView extends StatefulWidget {
-  const TraceView({super.key, required this.msg, this.linkedAbove = false, this.linkedBelow = false, this.titleKey, this.panelKey});
+  const TraceView({super.key, this.revision, required this.msg, this.linkedAbove = false, this.linkedBelow = false, this.titleKey, this.panelKey});
 
+  final Listenable? revision;
   final Msg msg;
 
   /// the rail is drawn on both sides of a run of consecutive steps
@@ -113,6 +114,7 @@ class _TraceViewState extends State<TraceView> {
   @override
   void initState() {
     super.initState();
+    widget.revision?.addListener(_changed);
     _seen = _state;
     _sync();
   }
@@ -120,6 +122,18 @@ class _TraceViewState extends State<TraceView> {
   @override
   void didUpdateWidget(covariant TraceView old) {
     super.didUpdateWidget(old);
+    if (old.revision != widget.revision) {
+      old.revision?.removeListener(_changed);
+      widget.revision?.addListener(_changed);
+    }
+    _transition();
+  }
+
+  void _changed() {
+    if (mounted) setState(_transition);
+  }
+
+  void _transition() {
     if (_seen == _state) {
       _follow();
       return;
@@ -128,7 +142,7 @@ class _TraceViewState extends State<TraceView> {
     _sync();
     // a step that just finished folds itself away, unless the user pinned it
     // open because they wanted to read the whole thing
-    if (!_running) setState(() => _pinned = null);
+    if (!_running) _pinned = null;
   }
 
   /// The clock only ticks while the step runs, a finished row needs no timer.
@@ -173,6 +187,7 @@ class _TraceViewState extends State<TraceView> {
   @override
   void dispose() {
     _tick?.cancel();
+    widget.revision?.removeListener(_changed);
     _pulse.dispose();
     _win.dispose();
     super.dispose();
@@ -330,7 +345,7 @@ class _TraceViewState extends State<TraceView> {
     Widget body(String text) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
-          children: mdBlocks(context, text, style, p.codeIn, p.accent, 0),
+          children: mdBlocks(context, text, style, p.codeIn, p.accent, 0, streaming: _running),
         );
     final content = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       if (_ws != null)

@@ -139,6 +139,7 @@ class ChatController {
     String q, {
     Chat? only,
     bool Function(Msg)? where,
+    int? limit,
   }) {
     final t = q.trim().toLowerCase();
     final out = <(Chat, Msg)>[];
@@ -146,10 +147,16 @@ class ChatController {
       for (final m in c.msgs) {
         if (m.service) continue;
         if (where != null && !where(m)) continue;
-        if (t.isEmpty || m.haystack.contains(t)) out.add((c, m));
+        if (t.isNotEmpty && !m.haystack.contains(t)) continue;
+        out.add((c, m));
+        if (limit != null && limit > 0 && out.length >= limit * 2) {
+          out.sort((a, b) => b.$2.time.compareTo(a.$2.time));
+          out.length = limit;
+        }
       }
     }
     out.sort((a, b) => b.$2.time.compareTo(a.$2.time));
+    if (limit != null && limit >= 0 && out.length > limit) out.length = limit;
     return out;
   }
 

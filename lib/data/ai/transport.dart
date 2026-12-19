@@ -364,7 +364,6 @@ Future<List<int>> postProviderBytes(
   }
 }
 
-final _sseSplitRe = RegExp(r'\r?\n\r?\n');
 
 SseEvent parseSseEvent(String raw) {
   final data = <String>[];
@@ -398,7 +397,7 @@ Stream<SseEvent> readSse(
   Timer? totalTimer;
   var finished = false;
   var gotEvent = false;
-  var buffer = '';
+  final buffer = StringBuffer();
 
   void finish([AiError? error, bool consumerCancelled = false]) {
     if (finished) return;
@@ -452,21 +451,20 @@ Stream<SseEvent> readSse(
           () => finish(const AiError(AiErrorKind.timeout, 'SSE total timeout')),
         );
       }
-      sub = live.response.stream.transform(utf8.decoder).listen(
-            (chunk) {
-              buffer += chunk;
-              while (!finished) {
-                final sep = _sseSplitRe.firstMatch(buffer);
-                if (sep == null) break;
-                final raw = buffer.substring(0, sep.start);
-                buffer = buffer.substring(sep.end);
-                handle(raw);
+      sub = live.response.stream.transform(utf8.decoder).transform(const LineSplitter()).listen(
+            (line) {
+              if (finished) return;
+              if (line.isNotEmpty) {
+                buffer.writeln(line);
+              } else if (buffer.isNotEmpty) {
+                handle(buffer.toString());
+                buffer.clear();
               }
             },
             onError: (Object cause) =>
                 finish(toAiError(cause).redacted(live._secrets)),
             onDone: () {
-              if (!finished && buffer.trim().isNotEmpty) handle(buffer);
+              if (!finished && buffer.isNotEmpty) handle(buffer.toString());
               finish();
             },
           );
@@ -487,6 +485,7 @@ Stream<SseEvent> readSse(
 Future<ModelListResult> fetchProviderModels(
   Provider provider,
   String apiKey, {
+  http.Client? client,
   AiGatewaySettings? settings,
   AiCancel? cancel,
   TimeoutPolicy? timeout,
@@ -520,6 +519,7 @@ Future<ModelListResult> fetchProviderModels(
     final data = await getJson(
       withQueryKey(
           provider, joinUrl(provider.baseUrl, provider.modelsPath), apiKey),
+      client: client,
       headers: buildHeaders(provider, apiKey, settings: settings),
       timeout: Duration(milliseconds: policy.connectMs),
       cancel: cancel,

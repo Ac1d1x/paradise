@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../ai/content.dart' show ToolCallPart;
 import '../models.dart';
+import '../../core/perf.dart';
 import 'reply_run.dart';
 
 /// Trace rows and pending ask polls for one run.
@@ -22,7 +23,20 @@ class TraceStore {
   /// The reasoning row currently being written into, if the last row of this
   /// run is still one.
   final void Function(Chat, Msg) append;
-  final Map<String, Msg> _thinking = {};
+  final _thinking = <Chat, Msg>{};
+  final _buffers = <Chat, StreamTextBuffer>{};
+  final _timers = <Chat, Timer>{};
+
+  void _publish(Chat chat) {
+    _timers.remove(chat)?.cancel();
+    _thinking[chat]?.data['body'] = _buffers[chat]?.value;
+  }
+
+  void flush() {
+    for (final chat in _timers.keys.toList()) {
+      _publish(chat);
+    }
+  }
 
   /// One step of the model's work, stored as a service message.
   Msg trace(Chat c, Map<String, dynamic> data) {
@@ -41,26 +55,31 @@ class TraceStore {
 
   void traceThinking(Chat c, String delta) {
     if (delta.isEmpty) return;
-    final open = _thinking[c.id];
+    final open = _thinking[c];
     if (open == null || c.msgs.isEmpty || !identical(c.msgs.last, open)) {
       endThinking(c);
-      _thinking[c.id] = trace(
-          c, {'type': 'think', 'body': '', 't0': nowMs(), 'state': 'run'});
+      _thinking[c] = trace(c, {'type': 'think', 'body': delta, 't0': nowMs(), 'state': 'run'});
+      _buffers[c] = StreamTextBuffer(delta);
+      c.touch();
+      return;
     }
-    final row = _thinking[c.id]!;
-    row.data['body'] = '${row.data['body'] ?? ''}$delta';
-    final last = row.data['painted'] as int? ?? 0;
-    if (nowMs() - last < 120) return;
-    row.data['painted'] = nowMs();
-    c.touch();
+    final buffer = _buffers[c]!;
+    buffer.add(delta);
+    // Preserve synchronous reads for short prefixes, then coalesce long streams.
+    if (buffer.length <= 64) {
+      _publish(c);
+    } else {
+      _timers.putIfAbsent(c, () => Timer(const Duration(milliseconds: 80), () => _publish(c)));
+    }
   }
 
   void endThinking(Chat c) {
-    final row = _thinking.remove(c.id);
-    if (row == null) return;
+    if (!_thinking.containsKey(c)) return;
+    _publish(c);
+    _buffers.remove(c);
+    final row = _thinking.remove(c)!;
     row.data['state'] = 'ok';
     row.data['ms'] = nowMs() - (row.data['t0'] as int? ?? nowMs());
-    c.touch();
   }
 
   Msg traceTool(Chat c, ToolCallPart call, {String mcp = ''}) {
