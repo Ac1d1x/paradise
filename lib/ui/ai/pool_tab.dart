@@ -229,7 +229,7 @@ class _AiPoolTabState extends State<AiPoolTab> {
             ? l.aiPoolProviderOff
             : !cfg.hasUsableKey(provider.id)
                 ? l.aiPoolNoKey
-                : '$proto · ${l.aiPoolWeightShort(entry.weight, pct)}';
+                : '$proto${l.listSep}${l.aiPoolWeightShort(entry.weight, pct)}';
 
     return Tap(
       scale: .995,
@@ -274,7 +274,7 @@ class _AiPoolTabState extends State<AiPoolTab> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${provider?.name ?? entry.providerId} · $statusNote',
+                  '${provider?.name ?? entry.providerId}${l.listSep}$statusNote',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

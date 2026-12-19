@@ -496,7 +496,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(_tab == 3 ? (RegExp(r'https?://\S+').firstMatch(r.$2.text)?.group(0) ?? '') : ('${r.$2.data['name'] ?? l.profileFileFallback}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: _tab == 3 ? p.accent : p.title, fontSize: 16, fontWeight: FontWeight.w500, decoration: TextDecoration.none)),
                     const SizedBox(height: 2),
-                    Text('${_tab == 3 ? '' : '${fileSize((r.$2.data['size'] as num?) ?? 0)} · '}${dialogDate(r.$2.time)}', style: TextStyle(color: p.subtitle, fontSize: 13, decoration: TextDecoration.none, fontWeight: FontWeight.w400)),
+                    Text('${_tab == 3 ? '' : '${fileSize((r.$2.data['size'] as num?) ?? 0)}${l.listSep}'}${dialogDate(r.$2.time)}', style: TextStyle(color: p.subtitle, fontSize: 13, decoration: TextDecoration.none, fontWeight: FontWeight.w400)),
                   ]),
                 ),
               ]),

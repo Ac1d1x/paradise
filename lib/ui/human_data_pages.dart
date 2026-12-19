@@ -394,7 +394,7 @@ class _StickerSettingsState extends State<StickerSettingsPage> {
                           // names its set
                           Padding(
                             padding: const EdgeInsets.only(left: 4, bottom: 8),
-                            child: Text('${l.stickerMyStickers} · ${list.length}',
+                            child: Text('${l.stickerMyStickers}${l.listSep}${list.length}',
                                 style: hStyle(p, size: 12, color: p.subtitle)),
                           ),
                           Wrap(

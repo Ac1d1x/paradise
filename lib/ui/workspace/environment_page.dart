@@ -192,7 +192,7 @@ class _EnvironmentPageState extends State<EnvironmentPage> {
               TgTextCell(
                 title: _phaseLabel(l),
                 subtitle: installed
-                    ? '${distroName(_state.distro)} ${_state.version} · ${_state.arch}'
+                    ? '${distroName(_state.distro)} ${_state.version}${l.listSep}${_state.arch}'
                     : (_abi.isEmpty
                         ? l.envChecking
                         : '${l.envArch}: ${_arch.isEmpty ? _abi : _arch}'),
@@ -309,7 +309,7 @@ class _EnvironmentPageState extends State<EnvironmentPage> {
         const SizedBox(height: 7),
         Text(
           _state.phase == EnvPhase.extracting
-              ? '${_state.entries} · ${_state.currentEntry}'
+              ? '${_state.entries}${context.l.listSep}${_state.currentEntry}'
               : _state.bytesTotal > 0
                   ? '${_formatBytes(_state.bytesDone)} / ${_formatBytes(_state.bytesTotal)}'
                   : _phaseLabel(context.l),

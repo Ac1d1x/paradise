@@ -876,7 +876,7 @@ const providerTemplates = <ProviderTemplate>[
   ProviderTemplate(
     key: 'openai',
     name: 'OpenAI (Responses)',
-    subtitle: 'api.openai.com/v1 · Responses API',
+    subtitle: 'api.openai.com/v1, Responses API',
     protocol: ApiProtocol.openaiResponses,
     baseUrl: 'https://api.openai.com/v1',
     compat: ProviderCompat(
@@ -892,7 +892,7 @@ const providerTemplates = <ProviderTemplate>[
   ProviderTemplate(
     key: 'openai-chat',
     name: 'OpenAI (Chat)',
-    subtitle: 'api.openai.com/v1 · Chat Completions',
+    subtitle: 'api.openai.com/v1, Chat Completions',
     protocol: ApiProtocol.openaiChat,
     baseUrl: 'https://api.openai.com/v1',
     compat: ProviderCompat(
@@ -908,7 +908,7 @@ const providerTemplates = <ProviderTemplate>[
   ProviderTemplate(
     key: 'anthropic',
     name: 'Anthropic Claude',
-    subtitle: 'api.anthropic.com/v1 · Messages API',
+    subtitle: 'api.anthropic.com/v1, Messages API',
     protocol: ApiProtocol.anthropic,
     baseUrl: 'https://api.anthropic.com/v1',
     authMode: AuthMode.xApiKey,
@@ -920,7 +920,7 @@ const providerTemplates = <ProviderTemplate>[
   ProviderTemplate(
     key: 'deepseek',
     name: 'DeepSeek',
-    subtitle: 'api.deepseek.com/v1 · Chat Completions',
+    subtitle: 'api.deepseek.com/v1, Chat Completions',
     protocol: ApiProtocol.openaiChat,
     baseUrl: 'https://api.deepseek.com/v1',
     compat: ProviderCompat(
@@ -934,7 +934,7 @@ const providerTemplates = <ProviderTemplate>[
   ProviderTemplate(
     key: 'openrouter',
     name: 'OpenRouter',
-    subtitle: 'openrouter.ai/api/v1 · Aggregator',
+    subtitle: 'openrouter.ai/api/v1, Aggregator',
     protocol: ApiProtocol.openaiChat,
     baseUrl: 'https://openrouter.ai/api/v1',
     compat: ProviderCompat(
@@ -949,7 +949,7 @@ const providerTemplates = <ProviderTemplate>[
   ProviderTemplate(
     key: 'siliconflow',
     name: 'SiliconFlow',
-    subtitle: 'api.siliconflow.cn/v1 · OpenAI Chat',
+    subtitle: 'api.siliconflow.cn/v1, OpenAI Chat',
     protocol: ApiProtocol.openaiChat,
     baseUrl: 'https://api.siliconflow.cn/v1',
   ),

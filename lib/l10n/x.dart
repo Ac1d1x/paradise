@@ -10,6 +10,11 @@ extension L10nX on BuildContext {
   AppLocalizations get l => AppLocalizations.of(this);
 }
 
+extension L10nJoin on AppLocalizations {
+  /// Comma used between compact summary fragments, matching the script.
+  String get listSep => localeName.startsWith('zh') ? '，' : ', ';
+}
+
 /// Places that have no BuildContext, the store writing service messages and
 /// the date helpers in data/models, still need the active language. [sync] is
 /// called from [L10nSync] on every locale change, the same trick the palette

@@ -115,7 +115,7 @@ class AboutPage extends StatelessWidget {
               TgTextCell(
                 icon: Ic.user,
                 title: l.aboutQqGroup,
-                subtitle: '$qqGroupNumber · $qqGroupUrl',
+                subtitle: '$qqGroupNumber${context.l.listSep}$qqGroupUrl',
                 divider: false,
                 onTap: () => _openExternal(context, qqGroupUrl),
               ),
@@ -124,6 +124,12 @@ class AboutPage extends StatelessWidget {
           TgSection(
             header: l.aboutAcknowledgements,
             children: [
+              TgTextCell(
+                icon: Ic.user,
+                title: l.aboutContributors,
+                trailing: TgIcon(Ic.chevron, color: context.p.hint, size: 18),
+                onTap: () => openContributorsPage(context),
+              ),
               TgTextCell(
                 title: 'Kelivo',
                 subtitle: l.aboutThanksKelivo,
@@ -134,14 +140,8 @@ class AboutPage extends StatelessWidget {
                 title: 'SillyTavern',
                 subtitle: l.aboutThanksSillyTavern,
                 subtitleColor: context.p.accent,
-                onTap: () => _openExternal(context, _sillyTavernUrl),
-              ),
-              TgTextCell(
-                icon: Ic.user,
-                title: l.aboutContributors,
                 divider: false,
-                trailing: TgIcon(Ic.chevron, color: context.p.hint, size: 18),
-                onTap: () => openContributorsPage(context),
+                onTap: () => _openExternal(context, _sillyTavernUrl),
               ),
             ],
           ),

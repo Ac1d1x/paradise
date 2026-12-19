@@ -89,19 +89,20 @@ class AiDiagnosticsPage extends StatelessWidget {
     required bool last,
   }) {
     final p = context.p;
+    final l = context.l;
     final ok = e.outcome == 'ok';
     final status = e.status > 0 ? ' HTTP ${e.status}' : '';
     final tokens = (e.inputTokens > 0 || e.outputTokens > 0)
-        ? ' · ${e.inputTokens}/${e.outputTokens}t'
+        ? '${l.listSep}${e.inputTokens}/${e.outputTokens}t'
             '${e.cacheReadTokens > 0 ? ' (cache ${e.cacheReadTokens})' : ''}'
         : '';
     final sub = [
-      '${e.kind} · ${e.protocol} · R${e.round}$status · ${e.totalMs}ms$tokens',
+      '${e.kind}${l.listSep}${e.protocol}${l.listSep}R${e.round}$status${l.listSep}${e.totalMs}ms$tokens',
       if (e.keyLabel.isNotEmpty) 'Key: ${e.keyLabel}',
       if (e.message.isNotEmpty) e.message,
     ].join('\n');
     return TgTextCell(
-      title: '${e.providerName} · ${e.model}',
+      title: '${e.providerName}${l.listSep}${e.model}',
       subtitle: sub,
       subtitleColor: ok ? null : p.danger,
       value: ok ? '${e.ttftMs}ms' : e.outcome,

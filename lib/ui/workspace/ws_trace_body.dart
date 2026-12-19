@@ -6,6 +6,7 @@ import '../../core/anim.dart';
 import '../../core/theme.dart';
 import '../../core/ui_kit.dart';
 import '../../data/workspace/workspace_metadata.dart';
+import '../../l10n/x.dart';
 
 /// The body of a trace row for a workspace tool.
 ///
@@ -31,46 +32,65 @@ class WsTraceBody extends StatelessWidget {
   /// which is the case for a row about a file the app cannot reach.
   final void Function(String modelPath)? onOpenFile;
 
+  Color _addColor(Pal p) => p.dark ? const Color(0xFF3FB950) : p.jade;
+
+  bool get _hasCounts => meta.added != 0 || meta.removed != 0 || (meta.strategy.isNotEmpty && meta.strategy != 'exact');
+
+  // One rhythm for every block inside the card: same radius, same inner
+  // padding, same 8px gap between sections.
+  static const _blockPad = EdgeInsets.symmetric(horizontal: 10, vertical: 8);
+  static const _blockRadius = BorderRadius.all(Radius.circular(12));
+  static const _gap = SizedBox(height: 8);
+
   @override
   Widget build(BuildContext context) {
     final p = context.p;
     final mono = TextStyle(color: p.msg, fontSize: 12, height: 1.45, fontFamily: 'monospace', decoration: TextDecoration.none);
+    final showDiff = meta.diff.isNotEmpty;
+    final showChips = !showDiff && (meta.files.length > 1 || meta.bytes > 0 || meta.count > 0 || meta.lines > 0);
+    final top = meta.path.isNotEmpty;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      if (meta.path.isNotEmpty) _pathLine(p, mono),
-      if (meta.diff.isNotEmpty) ...[
-        const SizedBox(height: 9),
-        _counts(p),
-        const SizedBox(height: 5),
+      if (top) _pathLine(p, mono),
+      if (showDiff) ...[
+        if (top) _gap,
+        if (_hasCounts) ...[_counts(p), const SizedBox(height: 8)],
         _diff(p, mono),
-      ] else if (meta.files.length > 1) ...[
-        const SizedBox(height: 9),
-        _chips(context, p),
-      ] else if (meta.bytes > 0 || meta.count > 0 || meta.lines > 0) ...[
-        const SizedBox(height: 9),
+      ] else if (showChips) ...[
+        if (top) _gap,
         _chips(context, p),
       ],
       if (result.isNotEmpty || running) ...[
-        const SizedBox(height: 9),
-        _tag(p, result.isEmpty ? '…' : result, mono.copyWith(color: meta.status == 'denied' || meta.status == 'error' ? p.danger : p.subtitle)),
+        if (top || showDiff || showChips) _gap,
+        _resultBox(p, mono),
       ],
     ]);
   }
 
-  Widget _pathLine(Pal p, TextStyle mono) => Row(children: [
-        TgIcon(meta.created ? Ic.plus : Ic.file, color: p.subtitle, size: 13),
-        const SizedBox(width: 6),
-        Expanded(child: Text(meta.path, maxLines: 2, style: mono.copyWith(color: p.subtitle, fontSize: 11.5))),
-      ]);
+  Widget _pathLine(Pal p, TextStyle mono) => Container(
+        padding: _blockPad,
+        decoration: BoxDecoration(color: p.selector, borderRadius: _blockRadius),
+        child: Row(children: [
+          TgIcon(meta.created ? Ic.plus : Ic.file, color: meta.created ? p.accent : p.subtitle, size: 16, stroke: 1.85),
+          const SizedBox(width: 7),
+          Expanded(child: Text(meta.path, maxLines: 2, overflow: TextOverflow.ellipsis, style: mono.copyWith(color: p.textIn))),
+        ]),
+      );
 
-  Widget _counts(Pal p) => Row(children: [
-        if (meta.added != 0) Text('+${meta.added}', style: TextStyle(color: const Color(0xFF3FB950), fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'monospace', decoration: TextDecoration.none)),
-        if (meta.added != 0 && meta.removed != 0) const SizedBox(width: 10),
-        if (meta.removed != 0) Text('−${meta.removed}', style: TextStyle(color: const Color(0xFFE5534B), fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'monospace', decoration: TextDecoration.none)),
-        if (meta.strategy.isNotEmpty && meta.strategy != 'exact') ...[
-          const SizedBox(width: 10),
-          Text(meta.strategy, style: TextStyle(color: p.subtitle, fontSize: 11.5, decoration: TextDecoration.none)),
+  Widget _counts(Pal p) => Wrap(
+        spacing: 10,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (meta.added != 0) _countText('+${meta.added}', _addColor(p)),
+          if (meta.removed != 0) _countText('−${meta.removed}', p.danger),
+          if (meta.strategy.isNotEmpty && meta.strategy != 'exact') _countText(meta.strategy, p.subtitle),
         ],
-      ]);
+      );
+
+  Widget _countText(String text, Color color) => Text(
+        text,
+        style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600, fontFamily: 'monospace', decoration: TextDecoration.none),
+      );
 
   Widget _diff(Pal p, TextStyle mono) {
     final lines = [
@@ -78,19 +98,35 @@ class WsTraceBody extends StatelessWidget {
         if (!l.startsWith('--- ') && !l.startsWith('+++ ') && !l.startsWith('@@')) l,
     ];
     if (lines.isEmpty) return const SizedBox.shrink();
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxHeight: 220),
-      child: SingleChildScrollView(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          for (final line in lines)
-            Container(
-              color: line.startsWith('+')
-                  ? const Color(0x263FB950)
-                  : (line.startsWith('-') ? const Color(0x26E5534B) : const Color(0x00000000)),
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Text(line, style: mono.copyWith(color: line.startsWith('+') || line.startsWith('-') ? p.title : p.subtitle, fontSize: 11.5)),
-            ),
-        ]),
+    final add = _addColor(p);
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(color: p.codeIn, borderRadius: _blockRadius),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 220),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final line in lines)
+                Container(
+                  color: line.startsWith('+')
+                      ? add.withValues(alpha: p.dark ? .16 : .10)
+                      : (line.startsWith('-') ? p.danger.withValues(alpha: p.dark ? .16 : .10) : null),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 1.5),
+                  child: Text(
+                    line,
+                    style: mono.copyWith(
+                      color: line.startsWith('+') ? add : (line.startsWith('-') ? p.danger : p.msg),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -100,49 +136,65 @@ class WsTraceBody extends StatelessWidget {
   /// named by the path line above and a chip would repeat it.
   Widget _chips(BuildContext context, Pal p) {
     final files = meta.files.take(12).toList();
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          for (final f in files)
-            Tap(
-              onTap: onOpenFile == null ? null : () => onOpenFile!(f.modelPath),
-              scale: .94,
-              child: Container(
-                constraints: const BoxConstraints(maxWidth: 210),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(color: p.selector.withAlpha(p.dark ? 90 : 60), borderRadius: BorderRadius.circular(6)),
-                child: Text(
-                  f.modelPath.split('/').last,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: p.title, fontSize: 11.5, fontFamily: 'monospace', decoration: TextDecoration.none),
-                ),
-              ),
-            ),
-          if (meta.files.length > files.length) _plain('+${meta.files.length - files.length}', p),
-          if (meta.truncated) _plain('+', p),
-        ],
-      ),
-      const SizedBox(height: 6),
-      _summary(p),
-    ]);
-  }
-
-  Widget _summary(Pal p) {
     final bits = <String>[
       if (meta.lines > 0) '${meta.lines} lines',
       if (meta.count > 0) '${meta.count} files',
       if (meta.bytes > 0) _bytes(meta.bytes),
     ];
-    if (bits.isEmpty) return const SizedBox.shrink();
-    return Text(bits.join(' · '), style: TextStyle(color: p.subtitle, fontSize: 11.5, decoration: TextDecoration.none));
+    final showChipRow = files.isNotEmpty || meta.files.length > files.length || meta.truncated;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      if (showChipRow)
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            for (final f in files)
+              Tap(
+                onTap: onOpenFile == null ? null : () => onOpenFile!(f.modelPath),
+                scale: .96,
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 210),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(color: p.selector, borderRadius: BorderRadius.circular(10)),
+                  child: Text(
+                    f.modelPath.split('/').last,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: p.textIn, fontSize: 12, fontFamily: 'monospace', decoration: TextDecoration.none),
+                  ),
+                ),
+              ),
+            if (meta.files.length > files.length) _plain('+${meta.files.length - files.length}', p),
+            if (meta.truncated) _plain('+', p),
+          ],
+        ),
+      if (showChipRow && bits.isNotEmpty) const SizedBox(height: 6),
+      if (bits.isNotEmpty) _summary(bits, p),
+    ]);
   }
 
-  Widget _plain(String text, Pal p) => Text(text, style: TextStyle(color: p.subtitle, fontSize: 11.5, decoration: TextDecoration.none));
+  Widget _summary(List<String> bits, Pal p) => Text(bits.join(L10n.current.listSep), style: TextStyle(color: p.subtitle, fontSize: 12, height: 1.3, decoration: TextDecoration.none));
 
-  Widget _tag(Pal p, String text, TextStyle style) => Text(text, maxLines: 6, overflow: TextOverflow.ellipsis, style: style);
+  Widget _plain(String text, Pal p) => Text(text, style: TextStyle(color: p.subtitle, fontSize: 12, decoration: TextDecoration.none));
+
+  Widget _resultBox(Pal p, TextStyle mono) {
+    final bad = meta.status == 'denied' || meta.status == 'error';
+    return Container(
+      width: double.infinity,
+      padding: _blockPad,
+      decoration: BoxDecoration(
+        color: bad ? p.danger.withValues(alpha: p.dark ? .14 : .08) : p.codeIn,
+        borderRadius: _blockRadius,
+      ),
+      child: Text(
+        result.isEmpty ? '…' : result,
+        maxLines: 6,
+        overflow: TextOverflow.ellipsis,
+        style: mono.copyWith(color: bad ? p.danger : p.msg, fontSize: 12, height: 1.4),
+      ),
+    );
+  }
 
   static String _bytes(int b) {
     if (b < 1024) return '$b B';
@@ -151,7 +203,7 @@ class WsTraceBody extends StatelessWidget {
   }
 
   /// The row title for a workspace tool. A raw tool name reads as a log line;
-  /// "Write · notes/report.md" reads as what happened.
+  /// "Write, notes/report.md" reads as what happened.
   static String titleFor(WorkspaceToolMeta meta, String fallback) {
     if (meta.status == 'denied') return 'refused';
     final name = switch (meta.tool) {
@@ -162,6 +214,6 @@ class WsTraceBody extends StatelessWidget {
       _ => fallback,
     };
     if (meta.path.isEmpty) return name;
-    return '$name · ${meta.path.split('/').last}';
+    return '$name${L10n.current.listSep}${meta.path.split('/').last}';
   }
 }

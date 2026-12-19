@@ -51,9 +51,9 @@ String aiProviderSummary(AiConfig cfg, AppLocalizations l) {
     () => autoModelLabel(l),
   );
   if (active.length == 1) {
-    return '${p?.name ?? first.providerId} · $name';
+    return '${p?.name ?? first.providerId}${l.listSep}$name';
   }
-  return '${p?.name ?? first.providerId} · $name (+${active.length - 1})';
+  return '${p?.name ?? first.providerId}${l.listSep}$name (+${active.length - 1})';
 }
 
 class AiSearchBox extends StatefulWidget {
@@ -282,8 +282,8 @@ class _ModelPickerSheetState extends State<_ModelPickerSheet> {
                             ? autoModelLabel(l)
                             : item.model.displayName,
                         subtitle:
-                            '${item.prov.name} · ${protocolShortLabel(resolveProtocol(item.prov, item.model))}'
-                            '${item.model.contextWindow > 0 ? ' · ${formatTokens(item.model.contextWindow)}' : ''}',
+                            '${item.prov.name}${l.listSep}${protocolShortLabel(resolveProtocol(item.prov, item.model))}'
+                            '${item.model.contextWindow > 0 ? '${l.listSep}${formatTokens(item.model.contextWindow)}' : ''}',
                         tags: [
                           if (item.model.vision) 'Vision',
                           if (item.model.reasoning) 'Think',

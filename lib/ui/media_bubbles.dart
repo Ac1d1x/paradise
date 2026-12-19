@@ -345,7 +345,7 @@ Widget mediaBody(BuildContext context, {required Msg m, required Pal p, required
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: title),
               const SizedBox(height: 2),
-              Text(ext.isEmpty ? fileSize((m.data['size'] as num?) ?? 0) : '${fileSize((m.data['size'] as num?) ?? 0)} · $ext', style: sub),
+              Text(ext.isEmpty ? fileSize((m.data['size'] as num?) ?? 0) : '${fileSize((m.data['size'] as num?) ?? 0)}${context.l.listSep}$ext', style: sub),
             ]),
           ),
         ]),

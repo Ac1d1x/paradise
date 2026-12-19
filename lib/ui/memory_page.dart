@@ -202,7 +202,7 @@ class _MemoryState extends State<MemoryPage> {
               for (final atom in atoms)
                 TgTextCell(
                   title: atom.text,
-                  subtitle: atom.triggers.join(' · '),
+                  subtitle: atom.triggers.join(l.listSep),
                   icon: atom.locked
                       ? Ic.lock
                       : atom.alwaysOn

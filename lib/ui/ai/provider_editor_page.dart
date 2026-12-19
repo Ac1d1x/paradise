@@ -453,7 +453,7 @@ class _ProviderEditorPageState extends State<ProviderEditorPage> {
                     TgTextCell(
                       title: l.provEndpointPaths,
                       subtitle:
-                          'chat: ${prov.chatPath.isEmpty ? defaultChatPath(prov.protocol) : prov.chatPath} · models: ${prov.modelsPath}',
+                          'chat: ${prov.chatPath.isEmpty ? defaultChatPath(prov.protocol) : prov.chatPath}${l.listSep}models: ${prov.modelsPath}',
                       onTap: () => _editPaths(context, cfg, prov),
                     ),
                     TgTextCell(
@@ -739,7 +739,7 @@ class _ProviderEditorPageState extends State<ProviderEditorPage> {
                 if (parts.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(
-                    parts.join(' · '),
+                    parts.join(l.listSep),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
