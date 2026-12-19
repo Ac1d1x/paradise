@@ -149,6 +149,12 @@ class Store extends ChangeNotifier {
   // ------------------------------------------------------------- list access
 
   List<Chat> get chats => _chat.chats;
+  Chat? chatById(String id) {
+    for (final chat in _chat.chats) {
+      if (chat.id == id) return chat;
+    }
+    return null;
+  }
   StreamBus get streams => _chat.streams;
   int get maxOrd => _chat.maxOrd;
   List<Chat> get sorted => _chat.sorted;

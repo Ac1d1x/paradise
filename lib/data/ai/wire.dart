@@ -692,6 +692,7 @@ class _PendingCall {
 class ToolCallAccumulator {
   final Map<Object, _PendingCall> _calls = {};
   final List<Object> _order = [];
+  final Map<Object, Object> _responseAliases = {};
 
   _PendingCall _slot(Object key) => _calls.putIfAbsent(key, () {
         _order.add(key);
@@ -707,9 +708,10 @@ class ToolCallAccumulator {
     if (list is! List) return;
     for (final raw in list) {
       if (raw is! Map) continue;
-      final index = (raw['index'] as num?)?.toInt() ?? 0;
-      final slot = _slot(index);
       final id = raw['id'];
+      final index = (raw['index'] as num?)?.toInt();
+      if (index == null && (id is! String || id.isEmpty)) continue;
+      final slot = _slot(index ?? id as String);
       if (id is String && id.isNotEmpty) slot.id = id;
       final fn = raw['function'];
       if (fn is Map) {
@@ -727,9 +729,15 @@ class ToolCallAccumulator {
         type == 'response.output_item.done') {
       final item = event['item'];
       if (item is! Map || item['type'] != 'function_call') return;
-      final key = item['id'] ?? item['call_id'] ?? event['output_index'] ?? 0;
+      final outputIndex = event['output_index'];
+      final itemId = item['id'];
+      final callId = item['call_id'];
+      final key = outputIndex ?? itemId ?? callId;
+      if (key == null) return;
+      for (final alias in [itemId, callId, outputIndex]) {
+        if (alias != null) _responseAliases[alias] = key;
+      }
       final slot = _slot(key);
-      final callId = item['call_id'] ?? item['id'];
       if (callId is String && callId.isNotEmpty) slot.id = callId;
       final name = item['name'];
       if (name is String && name.isNotEmpty) slot.name = name;
@@ -738,11 +746,13 @@ class ToolCallAccumulator {
         slot.args.write(args);
       }
     } else if (type == 'response.function_call_arguments.delta') {
-      final key = event['item_id'] ?? event['output_index'] ?? 0;
+      final key = _responseKey(event);
+      if (key == null) return;
       final delta = event['delta'];
       if (delta is String && delta.isNotEmpty) _slot(key).args.write(delta);
     } else if (type == 'response.function_call_arguments.done') {
-      final key = event['item_id'] ?? event['output_index'] ?? 0;
+      final key = _responseKey(event);
+      if (key == null) return;
       final args = event['arguments'];
       if (args is String && args.isNotEmpty) {
         final slot = _slot(key);
@@ -751,6 +761,15 @@ class ToolCallAccumulator {
           ..write(args);
       }
     }
+  }
+
+  Object? _responseKey(Map<String, dynamic> event) {
+    final itemId = event['item_id'];
+    final outputIndex = event['output_index'];
+    return _responseAliases[itemId] ??
+        _responseAliases[outputIndex] ??
+        itemId ??
+        outputIndex;
   }
 
   void feedAnthropic(Map<String, dynamic> event) {

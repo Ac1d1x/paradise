@@ -61,7 +61,8 @@ void main() {
       ],
     ));
     config.update(
-      (s) => s.copyWith(retry: const RetryPolicy(maxRetries: 0, retryIntervalMs: 0)),
+      (s) => s.copyWith(
+          retry: const RetryPolicy(maxRetries: 0, retryIntervalMs: 0)),
     );
     settings = const CompactionSettings(
       providerId: _providerId,
@@ -106,8 +107,7 @@ void main() {
         },
       );
 
-  test('prepare uses the routed window and a neutral summary system',
-      () async {
+  test('prepare uses the routed window and a neutral summary system', () async {
     final compaction = session();
     final fullSystem = 'agent context ' * 100;
 
@@ -133,23 +133,30 @@ void main() {
     expect(config.requestLog.entries.single.kind, 'compact');
   });
 
-  test('90 percent staging keeps the completed prefix and commits once', () async {
-    items = List.generate(10, (index) => HistoryItem(
-      id: 'stage-$index',
-      role: index.isEven ? 'user' : 'assistant',
-      content: 'x' * 29,
-    ));
+  test('90 percent staging keeps the completed prefix and commits once',
+      () async {
+    items = List.generate(
+        10,
+        (index) => HistoryItem(
+              id: 'stage-$index',
+              role: index.isEven ? 'user' : 'assistant',
+              content: 'x' * 29,
+            ));
     settings = settings.copyWith(triggerRatio: 0.55);
     final compaction = session();
 
     final before = await compaction.prepareWithStatus(_personaSystem);
     expect(before.compacted, isFalse);
     expect(saved, isNull);
+    await compaction.prepareWithStatus(_personaSystem);
+    await compaction.prepareWithStatus(_personaSystem);
     await Future<void>.delayed(Duration.zero);
     expect(summarizer.requests, hasLength(1));
 
     items.add(const HistoryItem(
-      id: 'current-user', role: 'user', content: 'new turn',
+      id: 'current-user',
+      role: 'user',
+      content: 'new turn',
     ));
     final after = await compaction.prepareWithStatus(_personaSystem);
 
@@ -184,8 +191,7 @@ void main() {
     expect(partsToText(rebuilt!.first.content), contains(_summary));
   });
 
-  test('inspect previews a checkpoint, lead window and real costs',
-      () async {
+  test('inspect previews a checkpoint, lead window and real costs', () async {
     Future<List<ChatTurn>> historyWithMedia(Compaction? checkpoint) async => [
           ...await rebuild(checkpoint),
           const ChatTurn('user', [
@@ -198,8 +204,10 @@ void main() {
     final before = await historyWithMedia(null);
     final report = await session(history: historyWithMedia).inspect();
     final after = await historyWithMedia(Compaction(
-      summary: report.summary, upToMessageId: 'message-3',
-      reasoningDigest: '', createdAt: 0,
+      summary: report.summary,
+      upToMessageId: 'message-3',
+      reasoningDigest: '',
+      createdAt: 0,
     ));
 
     expect(report.ok, isTrue);
@@ -226,8 +234,7 @@ void main() {
     expect(prefs.getString('ai.compaction.$_chatId'), isNull);
   });
 
-  test('inspect reports preview errors without saving a checkpoint',
-      () async {
+  test('inspect reports preview errors without saving a checkpoint', () async {
     final failure = StateError('history cannot be rebuilt');
     final report = await session(history: (checkpoint) {
       if (checkpoint != null) throw failure;

@@ -125,7 +125,7 @@ class ConversationCompaction {
         }
         if (await _commit(stage.base, checkpoint,
             () => _stageValid(stage, config, lead, cp, window))) {
-          _staged.remove(_chatId);
+          if (identical(_staged[_chatId], stage)) _staged.remove(_chatId);
           final rebuilt = await _history(checkpoint);
           stagedTurns = rebuilt;
           if (!needsCompaction(rebuilt, window, cp.triggerRatio,
@@ -134,7 +134,11 @@ class ConversationCompaction {
           }
         }
       } catch (_) {
-        _staged.remove(_chatId);
+        final current = _staged[_chatId];
+        if (current != null && !identical(current, stage)) {
+          return (turns: await _history(_checkpoint()), compacted: false);
+        }
+        if (identical(current, stage)) _staged.remove(_chatId);
       }
     }
     final rebuilt = await compact(lead, cancel: cancel);
@@ -165,24 +169,13 @@ class ConversationCompaction {
     }
     final resolved = config.summaryTarget(cp, lead);
     if (resolved == null) return;
-    final signature = [
-      cp.toJson(),
-      lead.providerId,
-      lead.modelId,
-      window,
-      resolved.provider.id,
-      resolved.modelId,
-      config.settings.toJson(),
-    ].join('|');
+    final signature = _signature(config, lead, cp, window, resolved);
     final existing = _staged[_chatId];
-    final generation = _generation();
-    if (existing != null &&
-        existing.generation == generation &&
-        existing.signature == signature &&
-        _sameItems(existing.prefix, prefix)) {
+    if (existing != null && _stageValid(existing, config, lead, cp, window)) {
       return;
     }
     existing?.cancel.cancel();
+    final generation = _generation();
     final token = AiCancel();
     final future = compactHistory(
       gateway: config.gateway,
@@ -195,8 +188,7 @@ class ConversationCompaction {
       upToMessageId: items[anchor].id,
       cancel: token,
     );
-    unawaited(future.then<void>((_) {}, onError: (Object _) {}));
-    _staged[_chatId] = StagedCompaction(
+    final stage = StagedCompaction(
       base: previous,
       prefix: prefix,
       signature: signature,
@@ -204,6 +196,10 @@ class ConversationCompaction {
       cancel: token,
       future: future,
     );
+    _staged[_chatId] = stage;
+    unawaited(future.then<void>((_) {}, onError: (Object _) {
+      if (identical(_staged[_chatId], stage)) _staged.remove(_chatId);
+    }));
   }
 
   bool _stageValid(StagedCompaction stage, AiConfig config, ModelRef lead,
@@ -214,16 +210,9 @@ class ConversationCompaction {
     final at =
         current.indexWhere((item) => item.id == stage.prefix.last.id, start);
     final resolved = config.summaryTarget(cp, lead);
-    final signature = [
-      cp.toJson(),
-      lead.providerId,
-      lead.modelId,
-      window,
-      resolved?.provider.id,
-      resolved?.modelId,
-      config.settings.toJson(),
-    ].join('|');
-    return !stage.cancel.cancelled &&
+    final signature = _signature(config, lead, cp, window, resolved);
+    return identical(_staged[_chatId], stage) &&
+        !stage.cancel.cancelled &&
         identical(_config(), config) &&
         _settings().toJson().toString() == cp.toJson().toString() &&
         _sameModel(_leadModel(), lead) &&
@@ -233,6 +222,17 @@ class ConversationCompaction {
         _sameItems(stage.prefix, current.sublist(start, at + 1)) &&
         signature == stage.signature;
   }
+
+  String _signature(AiConfig config, ModelRef? lead, CompactionSettings cp,
+          int window, ({Provider provider, String modelId})? resolved) =>
+      [
+        cp.toJson(),
+        lead?.providerId,
+        lead?.modelId,
+        window,
+        resolved?.provider.toJson(),
+        resolved?.modelId,
+      ].join('|');
 
   static bool _sameModel(ModelRef? a, ModelRef b) =>
       a?.providerId == b.providerId && a?.modelId == b.modelId;
@@ -270,12 +270,31 @@ class ConversationCompaction {
     final resolved =
         config.summaryTarget(_settings(), fallback ?? _leadModel());
     if (resolved == null) return null;
+    final cp = _settings();
+    final lead = fallback ?? _leadModel();
+    final window = lead == null
+        ? 0
+        : contextWindowOf(config.settings, lead.providerId, lead.modelId);
+    final signature =
+        _signature(config, lead, cp, window, config.summaryTarget(cp, lead));
     final previous = _checkpoint();
     final items = _historyItems();
     if (compactableSlice(items, previous).isEmpty) return null;
 
     bool valid() {
-      if (cancel?.cancelled == true || !identical(_config(), config)) {
+      if (cancel?.cancelled == true ||
+          !identical(_config(), config) ||
+          _settings().toJson().toString() != cp.toJson().toString() ||
+          signature !=
+              _signature(
+                  config,
+                  lead,
+                  _settings(),
+                  lead == null
+                      ? 0
+                      : contextWindowOf(
+                          config.settings, lead.providerId, lead.modelId),
+                  config.summaryTarget(_settings(), lead))) {
         return false;
       }
       final current = _historyItems();

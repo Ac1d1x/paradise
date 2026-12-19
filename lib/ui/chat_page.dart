@@ -51,6 +51,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
   late final AnimationController _wall = AnimationController(vsync: this, duration: const Duration(milliseconds: 500), value: 1);
   late final AnimationController _panel = AnimationController(vsync: this, duration: const Duration(milliseconds: 240));
   late final Store _store;
+  late Chat _boundChat;
   final Set<String> _known = {};
   final Map<String, GlobalKey> _keys = {};
   Msg? _reply;
@@ -70,18 +71,20 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
   String? _flashId;
   int _flashSeq = 0;
 
-  Chat get chat => widget.chat;
+  Chat get chat => _boundChat;
 
   @override
   void initState() {
     super.initState();
     _store = Store.read(context);
+    _boundChat = _store.chatById(widget.chat.id) ?? widget.chat;
     chat.unread = 0;
     chat.markedUnread = false;
     _ctl.text = chat.draft;
     _known.addAll(chat.msgs.map((e) => e.id));
     _lastId = chat.msgs.isEmpty ? null : chat.msgs.last.id;
     chat.addListener(_onChat);
+    _store.addListener(_onStoreChanged);
     _scroll.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _measure();
@@ -93,6 +96,23 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
       }
       if (widget.focusId != null) _reveal(widget.focusId!);
     });
+  }
+
+  void _onStoreChanged() {
+    final current = _store.chatById(widget.chat.id);
+    if (current == null || identical(current, _boundChat)) return;
+    _boundChat.removeListener(_onChat);
+    _boundChat = current;
+    _boundChat.addListener(_onChat);
+    _known
+      ..clear()
+      ..addAll(current.msgs.map((message) => message.id));
+    _keys.clear();
+    _reply = null;
+    _lastId = current.msgs.isEmpty ? null : current.msgs.last.id;
+    _ctl.text = current.draft;
+    if (_searching) _runSearch(keep: _hits.isEmpty ? null : _hits[_hitIdx].id);
+    if (mounted) setState(() {});
   }
 
   @override
@@ -108,6 +128,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
   @override
   void dispose() {
     chat.removeListener(_onChat);
+    _store.removeListener(_onStoreChanged);
     if (_store.openId == chat.id) _store.openId = null;
     chat.draft = _ctl.text;
     _scroll.dispose();
@@ -149,6 +170,10 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
       }
     } else if (ms.isEmpty) {
       _lastId = null;
+    }
+    if (_searching) {
+      final keep = _hits.isEmpty ? null : _hits[_hitIdx].id;
+      _refreshSearch(keep);
     }
     chat.unread = 0;
     if (mounted) setState(() {});
@@ -398,7 +423,9 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
     });
   }
 
-  void _runSearch({String? keep}) {
+  void _runSearch({String? keep}) => _refreshSearch(keep, reveal: true);
+
+  void _refreshSearch(String? keep, {bool reveal = false}) {
     final q = _sq.text.trim();
     final hits = q.isEmpty ? <Msg>[] : chat.find(q);
     var idx = 0;
@@ -410,7 +437,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
       _hits = hits;
       _hitIdx = idx;
     });
-    if (hits.isNotEmpty && !_asList && keep == null) _reveal(hits[idx].id);
+    if (reveal && hits.isNotEmpty && !_asList && keep == null) _reveal(hits[idx].id);
   }
 
   void _step(int by) {

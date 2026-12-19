@@ -1,21 +1,15 @@
 import '../ai/content.dart';
 import '../ai/wire.dart';
 import '../models.dart';
-import '../settings/store_settings.dart';
 import '../world_book/world_book.dart';
 
 List<ChatTurn> attachWorldTail(
-  StoreSettings settings,
-  Chat chat,
-  WorldContext world,
-  List<ChatTurn> turns,
-) {
+    Chat chat, WorldContext world, List<ChatTurn> turns,
+    {Set<String> recalledWorldIds = const {}}) {
   final lore = world
       .dynamicTriggerText(
         include: (hit) =>
-            !settings.recall.absorbsLore ||
-            chat.persona.memoryAccess == MemoryAccess.off ||
-            hit.entry.inclusionGroup.trim().isNotEmpty,
+            !recalledWorldIds.contains('world:${hit.book.id}:${hit.entry.id}'),
       )
       .trim();
   if (lore.isEmpty) return turns;
@@ -25,9 +19,12 @@ List<ChatTurn> attachWorldTail(
     if (turns[i].role != 'user') continue;
     final out = List<ChatTurn>.of(turns);
     final last = out[i];
-    out[i] = ChatTurn(last.role, [...last.content, block],
-        sourceId: last.sourceId);
+    out[i] =
+        ChatTurn(last.role, [...last.content, block], sourceId: last.sourceId);
     return out;
   }
-  return [...turns, ChatTurn('user', [block])];
+  return [
+    ...turns,
+    ChatTurn('user', [block])
+  ];
 }

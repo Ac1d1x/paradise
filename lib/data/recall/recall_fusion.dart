@@ -12,8 +12,13 @@ class RecallFusion {
     required List<RecallAtom> lexical,
     required List<({RecallAtom atom, double cosine})> vector,
   }) {
+    final eligible = vector.where((row) => row.cosine >= minCosine).toList()
+      ..sort((a, b) {
+        final similarity = b.cosine.compareTo(a.cosine);
+        return similarity != 0 ? similarity : a.atom.id.compareTo(b.atom.id);
+      });
     final vectorRank = <String, int>{};
-    for (final row in vector.where((row) => row.cosine >= minCosine)) {
+    for (final row in eligible) {
       vectorRank.putIfAbsent(row.atom.id, () => vectorRank.length + 1);
     }
     final lexicalRank = <String, int>{
@@ -21,8 +26,7 @@ class RecallFusion {
     };
     final candidates = <String, RecallAtom>{
       for (final atom in lexical) atom.id: atom,
-      for (final row in vector.where((row) => row.cosine >= minCosine))
-        row.atom.id: row.atom,
+      for (final row in eligible) row.atom.id: row.atom,
     };
     final scores = <String, double>{};
     for (final entry in candidates.entries) {

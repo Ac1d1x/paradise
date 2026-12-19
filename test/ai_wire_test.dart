@@ -9,6 +9,8 @@ import 'package:paradise/data/ai/protocols.dart';
 import 'package:paradise/data/ai/schema.dart';
 import 'package:paradise/data/ai/transport.dart';
 import 'package:paradise/data/ai/wire.dart';
+import 'package:paradise/data/recall/recall_fusion.dart';
+import 'package:paradise/data/recall/recall_models.dart';
 
 ModelRequest _req(
   Provider provider, {
@@ -482,6 +484,89 @@ void main() {
       final call = acc.drain().single;
       expect(call.id, 'c1');
       expect(call.args, {'a': 1});
+    });
+
+    test('vector fusion ranks by cosine before assigning reciprocal ranks', () {
+      const low = RecallAtom(
+          id: 'low',
+          scope: 'chat',
+          kind: RecallKind.fact,
+          text: 'low',
+          createdAt: 0,
+          updatedAt: 0);
+      const high = RecallAtom(
+          id: 'high',
+          scope: 'chat',
+          kind: RecallKind.fact,
+          text: 'high',
+          createdAt: 0,
+          updatedAt: 0);
+      final ranked = const RecallFusion().rank(
+        lexical: const [],
+        vector: [(atom: low, cosine: .60), (atom: high, cosine: .95)],
+      );
+      expect(ranked.map((atom) => atom.id), ['high', 'low']);
+    });
+
+    test('OpenAI calls without indexes retain separate id slots', () {
+      final acc = ToolCallAccumulator();
+      for (final call in [
+        {
+          'id': 'first',
+          'function': {'name': 'one', 'arguments': '{"a":'}
+        },
+        {
+          'id': 'second',
+          'function': {'name': 'two', 'arguments': '{"b":'}
+        },
+        {
+          'id': 'first',
+          'function': {'arguments': '1}'}
+        },
+        {
+          'id': 'second',
+          'function': {'arguments': '2}'}
+        },
+      ]) {
+        acc.feedOpenAi({
+          'choices': [
+            {
+              'delta': {
+                'tool_calls': [call]
+              }
+            }
+          ]
+        });
+      }
+      expect(acc.drain().map((call) => call.id), ['first', 'second']);
+    });
+
+    test('Responses item and output-index events share a tool slot', () {
+      final acc = ToolCallAccumulator();
+      acc.feedResponses({
+        'type': 'response.output_item.added',
+        'output_index': 3,
+        'item': {
+          'id': 'item-3',
+          'call_id': 'call-3',
+          'type': 'function_call',
+          'name': 'lookup',
+        },
+      });
+      acc.feedResponses({
+        'type': 'response.function_call_arguments.delta',
+        'item_id': 'item-3',
+        'delta': '{"city":',
+      });
+      acc.feedResponses({
+        'type': 'response.function_call_arguments.done',
+        'output_index': 3,
+        'arguments': '{"city":"Oslo"}',
+      });
+      final call = acc.drain().single;
+      expect(call.id, 'call-3');
+      expect(call.name, 'lookup');
+      expect(call.args, {'city': 'Oslo'});
     });
   });
 

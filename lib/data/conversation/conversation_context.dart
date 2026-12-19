@@ -249,7 +249,8 @@ class ConversationContext {
       injectDepth: (turns) =>
           _injectDepth(chat, snapshot ?? worldContextFor(chat), turns),
     );
-    return renderRecallHistory(chat, turns, persistence.recall);
+    return renderRecallHistory(chat, turns, persistence.recall,
+        world: snapshot ?? worldContextFor(chat));
   });
 
   Future<bool> prepareRecall(
@@ -311,14 +312,15 @@ class ConversationContext {
   });
 
   // Measure the full checkpoint tail for compaction before cutting any turns.
-  List<ChatTurn> _fitHistory(
-          Chat chat, WorldContext world, List<ChatTurn> turns, String system) =>
-      truncateHistory(attachWorldTail(settings, chat, world, turns),
-          contextWindowFor(chat) ?? 0,
-          system: system);
+  List<ChatTurn> _fitHistory(Chat chat, WorldContext world, List<ChatTurn> turns, String system) {
+    return truncateHistory(attachWorldTail(chat, world, turns,
+        recalledWorldIds: recalledWorldIds(chat, persistence.recall, world)),
+        contextWindowFor(chat) ?? 0, system: system);
+  }
 
   List<ChatTurn> applyRecall(Chat chat, String system, List<ChatTurn> turns, String anchor) =>
-      truncateHistory(renderRecallHistory(chat, turns, persistence.recall, only: anchor),
+      truncateHistory(renderRequestHistory(chat, turns, persistence.recall,
+          worldContextFor(chat), anchor),
           contextWindowFor(chat) ?? 0, system: system);
 
   Future<List<ChatTurn>> preparedHistory(Chat chat, String system,

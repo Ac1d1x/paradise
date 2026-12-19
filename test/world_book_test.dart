@@ -285,7 +285,8 @@ void main() {
     expect(context.bottomNote.single.entry.content, 'Closing note');
   });
 
-  test('ordinary green trigger lore leaves the legacy dynamic tail', () async {
+  test('ordinary green trigger lore falls back when recall did not select it',
+      () async {
     SharedPreferences.setMockInitialValues({});
     final store = await Store.load();
     final book = await store.worldBooks.create(
@@ -319,10 +320,16 @@ void main() {
         .whereType<TextPart>()
         .map((part) => part.text)
         .join('\n');
-    expect(firstTail, isNot(contains('[WORLD LORE — triggered this turn]')));
-    expect(firstTail, isNot(contains('Dragons sleep under the north road.')));
+    expect(firstTail, contains('[WORLD LORE — triggered this turn]'));
+    expect(firstTail, contains('Dragons sleep under the north road.'));
     chat.msgs.last.data['recallSnapshot'] = [
-      {'id': 'world:${book.id}:dragon', 'scope': chat.id, 'text': 'Frozen lore'}
+      {
+        'id': 'world:[1m${book.id}[0m:dragon',
+        'scope': chat.id,
+        'text': 'Frozen lore',
+        'bookId': book.id,
+        'entryId': 'dragon',
+      }
     ];
     for (final policy in [
       store.recallSettings.copyWith(absorbWorldLore: false),
@@ -363,7 +370,7 @@ void main() {
         .whereType<TextPart>()
         .map((part) => part.text)
         .join('\n');
-    expect(secondTail, isNot(contains('[WORLD LORE — triggered this turn]')));
+    expect(secondTail, contains('[WORLD LORE — triggered this turn]'));
   });
 
   test('probability rolls follow the message turn without the human engine',

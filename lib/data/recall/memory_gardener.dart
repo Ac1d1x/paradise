@@ -60,7 +60,8 @@ class MemoryGardener {
     final cursor = store.profile(chat.id).distilledThrough;
     final cursorIndex =
         cursor.isEmpty ? -1 : chat.msgs.indexWhere((m) => m.id == cursor);
-    if (cursor.isNotEmpty && cursorIndex < 0) return const [];
+    // A deleted cursor is stale metadata. Resume from the confirmed prefix
+    // boundary available in the current history so distillation can progress.
     final start = cursorIndex + 1;
     if (end <= start) return const [];
     return chat.msgs

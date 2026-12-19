@@ -42,9 +42,14 @@ class RecallEngine {
   bool canRankVectors(Chat chat, String query) {
     final access = chat.persona.memoryAccess;
     final text = query.trim();
-    if (!access.readsRole || text.isEmpty || text.runes.length < store.settings.minQueryChars) return false;
+    if (!access.readsRole ||
+        text.isEmpty ||
+        text.runes.length < store.settings.minQueryChars) {
+      return false;
+    }
     return store.atoms(chat.id).any((a) => !a.alwaysOn) ||
-        (access.readsGlobal && store.atoms(globalRecallScope).any((a) => !a.alwaysOn));
+        (access.readsGlobal &&
+            store.atoms(globalRecallScope).any((a) => !a.alwaysOn));
   }
 
   List<Map<String, dynamic>> snapshot(Chat chat, String query,
@@ -132,14 +137,14 @@ class RecallEngine {
   }
 
   /// Replay and deduplication must use exactly the same permission checks.
-  Iterable<({String id, String text})> replay(Chat chat, Msg message) sync* {
+  Iterable<({String id, String text})> replay(Chat chat, Msg message,
+      {bool Function(String bookId, String entryId)? worldEntryActive}) sync* {
     final access = chat.persona.memoryAccess;
     if (!store.settings.enabled ||
         !access.readsRole ||
         !message.out ||
         message.service ||
-        message.recalled ||
-        message.edited) {
+        message.recalled) {
       return;
     }
     final raw = message.data['recallSnapshot'];
@@ -154,7 +159,17 @@ class RecallEngine {
         continue;
       }
       if (id.startsWith('world:')) {
-        if (!store.settings.absorbWorldLore || scope != chat.id) continue;
+        final parts = id.split(':');
+        final bookId = item['bookId'] ?? (parts.length >= 3 ? parts[1] : null);
+        final entryId = item['entryId'] ?? (parts.length >= 3 ? parts[2] : null);
+        if (!store.settings.absorbWorldLore ||
+            scope != chat.id ||
+            bookId is! String ||
+            entryId is! String ||
+            !(chat.persona.worldBookIds ?? const []).contains(bookId) ||
+            !(worldEntryActive?.call(bookId, entryId) ?? false)) {
+          continue;
+        }
       } else if (store.atom(id)?.scope != scope) {
         continue;
       }

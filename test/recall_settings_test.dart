@@ -125,6 +125,7 @@ void main() {
     final store = await boot();
     final chat = store.createChat('Ada', 'p');
     final engine = RecallEngine(store.recallStore!);
+    chat.persona.worldBookIds = ['b'];
     await store.saveRecallAtom(card('a', chat.id, 'dark coffee'));
     final world = WorldContext(beforeChar: [
       WorldHit(WorldBook(id: 'b', name: 'Cafe'),
@@ -141,7 +142,17 @@ void main() {
 
     final first = await send('u1', {});
     expect(
-        engine.replay(chat, first).map((item) => item.id), ['a', 'world:b:e']);
+        engine
+            .replay(chat, first,
+                worldEntryActive: (bookId, entryId) =>
+                    bookId == 'b' && entryId == 'e')
+            .map((item) => item.id),
+        ['a', 'world:b:e']);
+    expect(
+        engine
+            .replay(chat, first, worldEntryActive: (_, __) => false)
+            .map((item) => item.id),
+        ['a']);
     final second = await send('u2', {'u1'});
     expect(second.data['recallSnapshot'], isEmpty);
     final third = await send('u3', {'u2'});

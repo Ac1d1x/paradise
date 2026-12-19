@@ -3,15 +3,52 @@ import '../ai/conversation_model.dart';
 import '../models.dart';
 import '../conversation/chat_persistence.dart';
 import '../world_book/world_book.dart';
+import '../conversation/conversation_world_tail.dart';
 import 'recall_engine.dart';
 import 'recall_models.dart';
 import 'recall_vector_store.dart';
 import 'recall_store.dart';
 import 'embedding/embedder.dart';
 
+Set<String> recalledWorldIds(Chat chat, RecallStore? recall, WorldContext world,
+    {Set<String>? visibleMessageIds}) {
+  if (recall == null) return const {};
+  final engine = RecallEngine(recall);
+  return {
+    for (final message in chat.msgs)
+      if (visibleMessageIds == null || visibleMessageIds.contains(message.id))
+      for (final item in engine.replay(chat, message,
+          worldEntryActive: (book, entry) => EntryPosition.values
+              .expand(world.of)
+              .any((hit) => hit.book.id == book && hit.entry.id == entry)))
+        if (item.id.startsWith('world:')) item.id,
+  };
+}
+
+List<ChatTurn> renderRequestHistory(Chat chat, List<ChatTurn> turns,
+    RecallStore? recall, WorldContext world, String anchor) {
+  final cleanTurns = [
+    for (final turn in turns)
+      ChatTurn(turn.role, [
+        for (final part in turn.content)
+          if (part is! TextPart ||
+              !part.text.contains('[WORLD LORE — triggered this turn]'))
+            part,
+      ], sourceId: turn.sourceId),
+  ];
+  final visible = turns.map((turn) => turn.sourceId).whereType<String>().toSet();
+  return attachWorldTail(
+    chat,
+    world,
+    renderRecallHistory(chat, cleanTurns, recall, only: anchor, world: world),
+    recalledWorldIds:
+        recalledWorldIds(chat, recall, world, visibleMessageIds: visible),
+  );
+}
+
 List<ChatTurn> renderRecallHistory(
     Chat chat, List<ChatTurn> turns, RecallStore? recall,
-    {String? only}) {
+    {String? only, WorldContext? world}) {
   if (recall == null || !recall.settings.enabled) return turns;
   final engine = RecallEngine(recall);
   final messages = {
@@ -23,7 +60,13 @@ List<ChatTurn> renderRecallHistory(
     final turn = out[i];
     final message = messages[turn.sourceId];
     if (message == null) continue;
-    final lines = engine.replay(chat, message).map((item) => '• ${item.text}');
+    final lines = engine
+        .replay(chat, message,
+            worldEntryActive: (bookId, entryId) =>
+                world != null &&
+                EntryPosition.values.expand(world.of).any(
+                    (hit) => hit.book.id == bookId && hit.entry.id == entryId))
+        .map((item) => '• ${item.text}');
     if (lines.isEmpty) continue;
     out[i] = ChatTurn(
         turn.role,
@@ -119,7 +162,12 @@ Future<bool> prepareRecallSnapshot(
     final already = {
       for (final message in chat.msgs)
         if (visibleMessageIds.contains(message.id))
-          for (final item in engine.replay(chat, message)) item.id,
+          for (final item in engine.replay(chat, message,
+              worldEntryActive: (bookId, entryId) => EntryPosition.values
+                  .expand(world.of)
+                  .any((hit) =>
+                      hit.book.id == bookId && hit.entry.id == entryId)))
+            item.id,
     };
     anchor.data['recallSnapshot'] = engine.snapshot(chat, anchor.text,
         alreadyInjected: already,
@@ -129,5 +177,12 @@ Future<bool> prepareRecallSnapshot(
     return true;
   });
   if (written) await persistence.flush();
-  return written && engine.replay(chat, anchor).isNotEmpty;
+  return written &&
+      engine
+          .replay(chat, anchor,
+              worldEntryActive: (bookId, entryId) => EntryPosition.values
+                  .expand(world.of)
+                  .any((hit) =>
+                      hit.book.id == bookId && hit.entry.id == entryId))
+          .isNotEmpty;
 }
