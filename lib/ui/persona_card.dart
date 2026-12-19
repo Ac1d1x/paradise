@@ -1434,6 +1434,7 @@ class _PatternPainter extends CustomPainter {
         canvas.translate(o.dx, o.dy);
         canvas.rotate(rnd.nextDouble() * .8 - .4);
         tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+        tp.dispose();
         canvas.restore();
       }
     }

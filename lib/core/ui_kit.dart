@@ -418,6 +418,7 @@ class Avatar extends StatelessWidget {
       return ClipOval(
         child: Image.file(
           File(path),
+          cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
           width: size,
           height: size,
           fit: BoxFit.cover,

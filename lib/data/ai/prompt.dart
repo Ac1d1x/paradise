@@ -101,34 +101,43 @@ String buildSystemPrompt(PromptInput input) {
 // silentywaiver style macro expansion
 String expandMacros(String text, String charName, String userName,
     {DateTime? now, Random? random}) {
+  if (!text.contains('{{')) return text;
   final clock = now ?? DateTime.now();
   final chooser = random ?? Random();
-  var result = text.replaceAll(RegExp(r'\{\{//.*?\}\}', dotAll: true), '');
+  var result = text.replaceAll(_macroComment, '');
   result = result.replaceAllMapped(
-      RegExp(r'\{\{(random|pick)::(.*?)\}\}',
-          caseSensitive: false, dotAll: true), (match) {
+      _macroChoice, (match) {
     final choices = match.group(2)!.split('::');
     return choices.isEmpty ? '' : choices[chooser.nextInt(choices.length)];
   });
   result = result.replaceAllMapped(
-      RegExp(r'\{\{time\}\}', caseSensitive: false),
+      _macroTime,
       (_) =>
           '${clock.hour.toString().padLeft(2, '0')}:${clock.minute.toString().padLeft(2, '0')}');
   result = result.replaceAllMapped(
-      RegExp(r'\{\{date\}\}', caseSensitive: false),
+      _macroDate,
       (_) =>
           '${clock.year.toString().padLeft(4, '0')}-${clock.month.toString().padLeft(2, '0')}-${clock.day.toString().padLeft(2, '0')}');
   result = result.replaceAllMapped(
-      RegExp(r'\{\{weekday\}\}', caseSensitive: false),
+      _macroWeekday,
       (_) => _weekday(clock.weekday));
   return result
       .replaceAll(
-          RegExp(r'\{\{char\}\}|\{\{persona\}\}|\{\{ai\}\}',
-              caseSensitive: false),
+          _macroChar,
           charName)
       .replaceAll(
-          RegExp(r'\{\{user\}\}|\{\{me\}\}', caseSensitive: false), userName);
+          _macroUser, userName);
 }
+
+final _macroComment = RegExp(r'\{\{//.*?\}\}', dotAll: true);
+final _macroChoice = RegExp(r'\{\{(random|pick)::(.*?)\}\}',
+          caseSensitive: false, dotAll: true);
+final _macroTime = RegExp(r'\{\{time\}\}', caseSensitive: false);
+final _macroDate = RegExp(r'\{\{date\}\}', caseSensitive: false);
+final _macroWeekday = RegExp(r'\{\{weekday\}\}', caseSensitive: false);
+final _macroChar = RegExp(r'\{\{char\}\}|\{\{persona\}\}|\{\{ai\}\}',
+              caseSensitive: false);
+final _macroUser = RegExp(r'\{\{user\}\}|\{\{me\}\}', caseSensitive: false);
 
 String _weekday(int weekday) {
   const english = [

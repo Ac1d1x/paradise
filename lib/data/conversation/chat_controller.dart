@@ -120,15 +120,8 @@ class ChatController {
       .where((c) => settings.countMuted || !c.muted)
       .fold(0, (a, c) => a + c.unread);
 
-  int get attachBytes {
-    var n = 0;
-    for (final c in chats) {
-      for (final m in c.msgs) {
-        n += (m.data['size'] as num?)?.toInt() ?? 0;
-      }
-    }
-    return n;
-  }
+  int get attachBytes => chats.fold(0, (sum, c) => sum + persistence.statistics.stats(c).bytes);
+  int get outgoingCount => chats.fold(0, (sum, c) => sum + persistence.statistics.stats(c).outgoing);
 
   void clearMedia() {
     for (final c in chats) {

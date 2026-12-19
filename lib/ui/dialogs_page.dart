@@ -35,6 +35,7 @@ class DialogsPage extends StatefulWidget {
 
 class _DialogsPageState extends State<DialogsPage> {
   int _tab = 0;
+  final _visited = <int>{0};
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +57,7 @@ class _DialogsPageState extends State<DialogsPage> {
                   duration: const Duration(milliseconds: 320),
                   curve: TgCurves.easeOutQuint,
                   offset: Offset(_tab == i ? 0 : (i < _tab ? -.04 : .04), 0),
-                  child: i == 0 ? ChatsTab(active: _tab == 0) : (i == 1 ? const SettingsTab() : const MyProfilePage()),
+                  child: !_visited.contains(i) ? const SizedBox.shrink() : i == 0 ? ChatsTab(active: _tab == 0) : (i == 1 ? const SettingsTab() : const MyProfilePage()),
                 ),
               ),
             ),
@@ -65,7 +66,7 @@ class _DialogsPageState extends State<DialogsPage> {
           left: 16,
           right: 16,
           bottom: mq.padding.bottom + 8,
-          child: _TabBar(index: _tab, unread: st.totalUnread, onPick: (i) => setState(() => _tab = i)),
+          child: _TabBar(index: _tab, unread: st.totalUnread, onPick: (i) => setState(() { _visited.add(i); _tab = i; })),
         ),
       ]),
     );
@@ -462,17 +463,15 @@ class DialogRow extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           );
         }
-        final rowKey = GlobalKey();
-        return Tap(
+        return Builder(builder: (rowContext) => Tap(
           highlight: true,
           onTap: onTap,
           onLongPress: () {
-            final box = rowKey.currentContext!.findRenderObject() as RenderBox;
+            final box = rowContext.findRenderObject() as RenderBox;
             final o = box.localToGlobal(Offset.zero);
             onLongPress(Rect.fromLTWH(o.dx + 40, o.dy, box.size.width - 80, box.size.height));
           },
           child: SizedBox(
-            key: rowKey,
             height: 72,
             child: Row(children: [
               const SizedBox(width: 10),
@@ -507,7 +506,7 @@ class DialogRow extends StatelessWidget {
               ),
             ]),
           ),
-        );
+        ));
       },
     );
   }

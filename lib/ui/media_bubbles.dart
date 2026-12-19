@@ -244,9 +244,11 @@ Widget mediaBody(BuildContext context, {required Msg m, required Pal p, required
       // flutter_svg, and a tap opens the rendered preview with a flip to the
       // source instead of the photo viewer
       final isSvg = '${m.data['svg'] ?? ''}' == 'true' || (path != null && path.toLowerCase().endsWith('.svg'));
-      if (isSvg && path != null && File(path).existsSync()) {
+      if (isSvg && path != null) {
         return GestureDetector(
-          onTap: () => showSnippetPreviewFromFile(context, File(path)),
+          onTap: () async {
+            if (await File(path).exists() && context.mounted) await showSnippetPreviewFromFile(context, File(path));
+          },
           child: ClipRRect(
             borderRadius: BorderRadius.circular(radius),
             child: Stack(children: [
@@ -255,7 +257,7 @@ Widget mediaBody(BuildContext context, {required Msg m, required Pal p, required
                 constraints: const BoxConstraints(maxHeight: 360, minHeight: 120),
                 padding: const EdgeInsets.all(10),
                 color: p.dark ? const Color(0xFF101418) : const Color(0xFFFFFFFF),
-                child: SvgPicture.file(File(path), fit: BoxFit.contain, placeholderBuilder: (_) => Center(child: TypingDots(color: p.subtitle))),
+                child: SvgPicture.file(File(path), errorBuilder: (_, __, ___) => const SizedBox.shrink(), fit: BoxFit.contain, placeholderBuilder: (_) => Center(child: TypingDots(color: p.subtitle))),
               ),
               if (timePill != null) Positioned(right: 6, bottom: 6, child: timePill),
             ]),
@@ -269,7 +271,7 @@ Widget mediaBody(BuildContext context, {required Msg m, required Pal p, required
           child: Stack(children: [
             ConstrainedBox(
               constraints: BoxConstraints(maxWidth: width, maxHeight: 360, minHeight: 120),
-              child: path != null && File(path).existsSync()
+              child: path != null
                   ? Image.file(
                       File(path),
                       width: width,
@@ -290,11 +292,13 @@ Widget mediaBody(BuildContext context, {required Msg m, required Pal p, required
       final radius = math.max(4.0, context.store.bubbleRadius - 3);
       final secs = (m.data['duration'] as num?)?.toInt() ?? 0;
       final dur = secs > 0 ? '${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}' : '';
-      final poster = thumb != null && File(thumb).existsSync()
-          ? Image.file(File(thumb), width: width, fit: BoxFit.cover, cacheWidth: 900)
+      final poster = thumb != null
+          ? Image.file(File(thumb), width: width, fit: BoxFit.cover, cacheWidth: 900, errorBuilder: (_, __, ___) => ColoredBox(color: p.gray, child: Center(child: TgIcon(Ic.video, color: p.hint, size: 40))))
           : ColoredBox(color: p.gray, child: Center(child: TgIcon(Ic.video, color: p.hint, size: 40)));
       return GestureDetector(
-        onTap: path != null && File(path).existsSync() ? () => showVideoView(context, path) : null,
+        onTap: path != null ? () async {
+          if (await File(path).exists() && context.mounted) await showVideoView(context, path);
+        } : null,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(radius),
           child: Stack(children: [
@@ -333,9 +337,11 @@ Widget mediaBody(BuildContext context, {required Msg m, required Pal p, required
       // doing nothing. The path is only there for files this app wrote; anything
       // else falls through to the long press menu.
       final path = m.data['path'] as String?;
-      final openable = !music && path != null && path.isNotEmpty && File(path).existsSync();
+      final openable = !music && path != null && path.isNotEmpty;
       return Tap(
-        onTap: openable ? () => showFilePreview(context, File(path), title: name) : null,
+        onTap: openable ? () async {
+          if (await File(path).exists() && context.mounted) await showFilePreview(context, File(path), title: name);
+        } : null,
         child: SizedBox(
         width: width,
         child: Row(children: [
@@ -688,7 +694,7 @@ class _ViewerState extends State<_Viewer> {
               final path = widget.photos[i].data['path'] as String?;
               return InteractiveViewer(
                 maxScale: 5,
-                child: Center(child: path != null && File(path).existsSync() ? Image.file(File(path), fit: BoxFit.contain) : const SizedBox.shrink()),
+                child: Center(child: path != null ? Image.file(File(path), fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()) : const SizedBox.shrink()),
               );
             },
           ),
@@ -726,14 +732,13 @@ Widget _stickerFace(Msg m) {
   final path = '${m.data['path'] ?? ''}';
   if (emoji.isNotEmpty || path.isEmpty) return Text(emoji, style: const TextStyle(fontSize: 112, height: 1.15, decoration: TextDecoration.none));
   final remote = path.startsWith('http');
-  if (!remote && !File(path).existsSync()) return const SizedBox(width: 150, height: 150);
   // the library thumbnail travels with the message, older bubbles fall back
   // to the full file at a decode size matched to the 150 slot
   final thumb = '${m.data['thumb'] ?? ''}';
-  final local = !remote && thumb.isNotEmpty && File(thumb).existsSync() ? thumb : path;
+  final local = !remote && thumb.isNotEmpty ? thumb : path;
   return ClipRRect(
     borderRadius: BorderRadius.circular(10),
     // contain: sticker art carries transparent margins, cover would crop them
-    child: remote ? Image.network(path, width: 150, height: 150, fit: BoxFit.contain, gaplessPlayback: true, cacheWidth: 300, errorBuilder: (_, __, ___) => const SizedBox(width: 150, height: 150)) : Image.file(File(local), width: 150, height: 150, fit: BoxFit.contain, gaplessPlayback: true, cacheWidth: 300),
+    child: remote ? Image.network(path, width: 150, height: 150, fit: BoxFit.contain, gaplessPlayback: true, cacheWidth: 300, errorBuilder: (_, __, ___) => const SizedBox(width: 150, height: 150)) : Image.file(File(local), width: 150, height: 150, fit: BoxFit.contain, gaplessPlayback: true, cacheWidth: 300, errorBuilder: (_, __, ___) => local == path ? const SizedBox.square(dimension: 150) : Image.file(File(path), width: 150, height: 150, fit: BoxFit.contain, cacheWidth: 300, errorBuilder: (_, __, ___) => const SizedBox.square(dimension: 150))),
   );
 }

@@ -13,7 +13,8 @@ import 'package:flutter/widgets.dart';
 /// black text on a bright bubble still reads, and the scrim is never opaque
 /// since the wallpaper is meant to be seen.
 class ChatWallpaper extends StatelessWidget {
-  const ChatWallpaper({super.key, required this.path, required this.blur, required this.phase, required this.colors, this.accent});
+  const ChatWallpaper({super.key, required this.path, required this.blur, required this.phase, required this.colors, this.accent, this.animation});
+  final Animation<double>? animation;
 
   /// Empty draws the gradient.
   final String path;
@@ -29,18 +30,24 @@ class ChatWallpaper extends StatelessWidget {
   /// Tint of the scrim, following the accent the user picked.
   final Color? accent;
 
-  bool get _hasPicture => path.isNotEmpty && File(path).existsSync();
-
   @override
   Widget build(BuildContext context) {
-    if (!_hasPicture) {
-      return CustomPaint(painter: WallPainter(colors: colors, phase: phase));
+    Widget fallback() => CustomPaint(painter: WallPainter(colors: colors, phase: phase));
+    final motion = animation;
+    if (path.isEmpty) {
+      if (motion == null) return fallback();
+      return AnimatedBuilder(animation: motion, builder: (_, __) => CustomPaint(
+        painter: WallPainter(colors: colors, phase: phase - 1 + Curves.easeOut.transform(motion.value)),
+      ));
     }
-    Widget img = Image.file(
-      File(path),
+    final size = MediaQuery.sizeOf(context);
+    final ratio = MediaQuery.devicePixelRatioOf(context);
+    final edge = (size.longestSide * ratio).ceil().clamp(1, 4096);
+    Widget img = Image(
+      image: ResizeImage(FileImage(File(path)), width: edge, height: edge, policy: ResizeImagePolicy.fit),
       fit: BoxFit.cover,
       gaplessPlayback: true,
-      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+      errorBuilder: (_, __, ___) => fallback(),
     );
     if (blur) {
       // 18 is where a photo stops competing with the bubbles but still reads as
@@ -48,7 +55,7 @@ class ChatWallpaper extends StatelessWidget {
       img = ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18), child: img);
     }
     return Stack(fit: StackFit.expand, children: [
-      img,
+      RepaintBoundary(child: img),
       // a blurred bright photo is still bright, so the blurred case takes the
       // heavier scrim
       ColoredBox(color: (accent ?? const Color(0xFF000000)).withAlpha(blur ? 58 : 38)),

@@ -272,6 +272,7 @@ class SpeechPage extends StatelessWidget {
   Future<void> _pickVoice(BuildContext context, SpeechConfig cfg) async {
     final l = context.l;
     final typed = TextEditingController(text: cfg.voice);
+    try {
     final v = await showTgDialog<String>(
       context,
       title: l.speechVoice,
@@ -281,6 +282,9 @@ class SpeechPage extends StatelessWidget {
     );
     if (v == null) return;
     cfg.setVoice(typed.text);
+    } finally {
+      typed.dispose();
+    }
   }
 
   Future<void> _pickSpeed(BuildContext context, SpeechConfig cfg) async {

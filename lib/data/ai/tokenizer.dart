@@ -4,14 +4,19 @@ import 'content.dart';
 
 // rough token estimate for mixed cjk and latin
 // cjk glyphs are close to one token each, latin runs about four chars per token
-final _cjk = RegExp(r'[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]');
+bool _isCjk(int rune) =>
+    (rune >= 0x3000 && rune <= 0x303f) ||
+    (rune >= 0x3400 && rune <= 0x4dbf) ||
+    (rune >= 0x4e00 && rune <= 0x9fff) ||
+    (rune >= 0xf900 && rune <= 0xfaff) ||
+    (rune >= 0xff00 && rune <= 0xffef);
 
 int estimateTokens(String text) {
   if (text.isEmpty) return 0;
   var cjk = 0;
   var other = 0;
   for (final rune in text.runes) {
-    if (_cjk.hasMatch(String.fromCharCode(rune))) {
+    if (_isCjk(rune)) {
       cjk++;
     } else {
       other++;

@@ -63,14 +63,33 @@ class TgApp extends StatefulWidget {
 }
 
 class _TgAppState extends State<TgApp> with WidgetsBindingObserver {
+  late final _settings = ValueNotifier((widget.store.locale, widget.store.onboarded));
+
+  void _updateSettings() {
+    _settings.value = (widget.store.locale, widget.store.onboarded);
+  }
+
+  @override
+  void didUpdateWidget(TgApp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.store != oldWidget.store) {
+      oldWidget.store.removeListener(_updateSettings);
+      widget.store.addListener(_updateSettings);
+    }
+    _updateSettings();
+  }
+
   @override
   void initState() {
     super.initState();
+    widget.store.addListener(_updateSettings);
     WidgetsBinding.instance.addObserver(this);
   }
 
   @override
   void dispose() {
+    widget.store.removeListener(_updateSettings);
+    _settings.dispose();
     WidgetsBinding.instance.removeObserver(this);
     unawaited(widget.store.shutdownForReplace());
     super.dispose();
@@ -100,16 +119,10 @@ class _TgAppState extends State<TgApp> with WidgetsBindingObserver {
           config: store.speechConfig,
           child: ThemeScope(
             controller: themeCtl,
-            child: Builder(builder: (context) {
-              // Both dependencies have to be taken here, and neither of them is
-              // obvious. context.p only subscribes to the palette, so a language
-              // change would notify the store and rebuild the pages underneath
-              // while MaterialApp kept the old locale and its delegate tree with
-              // it, which reads as "the change lands after a restart". Reading the
-              // store registers it, so MaterialApp is rebuilt and the whole
-              // Localizations subtree follows in the same frame.
+            child: ValueListenableBuilder(
+              valueListenable: _settings,
+              builder: (context, settings, _) {
               final p = context.p;
-              final st = context.store;
               final dark = p.dark;
               return AnnotatedRegion<SystemUiOverlayStyle>(
                 value: SystemUiOverlayStyle(
@@ -124,7 +137,7 @@ class _TgAppState extends State<TgApp> with WidgetsBindingObserver {
                   navigatorKey: appNav,
                   onGenerateRoute: buildChatRoute,
                   debugShowCheckedModeBanner: false,
-                  locale: st.locale,
+                  locale: settings.$1,
                   localizationsDelegates: AppLocalizations.localizationsDelegates,
                   supportedLocales: AppLocalizations.supportedLocales,
                   localeResolutionCallback: resolveLocale,
@@ -135,7 +148,7 @@ class _TgAppState extends State<TgApp> with WidgetsBindingObserver {
                       child: child!,
                     ),
                   ),
-                  home: st.onboarded ? const DialogsPage() : const OnboardingPage(),
+                  home: settings.$2 ? const DialogsPage() : const OnboardingPage(),
                 ),
               );
             }),

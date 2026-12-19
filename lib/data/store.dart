@@ -47,6 +47,9 @@ export 'conversation/card_tool.dart' show looksLikeTikz;
 export 'conversation/reply_tool.dart' show HTool, ToolPerm, permOf;
 export 'human/engine/human_pacing.dart' show cleanBubble;
 
+export 'store_scope.dart';
+import 'store_scope.dart';
+
 /// Single source of truth for chats and settings, and the UI-facing facade.
 class Store extends ChangeNotifier {
   Store._(this._sp, {this.headless = false});
@@ -149,6 +152,8 @@ class Store extends ChangeNotifier {
   List<Chat> get sorted => _chat.sorted;
   int unreadOf(Chat c) => _chat.unreadOf(c);
   int get totalUnread => _chat.totalUnread;
+  int get messageRevision => _chat.persistence.statistics.messageRevision;
+  int get outgoingCount => _chat.outgoingCount;
   int get attachBytes => _chat.attachBytes;
   void clearMedia() => _chat.clearMedia();
   List<(Chat, Msg)> searchAll(String q, {Chat? only, bool Function(Msg)? where}) => _chat.searchAll(q, only: only, where: where);
@@ -689,12 +694,4 @@ class Store extends ChangeNotifier {
     if (dataChanged) markBackupDirty();
     notifyListeners();
   }
-}
-
-class StoreScope extends InheritedNotifier<Store> {
-  const StoreScope({super.key, required Store store, required super.child}) : super(notifier: store);
-}
-
-extension StoreX on BuildContext {
-  Store get store => Store.of(this);
 }

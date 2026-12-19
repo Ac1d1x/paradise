@@ -14,6 +14,7 @@ class RecallStore {
   final Database _db;
   RecallSettings Function() readSettings = () => const RecallSettings();
   RecallSettings get settings => readSettings();
+  int atomRevision = 0;
   int get atomCount => _atoms.length;
   List<RecallAtom> get allAtoms => List.unmodifiable(_atoms.values);
   int remaining(String scope) {
@@ -69,6 +70,7 @@ class RecallStore {
         'createdAt': row['created_at'],
         'updatedAt': row['updated_at'],
       });
+      atomRevision++;
       _atoms[atom.id] = atom;
     });
     await _loadRows('recall_profiles', (row) {
@@ -156,6 +158,7 @@ class RecallStore {
       await txn.delete('recall_atoms', where: 'id = ?', whereArgs: [atom.id]);
       await writeAtom(txn, atom);
     });
+    atomRevision++;
     _atoms[atom.id] = atom;
   }
 
@@ -163,6 +166,7 @@ class RecallStore {
     final id = atom.id;
     if (!identical(_atoms[id], atom)) throw const RecallConflict();
     await _db.delete('recall_atoms', where: 'id = ?', whereArgs: [id]);
+    atomRevision++;
     _atoms.remove(id);
   }
 
@@ -245,9 +249,11 @@ class RecallStore {
     });
     if (!committed) return false;
     for (final atom in expectedAtoms) {
+      atomRevision++;
       _atoms.remove(atom.id);
     }
     for (final atom in nextAtoms) {
+      atomRevision++;
       _atoms[atom.id] = atom;
     }
     _profiles[scope] = nextProfile;
@@ -303,6 +309,7 @@ class RecallStore {
   void scopeDeleted(String scope) {
     publishCheckpoint(scope, null);
     _profiles.remove(scope);
+    atomRevision++;
     _atoms.removeWhere((_, atom) => atom.scope == scope);
   }
 
@@ -364,6 +371,7 @@ class RecallStore {
     scopeDeleted(scope);
     if (data.profile case final profile?) _profiles[scope] = profile;
     for (final atom in data.atoms) {
+      atomRevision++;
       _atoms[atom.id] = atom;
     }
     publishCheckpoint(scope, data.checkpoint);

@@ -57,7 +57,8 @@ Future<bool> prepareRecallSnapshot(
   final engine = RecallEngine(recall);
   List<double>? queryVector;
   var atomVectors = <String, List<double>>{};
-  if (recall.settings.hybridEnabled && RecallEmbeddingRuntime.isLoaded) {
+  if (recall.settings.hybridEnabled && persistence.recallVectors != null &&
+      RecallEmbeddingRuntime.isLoaded && engine.canRankVectors(chat, anchor.text)) {
     try {
       final vectorStore = persistence.recallVectors;
       final futures = <Future<void>>[

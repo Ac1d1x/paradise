@@ -289,6 +289,19 @@ class _RecallModelDiagnosticsState extends State<RecallModelDiagnostics> {
   bool _busy = false;
   bool _available = false;
 
+  ValueNotifier<int>? _progress;
+  Object? _coverageKey;
+
+  void _indexChanged() {
+    if (mounted) setState(() => _refresh(Store.read(context)));
+  }
+
+  @override
+  void dispose() {
+    _progress?.removeListener(_indexChanged);
+    super.dispose();
+  }
+
   Future<({int indexed, int eligible})>? _coverage;
 
   @override
@@ -303,12 +316,25 @@ class _RecallModelDiagnosticsState extends State<RecallModelDiagnostics> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final store = Store.of(context);
+    final progress = store.recallCoordinator.vectorProgress;
+    if (_progress != progress) {
+      _progress?.removeListener(_indexChanged);
+      _progress = progress..addListener(_indexChanged);
+    }
+    _refresh(store);
+  }
+
+  void _refresh(Store store) {
     if (!store.recallSettings.hybridEnabled) {
+      _coverageKey = null;
       _coverage = null;
       return;
     }
     final recall = store.recallCoordinator.store;
     final vectors = store.recallCoordinator.persistence.recallVectors;
+    final key = (vectors, recall?.atomRevision, _progress?.value, RecallEmbeddingRuntime.generation);
+    if (_coverageKey == key) return;
+    _coverageKey = key;
     _coverage = recall == null || vectors == null
         ? null
         : vectors

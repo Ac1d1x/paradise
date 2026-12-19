@@ -12,6 +12,7 @@ import '../recall/recall_store.dart';
 import '../recall/recall_vector_store.dart';
 import '../models.dart';
 import 'chat_host.dart';
+import 'chat_statistics.dart';
 import 'chat_storage_load.dart';
 
 /// SQLite persistence, dirty tracking, and debounced serialized writes for the
@@ -144,6 +145,8 @@ class ChatPersistence {
     }
   }
 
+  final statistics = ChatStatistics();
+
   void attach(Chat c) {
     if (_chatListeners.containsKey(c)) return;
     void listener() => _onChat(c);
@@ -153,6 +156,7 @@ class ChatPersistence {
   }
 
   void detach(Chat c) {
+    statistics.invalidate(c);
     final fn = _chatListeners.remove(c);
     if (fn != null) c.removeListener(fn);
     for (final m in c.msgs) {
@@ -168,6 +172,7 @@ class ChatPersistence {
   }
 
   void reindex(Chat c) {
+    statistics.invalidate(c);
     for (var i = 0; i < c.msgs.length; i++) {
       watch(c.msgs[i], c, i);
     }
@@ -177,6 +182,7 @@ class ChatPersistence {
   /// Appends [m] to [c] and marks only the new row dirty (O(1) instead of
   /// reindexing and rewriting the entire conversation).
   void appendMsg(Chat c, Msg m) {
+    statistics.invalidate(c);
     final idx = c.msgs.length;
     c.msgs.add(m);
     watch(m, c, idx);
@@ -227,6 +233,7 @@ class ChatPersistence {
   }
 
   void _onMsg(Chat c, Msg m, int i) {
+    statistics.invalidate(c);
     _dirtyIds.add(c.id);
     if (i < 0 || i >= c.msgs.length || !identical(c.msgs[i], m)) {
       _dirtyIdsFallback.add(c.id);

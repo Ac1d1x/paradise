@@ -104,6 +104,7 @@ class InputBar extends StatelessWidget {
       child: LayoutBuilder(builder: (context, box) {
         final tp = TextPainter(text: TextSpan(text: text.isEmpty ? ' ' : text, style: style), textDirection: TextDirection.ltr)..layout(maxWidth: (box.maxWidth - 88).clamp(10, 4000));
         final showAi = tp.computeLineMetrics().length > 2 && text.trim().isNotEmpty;
+        tp.dispose();
         return ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 46),
           child: Stack(children: [

@@ -51,7 +51,7 @@ Future<void> humanSleep(ConversationRun run, int ms) {
 
 double humanDice(String a, String b) {
   Set<String> grams(String s) {
-    final t = s.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+    final t = s.toLowerCase().replaceAll(_spacing, '');
     if (t.length < 2) return {t};
     return {for (var i = 0; i + 1 < t.length; i++) t.substring(i, i + 2)};
   }
@@ -82,16 +82,15 @@ String cleanBubble(String text) {
   final lines = text
       .replaceAll(_strayBreakTag, '')
       .replaceAllMapped(
-          RegExp(r'[<\[]m:[^\n<>[\]]{0,40}[>\]][ \t]?'), (_) => '')
+          _marker, (_) => '')
       .replaceAllMapped(
-          RegExp(r'^[ \t]*m:\w{1,16}[ \t]+\d{1,2}:\d{2}[ \t]*',
-              multiLine: true),
+          _timeLabel,
           (_) => '')
       .split('\n');
   final out = <String>[];
   var inCode = false;
   for (final line in lines) {
-    if (RegExp(r'^\s*```').hasMatch(line)) {
+    if (_codeFence.hasMatch(line)) {
       inCode = !inCode;
       out.add(line.trim());
       continue;
@@ -100,7 +99,15 @@ String cleanBubble(String text) {
         ? line
         : line
             .replaceFirst(_historyLabel, '')
-            .replaceAll(RegExp(r'[ \t]{2,}'), ' '));
+            .replaceAll(_spaces, ' '));
   }
-  return out.join('\n').replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
+  return out.join('\n').replaceAll(_blankLines, '\n\n').trim();
 }
+
+final _spacing = RegExp(r'\s+');
+final _marker = RegExp(r'[<\[]m:[^\n<>[\]]{0,40}[>\]][ \t]?');
+final _timeLabel = RegExp(r'^[ \t]*m:\w{1,16}[ \t]+\d{1,2}:\d{2}[ \t]*',
+              multiLine: true);
+final _codeFence = RegExp(r'^\s*```');
+final _spaces = RegExp(r'[ \t]{2,}');
+final _blankLines = RegExp(r'\n{3,}');

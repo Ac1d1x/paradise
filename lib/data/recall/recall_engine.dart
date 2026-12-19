@@ -39,6 +39,14 @@ class RecallEngine {
     return sections.join('\n');
   }
 
+  bool canRankVectors(Chat chat, String query) {
+    final access = chat.persona.memoryAccess;
+    final text = query.trim();
+    if (!access.readsRole || text.isEmpty || text.runes.length < store.settings.minQueryChars) return false;
+    return store.atoms(chat.id).any((a) => !a.alwaysOn) ||
+        (access.readsGlobal && store.atoms(globalRecallScope).any((a) => !a.alwaysOn));
+  }
+
   List<Map<String, dynamic>> snapshot(Chat chat, String query,
       {Set<String> alreadyInjected = const {},
       Iterable<WorldHit> worldHits = const [],

@@ -83,7 +83,6 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
     _lastId = chat.msgs.isEmpty ? null : chat.msgs.last.id;
     chat.addListener(_onChat);
     _scroll.addListener(_onScroll);
-    _panel.addListener(() => setState(() {}));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _measure();
       final q = widget.query;
@@ -441,13 +440,15 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
     if (_emoji && kb > 100 && DateTime.now().isAfter(_ignoreKb)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _closePanel());
     }
-    final panelInset = TgCurves.easeOutQuint.transform(_panel.value) * _panelH;
-    final inset = math.max(math.max(kb, panelInset), mq.padding.bottom);
+    double inset() => math.max(math.max(kb, TgCurves.easeOutQuint.transform(_panel.value) * _panelH), mq.padding.bottom);
+    Widget abovePanel(Widget child, {double offset = 0, double? top, double left = 0, double right = 0}) =>
+        AnimatedBuilder(animation: _panel, child: child, builder: (_, body) =>
+          Positioned(top: top, bottom: inset() + offset, left: left, right: right, child: body!));
     final headTop = mq.padding.top + 8;
     final maxW = mq.size.width - 60;
     final ms = chat.msgs;
     final q = _searching ? _sq.text.trim() : '';
-    final photos = ms.where((m) => m.kind == MsgKind.photo).toList();
+    final wallpaper = chat.wallpaperPath ?? _store.wallpaperPath;
     return PopScope(
       canPop: !_emoji && !_searching,
       onPopInvokedWithResult: (didPop, _) {
@@ -463,21 +464,19 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
           color: p.gray,
           child: Stack(children: [
             Positioned.fill(
-              child: AnimatedBuilder(
-                animation: _wall,
-                builder: (_, __) => ChatWallpaper(
+              child: ChatWallpaper(
+                  animation: wallpaper.isEmpty ? _wall : null,
                   // a chat that picked its own picture wins over the global one.
                   // Null has to mean follow the global setting, which is why the
                   // model keeps the three states apart.
-                  path: chat.wallpaperPath ?? _store.wallpaperPath,
+                  path: wallpaper,
                   blur: _store.wallpaperBlur,
                   colors: p.wall,
                   accent: p.accent,
-                  phase: _phase - 1 + Curves.easeOut.transform(_wall.value),
-                ),
+                  phase: _phase.toDouble(),
               ),
             ),
-            Positioned.fill(
+            AnimatedBuilder(animation: _panel, builder: (_, __) => Positioned.fill(
               child: ListView.builder(
                 controller: _scroll,
                 reverse: true,
@@ -489,7 +488,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
                   final j = ms.indexWhere((m) => m.id == id);
                   return j < 0 ? null : ms.length - 1 - j;
                 },
-                padding: EdgeInsets.only(top: headTop + 44 + 10, bottom: inset + _inputH + 6),
+                padding: EdgeInsets.only(top: headTop + 44 + 10, bottom: inset() + _inputH + 6),
                 itemCount: ms.length,
                 itemBuilder: (context, i) {
                   final j = ms.length - 1 - i;
@@ -502,11 +501,11 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
                     key: ValueKey(m.id),
                     enabled: isNew,
                     fly: isNew && m.out,
-                    child: _item(context, p, st, m, older, newer, maxW, q, photos),
+                    child: _item(context, p, st, m, older, newer, maxW, q),
                   );
                 },
               ),
-            ),
+            )),
             if (ms.isEmpty)
               Center(
                 child: Container(
@@ -515,14 +514,10 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
                   child: Text(context.l.chatEmptyPill, style: const TextStyle(color: Color(0xFFFFFFFF), fontSize: 14, fontWeight: FontWeight.w500, decoration: TextDecoration.none)),
                 ),
               ),
-            Positioned.fill(
-              top: headTop + 44 + 10,
-              bottom: inset + _inputH,
-              child: IgnorePointer(
+            abovePanel(IgnorePointer(
                 ignoring: !_asList,
                 child: AnimatedOpacity(duration: const Duration(milliseconds: 200), opacity: _asList ? 1 : 0, child: _resultList(p)),
-              ),
-            ),
+              ), top: headTop + 54, offset: _inputH),
             Positioned(
               left: 8,
               right: 8,
@@ -534,10 +529,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
               ),
             ),
             if (!_searching) Positioned(left: 8, right: 8, top: headTop + 52, child: _pinnedBar(p)),
-            Positioned(
-              right: 12,
-              bottom: inset + _inputH + 10,
-              child: IgnorePointer(
+            AnimatedBuilder(animation: _panel, builder: (_, child) => Positioned(right: 12, bottom: inset() + _inputH + 10, child: child!), child: IgnorePointer(
                 ignoring: !_down,
                 child: AnimatedOpacity(
                   duration: const Duration(milliseconds: 200),
@@ -559,24 +551,24 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
                     ),
                   ),
                 ),
-              ),
-            ),
-            if (_emoji || _panel.value > 0)
-              Positioned(
+              )),
+            Positioned(
                 left: 0,
                 right: 0,
                 bottom: 0,
                 height: _panelH,
-                child: Transform.translate(
-                  offset: Offset(0, (1 - TgCurves.easeOutQuint.transform(_panel.value)) * _panelH),
+                child: AnimatedBuilder(
+                  animation: _panel,
                   child: EmojiPanel(ctl: _ctl, onLibrary: _sendLibSticker),
+                  builder: (_, panel) => !_emoji && _panel.value == 0
+                      ? const SizedBox.shrink()
+                      : Transform.translate(
+                          offset: Offset(0, (1 - TgCurves.easeOutQuint.transform(_panel.value)) * _panelH),
+                          child: panel,
+                        ),
                 ),
               ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: inset,
-              child: NotificationListener<SizeChangedLayoutNotification>(
+            abovePanel(NotificationListener<SizeChangedLayoutNotification>(
                 onNotification: (_) {
                   WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
                   return false;
@@ -616,7 +608,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
     );
   }
 
-  Widget _item(BuildContext context, Pal p, Store st, Msg m, Msg? older, Msg? newer, double maxW, String q, List<Msg> photos) {
+  Widget _item(BuildContext context, Pal p, Store st, Msg m, Msg? older, Msg? newer, double maxW, String q) {
     final date = older == null || !sameDay(older.time, m.time);
     final grouped = _grouped(older, m);
     final pill = date ? Padding(padding: const EdgeInsets.only(top: 6, bottom: 4), child: Center(child: _Pill(text: dayLabel(m.time)))) : const SizedBox.shrink();
@@ -700,7 +692,7 @@ class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
             onAskSubmit: () => _store.submitAskPoll(chat, m),
             onAskSkip: () => _store.skipAskPoll(chat, m),
             onAskCustom: (t) => _store.setAskCustom(chat, m, t),
-            onPhoto: () => openPhotoViewer(context, photos, m),
+            onPhoto: () => openPhotoViewer(context, chat.msgs.where((item) => item.kind == MsgKind.photo).toList(), m),
             onAction: () => _openWallet(m),
             onFileLink: ghost ? null : (link) => _openFileLink(link),
             onLongPress: ghost ? null : (rect) => _menu(m, rect, bubble(ghost: true)),

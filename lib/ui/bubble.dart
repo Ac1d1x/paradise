@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
@@ -50,7 +51,8 @@ Path bubblePath(Size s, {required bool tail, required bool topNear, required dou
 }
 
 class BubblePainter extends CustomPainter {
-  BubblePainter({required this.out, required this.tail, required this.topNear, required this.radius, required this.colors, required this.keyOf, required this.screenH, super.repaint});
+  BubblePainter({required this.out, required this.tail, required this.topNear, required this.radius, required this.colors, required this.keyOf, required this.screenH, Listenable? repaint})
+      : super(repaint: colors.every((c) => c == colors.first) ? null : repaint);
   final bool out;
   final bool tail;
   final bool topNear;
@@ -84,7 +86,7 @@ class BubblePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(BubblePainter o) => o.out != out || o.tail != tail || o.topNear != topNear || o.radius != radius || o.colors != colors;
+  bool shouldRepaint(BubblePainter o) => o.out != out || o.tail != tail || o.topNear != topNear || o.radius != radius || o.screenH != screenH || !listEquals(o.colors, colors);
 }
 
 // one message bubble text time ticks reply quote and markdown

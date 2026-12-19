@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'dart:async';
 
 import '../ai/conversation_model.dart' show ModelRef;
@@ -222,6 +223,8 @@ class RecallCoordinator {
     bump();
   }
 
+  final vectorProgress = ValueNotifier<int>(0);
+
   RecallVectorIndexer? get vectorIndexer {
     final recallStore = store;
     final vectors = persistence.recallVectors;
@@ -243,7 +246,7 @@ class RecallCoordinator {
       },
       embed: RecallEmbeddingRuntime.embed,
       nowMs: nowMs,
-      onChanged: bump,
+      onChanged: () => vectorProgress.value++,
     );
   }
 

@@ -250,10 +250,10 @@ class HumanReplySink implements ReplySink {
     String? tidied;
     if (settings.punct == 1) {
       tidied =
-          trimmed.replaceAll(RegExp(r'[。.]+$'), '').replaceAll('。', ' ').trim();
+          trimmed.replaceAll(_endPeriods, '').replaceAll('。', ' ').trim();
     } else if (settings.punct == 2) {
       tidied = trimmed
-          .replaceAll(RegExp(r'[。.，,！!]+$'), '')
+          .replaceAll(_endPunctuation, '')
           .replaceAll('，', ' ')
           .trim();
     }
@@ -261,7 +261,7 @@ class HumanReplySink implements ReplySink {
   }
 
   bool _inFence(String text) =>
-      RegExp(r'^\s*```', multiLine: true).hasMatch(text);
+      _codeFence.hasMatch(text);
 
   @override
   Future<void> onPassStart({bool isWrapUp = false}) async {
@@ -370,3 +370,7 @@ class HumanReplySink implements ReplySink {
     _interrupt();
   }
 }
+
+final _endPeriods = RegExp(r'[。.]+$');
+final _endPunctuation = RegExp(r'[。.，,！!]+$');
+final _codeFence = RegExp(r'^\s*```', multiLine: true);

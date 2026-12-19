@@ -140,8 +140,8 @@ class ConversationContext {
         for (final book in worldBooks.resolve(c.persona.worldBookIds))
           book.copy(entries: [
             for (final entry in book.entries)
-              entry.copy()
-                ..content = expandMacros(
+              if (!entry.content.contains('{{')) entry else
+                entry.copy()..content = expandMacros(
                     entry.content, c.persona.name, personas.personaFor(c).name),
           ]),
       ];

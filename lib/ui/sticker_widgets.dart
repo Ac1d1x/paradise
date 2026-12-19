@@ -26,7 +26,7 @@ Widget stickerView(UserSticker sticker, double size) {
     );
   }
   final cache = (size * 2).round();
-  final local = sticker.thumb.isNotEmpty && File(sticker.thumb).existsSync()
+  final local = sticker.thumb.isNotEmpty
       ? sticker.thumb
       : sticker.value;
   final image = sticker.isRemote
@@ -37,14 +37,17 @@ Widget stickerView(UserSticker sticker, double size) {
           gaplessPlayback: true,
           cacheWidth: cache,
           errorBuilder: (_, __, ___) => SizedBox(width: size, height: size))
-      : (File(local).existsSync()
-          ? Image.file(File(local),
-              width: size,
-              height: size,
-              fit: BoxFit.contain,
-              gaplessPlayback: true,
-              cacheWidth: cache)
-          : SizedBox(width: size, height: size));
+      : Image.file(File(local),
+          width: size,
+          height: size,
+          fit: BoxFit.contain,
+          gaplessPlayback: true,
+          cacheWidth: cache,
+          errorBuilder: (_, __, ___) => local == sticker.value
+              ? SizedBox.square(dimension: size)
+              : Image.file(File(sticker.value), width: size, height: size,
+                  fit: BoxFit.contain, cacheWidth: cache,
+                  errorBuilder: (_, __, ___) => SizedBox.square(dimension: size)));
   return ClipRRect(borderRadius: BorderRadius.circular(8), child: image);
 }
 

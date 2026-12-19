@@ -98,16 +98,28 @@ extern "C" __attribute__((visibility("default"))) int bass_recall_run(void *hand
 extern "C" __attribute__((visibility("default"))) int bass_recall_embed_text(void *handle, const char *text, float *output, int capacity) {
     if (!handle || !text || !output) return -1;
     auto *state = static_cast<RecallContext *>(handle);
-    size_t length = std::strlen(text);
+    const size_t length = std::strlen(text);
+    if (length == 0 || length > INT32_MAX) return -1;
+    const auto *vocab = llama_model_get_vocab(state->model);
     std::vector<llama_token> tokens(512);
-    int count = 0;
-    while (length > 0) {
-        count = llama_tokenize(llama_model_get_vocab(state->model), text, static_cast<int32_t>(length), tokens.data(), 512, true, false);
-        if (count > 0) break;
-        if (count != INT32_MIN) return -2;
-        do { --length; } while (length > 0 && (static_cast<unsigned char>(text[length]) & 0xC0) == 0x80);
+    auto tokenize = [&]() {
+        return llama_tokenize(vocab, text, static_cast<int32_t>(length), tokens.data(),
+                              static_cast<int32_t>(tokens.size()), true, false);
+    };
+    int count = tokenize();
+    if (count < 0) {
+        constexpr int max_tokens = 1 << 20;
+        if (count == INT32_MIN || -count > max_tokens) return -2;
+        tokens.resize(-count);
+        count = tokenize();
     }
-    if (count < 1 || count > 512) return -3;
+    // BGE WordPiece adds CLS and SEP. Keep both when clipping the body.
+    if (count < 2 || count > static_cast<int>(tokens.size()) ||
+        tokens.front() != 101 || tokens[count - 1] != 102) return -3;
+    if (count > 512) {
+        tokens[511] = tokens[count - 1];
+        count = 512;
+    }
     return bass_recall_run(handle, reinterpret_cast<const int32_t *>(tokens.data()), count, output, capacity);
 }
 

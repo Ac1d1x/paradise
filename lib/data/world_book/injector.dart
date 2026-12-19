@@ -50,6 +50,7 @@ class WorldInjector {
     final dice = rng ?? math.Random();
     final evaluated = <WorldHit>{};
     final windows = <int, String>{};
+    final windowsLower = <(int, int), String>{};
     var hits = <WorldHit>[];
     var chained = '';
     var passes = 0;
@@ -69,7 +70,11 @@ class WorldInjector {
                     () =>
                         scanWindow(recentMessages, entry.scanDepth).join('\n'))
                 : chained;
-            if (!_fires(entry, text)) continue;
+            final literal = !entry.caseSensitive && !entry.useRegex && !entry.matchWholeWords;
+            final window = literal
+                ? windowsLower.putIfAbsent((pass, pass == 0 ? entry.scanDepth : 0), text.toLowerCase)
+                : text;
+            if (!_fires(entry, window)) continue;
           }
           // A matched entry rolls once, even if another pass mentions its key.
           evaluated.add(hit);
@@ -99,13 +104,13 @@ class WorldInjector {
         .where((k) => k.isNotEmpty)
         .toList();
     if (secondary.isEmpty) return true;
-    final anyHit = secondary.any((k) => _matches(k, text, e));
-    final allHit = secondary.every((k) => _matches(k, text, e));
+    bool anyHit() => secondary.any((k) => _matches(k, text, e));
+    bool allHit() => secondary.every((k) => _matches(k, text, e));
     return switch (e.logic) {
-      KeyLogic.anySecondary => anyHit,
-      KeyLogic.notAnySecondary => !anyHit,
-      KeyLogic.allSecondary => allHit,
-      KeyLogic.notAllSecondary => !allHit,
+      KeyLogic.anySecondary => anyHit(),
+      KeyLogic.notAnySecondary => !anyHit(),
+      KeyLogic.allSecondary => allHit(),
+      KeyLogic.notAllSecondary => !allHit(),
     };
   }
 
@@ -130,7 +135,8 @@ class WorldInjector {
       if (regex != null) return regex.hasMatch(text);
     }
     if (e.caseSensitive) return text.contains(key);
-    return text.toLowerCase().contains(key.toLowerCase());
+    final lower = e.useRegex || e.matchWholeWords ? text.toLowerCase() : text;
+    return lower.contains(key.toLowerCase());
   }
 
   static bool _rolls(WorldEntry e, math.Random dice) {

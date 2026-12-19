@@ -265,10 +265,12 @@ class BubbleSplitter {
   }
 }
 
-String _trim(String s) => s.replaceAll(RegExp(r'^\s+|\s+$'), '');
+String _trim(String s) => s.replaceAll(_trimEdges, '');
 
 /// Splits completed text into bubbles without timing, e.g. on message edit.
 List<String> splitBubbleText(String text) {
   final splitter = BubbleSplitter();
   return [...splitter.push(text), ...splitter.finish()];
 }
+
+final _trimEdges = RegExp(r'^\s+|\s+$');

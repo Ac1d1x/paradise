@@ -68,6 +68,8 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _dragging = false;
   int _snapping = 0;
   int _tab = 0;
+  Object? _mediaKey;
+  List<(Chat, Msg)> _rows = [];
 
   Chat? get chat => widget.chat;
 
@@ -138,14 +140,9 @@ class _ProfilePageState extends State<ProfilePage> {
     final bottom = widget.mine ? mq.padding.bottom + 96 : mq.padding.bottom + 24;
     return ListenableBuilder(
       listenable: Listenable.merge(
-          [_scroll, if (chat != null) chat!, if (st.human != null) st.human!]),
+          [if (chat != null) chat!, if (st.human != null) st.human!]),
       builder: (context, _) {
-        final t = _progress.clamp(-1.0, 1.0);
-        final h = _l3(kBar, kBar + kDefault, kBar + kSpacer, t);
-        final page = ColoredBox(
-          color: p.gray,
-          child: Stack(children: [
-            Positioned.fill(
+        final content = Positioned.fill(
               child: NotificationListener<ScrollNotification>(
                 onNotification: _settle,
                 child: ListView(
@@ -164,7 +161,14 @@ class _ProfilePageState extends State<ProfilePage> {
                   ],
                 ),
               ),
-            ),
+            );
+        return ListenableBuilder(listenable: _scroll, child: content, builder: (context, child) {
+        final t = _progress.clamp(-1.0, 1.0);
+        final h = _l3(kBar, kBar + kDefault, kBar + kSpacer, t);
+        final page = ColoredBox(
+          color: p.gray,
+          child: Stack(children: [
+            child!,
             Positioned(left: 0, right: 0, top: 0, height: top + h, child: _header(p, t, w, top, h)),
             if (_back != null) Positioned(left: 8, top: top + 6, child: Tap(scale: .9, onTap: _back, child: SizedBox(width: 44, height: 44, child: Center(child: TgIcon(Ic.back, color: t > .5 ? const Color(0xFFFFFFFF) : p.icon, size: 24))))),
             if (!widget.mine)
@@ -186,6 +190,7 @@ class _ProfilePageState extends State<ProfilePage> {
           ]),
         );
         return widget.mine ? page : SwipeBack(child: page);
+        });
       },
     );
   }
@@ -215,6 +220,8 @@ class _ProfilePageState extends State<ProfilePage> {
     final ty = _l3(8.33, 114, h - 32 - tp.height, t);
     final sx = _l3(118, (w - math.min(sp.width, fit)) / 2, 18.66, t);
     final sy = _l3(31, 143.66, h - 12 - sp.height, t);
+    tp.dispose();
+    sp.dispose();
     final tc = Color.lerp(p.title, const Color(0xFFFFFFFF), t.clamp(0.0, 1.0))!;
     final sc = Color.lerp(p.subtitle, const Color(0xD9FFFFFF), t.clamp(0.0, 1.0))!;
     return ClipRect(
@@ -234,7 +241,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   )
                 : ClipRRect(
                     borderRadius: BorderRadius.circular(rad),
-                    child: Image.file(File(_pic), width: aw, height: ah, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                    child: Image.file(File(_pic), cacheWidth: (w * MediaQuery.devicePixelRatioOf(context)).round(), width: aw, height: ah, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
                   ),
           ),
           // scrim so the white title reads on the big avatar
@@ -334,7 +341,7 @@ class _ProfilePageState extends State<ProfilePage> {
       // the card in hand, so it is obvious which identity the ai is talking to
       final card = st.activePersona;
       cell(card.description.isEmpty ? l.profileCardEmpty : card.description, l.profileLabelPersonaCard, copy: card.description.isNotEmpty, trailing: st.personas.length > 1 ? _cardCount(p, st.personas.length) : null);
-      cell(l.profileActivity(st.chats.length, st.chats.fold<int>(0, (a, c) => a + c.msgs.where((m) => m.out).length)), l.profileLabelActivity, copy: false);
+      cell(l.profileActivity(st.chats.length, st.outgoingCount), l.profileLabelActivity, copy: false);
     } else {
       cell(chat!.persona.bio, l.profileLabelAbout);
       final monologue = st.recallStore?.profile(chat!.id).monologue.trim() ?? '';
@@ -436,6 +443,8 @@ class _ProfilePageState extends State<ProfilePage> {
     final l = context.l;
     final names = [l.profileTabMedia, l.profileTabFiles, l.profileTabMusic, l.profileTabLinks];
     final empties = [l.profileSharedEmptyMedia, l.profileSharedEmptyFiles, l.profileSharedEmptyMusic, l.profileSharedEmptyLinks];
+    final key = (st, st.messageRevision, chat, _tab);
+    if (_mediaKey != key) {
     final src = widget.mine ? st.chats : [chat!];
     final rows = <(Chat, Msg)>[];
     for (final c in src) {
@@ -450,6 +459,10 @@ class _ProfilePageState extends State<ProfilePage> {
       }
     }
     rows.sort((a, b) => b.$2.time.compareTo(a.$2.time));
+    _rows = rows;
+    _mediaKey = key;
+    }
+    final rows = _rows;
     Widget body;
     if (rows.isEmpty) {
       body = Padding(
