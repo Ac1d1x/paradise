@@ -916,37 +916,42 @@ class TgButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.p;
-    return AnimatedOpacity(
-      duration: const Duration(milliseconds: 150),
-      opacity: enabled ? 1 : .45,
-      child: Tap(
-        scale: .975,
-        onTap: enabled ? onTap : null,
-        child: Container(
-          height: 50,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: p.primaryInkBg,
-            borderRadius: BorderRadius.circular(25),
-            border: Border.all(
-              color: p.dark ? const Color(0x24FFFFFF) : const Color(0x1EFFFFFF),
-              width: 0.7,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: p.cardShadow,
-                blurRadius: 14,
-                offset: const Offset(0, 5),
-              ),
-            ],
+    final bgColor = enabled
+        ? p.primaryInkBg
+        : Color.alphaBlend(p.primaryInkBg.withValues(alpha: 0.42), p.gray);
+    final fgColor = enabled
+        ? p.primaryInkFg
+        : p.primaryInkFg.withValues(alpha: 0.72);
+    return Tap(
+      scale: .975,
+      onTap: enabled ? onTap : null,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        height: 50,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(25),
+          border: Border.all(
+            color: p.dark ? const Color(0x24FFFFFF) : const Color(0x1EFFFFFF),
+            width: 0.7,
           ),
-          child: Text(label,
-              style: TextStyle(
-                  color: p.primaryInkFg,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  decoration: TextDecoration.none)),
+          boxShadow: enabled
+              ? [
+                  BoxShadow(
+                    color: p.cardShadow,
+                    blurRadius: 14,
+                    offset: const Offset(0, 5),
+                  ),
+                ]
+              : const [],
         ),
+        child: Text(label,
+            style: TextStyle(
+                color: fgColor,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                decoration: TextDecoration.none)),
       ),
     );
   }

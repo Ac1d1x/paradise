@@ -6882,7 +6882,7 @@ abstract class AppLocalizations {
   /// No description provided for @baseToolsSubEnabled.
   ///
   /// In en, this message translates to:
-  /// **'On · cards, questions, time and web fallbacks'**
+  /// **'On · cards and questions'**
   String get baseToolsSubEnabled;
 
   /// No description provided for @baseToolsSubDisabled.
@@ -6906,13 +6906,13 @@ abstract class AppLocalizations {
   /// No description provided for @baseToolsEnabledSub.
   ///
   /// In en, this message translates to:
-  /// **'Send cards, ask questions, read the clock and fetch pages even when no other pack is on.'**
+  /// **'Send rich cards and ask structured questions even when no other module is on.'**
   String get baseToolsEnabledSub;
 
   /// No description provided for @baseToolsPermissionFooter.
   ///
   /// In en, this message translates to:
-  /// **'Tap a row to cycle Allow / Ask / Deny.'**
+  /// **'Turn a tool off to stop injecting it into context. Expand an enabled tool to require confirmation before use.'**
   String get baseToolsPermissionFooter;
 
   /// No description provided for @mcpTitle.

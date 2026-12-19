@@ -3592,7 +3592,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get baseToolsTitle => '基础工具';
 
   @override
-  String get baseToolsSubEnabled => '已开 · 卡片、提问、时间与网页兜底';
+  String get baseToolsSubEnabled => '已开 · 卡片与提问';
 
   @override
   String get baseToolsSubDisabled => '已关 · 无基础工具';
@@ -3605,10 +3605,10 @@ class AppLocalizationsZh extends AppLocalizations {
       '基础包只保留富卡片（send_card）与提问卡（ask）。当前时间已自动注入上下文，无需调用工具。';
 
   @override
-  String get baseToolsEnabledSub => '即使其他包都关着，也能发卡片、提问、读时间和抓网页。';
+  String get baseToolsEnabledSub => '即使其他能力模块都关着，也能发送卡片与发起选项提问。';
 
   @override
-  String get baseToolsPermissionFooter => '点击一行循环允许 / 询问 / 禁止。';
+  String get baseToolsPermissionFooter => '关闭工具后不再注入上下文；开启后可展开设置是否在使用前询问。';
 
   @override
   String get mcpTitle => 'MCP 扩展';
@@ -8074,7 +8074,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get baseToolsTitle => '基礎工具';
 
   @override
-  String get baseToolsSubEnabled => '已開 · 卡片、提問、時間與網頁備援';
+  String get baseToolsSubEnabled => '已開 · 卡片與提問';
 
   @override
   String get baseToolsSubDisabled => '已關 · 無基礎工具';
@@ -8087,10 +8087,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       '基礎包只保留富卡片（send_card）與提問卡（ask）。目前時間已自動注入上下文，無需呼叫工具。';
 
   @override
-  String get baseToolsEnabledSub => '即使其他套件都關閉，也能傳卡片、提問、讀取時間與抓取網頁。';
+  String get baseToolsEnabledSub => '即使其他能力模組都關閉，也能傳送卡片與發起選項提問。';
 
   @override
-  String get baseToolsPermissionFooter => '點擊一列循環允許 / 詢問 / 禁止。';
+  String get baseToolsPermissionFooter => '關閉工具後不再注入上下文；開啟後可展開設定是否在使用前詢問。';
 
   @override
   String get mcpTitle => 'MCP 擴充';

@@ -38,7 +38,7 @@ class SkillsPage extends StatelessWidget {
         ),
       ],
       builder: (c, _) => ListenableBuilder(
-        listenable: Store.of(c).skills,
+        listenable: Listenable.merge([Store.of(c).skills, Store.of(c).tools]),
         builder: (c, _) {
           final st = Store.of(c);
           final all = st.skills.skills;
@@ -54,7 +54,7 @@ class SkillsPage extends StatelessWidget {
                     subtitle: l.skillsEnabledSub,
                     icon: Ic.fileCode,
                     value: st.skillsEnabled,
-                    divider: false,
+                    divider: true,
                     onChanged: st.setSkillsEnabled,
                   ),
                   ToolToggleCell(

@@ -168,12 +168,12 @@ class HumanAdvancedPage extends StatelessWidget {
           }
 
           Widget permCell(String name) {
-            final perm = st.tools.permFor(name, external: false);
             return ToolToggleCell(
               title: toolDescription(l, name) ?? name,
               toolName: name,
-              enabled: toolEnabled(perm),
-              askBeforeUse: toolAskBeforeUse(perm),
+              enabled: st.tools.enabledFor(name),
+              askBeforeUse: st.tools.askBeforeUse(name),
+              moduleEnabled: s.toolsEnabled,
               onEnabledChanged: (value) => st.tools.setEnabled(name, value),
               onAskChanged: (value) => st.tools.setAskBeforeUse(name, value),
             );

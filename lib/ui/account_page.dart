@@ -125,15 +125,14 @@ class _AccountPageState extends State<AccountPage> {
                   footer: l.accountBioFooter,
                   children: [TgEditCell(controller: _bio, hint: l.accountBioHint, lines: 5, max: _aboutLimit)],
                 ),
-                TgSection(
-                  footer: hasPhoto ? l.accountPhotoFooter : null,
-                  children: [
-                    TgTextCell(icon: Ic.camera, title: hasPhoto ? l.accountSetNewPhoto : l.accountSetPhoto, color: p.accent, onTap: _pick, divider: hasPhoto),
-                    TgExpandable(
-                      expanded: hasPhoto,
-                      child: TgTextCell(icon: Ic.trash, title: l.accountRemovePhoto, color: p.danger, onTap: _confirmClear, divider: false),
-                    ),
-                  ],
+                TgExpandable(
+                  expanded: hasPhoto,
+                  child: TgSection(
+                    footer: l.accountPhotoFooter,
+                    children: [
+                      TgTextCell(icon: Ic.trash, title: l.accountRemovePhoto, color: p.danger, onTap: _confirmClear, divider: false),
+                    ],
+                  ),
                 ),
                 const PersonaCardsSection(),
               ],

@@ -3785,8 +3785,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get baseToolsTitle => 'Base tools';
 
   @override
-  String get baseToolsSubEnabled =>
-      'On · cards, questions, time and web fallbacks';
+  String get baseToolsSubEnabled => 'On · cards and questions';
 
   @override
   String get baseToolsSubDisabled => 'Off · no base tools';
@@ -3800,11 +3799,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get baseToolsEnabledSub =>
-      'Send cards, ask questions, read the clock and fetch pages even when no other pack is on.';
+      'Send rich cards and ask structured questions even when no other module is on.';
 
   @override
   String get baseToolsPermissionFooter =>
-      'Tap a row to cycle Allow / Ask / Deny.';
+      'Turn a tool off to stop injecting it into context. Expand an enabled tool to require confirmation before use.';
 
   @override
   String get mcpTitle => 'MCP extensions';
