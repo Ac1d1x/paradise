@@ -41,6 +41,18 @@ void main() {
         sink: sink,
       )..load();
 
+  test('forced writes distinguish skipped, failed and written', () async {
+    final service = build()..paused = true;
+    expect(await service.backupNow(), BackupResult.skipped);
+    service.paused = false;
+    sink.onWrite = () async => throw StateError('disk full');
+    expect(await service.backupNow(), BackupResult.failed);
+    sink.onWrite = null;
+    expect(await service.backupNow(), BackupResult.written);
+    await service.close();
+    expect(await service.backupNow(), BackupResult.skipped);
+  });
+
   test('loads the policy and blocks writes when the data is incomplete',
       () async {
     final previousAt =
@@ -109,6 +121,21 @@ void main() {
     expect(sink.writes, 2);
     await service.tick(at: at.add(const Duration(seconds: 90)));
     expect(exports, 2);
+  });
+
+  test('remote catch-up reuses the local archive and clears pending state',
+      () async {
+    final service = build();
+    final remote = _RecordingRemote()..fail = true;
+    await service.setRemoteBackup(_TestRemoteConfig(remote));
+    await service.backupNow();
+    await Future<void>.delayed(Duration.zero);
+    expect(prefs.getBool('backup.remotePending'), isTrue);
+    remote.fail = false;
+    await service.tick();
+    expect(prefs.containsKey('backup.remotePending'), isFalse);
+    expect(remote.uploads, hasLength(1));
+    expect(sink.writes, 1);
   });
 
   test('retention prunes only older daily archives after upload', () async {
@@ -210,9 +237,12 @@ class _RecordingRemote implements RemoteBackup {
   @override
   Future<RemoteResult> test() async => const RemoteResult(true, 'Writable.');
 
+  bool fail = false;
   @override
-  Future<void> upload(Uint8List data, String name) async =>
-      uploads.add((name: name, bytes: data));
+  Future<void> upload(Uint8List data, String name) async {
+    if (fail) throw StateError('offline');
+    uploads.add((name: name, bytes: data));
+  }
 
   @override
   Future<List<RemoteEntry>> list() async => [

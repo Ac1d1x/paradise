@@ -3,6 +3,7 @@ import 'dart:async';
 import 'settings/store_settings.dart';
 import 'persona/persona_store.dart';
 import 'backup/backup.dart';
+import 'conversation/chat_controller.dart';
 import 'workspace/workspace.dart';
 
 import 'ai/content.dart';
@@ -30,7 +31,9 @@ import 'world_book/world_store.dart';
 
 /// Composition-side adapters implementing narrow domain ports.
 class StoreBackupHost implements BackupHost {
-  StoreBackupHost(this._s, this.settings, this.cardsStore);
+  StoreBackupHost(this._s, this.settings, this.cardsStore, this._controller);
+  final ChatController Function() _controller;
+  ChatController get controller => _controller();
   final StoreSettings settings;
   final PersonaStore cardsStore;
   final Store _s;
@@ -84,6 +87,26 @@ class StoreBackupHost implements BackupHost {
   }
 
   @override
+  Future<void> beginRestore(Set<String> ids) async {
+    await controller.runner.stopAndDrain(ids);
+    controller.persistence.frozen.addAll(ids);
+    await _s.flush();
+  }
+
+  @override
+  void endRestore(Set<String> ids) {
+    controller.persistence.frozen.removeAll(ids);
+    controller.runner.blocked.removeAll(ids);
+  }
+  @override
+  Future<void> replaceChats(List<Chat> chats, Map<String,dynamic>? recall) {
+    for (final chat in chats) {
+      if (_s.workspace.byId(chat.ws.workspaceId) == null) chat.ws = WorkspaceBinding();
+    }
+    return controller.persistence.restoreChats(chats, recall, _installRestoredChat);
+  }
+
+  @override
   Future<void> upsertRestoredChat(Chat chat, Object? recall) {
     if (_s.workspace.byId(chat.ws.workspaceId) == null) chat.ws = WorkspaceBinding();
     return _s.restoreChatState(chat, recall, () => _installRestoredChat(chat));
@@ -100,7 +123,6 @@ class StoreBackupHost implements BackupHost {
   void _installRestoredChat(Chat chat) {
     final at = _s.chats.indexWhere((e) => e.id == chat.id);
     if (at >= 0) {
-      _s.stop(_s.chats[at]);
       _s.unlistenChat(_s.chats[at]);
       _s.chats[at] = chat;
     } else {

@@ -4,6 +4,7 @@ import 'package:sqflite/sqflite.dart';
 
 import 'models.dart';
 import 'recall/recall_store.dart';
+import 'recall/recall_models.dart' show globalRecallScope;
 import 'recall/recall_vector_store.dart';
 
 /// Message history on SQLite.
@@ -279,52 +280,79 @@ class ChatDb {
       bool headDirty = true,
       bool resetHistory = false,
       RecallScope? restore}) async {
-    final head = headDirty ? c.toJson(includeMessages: false) : null;
+    await _db.transaction((txn) => _writeChat(txn, c, ord,
+        msgs: msgs,
+        dirty: dirty,
+        headDirty: headDirty,
+        resetHistory: resetHistory,
+        restore: restore));
+    if (restore != null) {
+      recall.publishScope(c.id, restore);
+    } else if (resetHistory) {
+      recall.historyCleared(c.id);
+    }
+  }
+
+  Future<void> restoreChats(
+      Map<Chat, int> chats, Map<String, dynamic>? data) async {
+    final scopes = {
+      for (final c in chats.keys)
+        c.id: recall.readScope(c.id, data?[c.id], chat: c),
+      if (data?[globalRecallScope] case final global?)
+        globalRecallScope: recall.readScope(globalRecallScope, global),
+    };
     await _db.transaction((txn) async {
-      // UPSERT, not INSERT OR REPLACE. `replace` resolves an id conflict by
-      // deleting the old chats row first, and messages.chat_id carries ON
-      // DELETE CASCADE, so every message of the chat is wiped before the new
-      // head lands. The full rewrite path hid this by re-inserting all rows
-      // inside the same transaction; the incremental and head-only paths write
-      // only their own rows and lost the rest. `ON CONFLICT DO UPDATE` keeps
-      // the parent row alive, which keeps the children alive.
-      if (head != null) {
-        await txn.rawInsert(
-          'INSERT INTO chats (id, ord, head) VALUES (?, ?, ?) '
-          'ON CONFLICT(id) DO UPDATE SET ord = excluded.ord, head = excluded.head',
-          [c.id, ord, jsonEncode(head)],
-        );
+      for (final item in chats.entries) {
+        final c = item.key;
+        await _writeChat(txn, c, item.value,
+            msgs: c.msgs, restore: scopes[c.id]);
       }
-      if (restore != null) {
-        await RecallStore.writeScope(txn, c.id, restore);
-      } else if (resetHistory) {
-        await RecallStore.clearHistory(txn, c.id);
+      if (scopes[globalRecallScope] case final global?) {
+        await RecallStore.writeScope(txn, globalRecallScope, global);
       }
-      if (msgs == null) return;
-      // An explicitly empty set means "the head changed, the messages did not"
-      // (a draft keystroke, a mute toggle). There is nothing to write, and
-      // skipping the delete-and-reinsert is the whole point of tracking rows at
-      // all: the old code rewrote every message of the chat for a keystroke.
-      if (dirty != null && dirty.isEmpty) return;
-      if (dirty != null) {
-        final batch = txn.batch();
-        // The full rewrite below keys rows by dense index (0..n-1), so the
-        // incremental path has to use the same ordinal or the two would
-        // disagree about which row a message lives in.
-        for (final i in dirty) {
-          if (i < 0 || i >= msgs.length) continue;
-          batch.insert(
-            'messages',
-            {'chat_id': c.id, 'ord': i, 'data': jsonEncode(msgs[i].toJson())},
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
-        }
-        await batch.commit(noResult: true);
-        return;
-      }
-      await txn.delete('messages', where: 'chat_id = ?', whereArgs: [c.id]);
+    });
+    scopes.forEach(recall.publishScope);
+  }
+
+  Future<void> _writeChat(Transaction txn, Chat c, int ord,
+      {List<Msg>? msgs,
+      Set<int>? dirty,
+      bool headDirty = true,
+      bool resetHistory = false,
+      RecallScope? restore}) async {
+    final head = headDirty ? c.toJson(includeMessages: false) : null;
+    // UPSERT, not INSERT OR REPLACE. `replace` resolves an id conflict by
+    // deleting the old chats row first, and messages.chat_id carries ON
+    // DELETE CASCADE, so every message of the chat is wiped before the new
+    // head lands. The full rewrite path hid this by re-inserting all rows
+    // inside the same transaction; the incremental and head-only paths write
+    // only their own rows and lost the rest. `ON CONFLICT DO UPDATE` keeps
+    // the parent row alive, which keeps the children alive.
+    if (head != null) {
+      await txn.rawInsert(
+        'INSERT INTO chats (id, ord, head) VALUES (?, ?, ?) '
+        'ON CONFLICT(id) DO UPDATE SET ord = excluded.ord, head = excluded.head',
+        [c.id, ord, jsonEncode(head)],
+      );
+    }
+    if (restore != null) {
+      await RecallStore.writeScope(txn, c.id, restore);
+    } else if (resetHistory) {
+      await RecallStore.clearHistory(txn, c.id);
+    }
+    if (msgs == null) return;
+    // An explicitly empty set means "the head changed, the messages did not"
+    // (a draft keystroke, a mute toggle). There is nothing to write, and
+    // skipping the delete-and-reinsert is the whole point of tracking rows at
+    // all: the old code rewrote every message of the chat for a keystroke.
+    if (dirty != null && dirty.isEmpty) return;
+    if (dirty != null) {
       final batch = txn.batch();
-      for (var i = 0; i < msgs.length; i++) {
+      // The full rewrite below keys rows by dense index (0..n-1), so the
+      // incremental path has to use the same ordinal or the two would
+      // disagree about which row a message lives in.
+      for (final i in dirty) {
+        if (i < 0 || i >= msgs.length) continue;
         batch.insert(
           'messages',
           {'chat_id': c.id, 'ord': i, 'data': jsonEncode(msgs[i].toJson())},
@@ -332,12 +360,18 @@ class ChatDb {
         );
       }
       await batch.commit(noResult: true);
-    });
-    if (restore != null) {
-      recall.publishScope(c.id, restore);
-    } else if (resetHistory) {
-      recall.historyCleared(c.id);
+      return;
     }
+    await txn.delete('messages', where: 'chat_id = ?', whereArgs: [c.id]);
+    final batch = txn.batch();
+    for (var i = 0; i < msgs.length; i++) {
+      batch.insert(
+        'messages',
+        {'chat_id': c.id, 'ord': i, 'data': jsonEncode(msgs[i].toJson())},
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+    await batch.commit(noResult: true);
   }
 
   Future<void> deleteChat(String id) async {

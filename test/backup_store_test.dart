@@ -34,6 +34,20 @@ void main() {
     }
   }
 
+  test('shutdown drains cleanup after failure and releases the lease once', () async {
+    final (s, _) = await boot();
+    final chat = s.createChat('A','B');
+    var releases = 0;
+    s.closeTerminals = (_) async => throw StateError('close failed');
+    s.releaseWriter = () async { releases++; };
+    final closing = s.shutdownForReplace();
+    s.send(chat, 'late');
+    expect(s.shutdownForReplace(),same(closing));
+    await expectLater(closing,throwsStateError);
+    expect(chat.msgs,isEmpty);
+    expect(releases,1);
+  });
+
   test('broken preferences isolate each domain and disable auto backup', () async {
     final (s, _) = await boot({
       'human.settings.v2': '{',

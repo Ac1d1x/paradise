@@ -38,7 +38,18 @@ class BackupCoordinator {
 
   void markDirty() => _service.markDirty();
 
-  Future<void> waitForWrites() => _service.waitForWrites();
+  bool _closed = false;
+  Future<BackupReport>? _restore;
+  bool get restoring => _restore != null;
+
+  Future<void> close() async {
+    _closed = true;
+    try {
+      await _restore;
+    } finally {
+      await _service.close();
+    }
+  }
 
   Future<void> tick({DateTime? at, bool force = false}) =>
       _service.tick(at: at, force: force);
@@ -64,7 +75,7 @@ class BackupCoordinator {
       );
 
   /// Forces a write immediately, whatever the schedule says.
-  Future<void> backupNow() => _service.backupNow();
+  Future<BackupResult> backupNow() => _service.backupNow();
 
   Future<void> debugAutoBackupTick(DateTime now) => _service.tick(at: now);
 
@@ -85,6 +96,8 @@ class BackupCoordinator {
   /// exports. Pass [includeSecrets] only for an explicit local export where
   /// the user wants API keys carried to a new device.
   Future<Uint8List> exportBackupArchive({bool includeSecrets = false}) async {
+    if (_closed || restoring) throw StateError('Backup paused');
+    await _host.worldBooks?.flush();
     final hub = _host.human?.exportBackup();
     final ai = _host.ai;
     final skillEntries = await (_host.skills?.exportForBackup() ??
@@ -106,7 +119,7 @@ class BackupCoordinator {
       ai: ai?.exportBackup(),
       secretPool: includeSecrets ? ai?.exportSecrets() : null,
       worldBooks: _host.worldBooks?.exportBackupJson(),
-      skills: skillEntries.isEmpty
+      skills: _host.skills == null
           ? null
           : [for (final entry in skillEntries) entry.meta],
       human: hub?.settings,
@@ -129,36 +142,58 @@ class BackupCoordinator {
     List<int> bytes, {
     required bool overwrite,
   }) async {
+    if (_closed || restoring) throw StateError('Backup restore unavailable');
+    _service.paused = true;
+    try {
+      return await (_restore = _import(bytes, overwrite));
+    } finally {
+      _restore = null;
+      _service.paused = false;
+    }
+  }
+
+  Future<BackupReport> _import(List<int> bytes, bool overwrite) async {
+    await _service.waitForWrites();
     final archive = await compute(parseJsonBackupArchive, bytes);
+    if (overwrite && archive.warnings.isNotEmpty) {
+      throw FormatException(archive.warnings.join(', '));
+    }
     final report = BackupReport()
       ..warnings.addAll(archive.warnings)
       ..warnings.addAll(
           archive.missing.map((path) => 'file $path was missing at export'));
-    final moved = await _restoreAssets(archive.assets, report);
+    final moved = await _restoreAssets(archive.assets, report, overwrite);
     final doc = archive.document;
     final missing = <String>{};
     for (final (:map, :key, :path) in _visitAssetFields(doc)) {
       if (moved[path] case final destination?) {
         map[key] = destination;
       } else if (path.startsWith('files/')) {
+        if (overwrite) throw FormatException('Missing file $path');
         if (missing.add(path)) {
           report.warnings.add('file $path, missing from the archive');
         }
         map[key] = '';
       }
     }
-    return _applyBackupDoc(
-      doc,
-      report,
-      skillFiles: archive.skillFiles,
-      overwrite: overwrite,
-    );
+    final ids = <String>{
+      if (overwrite)
+        for (final c in doc.chats)
+          if (c['id'] case final String id) id
+    };
+    try {
+      await _host.beginRestore(ids);
+      return await _applyBackupDoc(doc, report,
+          skillFiles: archive.skillFiles, overwrite: overwrite);
+    } finally {
+      _host.endRestore(ids);
+    }
   }
 
   /// Writes every carried file into a fresh directory under app storage and
   /// returns a map from the archive path to the restored path.
-  Future<Map<String, String>> _restoreAssets(
-      Map<String, Uint8List> assets, BackupReport report) async {
+  Future<Map<String, String>> _restoreAssets(Map<String, Uint8List> assets,
+      BackupReport report, bool overwrite) async {
     final moved = <String, String>{};
     if (assets.isEmpty) return moved;
     final Directory dir;
@@ -173,6 +208,7 @@ class BackupCoordinator {
       await root.create(recursive: true);
       dir = await root.createTemp('backup-');
     } catch (_) {
+      if (overwrite) rethrow;
       report.warnings.add('the backup files, could not be restored');
       return moved;
     }
@@ -185,6 +221,7 @@ class BackupCoordinator {
         moved[entry.key] = file.path;
         report.files++;
       } on FileSystemException {
+        if (overwrite) rethrow;
         report.warnings.add('file ${entry.key}, could not be restored');
       }
     }
@@ -230,23 +267,82 @@ class BackupCoordinator {
   }) async {
     final picked = selectChats(doc, _host.chatIds, overwrite: overwrite);
     report.warnings.addAll(picked.skipped);
+    final chats = <Chat>[];
+    final ids = <String>{};
     for (final j in picked.take) {
       try {
         final c = Chat.fromJson(j);
-        await _host.upsertRestoredChat(c, doc.recall?[c.id]);
-        report.chats++;
-        report.messages += c.msgs.length;
+        if (!ids.add(c.id) || c.id == 'global') {
+          throw const FormatException('Invalid chat ID');
+        }
+        chats.add(c);
       } catch (_) {
+        if (overwrite &&
+            (_host.chatIds.contains(j['id']) || ids.contains(j['id']))) {
+          rethrow;
+        }
         report.warnings.add('chat ${j['id']}, could not be read');
       }
     }
-
-    if (doc.recall?['global'] case final global?) {
-      try {
-        await _host.restoreGlobalRecall(global, overwrite: overwrite);
-      } catch (_) {
-        report.warnings.add('global recall could not be restored');
+    Future<void> commitChats() async {
+      if (overwrite) {
+        await _host.replaceChats(chats, doc.recall);
+        report.chats = chats.length;
+        report.messages = chats.fold<int>(0, (n, c) => n + c.msgs.length);
+        return;
       }
+      for (final c in chats) {
+        try {
+          await _host.upsertRestoredChat(c, doc.recall?[c.id]);
+          report.chats++;
+          report.messages += c.msgs.length;
+        } catch (_) {
+          report.warnings.add('chat ${c.id}, could not be restored');
+        }
+      }
+      if (doc.recall?['global'] case final global?) {
+        try {
+          await _host.restoreGlobalRecall(global, overwrite: false);
+        } catch (_) {
+          report.warnings.add('global recall could not be restored');
+        }
+      }
+    }
+
+    Future<void> commitBooks() async {
+      if (doc.worldBooks == null || _host.worldBooks == null) {
+        return commitChats();
+      }
+      try {
+        report.worldBooks = await _host.worldBooks!.importBackupJson(
+            doc.worldBooks!,
+            overwrite: overwrite,
+            conflict: (id) =>
+                report.warnings.add('world book $id, already here'),
+            commit: commitChats);
+      } catch (_) {
+        if (overwrite) rethrow;
+        report.warnings.add('world books could not be restored');
+        await commitChats();
+      }
+    }
+
+    if (doc.skills != null && _host.skills != null) {
+      try {
+        report.skills = await _host.skills!.importFromBackup([
+          for (final meta in doc.skills!)
+            SkillBackupEntry(meta: meta, files: skillFiles[meta['id']]!),
+        ],
+            overwrite: overwrite,
+            conflict: (id) => report.warnings.add('skill $id, already here'),
+            commit: commitBooks);
+      } catch (_) {
+        if (overwrite) rethrow;
+        report.warnings.add('skills could not be restored');
+        await commitBooks();
+      }
+    } else {
+      await commitBooks();
     }
     _host.importPersonas(doc, report, overwrite: overwrite);
     _host.human?.importBackup(doc, report, overwrite: overwrite);
@@ -254,35 +350,6 @@ class BackupCoordinator {
     if (legacyMonologue != null) {
       _host.migrateLegacyInnerMonologue(legacyMonologue);
     }
-    if (doc.worldBooks != null && _host.worldBooks != null) {
-      try {
-        report.worldBooks = await _host.worldBooks!.importBackupJson(
-          doc.worldBooks!,
-          overwrite: overwrite,
-        );
-      } catch (_) {
-        report.warnings.add('world books could not be read');
-      }
-    }
-
-    if (doc.skills != null && _host.skills != null) {
-      try {
-        final entries = <SkillBackupEntry>[
-          for (final meta in doc.skills!)
-            if (meta['id'] case final String id
-                when skillFiles[id] != null &&
-                    skillFiles[id]!.containsKey('SKILL.md'))
-              SkillBackupEntry(meta: meta, files: skillFiles[id]!),
-        ];
-        report.skills = await _host.skills!.importFromBackup(
-          entries,
-          overwrite: overwrite,
-        );
-      } catch (_) {
-        report.warnings.add('skills could not be restored');
-      }
-    }
-
     report.settings += _host.applySettings(doc.settings, merge: !overwrite);
     _host.speech?.importBackup(doc.speech, report, merge: !overwrite);
 

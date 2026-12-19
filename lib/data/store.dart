@@ -50,6 +50,8 @@ export 'human/engine/human_pacing.dart' show cleanBubble;
 export 'store_scope.dart';
 import 'store_scope.dart';
 
+import 'store_lifecycle.dart';
+
 /// Single source of truth for chats and settings, and the UI-facing facade.
 class Store extends ChangeNotifier {
   Store._(this._sp, {this.headless = false});
@@ -117,7 +119,7 @@ class Store extends ChangeNotifier {
 
   Timer? _humanTimer;
 
-  late final _backup = BackupCoordinator(StoreBackupHost(this, _settings, _personaStore), _sp);
+  late final _backup = BackupCoordinator(StoreBackupHost(this, _settings, _personaStore, () => _chat), _sp);
 
   late final HumanModePlugin humanMode = HumanModePlugin(
     voiceBubbles: () => speechOrNull?.allowsVoiceBubbles ?? false,
@@ -349,7 +351,7 @@ class Store extends ChangeNotifier {
 
   void startHuman() {
     final hh = human;
-    if (hh == null || _humanTimer != null) return;
+    if (_chat.runner.closing || hh == null || _humanTimer != null) return;
     hh.onNotify = (chatId, msgId, title, body) => unawaited(Notifier.instance.show(msgId, title, body, payload: chatId));
     hh.onCancelNotify = (msgId) => unawaited(Notifier.instance.cancel(msgId));
     unawaited(tools.refreshMcp());
@@ -375,26 +377,16 @@ class Store extends ChangeNotifier {
   Future<void> Function(String? chatId)? closeTerminals;
   Future<void> flush() async {
     _traces.flush();
+    await worldBooks.flush();
     await _chat.flush();
     await human?.flush();
   }
-  Future<void> shutdownForReplace() async {
-    if (recallCoordinator.store != null) await recallCoordinator.stopAndDrain();
-    speech.stopChat(openId);
+  Future<void>? _shutdownJob;
+  Future<void> shutdownForReplace() {
     _humanTimer?.cancel();
     _humanTimer = null;
-    for (final c in chats.toList()) {
-      _chat.runner.stop(c);
-    }
-    await closeTerminals?.call(null);
-    await _backup.waitForWrites();
-    await _conversationWorkspace.closeAllExecSessions();
-    await _ai?.closeNetwork();
-    await _chat.shutdownForReplace();
-    await human?.flush();
-    await releaseWriter?.call();
+    return _shutdownJob ??= shutdownStore(this, _chat, _backup, _conversationWorkspace);
   }
-  // ---------------------------------------------------------------- messages
 
   String _id() => '${DateTime.now().microsecondsSinceEpoch}_${_seq++}';
   int get _nowMs => DateTime.now().millisecondsSinceEpoch;
@@ -493,7 +485,7 @@ class Store extends ChangeNotifier {
   void setPersonaSkills(Chat c, List<String>? ids) => _chat.updatePersona(c, (p) => p.skillIds = ids == null ? null : List<String>.from(ids));
 
   void deleteChat(Chat c) {
-    if (!chats.contains(c)) return;
+    if (!_chat.runner.accepts(c)) return;
     speech.stopChat(c.id);
     _chat.deleteChat(c);
     human?.removeChat(c.id);
@@ -540,7 +532,7 @@ class Store extends ChangeNotifier {
   Future<({List<Map<String, dynamic>> chats, Map<String, dynamic>? recall})> exportChatState() =>
       _chat.persistence.exportBackup();
   Future<void> restoreChatState(Chat chat, Object? recall, void Function() install) =>
-      _chat.persistence.restoreChat(chat, recall, install);
+      _chat.persistence.restoreChats([chat], {chat.id: recall}, (_) => install());
   Future<void> restoreGlobalRecall(Object recall, {required bool overwrite}) =>
       _chat.persistence.committed(() async {
         await _chat.persistence.recall?.restoreGlobal(recall, overwrite: overwrite);
@@ -608,7 +600,7 @@ class Store extends ChangeNotifier {
   void humanPin(Chat chat, Msg message, [bool? on]) => _chat.pinMsg(chat, message, on);
   void humanAcceptTransfer(Chat chat, Msg message, {bool accept = true}) => _chat.acceptTransfer(chat, message, accept: accept);
   Future<bool> humanReply(Chat chat, {ScheduledTask? task}) => _chat.runner.replyTo(chat, trigger: task);
-  Future<void> humanTick() => _proactive.tick();
+  Future<void> humanTick() => _chat.runner.closing || _backup.restoring ? Future.value() : _proactive.tick();
   Future<void> triggerTaskNow(String id) => _proactive.triggerTaskNow(id);
   Future<void> runDueHeadless() => _proactive.runDueHeadless();
 
@@ -671,7 +663,7 @@ class Store extends ChangeNotifier {
   AutoBackup get autoBackup => _backup.autoBackup;
   set autoBackup(AutoBackup policy) => _backup.autoBackup = policy;
   Future<void> setAutoBackup({String? mode, int? intervalMin, int? windowStart, int? windowEnd}) => _backup.setAutoBackup(mode: mode, intervalMin: intervalMin, windowStart: windowStart, windowEnd: windowEnd);
-  Future<void> backupNow() => _backup.backupNow();
+  Future<BackupResult> backupNow() => _backup.backupNow();
   @visibleForTesting
   Future<void> debugAutoBackupTick(DateTime now) => _backup.debugAutoBackupTick(now);
   Future<Uint8List?> readAutoBackup() => _backup.readAutoBackup();

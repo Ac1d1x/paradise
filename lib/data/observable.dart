@@ -39,8 +39,9 @@ class ObservableMap<K, V> extends MapBase<K, V> {
 
   @override
   V? remove(Object? key) {
+    if (!_delegate.containsKey(key)) return null;
     final gone = _delegate.remove(key);
-    if (gone != null) onChange?.call();
+    onChange?.call();
     return gone;
   }
 
@@ -50,12 +51,6 @@ class ObservableMap<K, V> extends MapBase<K, V> {
     _delegate.clear();
     onChange?.call();
   }
-
-  @override
-  int get hashCode => _delegate.hashCode;
-
-  @override
-  bool operator ==(Object other) => _delegate == other;
 }
 
 class ObservableList<E> extends ListBase<E> {

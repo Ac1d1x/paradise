@@ -43,13 +43,41 @@ void main() {
           },
           tasks: null,
           stickers: null,
-          ),
+        ),
         assets: [asset],
         skillFiles: skillFiles,
         missing: ['/gone/avatar.png'],
       );
 
-  test('v2 writes manifest, per-chat JSON, world books, skills, secrets & assets',
+  test('65 MiB skill resources are rejected on both sides of v2', () {
+    final md = utf8.encode('instructions');
+    final tooBig = Uint8List(65 * 1024 * 1024);
+    Uint8List pack(Uint8List data) => sample(skills: [
+          {'id': 'demo'}
+        ], skillFiles: {
+          'demo': {'SKILL.md': md, 'resource': data}
+        });
+    expect(() => pack(tooBig), throwsStateError);
+    final archive = ZipDecoder().decodeBytes(pack(Uint8List(1)));
+    archive.addFile(ArchiveFile.bytes('skills/demo/resource', tooBig));
+    final legacy = ZipEncoder().encodeBytes(archive);
+    expect(() => parseJsonBackupArchive(legacy), throwsFormatException);
+  });
+
+  test('dropping a listed skill file invalidates the archive', () {
+    final bytes = sample(skills: [
+      {'id': 's'}
+    ], skillFiles: {
+      's': {'SKILL.md': utf8.encode('body'), 'extra': Uint8List(4)}
+    });
+    final archive = ZipDecoder().decodeBytes(bytes);
+    archive.removeFile(archive.find('skills/s/extra')!);
+    expect(() => parseJsonBackupArchive(ZipEncoder().encodeBytes(archive)),
+        throwsFormatException);
+  });
+
+  test(
+      'v2 writes manifest, per-chat JSON, world books, skills, secrets & assets',
       () {
     final zip = sample(
       secretPool: {
@@ -68,7 +96,8 @@ void main() {
       ],
       skillFiles: {
         'demo-skill': {
-          'SKILL.md': Uint8List.fromList(utf8.encode('---\nname: Demo\n---\nhi')),
+          'SKILL.md':
+              Uint8List.fromList(utf8.encode('---\nname: Demo\n---\nhi')),
           'notes/extra.txt': Uint8List.fromList(utf8.encode('extra')),
         }
       },
@@ -179,7 +208,8 @@ void main() {
     final changed = Archive();
     for (final entry in zip.files) {
       if (entry.name == 'manifest.json') {
-        final m = jsonDecode(utf8.decode(entry.content)) as Map<String, dynamic>;
+        final m =
+            jsonDecode(utf8.decode(entry.content)) as Map<String, dynamic>;
         m['version'] = backupArchiveVersion + 1;
         changed.addFile(
             ArchiveFile.bytes('manifest.json', utf8.encode(jsonEncode(m))));

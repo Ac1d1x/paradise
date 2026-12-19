@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../backup/backup_archive.dart';
 import '../workspace/app_dirs.dart';
 import 'skill.dart';
 
@@ -50,6 +51,32 @@ class SkillStore extends ChangeNotifier {
   }
 
   Directory? _dir;
+  Directory? _base;
+  String? _version;
+  final _deleted = <String>{};
+
+  static String? _versionOf(Object? doc) {
+    if (doc is List) return null;
+    final version = (doc as Map)['version'] as String?;
+    if (version != null &&
+        !RegExp(r'^[.]release-[a-zA-Z0-9_-]+$').hasMatch(version)) {
+      throw const FormatException('Invalid skill directory');
+    }
+    return version;
+  }
+
+  static Future<Directory> activeDirectory(SharedPreferences sp) async {
+    final base = await AppDirs.skills();
+    final raw = sp.getString(_recordsKey);
+    final version = raw == null ? null : _versionOf(jsonDecode(raw));
+    return version == null ? base : Directory(p.join(base.path, version));
+  }
+
+  void _resolve(Directory base) {
+    _base = base;
+    _dir = _version == null ? base : Directory(p.join(base.path, _version));
+    _resolved = true;
+  }
 
   /// Whether [_dir] has been resolved. False until [rescan] (or an import)
   /// asks path_provider for the real directory.
@@ -75,7 +102,7 @@ class SkillStore extends ChangeNotifier {
     final store = SkillStore._(sp, dir);
     store._readRecords();
     if (dir != null) {
-      store._resolved = true;
+      store._resolve(dir);
       await store._rescan();
     }
     return store;
@@ -110,12 +137,11 @@ class SkillStore extends ChangeNotifier {
   Future<void> _ensureResolved() async {
     if (_resolved) return;
     try {
-      _dir = await AppDirs.skills();
-      _resolved = true;
+      _resolve(await AppDirs.skills());
     } catch (_) {
       // Preserve records while still providing a writable temporary root.
       loadReliable = false;
-      _dir ??= await Directory.systemTemp.createTemp('paradise-skills');
+      _resolve(await Directory.systemTemp.createTemp('paradise-skills'));
     }
   }
 
@@ -153,10 +179,17 @@ class SkillStore extends ChangeNotifier {
       } catch (_) {}
     }
     final records = _readRecords();
-    // drop records whose directory went missing
-    for (final id in records.keys.toList()) {
-      final md = File(p.join(root.path, id, 'SKILL.md'));
-      if (!await md.exists()) records.remove(id);
+    if (!loadReliable) return;
+    for (final id in _deleted.toList()) {
+      await _collectDeleted(root, id);
+    }
+    // A missing record's files may be temporarily inaccessible. Keep the
+    // record (including its enabled flag) and block incomplete exports.
+    for (final id in records.keys) {
+      if (!await File(p.join(root.path, id, 'SKILL.md')).exists()) {
+        loadReliable = false;
+        return;
+      }
     }
     // adopt directories that have no record yet (user dropped files by hand)
     try {
@@ -164,7 +197,7 @@ class SkillStore extends ChangeNotifier {
         if (entity is! Directory) continue;
         final id = p.basename(entity.path);
         if (id.isEmpty || id.startsWith('.')) continue;
-        if (records.containsKey(id)) continue;
+        if (records.containsKey(id) || _deleted.contains(id)) continue;
         final md = File(p.join(root.path, id, 'SKILL.md'));
         if (!await md.exists()) continue;
         final now = DateTime.now().toUtc();
@@ -213,9 +246,23 @@ class SkillStore extends ChangeNotifier {
     try {
       final raw = _sp.getString(_recordsKey);
       if (raw == null) return out;
-      for (final e in (jsonDecode(raw) as List)) {
+      final doc = jsonDecode(raw);
+      _version = _versionOf(doc);
+      _deleted.clear();
+      if (doc is Map) {
+        for (final id in (doc['deleted'] as List).cast<String>()) {
+          if (!_safeId(id)) throw const FormatException('Invalid tombstone');
+          _deleted.add(id);
+        }
+      }
+      for (final e in (doc is List ? doc : doc['items'] as List)) {
         final r = _Record.fromJson(Map<String, dynamic>.from(e as Map));
-        if (r.id.isNotEmpty) out[r.id] = r;
+        if (!_safeId(r.id) ||
+            out.containsKey(r.id) ||
+            _deleted.contains(r.id)) {
+          throw const FormatException('Invalid skill record');
+        }
+        out[r.id] = r;
       }
     } catch (_) {
       loadReliable = false;
@@ -223,15 +270,34 @@ class SkillStore extends ChangeNotifier {
     return out;
   }
 
-  Future<void> _saveRecords(Map<String, _Record> records) async {
+  bool _safeId(String id) =>
+      id.isNotEmpty &&
+      !id.startsWith('.') &&
+      !id.contains(RegExp(r'[\\/:]')) &&
+      p.basename(id) == id;
+
+  Future<void> _saveRecords(Map<String, _Record> records,
+      {String? version}) async {
+    final encoded = jsonEncode({
+      'version': version ?? _version,
+      'deleted': version == null ? _deleted.toList() : [],
+      'items': [for (final r in records.values) r.toJson()],
+    });
+    final previous = _sp.getString(_recordsKey);
+    if (previous == encoded ||
+        (previous == null &&
+            records.isEmpty &&
+            version == null &&
+            _deleted.isEmpty)) {
+      return;
+    }
     try {
-      final encoded = jsonEncode([for (final r in records.values) r.toJson()]);
-      final previous = _sp.getString(_recordsKey);
-      if (previous == encoded || (previous == null && records.isEmpty)) return;
-      final saved = await _sp.setString(_recordsKey, encoded);
-      if (!saved) throw StateError('Skill record write failed');
+      if (!await _sp.setString(_recordsKey, encoded)) {
+        throw StateError('Skill record write failed');
+      }
     } catch (_) {
-      loadReliable = false;
+      await _sp.reload();
+      _readRecords();
       rethrow;
     }
   }
@@ -378,7 +444,7 @@ class SkillStore extends ChangeNotifier {
 
   Future<bool> _idTaken(Directory root, String id) async {
     if (_skills.any((s) => s.id == id)) return true;
-    if (_readRecords().containsKey(id)) return true;
+    if (_readRecords().containsKey(id) || _deleted.contains(id)) return true;
     return Directory(p.join(root.path, id)).exists();
   }
 
@@ -406,7 +472,12 @@ class SkillStore extends ChangeNotifier {
               'Archive entry escapes the skill directory.');
         }
         await Directory(p.dirname(destPath)).create(recursive: true);
-        await File(destPath).writeAsBytes(entry.value, flush: true);
+        final file = File(destPath);
+        await file.create(exclusive: true);
+        await file.writeAsBytes(entry.value, flush: true);
+        if (await file.length() != entry.value.length) {
+          throw FileSystemException('Incomplete skill file', destPath);
+        }
       }
       await stage.rename(dest.path);
     } catch (_) {
@@ -436,23 +507,35 @@ class SkillStore extends ChangeNotifier {
     }
   }
 
-  Future<void> delete(String id) => _serial(() async {
-        if (byId(id) == null ||
-            p.basename(id) != id ||
-            id == ".." ||
-            id == ".") {
-          return;
+  @visibleForTesting
+  Future<void> Function(Directory)? deleteDirectory;
+
+  Future<void> _collectDeleted(Directory root, String id) async {
+    final dir = Directory(p.join(root.path, id));
+    try {
+      if (await dir.exists()) {
+        if (deleteDirectory case final remove?) {
+          await remove(dir);
+        } else {
+          await dir.delete(recursive: true);
         }
+      }
+      _deleted.remove(id);
+    } on FileSystemException {
+      // Rescan retries physical deletion while the manifest hides this ID.
+    }
+  }
+
+  Future<void> delete(String id) => _serial(() async {
+        if (byId(id) == null || !_safeId(id)) return;
         final root = await _ensureRoot();
-        final records = _readRecords();
-        records.remove(id);
+        final records = _readRecords()..remove(id);
+        _deleted.add(id);
         await _saveRecords(records);
-        try {
-          final dir = Directory(p.join(root.path, id));
-          if (await dir.exists()) await dir.delete(recursive: true);
-        } catch (_) {}
         _skills.removeWhere((s) => s.id == id);
         _changed();
+        await _collectDeleted(root, id);
+        if (!_deleted.contains(id)) await _saveRecords(records);
       });
 
   Future<void> setEnabled(String id, bool enabled) => _serial(() async {
@@ -460,7 +543,6 @@ class SkillStore extends ChangeNotifier {
         if (skill == null) return;
         final next =
             skill.copyWith(enabled: enabled, updatedAt: DateTime.now().toUtc());
-        _replace(next);
         final records = _readRecords();
         final prev = records[id];
         records[id] = _Record(
@@ -472,6 +554,7 @@ class SkillStore extends ChangeNotifier {
           updatedAt: next.updatedAt,
         );
         await _saveRecords(records);
+        _replace(next);
         _changed();
       });
 
@@ -494,96 +577,150 @@ class SkillStore extends ChangeNotifier {
   /// Exports installed skills (metadata + directory files) for v2 backups.
   /// Avoids touching `path_provider` when no skills are loaded.
   Future<List<SkillBackupEntry>> exportForBackup() => _serial(() async {
-        if (_skills.isEmpty) return const [];
         final records = _readRecords();
-        final out = <SkillBackupEntry>[];
-        for (final skill in _skills) {
-          final dir = Directory(skill.dir);
-          if (!await dir.exists()) continue;
-          final files = <String, Uint8List>{};
-          try {
-            await for (final entity
-                in dir.list(recursive: true, followLinks: false)) {
-              if (entity is! File) continue;
-              final rel =
-                  p.relative(entity.path, from: dir.path).replaceAll('\\', '/');
-              if (rel.isEmpty ||
-                  rel.startsWith('/') ||
-                  rel.split('/').contains('..')) {
-                continue;
-              }
-              try {
-                final bytes = await entity.readAsBytes();
-                files[rel] = bytes;
-              } catch (_) {}
-            }
-          } catch (_) {}
-          if (!files.containsKey('SKILL.md')) continue;
-          final rec = records[skill.id] ??
-              _Record(
-                id: skill.id,
-                enabled: skill.enabled,
-                useCount: skill.useCount,
-                source: skill.source,
-                installedAt: skill.installedAt,
-                updatedAt: skill.updatedAt,
-              );
-          out.add(SkillBackupEntry(meta: rec.toJson(), files: files));
+        if (!_resolved && records.isNotEmpty) {
+          await _ensureResolved();
+          await _rescan(initial: true);
         }
-        return out;
+        if (!loadReliable || records.length != _skills.length) {
+          throw StateError('Incomplete skill collection');
+        }
+        return [
+          for (final skill in _skills) await _export(skill, records[skill.id]!)
+        ];
       });
 
-  /// Restores skills from a v2 backup. Returns the number of skills applied.
+  Future<SkillBackupEntry> _export(Skill skill, _Record record) async {
+    final dir = Directory(skill.dir);
+    final files = <String, Uint8List>{};
+    await for (final entity in dir.list(recursive: true, followLinks: false)) {
+      if (entity is Directory) continue;
+      if (entity is! File) {
+        throw FileSystemException('Invalid skill file', entity.path);
+      }
+      final rel = p.split(p.relative(entity.path, from: dir.path)).join('/');
+      final size = await entity.length();
+      if (size > backupSectionLimit) {
+        throw StateError('Skill file too large: $rel');
+      }
+      final data = await entity.readAsBytes();
+      if (data.length != size) {
+        throw FileSystemException('Incomplete skill file', entity.path);
+      }
+      files[rel] = data;
+    }
+    final entry = SkillBackupEntry(meta: record.toJson(), files: files);
+    _validate(entry);
+    return entry;
+  }
+
+  void _validate(SkillBackupEntry entry) {
+    checkSkillFiles([entry.meta], {entry.id: entry.files});
+    final doc = SkillDoc.parse(utf8.decode(entry.files['SKILL.md']!));
+    if (doc.validate().isNotEmpty) {
+      throw FormatException('Invalid SKILL.md: ${entry.id}');
+    }
+  }
+
+  // The manifest is the only pointer to a generation. A failed stage is
+  // invisible to discovery, even across a restart.
   Future<int> importFromBackup(
     List<SkillBackupEntry> entries, {
     required bool overwrite,
+    void Function(String)? conflict,
+    Future<void> Function()? commit,
   }) =>
       _serial(() async {
-        if (entries.isEmpty && !overwrite) return 0;
-        final root = await _ensureRoot();
         final records = _readRecords();
-
-        if (overwrite) {
-          for (final id in records.keys.toList()) {
-            try {
-              final dir = Directory(p.join(root.path, id));
-              if (await dir.exists()) await dir.delete(recursive: true);
-            } catch (_) {}
-          }
-          records.clear();
-          _skills.clear();
+        if (!overwrite && !loadReliable) {
+          throw StateError('Incomplete skill collection');
         }
-
-        var applied = 0;
+        final incoming = <String, SkillBackupEntry>{};
         for (final entry in entries) {
-          final rawId = '${entry.meta['id'] ?? ''}'.trim();
-          if (rawId.isEmpty ||
-              rawId.contains('/') ||
-              rawId.contains('\\') ||
-              rawId == '.' ||
-              rawId == '..') {
+          _validate(entry);
+          if (incoming.containsKey(entry.id)) {
+            throw FormatException('Duplicate skill: ${entry.id}');
+          }
+          if (!overwrite && records.containsKey(entry.id)) {
+            conflict?.call(entry.id);
             continue;
           }
-          if (!overwrite && records.containsKey(rawId)) continue;
-          if (!entry.files.containsKey('SKILL.md')) continue;
-          try {
-            await _writeFiles(root, rawId, entry.files);
-            final rec = _Record.fromJson(entry.meta);
-            records[rawId] = rec;
-            _replace(await _fromDisk(root, rec));
-            applied++;
-          } catch (_) {
-            // Skip damaged or unsafe skill entry without aborting restore.
+          incoming[entry.id] = entry;
+        }
+        if (incoming.isEmpty &&
+            (!overwrite ||
+                (records.isEmpty &&
+                    _skills.isEmpty &&
+                    !_resolved &&
+                    loadReliable))) {
+          await commit?.call();
+          return 0;
+        }
+        final old = await _ensureRoot();
+        final previous = _sp.getString(_recordsKey);
+        final stage = await _base!.createTemp('.release-');
+        final next = <String, _Record>{};
+        final skills = <Skill>[];
+        var published = false;
+        try {
+          if (!overwrite) {
+            for (final record in records.values) {
+              final entry = await _export(await _fromDisk(old, record), record);
+              await _writeFiles(stage, entry.id, entry.files);
+              next[entry.id] = record;
+            }
           }
-        }
-
-        if (overwrite || applied > 0) {
-          await _saveRecords(records);
-          _skills.sort((a, b) => a.id.compareTo(b.id));
+          for (final entry in incoming.values) {
+            next[entry.id] = _Record.fromJson(entry.meta);
+            await _writeFiles(stage, entry.id, entry.files);
+          }
+          for (final record in next.values) {
+            skills.add(await _fromDisk(stage, record));
+          }
+          skills.sort((a, b) => a.id.compareTo(b.id));
+          final version = p.basename(stage.path);
+          await _saveRecords(next, version: version);
+          try {
+            await commit?.call();
+          } catch (_) {
+            final reverted = previous == null
+                ? await _sp.remove(_recordsKey)
+                : await _sp.setString(_recordsKey, previous);
+            if (!reverted) {
+              loadReliable = false;
+              published = true; // Keep both generations for recovery.
+            }
+            rethrow;
+          }
+          published = true;
+          _version = version;
+          _dir = stage;
+          _deleted.clear();
+          _skills
+            ..clear()
+            ..addAll(skills);
+          loadReliable = true;
           _changed();
+        } finally {
+          if (!published) await _discard(stage);
         }
-        return applied;
+        if (old.path == _base!.path) {
+          for (final id in records.keys) {
+            await _discard(Directory(p.join(old.path, id)));
+          }
+        } else {
+          await _discard(old);
+        }
+        return incoming.length;
       });
+
+  Future<void> _discard(Directory dir) async {
+    try {
+      await dir.delete(recursive: true);
+    } on FileSystemException {
+      // Unreferenced generations are never scanned.
+    }
+  }
 
   Future<void> updateBody(String id, String markdown) => _serial(() async {
         final skill = byId(id);

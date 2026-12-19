@@ -128,6 +128,7 @@ void main() {
 
   test('MediaStore receives file paths and consumes its cache reads', () async {
     final dir = await Directory.systemTemp.createTemp('autobackup_media');
+    SharedPreferences.setMockInitialValues({});
     final originalPaths = PathProviderPlatform.instance;
     PathProviderPlatform.instance = FakePathProvider(dir.path);
     const channel = MethodChannel('paradise/backup');
@@ -163,6 +164,14 @@ void main() {
     expect(await sink.exists(), isTrue);
     expect(await sink.read(), [1, 2, 3]);
     expect(await nativeRead.exists(), isFalse);
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'write') throw PlatformException(code:'failed');
+      return nativeRead.path;
+    });
+    await nativeRead.writeAsBytes([1]);
+    await sink.write([2,3]);
+    expect(await MediaStoreBackupSink().read(),[2,3]);
+    expect(await nativeRead.exists(),isTrue);
   });
 
   group('store tick', () {

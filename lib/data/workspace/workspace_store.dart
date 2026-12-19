@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../skills/skill_store.dart';
+
 import 'app_dirs.dart';
 import 'workspace.dart';
 import 'workspace_paths.dart';
@@ -158,7 +160,7 @@ class WorkspaceStore extends ChangeNotifier with PreferenceLoad {
     return WorkspacePaths.sandboxed(
       workspaceHostRoot: await hostRootFor(w),
       chatHostRoot: (await AppDirs.session(chatId, 'attachments')).parent.path,
-      skillsHostRoot: (await AppDirs.skills()).path,
+      skillsHostRoot: (await SkillStore.activeDirectory(_sp)).path,
       tmpHostRoot: (await AppDirs.tmp()).path,
       cwd: cwd == null || cwd.isEmpty ? w.defaultCwd : cwd,
     );

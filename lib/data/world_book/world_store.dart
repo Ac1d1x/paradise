@@ -30,7 +30,8 @@ class WorldStore extends ChangeNotifier {
   bool _loadReliable = true;
 
   /// The in-memory view, ordered by name.
-  List<WorldBook> get books => List.unmodifiable(_books);
+  List<WorldBook> get books =>
+      List.unmodifiable(_books.map((book) => book.copy()));
 
   /// False means the stored world-book section could not be read completely.
   /// Automatic backups must not treat the in-memory fallback as authoritative.
@@ -77,6 +78,7 @@ class WorldStore extends ChangeNotifier {
             if (b.id.isEmpty || b.name.isEmpty) {
               throw const FormatException('a world book has no id or name');
             }
+            _validateEntries(b);
             store._books.add(b);
           } catch (_) {
             store._loadReliable = false;
@@ -99,7 +101,7 @@ class WorldStore extends ChangeNotifier {
   WorldBook? byId(String id) {
     final needle = id.trim();
     for (final b in _books) {
-      if (b.id == needle) return b;
+      if (b.id == needle) return b.copy();
     }
     return null;
   }
@@ -141,75 +143,127 @@ class WorldStore extends ChangeNotifier {
       createdAt: now,
       updatedAt: now,
     );
-    _books.add(book);
-    _books.sort((a, b) => a.name.compareTo(b.name));
-    await _save();
+    await put(book);
     return book;
   }
 
-  Future<void> remove(String id) async {
-    _requireCompleteBooks();
-    final at = _books.indexWhere((b) => b.id == id);
-    if (at < 0) return;
-    _books.removeAt(at);
-    await _save();
+  Future<void>? _tail;
+  Future<T> _serial<T>(Future<T> Function() edit) {
+    final job = (_tail ?? Future<void>.value()).then((_) => edit());
+    final done = job.then<void>((_) {}, onError: (Object _) {});
+    _tail = done;
+    return job.whenComplete(() {
+      if (identical(_tail, done)) _tail = null;
+    });
   }
 
-  /// Replaces a book wholesale: the editor page saves the whole object it
-  /// came in with, renames and entry edits land in one write.
-  Future<void> put(WorldBook book) async {
-    _requireCompleteBooks();
-    final at = _books.indexWhere((b) => b.id == book.id);
-    if (at < 0) {
-      _books.add(book);
-    } else {
-      book.updatedAt = DateTime.now().millisecondsSinceEpoch;
-      _books[at] = book;
+  final _drafts = <(String, String), WorldEntry>{};
+  void stage(String bookId, WorldEntry entry) {
+    _drafts[(bookId, entry.id)] = entry.copy();
+  }
+
+  WorldEntry? draft(String bookId, String entryId) =>
+      _drafts[(bookId, entryId)]?.copy();
+
+  Future<void> flush() => _serial(() async {
+        if (_drafts.isEmpty) return;
+        _requireCompleteBooks();
+        final pending = Map.of(_drafts);
+        final next = [..._books];
+        for (final item in pending.entries) {
+          _editEntry(next, item.key.$1, item.key.$2, item.value);
+        }
+        await _save(next);
+        for (final item in pending.entries) {
+          if (identical(_drafts[item.key], item.value)) {
+            _drafts.remove(item.key);
+          }
+        }
+      });
+
+  Future<void> remove(String id) => _serial(() async {
+        _requireCompleteBooks();
+        await _save(_books.where((b) => b.id != id).toList());
+        _drafts.removeWhere((key, _) => key.$1 == id);
+      });
+
+  Future<void> put(WorldBook book) {
+    final snapshot = book.copy();
+    return _serial(() async {
+      _requireCompleteBooks();
+      _validateEntries(snapshot);
+      snapshot.updatedAt = DateTime.now().millisecondsSinceEpoch;
+      await _save([..._books.where((b) => b.id != snapshot.id), snapshot]);
+    });
+  }
+
+  Future<void> setEnabled(String id, bool enabled) => _serial(() async {
+        _requireCompleteBooks();
+        final book = byId(id);
+        if (book == null || book.enabled == enabled) return;
+        book.enabled = enabled;
+        book.updatedAt = DateTime.now().millisecondsSinceEpoch;
+        await _save([for (final b in _books) b.id == id ? book : b]);
+      });
+
+  Future<void> setBudget(int kiloChars) => _serial(() async {
+        final next = kiloChars.clamp(WorldStore.unlimited, maxBudgetK);
+        if (next == budgetK) return;
+        await _persistBudget(next);
+        budgetK = next;
+        notifyListeners();
+      });
+
+  Future<void> _persistBudget(int value) async {
+    try {
+      if (!await _sp.setInt(_budgetKey, value)) {
+        throw StateError('World budget write failed');
+      }
+    } catch (_) {
+      await _sp.reload();
+      rethrow;
     }
-    _books.sort((first, second) => first.name.compareTo(second.name));
-    await _save();
   }
 
-  Future<void> setEnabled(String id, bool enabled) async {
-    _requireCompleteBooks();
-    final book = byId(id);
-    if (book == null || book.enabled == enabled) return;
-    book.enabled = enabled;
-    book.updatedAt = DateTime.now().millisecondsSinceEpoch;
-    await _save();
+  Future<void> upsertEntry(String bookId, WorldEntry entry) {
+    stage(bookId, entry);
+    return flush();
   }
 
-  Future<void> setBudget(int kiloChars) async {
-    final next = kiloChars.clamp(WorldStore.unlimited, maxBudgetK);
-    if (next == budgetK) return;
-    budgetK = next;
-    await _sp.setInt(_budgetKey, next);
-    notifyListeners();
-  }
+  Future<void> removeEntry(String bookId, String entryId) => _serial(() async {
+        _requireCompleteBooks();
+        final next = [..._books];
+        _editEntry(next, bookId, entryId, null);
+        await _save(next);
+        _drafts.remove((bookId, entryId));
+      });
 
-  /// Adds or replaces one entry inside its book. Used by the editor and by
-  /// the world book tool.
-  Future<void> upsertEntry(String bookId, WorldEntry entry) async {
-    _requireCompleteBooks();
-    final book = byId(bookId);
-    if (book == null) return;
-    final at = book.entries.indexWhere((e) => e.id == entry.id);
-    if (at >= 0) {
+  void _editEntry(
+      List<WorldBook> books, String bookId, String id, WorldEntry? entry) {
+    if (id.trim().isEmpty) {
+      throw const FormatException('Missing world entry ID');
+    }
+    final index = books.indexWhere((b) => b.id == bookId);
+    if (index < 0) return;
+    final book = books[index] = books[index].copy();
+    final at = book.entries.indexWhere((e) => e.id == id);
+    if (entry == null) {
+      if (at >= 0) book.entries.removeAt(at);
+    } else if (at >= 0) {
       book.entries[at] = entry;
     } else {
       book.entries.add(entry);
     }
     book.updatedAt = DateTime.now().millisecondsSinceEpoch;
-    await _save();
   }
 
-  Future<void> removeEntry(String bookId, String entryId) async {
-    _requireCompleteBooks();
-    final book = byId(bookId);
-    if (book == null) return;
-    book.entries.removeWhere((e) => e.id == entryId);
-    book.updatedAt = DateTime.now().millisecondsSinceEpoch;
-    await _save();
+  static void _validateEntries(WorldBook book) {
+    final ids = <String>{};
+    for (final entry in book.entries) {
+      if (entry.id.trim().isEmpty || !ids.add(entry.id)) {
+        throw const FormatException('Missing or duplicate world entry ID');
+      }
+    }
   }
 
   /// A fresh entry id, not yet attached to any book.
@@ -241,65 +295,57 @@ class WorldStore extends ChangeNotifier {
   Future<int> importBackupJson(
     Map<String, dynamic> raw, {
     required bool overwrite,
-  }) async {
-    final incoming = <WorldBook>[];
-    final items = raw['items'];
-    if (items is! List) {
-      throw const FormatException('world books items are missing or invalid');
-    }
-    final incomingIds = <String>{};
-    for (final row in items) {
-      if (row is! Map) {
-        throw const FormatException('a world book item is not an object');
-      }
-      try {
-        final b = WorldBook.fromJson(Map<String, dynamic>.from(row));
-        if (b.id.isEmpty || b.name.isEmpty || !incomingIds.add(b.id)) {
-          throw const FormatException('a world book item is invalid');
+    void Function(String)? conflict,
+    Future<void> Function()? commit,
+  }) =>
+      _serial(() async {
+        final incoming = <WorldBook>[];
+        final items = raw['items'];
+        if (items is! List) {
+          throw const FormatException(
+              'world books items are missing or invalid');
         }
-        incoming.add(b);
-      } catch (_) {
-        throw const FormatException('a world book item could not be read');
-      }
-    }
-
-    if (!overwrite) _requireCompleteBooks();
-    var changed = false;
-    var applied = 0;
-    if (overwrite) {
-      if (!_loadReliable || _books.isNotEmpty || incoming.isNotEmpty) {
-        _books
-          ..clear()
-          ..addAll(incoming)
-          ..sort((a, b) => a.name.compareTo(b.name));
-        applied = incoming.length;
-        changed = true;
-      }
-    } else {
-      final seen = {for (final b in _books) b.id};
-      for (final b in incoming) {
-        if (seen.add(b.id)) {
-          _books.add(b);
-          applied++;
-          changed = true;
+        final incomingIds = <String>{};
+        for (final row in items) {
+          if (row is! Map) {
+            throw const FormatException('a world book item is not an object');
+          }
+          try {
+            final b = WorldBook.fromJson(Map<String, dynamic>.from(row));
+            if (b.id.isEmpty || b.name.isEmpty || !incomingIds.add(b.id)) {
+              throw const FormatException('a world book item is invalid');
+            }
+            _validateEntries(b);
+            incoming.add(b);
+          } catch (_) {
+            throw const FormatException('a world book item could not be read');
+          }
         }
-      }
-      if (applied > 0) _books.sort((a, b) => a.name.compareTo(b.name));
-    }
 
-    final rawBudget = raw['budgetK'];
-    if (rawBudget is num && (overwrite || !_sp.containsKey(_budgetKey))) {
-      final next = rawBudget.toInt().clamp(WorldStore.unlimited, maxBudgetK);
-      if (next != budgetK) {
-        budgetK = next;
-        await _sp.setInt(_budgetKey, next);
-        changed = true;
-      }
-    }
-
-    if (changed) await _save();
-    return applied;
-  }
+        if (!overwrite) _requireCompleteBooks();
+        final next = <WorldBook>[if (!overwrite) ..._books];
+        final seen = {for (final b in next) b.id};
+        var applied = 0;
+        for (final book in incoming) {
+          if (seen.add(book.id)) {
+            next.add(book);
+            applied++;
+          } else {
+            conflict?.call(book.id);
+          }
+        }
+        final rawBudget = raw['budgetK'];
+        final budget =
+            rawBudget is num && (overwrite || !_sp.containsKey(_budgetKey))
+                ? rawBudget.toInt().clamp(WorldStore.unlimited, maxBudgetK)
+                : budgetK;
+        if (overwrite || applied > 0 || budget != budgetK) {
+          await _save(next, budget: budget, commit: commit);
+        } else {
+          await commit?.call();
+        }
+        return applied;
+      });
 
   void _requireCompleteBooks() {
     if (!_loadReliable) {
@@ -308,19 +354,41 @@ class WorldStore extends ChangeNotifier {
     }
   }
 
-  Future<void> _save() async {
+  Future<void> _save(List<WorldBook> next,
+      {int? budget, Future<void> Function()? commit}) async {
+    next.sort((a, b) => a.name.compareTo(b.name));
+    final previous = _sp.getString(_booksKey);
+    final oldBudget = _sp.getInt(_budgetKey);
+    final changeBudget = budget != null && budget != budgetK;
+    var written = false;
     try {
-      final saved = await _sp.setString(
-          _booksKey, jsonEncode([for (final b in _books) b.toJson()]));
-      if (!saved) throw StateError('World book write failed');
-      _loadReliable = true;
+      if (changeBudget) await _persistBudget(budget);
+      written = await _sp.setString(
+          _booksKey, jsonEncode(next.map((b) => b.toJson()).toList()));
+      if (!written) throw StateError('World book write failed');
+      await commit?.call();
     } catch (_) {
-      // The in-memory list is usable for this process, but it is not safe to
-      // export as a durable snapshot until a preference write succeeds.
-      _loadReliable = false;
-      notifyListeners();
+      if (written) {
+        final restored = previous == null
+            ? await _sp.remove(_booksKey)
+            : await _sp.setString(_booksKey, previous);
+        if (!restored) _loadReliable = false;
+      }
+      if (changeBudget) {
+        if (oldBudget == null) {
+          await _sp.remove(_budgetKey);
+        } else {
+          await _persistBudget(oldBudget);
+        }
+      }
+      await _sp.reload();
       rethrow;
     }
+    _books
+      ..clear()
+      ..addAll(next);
+    budgetK = budget ?? budgetK;
+    _loadReliable = true;
     notifyListeners();
   }
 }

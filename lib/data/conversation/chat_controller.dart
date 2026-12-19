@@ -15,6 +15,8 @@ import 'reply_run.dart';
 import 'reply_runner.dart';
 import 'trace_store.dart';
 
+export 'chat_list.dart';
+
 /// Thin chat transcript facade composing [ChatPersistence],
 /// [ConversationContext], and [ReplyRunner].
 class ChatController {
@@ -83,8 +85,11 @@ class ChatController {
 
   Future<void> shutdownForReplace() async {
     runner.cancelTimers();
-    await context.stagedCompactions.shutdown();
-    await persistence.shutdown();
+    try {
+      await context.stagedCompactions.shutdown();
+    } finally {
+      await persistence.shutdown();
+    }
   }
 
   void listenChat(Chat c) => persistence.attach(c);
@@ -92,72 +97,17 @@ class ChatController {
   void chatsChanged() => persistence.markAllDirty();
 
   void saveChat(Chat c) {
+    if (!runner.accepts(c)) return;
     c.touch();
     persistence.scheduleSave();
   }
 
   void setChatWallpaper(Chat c, String? path) {
+    if (!runner.accepts(c)) return;
     c.wallpaperPath = path;
     c.touch();
     persistence.saveNow();
     host.bump();
-  }
-
-  // ---------------------------------------------------------- list utilities
-
-  List<Chat> get sorted {
-    final l = [...chats];
-    l.sort((a, b) {
-      if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
-      return b.lastTime.compareTo(a.lastTime);
-    });
-    return l;
-  }
-
-  int unreadOf(Chat c) => c.unread > 0 ? c.unread : (c.markedUnread ? 1 : 0);
-
-  int get totalUnread => chats
-      .where((c) => settings.countMuted || !c.muted)
-      .fold(0, (a, c) => a + c.unread);
-
-  int get attachBytes => chats.fold(0, (sum, c) => sum + persistence.statistics.stats(c).bytes);
-  int get outgoingCount => chats.fold(0, (sum, c) => sum + persistence.statistics.stats(c).outgoing);
-
-  void clearMedia() {
-    for (final c in chats) {
-      persistence.replaceMessages(
-          c,
-          c.msgs.where((m) => !(m.kind == MsgKind.photo ||
-              m.kind == MsgKind.video ||
-              m.kind == MsgKind.file ||
-              m.kind == MsgKind.music)));
-      c.touch();
-    }
-  }
-
-  List<(Chat, Msg)> searchAll(
-    String q, {
-    Chat? only,
-    bool Function(Msg)? where,
-    int? limit,
-  }) {
-    final t = q.trim().toLowerCase();
-    final out = <(Chat, Msg)>[];
-    for (final c in only == null ? chats : [only]) {
-      for (final m in c.msgs) {
-        if (m.service) continue;
-        if (where != null && !where(m)) continue;
-        if (t.isNotEmpty && !m.haystack.contains(t)) continue;
-        out.add((c, m));
-        if (limit != null && limit > 0 && out.length >= limit * 2) {
-          out.sort((a, b) => b.$2.time.compareTo(a.$2.time));
-          out.length = limit;
-        }
-      }
-    }
-    out.sort((a, b) => b.$2.time.compareTo(a.$2.time));
-    if (limit != null && limit >= 0 && out.length > limit) out.length = limit;
-    return out;
   }
 
   // --------------------------------------------------------------- chat CRUD
@@ -188,6 +138,7 @@ class ChatController {
   }
 
   void updatePersona(Chat c, void Function(Persona p) patch) {
+    if (!runner.accepts(c)) return;
     final prevFreq = c.persona.proactiveFreq;
     patch(c.persona);
     if (c.persona.proactiveFreq != prevFreq) c.human.nextCheckinAt = 0;
@@ -195,6 +146,7 @@ class ChatController {
   }
 
   void deleteChat(Chat c) {
+    if (!runner.accepts(c)) return;
     context.invalidateStaged(c.id);
     runner.stop(c);
     host.closeWorkspaceSessions(c.id);
@@ -207,6 +159,7 @@ class ChatController {
   }
 
   void clearHistory(Chat c) {
+    if (!runner.accepts(c)) return;
     context.invalidateStaged(c.id);
     runner.stop(c);
     c.resetInteraction();
@@ -217,12 +170,14 @@ class ChatController {
   }
 
   void deleteMsg(Chat c, Msg m) {
+    if (!runner.accepts(c)) return;
     context.invalidateStaged(c.id);
     persistence.replaceMessages(c, c.msgs.where((item) => item != m));
     c.touch();
   }
 
   void editMsg(Chat c, Msg m, String text) {
+    if (!runner.accepts(c)) return;
     final t = text.trim();
     if (t.isEmpty || t == m.text || m.recalled) return;
     context.invalidateStaged(c.id);
@@ -258,18 +213,21 @@ class ChatController {
   }
 
   void pinMsg(Chat c, Msg m, [bool? on]) {
+    if (!runner.accepts(c)) return;
     m.pinned = on ?? !m.pinned;
     c.touch();
     persistence.saveNow();
   }
 
   void acceptTransfer(Chat c, Msg m, {bool accept = true}) {
+    if (!runner.accepts(c)) return;
     m.data['status'] = accept ? 'accepted' : 'declined';
     c.touch();
     persistence.saveNow();
   }
 
   void canvasRenderFailed(Chat c, Msg m, String error) {
+    if (!runner.accepts(c)) return;
     final trimmed = error.length > 160 ? error.substring(0, 160) : error;
     if ('${m.data['renderError'] ?? ''}' == trimmed) return;
     m.data['renderError'] = trimmed;
@@ -280,11 +238,13 @@ class ChatController {
   }
 
   void togglePin(Chat c) {
+    if (!runner.accepts(c)) return;
     c.pinned = !c.pinned;
     c.touch();
   }
 
   void toggleMute(Chat c) {
+    if (!runner.accepts(c)) return;
     c.muted = !c.muted;
     c.touch();
   }
@@ -337,7 +297,7 @@ class ChatController {
     List<({MsgKind kind, Map<String, dynamic> data, String text})> items, {
     String? reply,
   }) {
-    if (items.isEmpty) return;
+    if (items.isEmpty || !runner.accepts(c)) return;
     final active = runs[c.id];
     final steering = active != null &&
         active.steerable &&
@@ -366,6 +326,7 @@ class ChatController {
   }
 
   void retry(Chat c, Msg m) {
+    if (!runner.accepts(c)) return;
     if (m.state != St.failed) return;
     m.state = St.sending;
     c.touch();
@@ -373,6 +334,7 @@ class ChatController {
   }
 
   void regenerate(Chat c) {
+    if (!runner.accepts(c)) return;
     cancelAskForChat(c.id);
     final history = [...c.msgs];
     if (host.humanOn) {

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/ai/content.dart';
 import 'package:paradise/data/models.dart';
+import 'package:paradise/data/observable.dart';
 import 'package:paradise/data/store.dart';
 import 'package:paradise/data/world_book/injector.dart';
 import 'package:paradise/data/world_book/world_book.dart';
@@ -17,7 +18,61 @@ Future<WorldStore> _loadEmptyStore() async {
   return store;
 }
 
+class _FailingPrefs extends Fake implements SharedPreferences {
+  bool fail = false;
+  @override
+  Object? get(String key) => null;
+  @override
+  String? getString(String key) => null;
+  @override
+  int? getInt(String key) => null;
+  @override
+  Future<bool> setInt(String key, int value) async => !fail;
+  @override
+  Future<bool> setString(String key, String value) async => !fail;
+  @override
+  Future<void> reload() async {}
+}
+
 void main() {
+  test(
+      'failed draft and budget writes preserve committed data and permit retries',
+      () async {
+    final prefs = _FailingPrefs();
+    final store = await WorldStore.load(prefs);
+    final entry = WorldEntry(id: 'e', content: 'old');
+    final book = await store.create(name: 'Test', entries: [entry]);
+    entry.content = 'new';
+    prefs.fail = true;
+    await expectLater(store.upsertEntry(book.id, entry), throwsStateError);
+    await expectLater(store.setBudget(12), throwsStateError);
+    expect(store.budgetK, 4);
+    expect(store.byId(book.id)!.entries.single.content, 'old');
+    expect(store.draft(book.id, 'e')!.content, 'new');
+    prefs.fail = false;
+    await store.flush();
+    entry.content = 'unsaved';
+    expect(store.books.single.entries.single.content, 'new');
+    for (final id in ['', 'e']) {
+      final invalid = book.copy(entries: [entry, entry.copy(id: id)]);
+      await expectLater(
+          store.importBackupJson({
+            'items': [invalid.toJson()]
+          }, overwrite: true),
+          throwsFormatException);
+    }
+  });
+
+  test('observable maps notify for a present null key and compare reflexively',
+      () {
+    var count = 0;
+    final map = ObservableMap<String, int?>({'k': null})
+      ..onChange = () => count++;
+    expect(map == map, isTrue);
+    map.remove('k');
+    map.remove('k');
+    expect(count, 1);
+  });
   test('recursive winners displace weaker hits only in their own book', () {
     final books = [
       WorldBook(id: 'one', name: 'Shared', entries: [

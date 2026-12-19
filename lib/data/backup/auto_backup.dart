@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// Automatic backup policy and the place it writes to.
@@ -109,7 +110,19 @@ class DirBackupSink implements BackupSink {
 /// failure drops to the private directory sink: a fragile private backup still
 /// beats none.
 class MediaStoreBackupSink implements BackupSink {
+  static const _privateKey = 'autoBackup.private';
   BackupSink? _fallback;
+
+  Future<bool> get _private async =>
+      (await SharedPreferences.getInstance()).getBool(_privateKey) ?? false;
+
+  Future<void> _record(bool usePrivate) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!await prefs.setBool(_privateKey, usePrivate)) {
+      throw StateError('Could not record backup destination');
+    }
+  }
+
   bool _broken = false;
 
   Future<BackupSink> _fb() async =>
@@ -117,7 +130,10 @@ class MediaStoreBackupSink implements BackupSink {
 
   @override
   Future<void> write(List<int> bytes) async {
-    if (_broken) return (await _fb()).write(bytes);
+    if (_broken) {
+      await (await _fb()).write(bytes);
+      return _record(true);
+    }
     Directory? staging;
     try {
       final tmp = await getTemporaryDirectory();
@@ -126,6 +142,7 @@ class MediaStoreBackupSink implements BackupSink {
       final file = await File('${staging.path}/$autoBackupName')
           .writeAsBytes(bytes, flush: true);
       await _channel.invokeMethod<void>('write', {'path': file.path});
+      await _record(false);
       return;
     } on MissingPluginException {
       _broken = true;
@@ -139,11 +156,12 @@ class MediaStoreBackupSink implements BackupSink {
       if (staging != null) await _deleteQuietly(staging, recursive: true);
     }
     await (await _fb()).write(bytes);
+    await _record(true);
   }
 
   @override
   Future<List<int>?> read() async {
-    if (_broken) return (await _fb()).read();
+    if (_broken || await _private) return (await _fb()).read();
     try {
       final data = await _readMediaStoreFile('read');
       if (data != null) return data;
@@ -157,7 +175,7 @@ class MediaStoreBackupSink implements BackupSink {
 
   @override
   Future<bool> exists() async {
-    if (_broken) return (await _fb()).exists();
+    if (_broken || await _private) return (await _fb()).exists();
     try {
       if (await _channel.invokeMethod<bool>('exists') == true) return true;
     } on MissingPluginException {

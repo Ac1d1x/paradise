@@ -41,6 +41,23 @@ class ReplyRunner {
 
   int get _nowMs => DateTime.now().millisecondsSinceEpoch;
 
+  bool closing = false;
+  final blocked = <String>{};
+  final _inFlight = <String, Set<Future<bool>>>{};
+
+  bool accepts(Chat chat) =>
+      !closing && !blocked.contains(chat.id) && _chats().contains(chat);
+
+  Future<void> stopAndDrain(Set<String> ids) async {
+    blocked.addAll(ids);
+    for (final chat
+        in _chats().where((chat) => ids.contains(chat.id)).toList()) {
+      context.invalidateStaged(chat.id);
+      stop(chat);
+    }
+    await Future.wait([for (final id in ids) ...?_inFlight[id]]);
+  }
+
   bool busy(Chat c) => runs.containsKey(c.id);
 
   /// Cancels any active generation on [c], recording interrupted draft text if
@@ -115,7 +132,18 @@ class ReplyRunner {
 
   /// The single unified reply pipeline for the entire app (plain streaming,
   /// humanized paced bubbles, and proactive wakes).
-  Future<bool> replyTo(Chat chat,
+  Future<bool> replyTo(Chat chat, {Object? trigger, String? recallAnchorId}) {
+    if (!accepts(chat)) return Future.value(false);
+    final jobs = _inFlight.putIfAbsent(chat.id, () => {});
+    final job = _reply(chat, trigger: trigger, recallAnchorId: recallAnchorId);
+    jobs.add(job);
+    return job.whenComplete(() {
+      jobs.remove(job);
+      if (jobs.isEmpty) _inFlight.remove(chat.id);
+    });
+  }
+
+  Future<bool> _reply(Chat chat,
       {Object? trigger, String? recallAnchorId}) async {
     if (busy(chat)) return false;
     final model = context.modelFor(chat);

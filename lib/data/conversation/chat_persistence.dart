@@ -15,6 +15,8 @@ import 'chat_host.dart';
 import 'chat_statistics.dart';
 import 'chat_storage_load.dart';
 
+import 'chat_restore.dart';
+
 /// SQLite persistence, dirty tracking, and debounced serialized writes for the
 /// chat list.
 class ChatPersistence {
@@ -89,23 +91,17 @@ class ChatPersistence {
     });
   }
 
-  Future<void> restoreChat(Chat chat, Object? data, void Function() install) =>
-      committed(() async {
-        final db = _db;
-        if (db != null) {
-          final scope = db.recall.readScope(chat.id, data, chat: chat);
-          final ord = _chatOrd[chat.id] ?? maxOrd + 1;
-          await db.saveChat(chat, ord, msgs: chat.msgs, restore: scope);
-          _chatOrd[chat.id] = ord;
-          _resetHistory.remove(chat.id);
-        }
-        install();
-        if (db == null) {
-          markDirty(chat, fullRewrite: true);
-          scheduleSave();
-        }
-        host.bump();
-      });
+  Future<void> restoreChats(List<Chat> chats, Map<String,dynamic>? data,
+      void Function(Chat) install) => committed(() => restoreChatBatch(
+        db:_db, prefs:prefs, current:_chats(), chats:chats, data:data,
+        ordersById:_chatOrd, maxOrd:maxOrd, install:(c) {
+          _resetHistory.remove(c.id);
+          install(c);
+          if (_db == null) {
+            markDirty(c, fullRewrite:true);
+            scheduleSave();
+          }
+        }));
 
   final Set<String> _heads = {};
   final Set<String> _dirtyIds = {};
@@ -217,7 +213,11 @@ class ChatPersistence {
     scheduleSave();
   }
 
+  final frozen = <String>{};
+  bool _closed = false;
+
   void _onChat(Chat c) {
+    if (frozen.contains(c.id)) return;
     _heads.add(c.id);
     _dirtyIds.add(c.id);
     if ((_hooked[c] ?? -1) != c.msgs.length) {
@@ -229,6 +229,7 @@ class ChatPersistence {
   }
 
   void _onMsg(Chat c, Msg m, int i) {
+    if (frozen.contains(c.id)) return;
     statistics.invalidate(c);
     _dirtyIds.add(c.id);
     if (i < 0 || i >= c.msgs.length || !identical(c.msgs[i], m)) {
@@ -241,6 +242,7 @@ class ChatPersistence {
   }
 
   void scheduleSave() {
+    if (_closed) return;
     host.backupDirty();
     if (_saveTimer?.isActive ?? false) return;
     final last = _lastSaveAt;
@@ -286,7 +288,11 @@ class ChatPersistence {
     }, onError: (Object error) {
       _pendingWrites.remove(job);
       _heads.addAll(heads);
-      _restoreBatch(ids, dirty, fallback);
+      _dirtyIds.addAll(ids);
+      for (final entry in dirty.entries) {
+        (_dirtyMsgs[entry.key] ??= <int>{}).addAll(entry.value);
+      }
+      _dirtyIdsFallback.addAll(fallback);
       scheduleSave();
     });
   }
@@ -316,35 +322,29 @@ class ChatPersistence {
         final rows =
             fallback.contains(id) ? null : (dirty[id] ?? const <int>{});
         final reset = _resetHistory[id];
-        await db.saveChat(c, ord, headDirty: heads.contains(id) || !_chatOrd.containsKey(id),
-            msgs: c.msgs, dirty: rows, resetHistory: reset != null);
+        await db.saveChat(c, ord,
+            headDirty: heads.contains(id) || !_chatOrd.containsKey(id),
+            msgs: c.msgs,
+            dirty: rows,
+            resetHistory: reset != null);
         _chatOrd[id] = ord;
         if (identical(_resetHistory[id], reset)) _resetHistory.remove(id);
       }
     }
   }
 
-  void _restoreBatch(
-      List<String> ids, Map<String, Set<int>> dirty, Set<String> fallback) {
-    _dirtyIds.addAll(ids);
-    for (final entry in dirty.entries) {
-      (_dirtyMsgs[entry.key] ??= <int>{}).addAll(entry.value);
-    }
-    _dirtyIdsFallback.addAll(fallback);
-  }
-
   Future<void> shutdown() async {
-    _saveTimer?.cancel();
-    _saveTimer = null;
-    // Keep the database and listeners alive if the flush fails. The caller can
-    // surface the failure and a scheduled retry can still use the same handle.
-    await flush();
-    for (final c in _chats()) {
-      detach(c);
-    }
+    _closed = true;
     try {
+      await flush();
+    } finally {
+      _saveTimer?.cancel();
+      for (final c in _chats()) {
+        detach(c);
+      }
+      await _writes;
       await _db?.close();
-    } catch (_) {}
-    _db = null;
+      _db = null;
+    }
   }
 }

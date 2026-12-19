@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'auto_backup.dart';
 import 'backup_remote.dart';
 
+enum BackupResult { written, skipped, failed }
+
 /// Schedules and transports unified v2 backups (local MediaStore/directory
 /// automatic copy + optional WebDAV / S3 remote copies).
 class BackupService {
@@ -45,7 +47,16 @@ class BackupService {
   Future<void> _revisionWrite = Future.value();
   static const _pending = 'autoBackup.pendingRevision';
   static const _archived = 'autoBackup.archivedRevision';
-  Future<void>? _backupJob;
+  Future<BackupResult>? _backupJob;
+  Future<void>? _remoteJob;
+  bool paused = false;
+  bool _closed = false;
+
+  Future<void> close() async {
+    _closed = true;
+    await waitForWrites();
+    await _remoteJob;
+  }
 
   /// Loads policy and target preferences without scheduling a write.
   void load() {
@@ -72,9 +83,14 @@ class BackupService {
   // in flight needs a distinct revision so success cannot swallow it.
   int? _writingRevision;
   void markDirty() {
-    if (_dataVersion > autoBackup.lastHash && _writingRevision != _dataVersion) return;
+    if (_closed) return;
+    if (_dataVersion > autoBackup.lastHash && _writingRevision != _dataVersion) {
+      return;
+    }
     final revision = ++_dataVersion;
-    _revisionWrite = _persistRevision(revision).catchError((Object _) {
+    _revisionWrite = _revisionWrite
+        .then((_) => _persistRevision(revision))
+        .catchError((Object _) {
       _revisionFailed = true;
     });
   }
@@ -83,6 +99,7 @@ class BackupService {
     if (!await _prefs.setInt(_pending, revision)) {
       throw StateError('Could not persist pending backup revision');
     }
+    _revisionFailed = false;
   }
 
   /// Persists the policy; turning a mode on kicks an immediate write so the
@@ -106,31 +123,42 @@ class BackupService {
     _notify();
   }
 
-  Future<void> tick({DateTime? at, bool force = false}) async {
-    if (_backupJob != null || (!force && !_onboarded())) return;
+  Future<BackupResult> tick({DateTime? at, bool force = false}) async {
+    if (_closed || paused || _backupJob != null || (!force && !_onboarded())) {
+      return BackupResult.skipped;
+    }
     final policy = autoBackup;
     final sink = _backupSink;
-    if (sink == null) return;
+    if (sink == null) return BackupResult.skipped;
     if (!_loadReliable()) {
       // A partial read is not a backup. Leave the previous fixed-name archive
       // and the remote copy taken from it untouched.
       markDirty();
-      return;
+      return BackupResult.skipped;
     }
     final now = at ?? DateTime.now();
     final fingerprint = _dataVersion;
     final changed = fingerprint != policy.lastHash;
-    if (!force && !policy.shouldRun(now, dataChanged: changed)) return;
+    if (!force && !policy.shouldRun(now, dataChanged: changed)) {
+      if (policy.enabled &&
+          _prefs.getBool('backup.remotePending') == true &&
+          _remoteJob == null) {
+        await _startRemoteRetry();
+      }
+      return BackupResult.skipped;
+    }
     if (!force && streaming?.call() == true) {
       _deferredSince ??= now;
-      if (now.difference(_deferredSince!) < const Duration(minutes: 2)) return;
+      if (now.difference(_deferredSince!) < const Duration(minutes: 2)) {
+        return BackupResult.skipped;
+      }
     }
     _deferredSince = null;
     _writingRevision = fingerprint;
     final job = _writeBackup(sink, now, fingerprint);
     _backupJob = job;
     try {
-      await job;
+      return await job;
     } finally {
       _writingRevision = null;
       _backupJob = null;
@@ -145,7 +173,7 @@ class BackupService {
     if (_revisionFailed) await _persistRevision(_dataVersion);
   }
 
-  Future<void> _writeBackup(
+  Future<BackupResult> _writeBackup(
     BackupSink sink,
     DateTime now,
     int fingerprint,
@@ -156,19 +184,22 @@ class BackupService {
       if (_revisionFailed) await _persistRevision(_dataVersion);
       bytes = await _exportArchive();
       await sink.write(bytes);
-      if (!await _prefs.setInt(_archived, fingerprint)) throw StateError('Backup revision write failed');
+      if (!await _prefs.setInt(_archived, fingerprint)) {
+        throw StateError('Backup revision write failed');
+      }
       autoBackup.noteSuccess(now, fingerprint);
       await _prefs.setInt('autoBackup.lastAt', autoBackup.lastAt);
     } catch (_) {
       markDirty();
-      return;
+      return BackupResult.failed;
     }
     _notify();
-    unawaited(_uploadRemote(bytes));
+    if (_remoteJob == null) unawaited(_startRemote(bytes));
+    return BackupResult.written;
   }
 
   /// Forces a write immediately, whatever the schedule says.
-  Future<void> backupNow() => tick(force: true);
+  Future<BackupResult> backupNow() => tick(force: true);
 
   /// The backup an onboarding restore can offer. Null when none exists.
   Future<Uint8List?> readAutoBackup() async {
@@ -218,6 +249,7 @@ class BackupService {
   /// Uploads the current archive right now. Throws so the UI can report a
   /// failure the user just asked for.
   Future<void> backupToRemoteNow() async {
+    if (_closed || paused) throw StateError('Backup is paused');
     final cfg = remoteBackup;
     if (!cfg.isConfigured) throw StateError('Remote backup is not configured.');
     if (!_loadReliable()) {
@@ -226,7 +258,7 @@ class BackupService {
     }
     final at = DateTime.now();
     await _upload(cfg, await _exportArchive(), at);
-    await _prefs.setString('backup.remoteDate', _remoteDay(at));
+    await _recordRemote(_remoteDay(at));
   }
 
   /// The archives already on the remote, newest first. Only `.zip` files this
@@ -271,6 +303,25 @@ class BackupService {
     }
   }
 
+  Future<void> _recordRemote(String day) async {
+    if (!await _prefs.setString('backup.remoteDate', day)) {
+      throw StateError('Remote date write failed');
+    }
+    await _prefs.remove('backup.remotePending');
+  }
+
+  Future<void> _startRemoteRetry() async {
+    final bytes = await readAutoBackup();
+    if (bytes != null && !_closed && !paused && _remoteJob == null) {
+      await _startRemote(bytes);
+    }
+  }
+
+  Future<void> _startRemote(Uint8List bytes) =>
+      _remoteJob = _uploadRemote(bytes)
+          .catchError((Object _) {})
+          .whenComplete(() => _remoteJob = null);
+
   /// The automatic remote copy: at most once a day, named by that day.
   Future<void> _uploadRemote(Uint8List bytes) async {
     final cfg = remoteBackup;
@@ -280,11 +331,10 @@ class BackupService {
     if ((_prefs.getString('backup.remoteDate') ?? '') == day) return;
     try {
       await _upload(cfg, bytes, at);
-      await _prefs.setString('backup.remoteDate', day);
+      await _recordRemote(day);
       _notify();
     } catch (_) {
-      // Remote is best effort; the local copy already succeeded, and a failure
-      // leaves the date unset so the next tick tries again the same day.
+      await _prefs.setBool('backup.remotePending', true);
     }
   }
 

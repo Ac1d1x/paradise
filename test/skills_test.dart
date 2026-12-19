@@ -141,6 +141,55 @@ void main() {
       } catch (_) {}
     });
 
+    test('invalid and failed staged replacements leave the old version live',
+        () async {
+      final store = await _store(dir);
+      final skill = await store.importFromText(_md);
+      final entries = await store.exportForBackup();
+      await expectLater(
+          store.importFromBackup([
+            ...entries,
+            const SkillBackupEntry(meta: {'id': 'bad'}, files: {})
+          ], overwrite: true),
+          throwsFormatException);
+      await expectLater(
+          store.importFromBackup(entries,
+              overwrite: true, commit: () async => throw StateError('db')),
+          throwsStateError);
+      expect(await File(skill.mdPath).readAsString(), _md);
+      final prefs = await SharedPreferences.getInstance();
+      final reload = await SkillStore.load(prefs, dir: dir);
+      expect(reload.skills.single.mdPath, skill.mdPath);
+      await reload.importFromBackup(entries, overwrite: true);
+      expect(
+          (await SkillStore.load(prefs, dir: dir)).skills.single.id, skill.id);
+      await reload.importFromBackup([], overwrite: true);
+      expect((await SkillStore.load(prefs, dir: dir)).skills, isEmpty);
+    });
+
+    test('a failed deletion cannot resurrect a disabled skill after restart',
+        () async {
+      final store = await _store(dir);
+      final skill = await store.importFromText(_md);
+      await store.setEnabled(skill.id, false);
+      store.deleteDirectory =
+          (_) async => throw const FileSystemException('busy');
+      await store.delete(skill.id);
+      expect(await File(skill.mdPath).exists(), isTrue);
+      final reload = await SkillStore.load(
+          await SharedPreferences.getInstance(),
+          dir: dir);
+      expect(reload.skills, isEmpty);
+      expect(await File(skill.mdPath).exists(), isFalse);
+    });
+
+    test('missing installed files fail export', () async {
+      final store = await _store(dir);
+      final skill = await store.importFromText(_md);
+      await File(skill.mdPath).delete();
+      await expectLater(store.exportForBackup(), throwsFormatException);
+    });
+
     test('parallel imports allocate distinct IDs and persist all counts',
         () async {
       final store = await _store(dir);

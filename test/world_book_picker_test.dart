@@ -146,7 +146,9 @@ void main() {
     await t.tap(find.text(l.actionOk));
     await t.pumpAndSettle();
 
-    expect(book.entryById(entryId)!.keys, ['alpha', 'beta', 'gamma', 'delta']);
+    await t.pump(const Duration(milliseconds: 350));
+    expect(book.entryById(entryId)!.keys, isEmpty);
+    expect(st.worldBooks.byId(book.id)!.entryById(entryId)!.keys, ['alpha', 'beta', 'gamma', 'delta']);
   });
 
   testWidgets('group weight requires a group, but priority is always available',

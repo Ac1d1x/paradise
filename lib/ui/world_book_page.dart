@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 import 'dart:convert';
 import 'dart:io';
 
@@ -718,9 +718,7 @@ class WorldBookPage extends StatelessWidget {
 
 // ---------------------------------------------------------- entry editor
 
-/// One entry, every field. Changes apply as they are made rather than on a
-/// save button: the entry is live data shared with the running chat, and a
-/// discarded half edit is worse than an edit that was applied early.
+/// Edits stay in a private draft until the next quiet period.
 class WorldEntryEditorPage extends StatefulWidget {
   const WorldEntryEditorPage(
       {super.key, required this.bookId, this.entryId = ''});
@@ -733,6 +731,8 @@ class WorldEntryEditorPage extends StatefulWidget {
 
 class _WorldEntryEditorState extends State<WorldEntryEditorPage> {
   var _advancedRules = false;
+  late final WorldStore _store;
+  Timer? _debounce;
   late WorldEntry _draft;
   late final TextEditingController _comment;
   late final TextEditingController _content;
@@ -744,8 +744,8 @@ class _WorldEntryEditorState extends State<WorldEntryEditorPage> {
     // Store.read rather than Store.of: initState must not register an
     // inherited dependency, and the draft needs the entry it came in for
     // before the first build
-    _draft = Store.read(context)
-            .worldBooks
+    _store = Store.read(context).worldBooks;
+    _draft = _store.draft(widget.bookId, widget.entryId) ?? _store
             .byId(widget.bookId)
             ?.entryById(widget.entryId)
             ?.copy() ??
@@ -762,15 +762,29 @@ class _WorldEntryEditorState extends State<WorldEntryEditorPage> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
+    unawaited(_commit());
     _comment.dispose();
     _content.dispose();
     _group.dispose();
     super.dispose();
   }
 
+  Future<void> _commit() async {
+    try {
+      await _store.flush();
+    } catch (_) {
+      if (mounted) showBulletin(context, context.l.dataBackupSaveFailed);
+    }
+  }
+
   void _apply(void Function(WorldEntry e) change) {
     change(_draft);
-    Store.of(context).worldBooks.upsertEntry(widget.bookId, _draft);
+    _store.stage(widget.bookId, _draft);
+    _debounce?.cancel();
+    if (![_comment,_content,_group].any((c) => !c.value.composing.isCollapsed)) {
+      _debounce = Timer(const Duration(milliseconds: 300), _commit);
+    }
     setState(() {});
   }
 
@@ -1085,6 +1099,7 @@ class _WorldEntryEditorState extends State<WorldEntryEditorPage> {
                   ],
                 );
                 if (r != true) return;
+                _debounce?.cancel();
                 await wb.removeEntry(widget.bookId, _draft.id);
                 if (c.mounted) Navigator.of(c).pop();
               },

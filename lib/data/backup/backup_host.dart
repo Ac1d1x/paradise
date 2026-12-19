@@ -35,6 +35,10 @@ abstract class BackupHost {
   /// already stored keeps its value.
   int applySettings(Map<String, dynamic> settings, {required bool merge});
 
+  Future<void> beginRestore(Set<String> ids);
+  void endRestore(Set<String> ids);
+  Future<void> replaceChats(List<Chat> chats, Map<String, dynamic>? recall);
+
   /// Replaces or adds a restored chat and wires its change listener.
   Future<void> upsertRestoredChat(Chat chat, Object? recall);
 

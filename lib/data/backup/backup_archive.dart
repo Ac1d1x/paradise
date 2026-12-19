@@ -18,7 +18,7 @@ const _maxArchiveBytes = 256 * 1024 * 1024;
 const _maxExpandedBytes = 300 * 1024 * 1024;
 const _maxEntries = 10000;
 const _maxManifestBytes = 4 * 1024 * 1024;
-const _maxSectionBytes = 64 * 1024 * 1024;
+const backupSectionLimit = 64 * 1024 * 1024;
 
 final _assetEntry = RegExp(r'^files/[0-9a-f]{12}_[A-Za-z0-9._-]+$');
 final _chatEntry = RegExp(r'^chats/[A-Za-z0-9_-]+\.json$');
@@ -91,7 +91,7 @@ Uint8List buildJsonBackupArchive({
     archive.addFile(entry);
   }
 
-  void addJson(String name, Object value, {int limit = _maxSectionBytes}) {
+  void addJson(String name, Object value, {int limit = backupSectionLimit}) {
     final bytes = utf8.encode(jsonEncode(value));
     if (bytes.length > limit) {
       throw StateError('Backup section $name is too large.');
@@ -137,16 +137,20 @@ Uint8List buildJsonBackupArchive({
     addJson('secrets.json', {'pools': pools});
   }
   if (document.worldBooks case final wb?) addJson('world_books.json', wb);
+  checkSkillFiles(document.skills, skillFiles);
   if (document.skills case final skills?) {
-    addJson('skills.json', {'items': skills});
-    for (final entry in skillFiles.entries) {
-      final id = entry.key;
-      if (!_isValidSkillId(id)) continue;
-      for (final fileEntry in entry.value.entries) {
-        final rel = fileEntry.key.replaceAll('\\', '/');
-        final fullPath = '$_skillsPrefix$id/$rel';
-        if (!_isSafeEntry(fullPath)) continue;
-        add(ArchiveFile.bytes(fullPath, fileEntry.value));
+    addJson('skills.json', {
+      'items': skills,
+      'files': {
+        for (final tree in skillFiles.entries)
+          for (final file in tree.value.entries)
+            '${tree.key}/${file.key}': sha256.convert(file.value).toString(),
+      },
+    });
+    for (final tree in skillFiles.entries) {
+      for (final file in tree.value.entries) {
+        add(ArchiveFile.bytes(
+            '$_skillsPrefix${tree.key}/${file.key}', file.value));
       }
     }
   }
@@ -245,36 +249,37 @@ ParsedBackupArchive parseJsonBackupArchive(List<int> bytes) {
   List<Map<String, dynamic>>? skillsMeta;
   final skillFiles = <String, Map<String, Uint8List>>{};
   if (skillsSection != null) {
-    final rawItems = skillsSection['items'];
-    if (rawItems is List) {
-      skillsMeta = [
-        for (final row in rawItems)
-          if (row is Map<String, dynamic>) row,
-      ];
-      final validIds = {
-        for (final row in skillsMeta)
-          if (row['id'] is String && _isValidSkillId(row['id'] as String))
-            row['id'] as String,
-      };
-      for (final entry in entries.entries) {
-        if (!entry.key.startsWith(_skillsPrefix)) continue;
-        final rest = entry.key.substring(_skillsPrefix.length);
-        final slash = rest.indexOf('/');
-        if (slash <= 0 || slash >= rest.length - 1) continue;
-        final id = rest.substring(0, slash);
-        final rel = rest.substring(slash + 1);
-        if (!validIds.contains(id)) continue;
-        try {
-          final data = _readEntry(entry.value, limit: _maxSectionBytes);
-          skillFiles.putIfAbsent(id, () => {})[rel] = data;
-        } on FormatException {
-          warnings.add('skill file ${entry.key}, damaged in transit');
-        }
-      }
-    } else {
-      warnings.add('skills.json was not in the expected shape');
+    final items = skillsSection['items'];
+    if (items is! List || items.any((item) => item is! Map<String, dynamic>)) {
+      throw const FormatException('Invalid skills.json.');
     }
+    skillsMeta = items.cast<Map<String, dynamic>>();
   }
+  final checksums = skillsSection?['files'];
+  if (skillsSection?.containsKey('files') == true && checksums is! Map) {
+    throw const FormatException('Invalid skill file list.');
+  }
+  var count = 0;
+  for (final entry in entries.entries) {
+    if (!entry.key.startsWith(_skillsPrefix) || entry.key.endsWith('/')) {
+      continue;
+    }
+    final path = entry.key.substring(_skillsPrefix.length);
+    final slash = path.indexOf('/');
+    if (slash <= 0) throw FormatException('Invalid skill path: $path');
+    final data = _readEntry(entry.value, limit: backupSectionLimit);
+    if (checksums is Map &&
+        checksums[path] != sha256.convert(data).toString()) {
+      throw FormatException('Damaged skill file: $path');
+    }
+    count++;
+    skillFiles.putIfAbsent(
+        path.substring(0, slash), () => {})[path.substring(slash + 1)] = data;
+  }
+  if (checksums is Map && count != checksums.length) {
+    throw const FormatException('Incomplete skill file list.');
+  }
+  checkSkillFiles(skillsMeta, skillFiles);
 
   final document = BackupDoc(
     version: backupArchiveVersion,
@@ -378,14 +383,37 @@ ParsedBackupArchive parseJsonBackupArchive(List<int> bytes) {
   );
 }
 
-bool _isValidSkillId(String id) =>
-    id.isNotEmpty && id != '.' && id != '..' && _skillIdRe.hasMatch(id);
+void checkSkillFiles(List<Map<String, dynamic>>? metadata,
+    Map<String, Map<String, Uint8List>> trees) {
+  final seen = <String>{};
+  for (final row in metadata ?? const <Map<String, dynamic>>[]) {
+    final id = row['id'];
+    if (id is! String ||
+        id.startsWith('.') ||
+        !_skillIdRe.hasMatch(id) ||
+        !seen.add(id)) {
+      throw FormatException('Invalid or duplicate skill: $id');
+    }
+    final files = trees[id];
+    if (files == null ||
+        !files.containsKey('SKILL.md') ||
+        files.keys.any((path) => path.endsWith('/') || !_isSafeEntry(path))) {
+      throw FormatException('Incomplete or invalid skill: $id');
+    }
+    if (files.values.any((file) => file.length > backupSectionLimit)) {
+      throw StateError('Skill file in $id is too large.');
+    }
+  }
+  if (trees.length != seen.length) {
+    throw const FormatException('Unlisted skill files.');
+  }
+}
 
 Map<String, dynamic>? _object(Object? value) =>
     value is Map<String, dynamic> ? value : null;
 
 Map<String, dynamic> _readObject(ZipFileHeader? entry, String name,
-        {int limit = _maxSectionBytes}) =>
+        {int limit = backupSectionLimit}) =>
     _object(_readJson(entry, name, limit: limit)) ??
     (throw FormatException('Invalid $name.'));
 
