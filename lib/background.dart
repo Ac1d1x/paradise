@@ -26,7 +26,7 @@ void backgroundDispatcher() {
       if (!store.humanOn || !(store.human?.settings.proactive ?? false)) {
         return true;
       }
-      final ai = await AiConfig.load();
+      final ai = await AiConfig.load(useDiskCatalog: true);
       store.attachAi(ai);
       await store.runDueHeadless();
     } catch (_) {

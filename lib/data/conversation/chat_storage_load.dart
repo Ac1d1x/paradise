@@ -23,21 +23,23 @@ Future<({ChatDb? db, bool reliable, Map<String, int> orders})> loadChatStorage(
 
   if (db != null) {
     try {
-      target.addAll(await db.loadChats(onSkipped: (_) => reliable = false));
+      target.addAll(await db.loadChats(
+          orders: orders, onSkipped: (_) => reliable = false));
       try {
-        orders.addAll(await db.chatOrds());
+        await db.loadTranscripts(target, onSkipped: (_) => reliable = false);
       } catch (_) {
+        // A failed cursor must not hide unrelated transcripts or leave a
+        // partially loaded chat with an incorrect next ordinal.
         reliable = false;
-      }
-      for (var i = 0; i < target.length; i++) {
-        orders.putIfAbsent(target[i].id, () => i);
-      }
-      for (final c in target) {
-        try {
-          c.msgs.addAll(
-              await db.loadMsgs(c.id, onSkipped: (_) => reliable = false));
-        } catch (_) {
-          reliable = false;
+        for (final chat in target) {
+          try {
+            final messages = await db.loadMsgs(chat.id);
+            chat.msgs
+              ..clear()
+              ..addAll(messages);
+          } catch (_) {
+            chat.msgs.clear();
+          }
         }
       }
     } catch (_) {

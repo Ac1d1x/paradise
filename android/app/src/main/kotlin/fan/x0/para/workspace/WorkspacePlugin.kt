@@ -72,7 +72,7 @@ class WorkspacePlugin(private val context: Context) {
         channel.setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
-                    "probe" -> result.success(probe())
+                    "probe" -> runAsync(result) { probe() }
                     "setEnvironmentBusy" -> {
                         environmentBusy = asMap(call.arguments)["busy"] == true
                         if (environmentBusy) {

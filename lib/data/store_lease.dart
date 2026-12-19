@@ -28,8 +28,13 @@ class StoreLease {
     if (!background) {
       final native = await _tryAcquireNative(target);
       if (native != null) {
-        await (await SharedPreferences.getInstance()).reload();
-        return native;
+        try {
+          await (await SharedPreferences.getInstance()).reload();
+          return native;
+        } catch (_) {
+          await native.release();
+          rethrow;
+        }
       }
     }
     Database? db;
@@ -83,7 +88,7 @@ class StoreLease {
 
   /// Uses the Android native foreground lease channel when available so
   /// `MainActivity.cleanUpFlutterEngine` can release the SQLite lock
-  /// synchronously on Activity teardown. Returns null on platforms/tests where
+  /// on its dedicated transaction thread during Activity teardown. Returns null on platforms/tests where
   /// the channel is not registered.
   static Future<StoreLease?> _tryAcquireNative(String target) async {
     while (true) {

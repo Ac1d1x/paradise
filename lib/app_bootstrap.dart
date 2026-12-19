@@ -3,7 +3,6 @@ import 'dart:async';
 import 'background.dart';
 import 'core/theme.dart';
 import 'data/ai_config.dart';
-import 'data/human/notifications.dart';
 import 'data/store.dart';
 import 'data/store_lease.dart';
 import 'ui/workspace/terminal/terminal_session_manager.dart';
@@ -17,17 +16,13 @@ Future<(Store, AiConfig)> loadAppState() async {
   try {
     final store = await Store.load();
     store.releaseWriter = lease.release;
-    final ai = await AiConfig.load();
-    store.attachAi(ai);
-    // Keep disk I/O out of Store.load, which widget tests run in fake async.
-    await store.skills.rescan();
-
+    final ai = await AiConfig.load(useDiskCatalog: true);
+    store.attachAi(ai, deferRecall: true);
     void syncAccent() => themeCtl.setAccent(
         store.wallpaperColor, BubbleGrad.values[store.wallpaperBubbleGrad]);
     syncAccent();
     store.addListener(syncAccent);
 
-    await bootStore(store);
     return (store, ai);
   } catch (_) {
     await lease.release();
@@ -35,21 +30,49 @@ Future<(Store, AiConfig)> loadAppState() async {
   }
 }
 
+String? _pendingNotificationChatId;
+bool _notificationNavigationReady = true;
+
+void setNotificationNavigationReady(bool ready) {
+  _notificationNavigationReady = ready;
+}
+
 void openChatById(Store store, String chatId) {
   final chat = store.chats.where((c) => c.id == chatId).firstOrNull;
   if (chat == null) return;
   final nav = appNav.currentState;
-  if (nav == null) return;
+  if (nav == null || !_notificationNavigationReady) {
+    _pendingNotificationChatId = chatId;
+    return;
+  }
+  _pendingNotificationChatId = null;
   if (store.openId == chat.id) return;
   nav.pushNamed<void>(chatRouteName, arguments: ChatRouteArgs(chat));
 }
 
 /// Wires the runtime services onto a freshly loaded store.
-Future<void> bootStore(Store store) async {
-  await Notifier.instance.init(onTap: (chatId) => openChatById(store, chatId));
+void openPendingNotification(Store store) {
+  _notificationNavigationReady = true;
+  final chatId = _pendingNotificationChatId;
+  _pendingNotificationChatId = null;
+  if (chatId != null) openChatById(store, chatId);
+}
+
+Future<void> bootStore(Store store, bool Function() closing,
+    {Future<void>? notificationReady}) async {
   store.tools.askHandler = askToolPermission;
-  final workspaceStack = await bootstrapWorkspace();
-  store.workspaceStack = workspaceStack;
+  await Future.wait<void>([
+    if (notificationReady != null) notificationReady,
+    store.skills.rescan().catchError((Object _) {
+      store.skills.loadReliable = false;
+    }),
+    bootstrapWorkspace().then<void>((stack) {
+      store.workspaceStack = stack;
+    }).catchError((Object _) {
+      // A missing runtime leaves workspace tools unavailable.
+    }),
+  ]);
+  if (closing()) return;
   store.closeTerminals = (chatId) async {
     final manager = TerminalSessionManager.shared;
     if (chatId == null) return manager.closeAll();
@@ -65,6 +88,7 @@ Future<void> bootStore(Store store) async {
           store.saveChat(chat);
         },
       );
+  store.recallCoordinator.configurationChanged();
   store.startHuman();
   unawaited(store.runDailyConsolidation());
   unawaited(registerBackground());

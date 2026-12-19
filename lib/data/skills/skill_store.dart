@@ -42,6 +42,13 @@ class SkillStore extends ChangeNotifier {
   SkillStore._(this._sp, this._dir);
 
   final SharedPreferences _sp;
+  VoidCallback? onBackupDirty;
+
+  void _changed() {
+    onBackupDirty?.call();
+    notifyListeners();
+  }
+
   Directory? _dir;
 
   /// Whether [_dir] has been resolved. False until [rescan] (or an import)
@@ -78,8 +85,9 @@ class SkillStore extends ChangeNotifier {
   /// app after startup; safe to call again. Nothing here runs under a widget
   /// test, whose fake clock would never complete the I/O.
   Future<void> rescan() => _serial(() async {
+        final initial = !_resolved;
         await _ensureResolved();
-        await _rescan();
+        await _rescan(initial: initial);
       });
 
   Future<void>? _tail;
@@ -105,7 +113,8 @@ class SkillStore extends ChangeNotifier {
       _dir = await AppDirs.skills();
       _resolved = true;
     } catch (_) {
-      // A transient fallback must never prune records from the real root.
+      // Preserve records while still providing a writable temporary root.
+      loadReliable = false;
       _dir ??= await Directory.systemTemp.createTemp('paradise-skills');
     }
   }
@@ -135,13 +144,9 @@ class SkillStore extends ChangeNotifier {
     ];
   }
 
-  Future<void> _rescan() async {
+  Future<void> _rescan({bool initial = false}) async {
     final root = _dir;
-    if (root == null) {
-      _skills.clear();
-      notifyListeners();
-      return;
-    }
+    if (root == null) return;
     if (!await root.exists()) {
       try {
         await root.create(recursive: true);
@@ -174,12 +179,29 @@ class SkillStore extends ChangeNotifier {
     } catch (_) {
       loadReliable = false;
     }
+    final before = _sp.get(_recordsKey);
     if (loadReliable && _resolved) await _saveRecords(records);
+    final recordsChanged = before != _sp.get(_recordsKey);
     final next = <Skill>[];
     for (final record in records.values) {
       next.add(await _fromDisk(root, record));
     }
     next.sort((a, b) => a.id.compareTo(b.id));
+    bool same(Skill a, Skill b) =>
+        a.id == b.id &&
+        a.name == b.name &&
+        a.description == b.description &&
+        a.enabled == b.enabled &&
+        a.useCount == b.useCount &&
+        a.source == b.source &&
+        a.dir == b.dir &&
+        a.mdPath == b.mdPath &&
+        a.installedAt == b.installedAt &&
+        a.updatedAt == b.updatedAt;
+    final changed = next.length != _skills.length ||
+        next.asMap().entries.any((e) => !same(e.value, _skills[e.key]));
+    if (recordsChanged || (changed && !initial)) onBackupDirty?.call();
+    if (!changed) return;
     _skills
       ..clear()
       ..addAll(next);
@@ -203,8 +225,10 @@ class SkillStore extends ChangeNotifier {
 
   Future<void> _saveRecords(Map<String, _Record> records) async {
     try {
-      final saved = await _sp.setString(_recordsKey,
-          jsonEncode([for (final r in records.values) r.toJson()]));
+      final encoded = jsonEncode([for (final r in records.values) r.toJson()]);
+      final previous = _sp.getString(_recordsKey);
+      if (previous == encoded || (previous == null && records.isEmpty)) return;
+      final saved = await _sp.setString(_recordsKey, encoded);
       if (!saved) throw StateError('Skill record write failed');
     } catch (_) {
       loadReliable = false;
@@ -338,7 +362,7 @@ class SkillStore extends ChangeNotifier {
     await _putRecord(record);
     final skill = await _fromDisk(root, record);
     _replace(skill);
-    notifyListeners();
+    _changed();
     return skill;
   }
 
@@ -428,7 +452,7 @@ class SkillStore extends ChangeNotifier {
           if (await dir.exists()) await dir.delete(recursive: true);
         } catch (_) {}
         _skills.removeWhere((s) => s.id == id);
-        notifyListeners();
+        _changed();
       });
 
   Future<void> setEnabled(String id, bool enabled) => _serial(() async {
@@ -448,7 +472,7 @@ class SkillStore extends ChangeNotifier {
           updatedAt: next.updatedAt,
         );
         await _saveRecords(records);
-        notifyListeners();
+        _changed();
       });
 
   Future<void> incrementUse(String id) => _serial(() async {
@@ -463,6 +487,7 @@ class SkillStore extends ChangeNotifier {
           records[id] =
               prev.copyWith(useCount: next.useCount, updatedAt: next.updatedAt);
           await _saveRecords(records);
+          onBackupDirty?.call();
         }
       });
 
@@ -555,7 +580,7 @@ class SkillStore extends ChangeNotifier {
         if (overwrite || applied > 0) {
           await _saveRecords(records);
           _skills.sort((a, b) => a.id.compareTo(b.id));
-          notifyListeners();
+          _changed();
         }
         return applied;
       });
@@ -581,7 +606,7 @@ class SkillStore extends ChangeNotifier {
           records[id] = prev.copyWith(updatedAt: next.updatedAt);
           await _saveRecords(records);
         }
-        notifyListeners();
+        _changed();
       });
 
   Future<File> exportZip(String id, Directory outDir) => _serial(() async {

@@ -9,7 +9,7 @@ import '../l10n/x.dart';
 import 'ai/compaction_types.dart';
 import 'ai/conversation_model.dart' show ModelRef;
 import 'ai/gateway.dart';
-import 'ai/registry.dart';
+import 'ai/catalog_file.dart';
 import 'ai/request_log.dart';
 import 'ai/schema.dart';
 
@@ -26,6 +26,12 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
   AiGatewaySettings _settings = defaultGatewaySettings();
   final Map<String, List<ApiKeyEntry>> _keys = {};
   late final RequestLog requestLog = RequestLog(secrets: () => allSecrets);
+  CatalogFile? _catalog;
+  Future<void> closeNetwork() async {
+    gateway.close();
+    await _catalog?.close();
+  }
+
   late final AiGateway gateway = AiGateway(this);
   int _seq = 0;
 
@@ -141,13 +147,11 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
     }
   }
 
-  static Future<AiConfig> load() async {
+  static Future<AiConfig> load({bool useDiskCatalog = false}) async {
     final sp = await SharedPreferences.getInstance();
     final c = AiConfig._(sp);
 
-    AiRegistryCache.reader = () => c.readPref<String>(sp, 'ai.catalog');
-    AiRegistryCache.writer = (v) => sp.setString('ai.catalog', v);
-    restoreCatalog();
+    c._catalog = await CatalogFile.open(sp, useDisk: useDiskCatalog);
 
     final raw = c.readPref<String>(sp, _settingsKey);
     if (raw != null) {
@@ -556,7 +560,7 @@ class AiConfig extends ChangeNotifier with PreferenceLoad {
 
   @override
   void dispose() {
-    gateway.close();
+    closeNetwork().ignore();
     requestLog.dispose();
     super.dispose();
   }

@@ -20,7 +20,8 @@ class ChatDb {
   ChatDb._(this._db);
 
   final Database _db;
-  late final recall = RecallStore(_db, onAtomsChanged: recallVectors.invalidate);
+  late final recall =
+      RecallStore(_db, onAtomsChanged: recallVectors.invalidate);
   late final recallVectors = RecallVectorStore(_db);
 
   static const _file = 'paradise.db';
@@ -148,13 +149,17 @@ class ChatDb {
   /// not the history, which is the failure that killed the blob loader.
   /// [onSkipped] reports each skipped row so the caller can tell a complete
   /// read from one that lost something and keep its backup guard closed.
-  Future<List<Chat>> loadChats({void Function(Object error)? onSkipped}) async {
+  Future<List<Chat>> loadChats(
+      {void Function(Object error)? onSkipped,
+      Map<String, int>? orders}) async {
     final rows = await _db.query('chats', orderBy: 'ord ASC');
     final out = <Chat>[];
     for (final r in rows) {
       try {
         final head = jsonDecode(r['head']! as String) as Map<String, dynamic>;
-        out.add(Chat.fromJson({...head, 'msgs': <dynamic>[]}));
+        final chat = Chat.fromJson({...head, 'msgs': <dynamic>[]});
+        orders?[chat.id] = (r['ord'] as num).toInt();
+        out.add(chat);
       } catch (e) {
         onSkipped?.call(e);
       }
@@ -166,20 +171,65 @@ class ChatDb {
   /// already in this order; the caller keeps the number so a chat written
   /// later lands back in the same slot.
   Future<Map<String, int>> chatOrds() async {
-    final rows = await _db.query('chats', columns: ['id', 'ord'], orderBy: 'ord ASC');
-    return {for (final r in rows) r['id']! as String: (r['ord']! as num).toInt()};
+    final rows =
+        await _db.query('chats', columns: ['id', 'ord'], orderBy: 'ord ASC');
+    return {
+      for (final r in rows) r['id']! as String: (r['ord']! as num).toInt()
+    };
+  }
+
+  /// Walk the existing composite key in bounded batches, including legacy
+  /// REAL ordinals. Only decoded messages stay resident between batches.
+  Future<void> loadTranscripts(List<Chat> chats,
+      {required void Function(Object) onSkipped}) async {
+    if (chats.isEmpty) return;
+    const limit = 512;
+    final targets = {for (final chat in chats) chat.id: chat};
+    String? lastId;
+    num? lastOrd;
+    while (true) {
+      // Two disjoint index ranges also work on Android SQLite versions
+      // predating row-value comparisons (SQLite 3.15).
+      const select = 'SELECT chat_id, ord, data FROM messages';
+      const order = 'ORDER BY chat_id, ord LIMIT ?';
+      final rows = lastId == null
+          ? await _db.rawQuery('$select $order', [limit])
+          : await _db.rawQuery(
+              '$select WHERE chat_id = ? AND ord > ? '
+              'UNION ALL $select WHERE chat_id > ? $order',
+              [lastId, lastOrd, lastId, limit]);
+      for (final row in rows) {
+        final chat = targets[row['chat_id']];
+        if (chat == null) continue;
+        try {
+          chat.msgs.add(Msg.fromJson(
+              jsonDecode(row['data'] as String) as Map<String, dynamic>));
+        } catch (error) {
+          onSkipped(error);
+        }
+      }
+      if (rows.length < limit) break;
+      lastId = rows.last['chat_id'] as String;
+      lastOrd = rows.last['ord'] as num;
+    }
   }
 
   /// Loads every message of a chat, oldest first. The store holds a chat's
   /// whole history in memory, so this is the load path rather than a paging
   /// one; a row that does not parse is skipped, not fatal. [onSkipped] is the
   /// same completeness signal [loadChats] exposes.
-  Future<List<Msg>> loadMsgs(String chatId, {void Function(Object error)? onSkipped}) async {
-    final rows = await _db.query('messages', columns: ['data'], where: 'chat_id = ?', whereArgs: [chatId], orderBy: 'ord ASC');
+  Future<List<Msg>> loadMsgs(String chatId,
+      {void Function(Object error)? onSkipped}) async {
+    final rows = await _db.query('messages',
+        columns: ['data'],
+        where: 'chat_id = ?',
+        whereArgs: [chatId],
+        orderBy: 'ord ASC');
     final out = <Msg>[];
     for (final r in rows) {
       try {
-        out.add(Msg.fromJson(jsonDecode(r['data']! as String) as Map<String, dynamic>));
+        out.add(Msg.fromJson(
+            jsonDecode(r['data']! as String) as Map<String, dynamic>));
       } catch (e) {
         onSkipped?.call(e);
       }
@@ -223,7 +273,12 @@ class ChatDb {
   /// changed rather than the conversation. A null [dirty] keeps the old
   /// whole-list behaviour, which is still the right answer for a restore, a
   /// migration or a reorder, where every row is genuinely new.
-  Future<void> saveChat(Chat c, int ord, {List<Msg>? msgs, Set<int>? dirty, bool headDirty = true, bool resetHistory = false, RecallScope? restore}) async {
+  Future<void> saveChat(Chat c, int ord,
+      {List<Msg>? msgs,
+      Set<int>? dirty,
+      bool headDirty = true,
+      bool resetHistory = false,
+      RecallScope? restore}) async {
     final head = headDirty ? c.toJson(includeMessages: false) : null;
     await _db.transaction((txn) async {
       // UPSERT, not INSERT OR REPLACE. `replace` resolves an id conflict by
@@ -296,7 +351,8 @@ class ChatDb {
   // ---- messages ----------------------------------------------------------
 
   Future<int> count(String chatId) async {
-    final r = await _db.rawQuery('SELECT COUNT(*) AS n FROM messages WHERE chat_id = ?', [chatId]);
+    final r = await _db.rawQuery(
+        'SELECT COUNT(*) AS n FROM messages WHERE chat_id = ?', [chatId]);
     return Sqflite.firstIntValue(r) ?? 0;
   }
 }

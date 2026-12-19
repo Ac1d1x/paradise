@@ -7,13 +7,10 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.util.concurrent.Executors
 
-/**
- * Holds the foreground OS-backed writer lock on `store-writer.db` natively so
- * `MainActivity.cleanUpFlutterEngine` always releases it synchronously when the
- * Activity/FlutterEngine is torn down (for example on system Back), preventing
- * a leaked `sqflite` static connection from deadlocking the next launch.
- */
+/** All foreground engines share one SQLite transaction thread. Cleanup is
+ * queued before a subsequent engine can acquire the lease. */
 class StoreLeasePlugin(private val context: Context) : MethodChannel.MethodCallHandler {
     private var channel: MethodChannel? = null
     private var ownerId = 0L
@@ -25,30 +22,28 @@ class StoreLeasePlugin(private val context: Context) : MethodChannel.MethodCallH
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
-        when (call.method) {
-            "tryAcquire" -> {
-                val rawPath = call.argument<String>("path") ?: "store-writer.db"
-                try {
-                    val acquired = tryAcquire(rawPath)
-                    result.success(acquired)
-                } catch (error: Exception) {
-                    result.error("lease", error.message, null)
+        if (call.method != "tryAcquire" && call.method != "release") {
+            result.notImplemented()
+            return
+        }
+        leaseThread.execute {
+            try {
+                if (call.method == "tryAcquire") {
+                    result.success(tryAcquire(call.argument<String>("path") ?: "store-writer.db"))
+                } else {
+                    release()
+                    result.success(null)
                 }
+            } catch (error: Exception) {
+                result.error("lease", error.message, null)
             }
-            "release" -> {
-                release()
-                result.success(null)
-            }
-            else -> result.notImplemented()
         }
     }
 
     private fun tryAcquire(rawPath: String): Boolean = synchronized(processLock) {
         val nextOwner = ++nextOwnerId
         if (processDatabase != null) {
-            processOwnerId = nextOwner
-            ownerId = nextOwner
-            return true
+            return ownerId == processOwnerId
         }
         val file = if (rawPath.startsWith("/")) File(rawPath) else context.getDatabasePath(rawPath)
         file.parentFile?.mkdirs()
@@ -59,7 +54,7 @@ class StoreLeasePlugin(private val context: Context) : MethodChannel.MethodCallH
                 null,
                 SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.CREATE_IF_NECESSARY,
             )
-            opened.rawQuery("PRAGMA busy_timeout = 0", null).use { }
+            opened.rawQuery("PRAGMA busy_timeout = 0", null).use { it.moveToFirst() }
             opened.beginTransaction()
             processDatabase = opened
             processOwnerId = nextOwner
@@ -79,7 +74,7 @@ class StoreLeasePlugin(private val context: Context) : MethodChannel.MethodCallH
         }
     }
 
-    fun release() {
+    private fun release() {
         synchronized(processLock) {
             if (ownerId == 0L || ownerId != processOwnerId) return
             val current = processDatabase ?: return
@@ -96,11 +91,14 @@ class StoreLeasePlugin(private val context: Context) : MethodChannel.MethodCallH
     fun dispose() {
         channel?.setMethodCallHandler(null)
         channel = null
-        release()
+        leaseThread.execute { release() }
     }
 
     companion object {
         const val CHANNEL = "paradise/lease"
+        private val leaseThread = Executors.newSingleThreadExecutor { task ->
+            Thread(task, "StoreLease")
+        }
         private val processLock = Any()
         private var processDatabase: SQLiteDatabase? = null
         private var processOwnerId = 0L

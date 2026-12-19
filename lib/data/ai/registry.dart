@@ -19,13 +19,19 @@ typedef Catalog = Map<String, CatalogProvider>;
 
 Catalog? _remote;
 Future<Catalog>? _pending;
+int _epoch = 0;
 
 Future<Catalog> _loadRemote() {
   if (_remote != null) return Future.value(_remote);
-  return _pending ??= _fetchRemote().whenComplete(() => _pending = null);
+  final epoch = _epoch;
+  return _pending ??= _fetchRemote(epoch).whenComplete(() {
+    if (_epoch == epoch) {
+      _pending = null;
+    }
+  });
 }
 
-Future<Catalog> _fetchRemote() async {
+Future<Catalog> _fetchRemote(int epoch) async {
   final cached = _readCache();
   if (cached != null && DateTime.now().millisecondsSinceEpoch - cached.at < _cacheTtl.inMilliseconds && cached.data.isNotEmpty) {
     _remote = cached.data;
@@ -37,14 +43,19 @@ Future<Catalog> _fetchRemote() async {
     final parsed = jsonDecode(utf8.decode(res.bodyBytes));
     if (parsed is Map<String, dynamic>) {
       final data = _normalize(parsed);
+      if (epoch != _epoch) {
+        return data;
+      }
       _remote = data;
-      // the reader parses the models.dev shape, so cache the payload as it
-      // arrived rather than re-encoding it into short keys it cannot read
-      _writeCache(parsed);
+      // Persist normalized model capabilities in the compact cache.
+      _writeCache(data);
       return data;
     }
   } catch (_) {
     // offline: the bundled catalog subset still covers the common models
+  }
+  if (epoch != _epoch) {
+    return const {};
   }
   _remote = cached != null && cached.data.isNotEmpty ? cached.data : const {};
   return _remote ?? const {};
@@ -63,10 +74,26 @@ const _cacheVersion = 3;
 
 ({int at, Catalog data})? _readCache() {
   // cache is injected by the store so this module stays free of shared prefs
-  final raw = AiRegistryCache.read();
+  return decodeCatalogCache(AiRegistryCache.read());
+}
+
+({int at, Catalog data})? decodeCatalogCache(String? raw) {
   if (raw == null) return null;
   try {
     final j = jsonDecode(raw) as Map<String, dynamic>;
+    if (j['v'] == 4) {
+      final providers = <String, CatalogProvider>{};
+      for (final provider in (j['data'] as Map).entries) {
+        final fields = provider.value as List;
+        final models = <String, CatalogModel>{};
+        for (final entry in (fields[2] as Map).entries) {
+          final m = entry.value as List;
+          models[entry.key] = CatalogModel(m[0], m[1], m[2], m[3], m[4], video: m[5], pdf: m[6]);
+        }
+        providers[provider.key] = CatalogProvider(fields[0], models, fields[1]);
+      }
+      return (at: j['at'] as int, data: providers);
+    }
     if (j['v'] != _cacheVersion) return null;
     return (at: (j['at'] as num).toInt(), data: _normalize(j['data']));
   } catch (_) {
@@ -74,7 +101,20 @@ const _cacheVersion = 3;
   }
 }
 
-void _writeCache(Map<String, dynamic> feed) => AiRegistryCache.write(jsonEncode({'v': _cacheVersion, 'at': DateTime.now().millisecondsSinceEpoch, 'data': feed}));
+String encodeCatalogCache(Catalog catalog, int at) => jsonEncode({
+  'v': 4,
+  'at': at,
+  'data': {
+    for (final provider in catalog.entries)
+      provider.key: [provider.value.name, provider.value.api, {
+        for (final MapEntry(key: id, value: m) in provider.value.models.entries)
+          id: [m.n, m.c, m.max, m.vision, m.r, m.video, m.pdf],
+      }],
+  },
+});
+
+void _writeCache(Catalog data) => AiRegistryCache.write(
+    encodeCatalogCache(data, DateTime.now().millisecondsSinceEpoch));
 
 Catalog _normalize(Map raw) {
   final out = <String, CatalogProvider>{};
@@ -95,6 +135,7 @@ Catalog _normalize(Map raw) {
           modalities == null ? m['attachment'] == true : input.contains('image'),
           m['reasoning'] == true,
           pdf: input.contains('pdf'),
+          video: input.contains('video'),
         );
       });
     }
@@ -225,6 +266,15 @@ CatalogModel? _lookupAnywhere(String providerId, String modelId, [String? modelN
   return _matchModelId(_remote ?? const {}, modelId) ?? _matchModelId(modelCatalog, modelId);
 }
 
+void clearCatalogCache(String? Function() reader, void Function(String) writer) {
+  if (AiRegistryCache.reader != reader || AiRegistryCache.writer != writer) {
+    return;
+  }
+  AiRegistryCache.reader = null;
+  AiRegistryCache.writer = null;
+  resetCatalog();
+}
+
 /// Pulls the remote feed into memory once. Later synchronous lookups see it.
 void restoreCatalog() {
   final cached = _readCache();
@@ -238,6 +288,7 @@ Future<void> warmCatalog() => _loadRemote().then((_) {});
 /// Drops the memoised feed so the next lookup refetches. Tests swap the cache
 /// seam out from under the module global and need a clean slate each time.
 void resetCatalog() {
+  _epoch++;
   _remote = null;
   _pending = null;
 }

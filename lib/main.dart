@@ -23,7 +23,20 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   final (store, ai) = await loadAppState();
-  runApp(TgApp(store: store, ai: ai));
+  final launch = Notifier.instance
+      .init(onTap: (chatId) => openChatById(store, chatId))
+      .then((_) => Notifier.instance.launchPayload());
+  final notificationReady = launch.then<void>((_) {});
+  runApp(TgApp(
+    store: store,
+    ai: ai,
+    launchChat: launch,
+    startServices: (store, closing) => bootStore(
+      store,
+      closing,
+      notificationReady: notificationReady,
+    ),
+  ));
   // one automatic update check per launch, a couple of seconds after the
   // first frame so it never covers the launch paint. Lives here rather than
   // in a widget initState so widget tests pumping TgApp directly never see
@@ -34,14 +47,7 @@ Future<void> main() async {
     unawaited(checkAndShowUpdate(ctx));
     maybeShowWhatsNew(ctx);
   });
-  unawaited(() async {
-    final launchChatId = await Notifier.instance.launchPayload();
-    if (launchChatId != null && launchChatId.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        openChatById(store, launchChatId);
-      });
-    }
-  }());
+
 }
 
 // android reports zh_TW and zh_HK without a script tag often enough that the
@@ -55,7 +61,15 @@ Locale? resolveLocale(Locale? device, Iterable<Locale> supported) {
 }
 
 class TgApp extends StatefulWidget {
-  const TgApp({super.key, required this.store, required this.ai});
+  const TgApp({
+    super.key,
+    required this.store,
+    required this.ai,
+    this.startServices,
+    this.launchChat,
+  });
+  final Future<void> Function(Store, bool Function())? startServices;
+  final Future<String?>? launchChat;
   final Store store;
   final AiConfig ai;
 
@@ -64,6 +78,44 @@ class TgApp extends StatefulWidget {
 }
 
 class _TgAppState extends State<TgApp> with WidgetsBindingObserver {
+  bool _closing = false;
+  late bool _ready = widget.startServices == null;
+  Future<void>? _services;
+
+  Future<void> _start() async {
+    if (!mounted || _closing) return;
+    final launch = widget.launchChat;
+    final start = widget.startServices;
+    if (start != null) {
+      _services = start(widget.store, () => _closing);
+      try {
+        await _services;
+      } finally {
+        if (mounted && !_closing) setState(() => _ready = true);
+      }
+    }
+    final chatId = await launch;
+    if (!mounted || _closing) return;
+    if (chatId != null && chatId.isNotEmpty) {
+      setNotificationNavigationReady(true);
+      openChatById(widget.store, chatId);
+    } else {
+      openPendingNotification(widget.store);
+    }
+  }
+
+  Future<void> _shutdown() async {
+    if (_closing) return;
+    _closing = true;
+    setNotificationNavigationReady(false);
+    final store = widget.store;
+    try {
+      await _services;
+    } finally {
+      await store.shutdownForReplace();
+    }
+  }
+
   late final _settings = ValueNotifier((widget.store.locale, widget.store.onboarded));
 
   void _updateSettings() {
@@ -85,6 +137,10 @@ class _TgAppState extends State<TgApp> with WidgetsBindingObserver {
     super.initState();
     widget.store.addListener(_updateSettings);
     WidgetsBinding.instance.addObserver(this);
+    setNotificationNavigationReady(widget.startServices == null);
+    if (widget.startServices != null || widget.launchChat != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_start()));
+    }
   }
 
   @override
@@ -92,7 +148,7 @@ class _TgAppState extends State<TgApp> with WidgetsBindingObserver {
     widget.store.removeListener(_updateSettings);
     _settings.dispose();
     WidgetsBinding.instance.removeObserver(this);
-    unawaited(widget.store.shutdownForReplace());
+    unawaited(_shutdown());
     super.dispose();
   }
 
@@ -104,10 +160,15 @@ class _TgAppState extends State<TgApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      widget.store.setForeground(true);
+      if (_closing) return;
+      if (_ready) {
+        widget.store.setForeground(true);
+      } else {
+        widget.store.humanMode.setForeground(true);
+      }
     } else if (state == AppLifecycleState.detached) {
       widget.store.setForeground(false);
-      unawaited(widget.store.shutdownForReplace());
+      unawaited(_shutdown());
     } else {
       widget.store.setForeground(false);
     }
@@ -151,7 +212,7 @@ class _TgAppState extends State<TgApp> with WidgetsBindingObserver {
                   builder: (context, child) => L10nSync(
                     child: DefaultTextStyle(
                       style: const TextStyle(fontSize: 16, color: Color(0xFF000000), decoration: TextDecoration.none, fontWeight: FontWeight.w400),
-                      child: child!,
+                      child: IgnorePointer(ignoring: !_ready, child: child!),
                     ),
                   ),
                   home: settings.$2 ? const DialogsPage() : const OnboardingPage(),

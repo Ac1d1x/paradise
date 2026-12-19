@@ -300,7 +300,7 @@ class Store extends ChangeNotifier {
     s.tools.onBackupDirty = s.markBackupDirty;
     s.webConfig.addListener(s.markBackupDirty);
     s.worldBooks.addListener(s.markBackupDirty);
-    s.skills.addListener(s.markBackupDirty);
+    s.skills.onBackupDirty = s.markBackupDirty;
     s.attachSpeech(SpeechConfig.fromPrefs(s._sp));
     themeCtl.setDark(s.dark, animate: false);
     return s;
@@ -315,11 +315,11 @@ class Store extends ChangeNotifier {
     config.addListener(_onSpeechChanged);
   }
 
-  void attachAi(AiConfig config) {
+  void attachAi(AiConfig config, {bool deferRecall = false}) {
     _ai?.removeListener(_onAiChanged);
     _ai = config;
     config.addListener(_onAiChanged);
-    recallCoordinator.configurationChanged();
+    if (!deferRecall) recallCoordinator.configurationChanged();
   }
 
   void _onAiChanged() {
@@ -340,7 +340,7 @@ class Store extends ChangeNotifier {
     _speech?.removeListener(_onSpeechChanged);
     webConfig.removeListener(markBackupDirty);
     worldBooks.removeListener(markBackupDirty);
-    skills.removeListener(markBackupDirty);
+    skills.onBackupDirty = null;
     if (human?.onBackupDirty == markBackupDirty) human!.onBackupDirty = null;
     if (tools.onBackupDirty == markBackupDirty) tools.onBackupDirty = null;
     if (recallCoordinator.store != null) unawaited(recallCoordinator.stopAndDrain());
@@ -389,7 +389,7 @@ class Store extends ChangeNotifier {
     await closeTerminals?.call(null);
     await _backup.waitForWrites();
     await _conversationWorkspace.closeAllExecSessions();
-    _ai?.gateway.close();
+    await _ai?.closeNetwork();
     await _chat.shutdownForReplace();
     await human?.flush();
     await releaseWriter?.call();
