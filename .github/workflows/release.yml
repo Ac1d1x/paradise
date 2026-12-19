@@ -123,32 +123,42 @@ jobs:
       - name: Build the universal APK
         run: flutter build apk --release
 
-      # Proves the signing config took effect, which a successful build alone
-      # does not: an APK signed with the debug key also builds fine, and that is
-      # the failure mode this repository used to have.
-      - name: Verify the signature on every APK
+      - name: Fetch pinned on-device vector model
         run: |
-          APKSIGNER="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner"
-          for apk in build/app/outputs/flutter-apk/*.apk; do
-            case "$apk" in *debug*) continue;; esac
-            echo "=== $(basename "$apk")"
-            "$APKSIGNER" verify --verbose "$apk" | grep -Ei "Verified using|scheme" || true
-            "$APKSIGNER" verify --print-certs "$apk" | grep -i "DN:" || true
-          done
+          mkdir -p android/app/model-assets/models
+          MODEL_PATH="android/app/model-assets/models/bge-small-zh-v1.5-q8_0.gguf"
+          curl -fL "https://github.com/Ac1d1x/paradise/releases/download/models-bge-v1/bge-small-zh-v1.5-q8_0.gguf" -o "$MODEL_PATH"
+          echo "02bb9b466d6b40b0beee171f3ba03fd7f441d15c7d4d0ddde42e17409c376541  $MODEL_PATH" | sha256sum -c -
 
-      # Names the ABIs so a user does not have to guess which file is theirs,
-      # which is the single most common question about a multi-APK release.
-      - name: Rename with the version
+      - name: Stage standard APKs before bundled build
         run: |
           VERSION=$(grep -E '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
           mkdir -p dist
           for abi in armeabi-v7a arm64-v8a x86_64; do
             src="build/app/outputs/flutter-apk/app-$abi-release.apk"
             [ -f "$src" ] || { echo "::error::missing $src"; exit 1; }
-            mv "$src" "dist/paradise-$VERSION-$abi.apk"
+            cp "$src" "dist/paradise-$VERSION-$abi.apk"
           done
-          mv build/app/outputs/flutter-apk/app-release.apk "dist/paradise-$VERSION-universal.apk"
-          ls -la dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/paradise-$VERSION-universal.apk"
+
+      - name: Build the bundled-vector arm64-v8a APK
+        run: |
+          VERSION=$(grep -E '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
+          flutter build apk --release --target-platform android-arm64 --split-per-abi --android-project-arg=bundleEmbedModel=true
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist/paradise-$VERSION-arm64-v8a-vector.apk"
+          ls -lh dist
+
+      # Proves the signing config took effect, which a successful build alone
+      # does not: an APK signed with the debug key also builds fine, and that is
+      # the failure mode this repository used to have.
+      - name: Verify the signature on every APK
+        run: |
+          APKSIGNER="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner"
+          for apk in dist/*.apk; do
+            echo "=== $(basename "$apk")"
+            "$APKSIGNER" verify --verbose "$apk" | grep -Ei "Verified using|scheme" || true
+            "$APKSIGNER" verify --print-certs "$apk" | grep -i "DN:" || true
+          done
 
       # Draft, not published: the APKs are unsigned by anything but this key and
       # nobody has looked at the notes yet.
@@ -163,10 +173,11 @@ jobs:
 
           | File | ABI |
           | --- | --- |
-          | \`paradise-$VERSION-arm64-v8a.apk\` | 64-bit ARM, almost every current phone |
+          | \`paradise-$VERSION-arm64-v8a-vector.apk\` | 64-bit ARM with built-in BGE-small-zh-v1.5 on-device vector memory (Recommended) |
+          | \`paradise-$VERSION-arm64-v8a.apk\` | 64-bit ARM, standard (BM25 recall) |
           | \`paradise-$VERSION-armeabi-v7a.apk\` | 32-bit ARM, older and cheaper devices |
           | \`paradise-$VERSION-x86_64.apk\` | Intel and AMD, emulators |
-          | \`paradise-$VERSION-universal.apk\` | all of the above in one file, the largest |
+          | \`paradise-$VERSION-universal.apk\` | all of the above in one file (standard) |
 
           Install the one matching your device; \`uname -m\` tells you if you are
           not sure. Android will refuse an APK built for a different ABI.

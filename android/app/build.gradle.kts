@@ -172,7 +172,7 @@ val fetchLlamaCpp = tasks.register("fetchLlamaCpp") {
     }
 }
 
-tasks.matching { it.name == "configureCMakeDebug[arm64-v8a]" || it.name == "configureCMakeRelease[arm64-v8a]" }.configureEach {
+tasks.matching { it.name.startsWith("configureCMake") && it.name.endsWith("[arm64-v8a]") }.configureEach {
     dependsOn(fetchLlamaCpp)
 }
 
