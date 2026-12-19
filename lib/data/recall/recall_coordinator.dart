@@ -192,7 +192,10 @@ class RecallCoordinator {
     }
   }
 
+  bool _stopped = false;
   Future<void> stopAndDrain() async {
+    _stopped = true;
+    await _vectorIndexer?.stopAndDrain();
     await gardener.stopAndDrain();
     await waitForAutomatic();
   }
@@ -239,10 +242,7 @@ class RecallCoordinator {
       modelTag: () => RecallEmbeddingRuntime.modelTag,
       modelGeneration: () => RecallEmbeddingRuntime.generation,
       ensureModel: () async {
-        if (!await RecallModelInstaller.isBundled) return;
-        if (!RecallEmbeddingRuntime.isLoaded) {
-          await RecallEmbeddingRuntime.loadBundled();
-        }
+        await RecallEmbeddingRuntime.ensureLoaded();
       },
       embed: RecallEmbeddingRuntime.embed,
       nowMs: nowMs,
@@ -251,7 +251,7 @@ class RecallCoordinator {
   }
 
   Future<void> indexVectors({bool rebuild = false}) async {
-    if (!settings.recall.hybridEnabled || isHeadless()) return;
+    if (_stopped || !settings.recall.hybridEnabled || isHeadless()) return;
     try {
       await vectorIndexer?.schedule(rebuild: rebuild);
     } catch (_) {

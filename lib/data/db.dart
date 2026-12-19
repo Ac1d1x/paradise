@@ -20,7 +20,7 @@ class ChatDb {
   ChatDb._(this._db);
 
   final Database _db;
-  late final recall = RecallStore(_db);
+  late final recall = RecallStore(_db, onAtomsChanged: recallVectors.invalidate);
   late final recallVectors = RecallVectorStore(_db);
 
   static const _file = 'paradise.db';
@@ -223,8 +223,8 @@ class ChatDb {
   /// changed rather than the conversation. A null [dirty] keeps the old
   /// whole-list behaviour, which is still the right answer for a restore, a
   /// migration or a reorder, where every row is genuinely new.
-  Future<void> saveChat(Chat c, int ord, {List<Msg>? msgs, Set<int>? dirty, bool resetHistory = false, RecallScope? restore}) async {
-    final head = c.toJson(includeMessages: false);
+  Future<void> saveChat(Chat c, int ord, {List<Msg>? msgs, Set<int>? dirty, bool headDirty = true, bool resetHistory = false, RecallScope? restore}) async {
+    final head = headDirty ? c.toJson(includeMessages: false) : null;
     await _db.transaction((txn) async {
       // UPSERT, not INSERT OR REPLACE. `replace` resolves an id conflict by
       // deleting the old chats row first, and messages.chat_id carries ON
@@ -233,11 +233,13 @@ class ChatDb {
       // inside the same transaction; the incremental and head-only paths write
       // only their own rows and lost the rest. `ON CONFLICT DO UPDATE` keeps
       // the parent row alive, which keeps the children alive.
-      await txn.rawInsert(
-        'INSERT INTO chats (id, ord, head) VALUES (?, ?, ?) '
-        'ON CONFLICT(id) DO UPDATE SET ord = excluded.ord, head = excluded.head',
-        [c.id, ord, jsonEncode(head)],
-      );
+      if (head != null) {
+        await txn.rawInsert(
+          'INSERT INTO chats (id, ord, head) VALUES (?, ?, ?) '
+          'ON CONFLICT(id) DO UPDATE SET ord = excluded.ord, head = excluded.head',
+          [c.id, ord, jsonEncode(head)],
+        );
+      }
       if (restore != null) {
         await RecallStore.writeScope(txn, c.id, restore);
       } else if (resetHistory) {

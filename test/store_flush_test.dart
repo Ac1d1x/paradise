@@ -76,6 +76,22 @@ void main() {
         reason: 'a head write must not drop message rows');
   });
 
+  test('streaming a persisted message never updates the parent', () async {
+    final path = '${device.path}/stream.db';
+    final store = await Store.load(dbPath: path);
+    final chat = store.createChat('a', 'x');
+    final message = store.addOut(chat, text: 'start');
+    await store.flush();
+    final db = await databaseFactory.openDatabase(path, options: OpenDatabaseOptions(singleInstance: false));
+    await db.execute('''CREATE TRIGGER no_heads BEFORE UPDATE ON chats
+      BEGIN SELECT RAISE(ABORT, 'unexpected head write'); END''');
+    message.text = 'finished';
+    await store.flush();
+    expect((await db.query('messages')).single['data'], contains('finished'));
+    await db.close();
+    await store.shutdownForReplace();
+  });
+
   test('a failed SQLite flush keeps its dirty batch for a later retry',
       () async {
     final path = device.path + '\\paradise.db';

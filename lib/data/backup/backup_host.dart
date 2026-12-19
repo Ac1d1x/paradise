@@ -46,8 +46,8 @@ abstract class BackupHost {
   void importPersonas(BackupDoc doc, BackupReport report,
       {required bool overwrite});
 
-  /// Marks every chat as changed after a wholesale restore.
-  void chatsChanged();
+  bool get streaming;
+  void restoreCompleted();
 
   /// Repaints the UI. [dataChanged] is false for backup bookkeeping, which
   /// must not schedule another backup.

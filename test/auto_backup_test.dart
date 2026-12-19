@@ -178,6 +178,28 @@ void main() {
       });
     });
 
+    test('pending backup revision survives a writer handoff', () async {
+      final path = p.join(device.path, 'handoff.db');
+      final sink = _RecordingSink();
+      final first = await Store.load(dbPath: path);
+      first.debugBackupSink = sink;
+      await first.backupNow();
+      await first.shutdownForReplace();
+      final second = await Store.load(dbPath: path);
+      second.debugBackupSink = sink;
+      final later = DateTime.now().add(const Duration(minutes: 5));
+      await second.debugAutoBackupTick(later);
+      expect(sink.writes, 1);
+      second.createChat('new', 'prompt');
+      await second.shutdownForReplace();
+      final third = await Store.load(dbPath: path);
+      third.debugBackupSink = sink;
+      await third.debugAutoBackupTick(later);
+      expect(sink.writes, 2);
+      await third.shutdownForReplace();
+      await device.delete(recursive: true);
+    });
+
     Future<Store> boot() async {
       final store =
           await Store.load(dbPath: p.join(device.path, 'paradise.db'));

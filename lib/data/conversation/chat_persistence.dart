@@ -7,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/perf.dart';
 import '../ai/compaction_types.dart';
 import '../db.dart';
-import '../recall/recall_models.dart';
+import 'chat_export.dart';
 import '../recall/recall_store.dart';
 import '../recall/recall_vector_store.dart';
 import '../models.dart';
@@ -85,18 +85,7 @@ class ChatPersistence {
       return (chats: [for (final c in _chats()) c.toJson()], recall: null);
     }
     return committed(() async {
-      void corrupt(Object error) => throw error;
-      final chats = await db.loadChats(onSkipped: corrupt);
-      for (final chat in chats) {
-        chat.msgs.addAll(await db.loadMsgs(chat.id, onSkipped: corrupt));
-      }
-      return (
-        chats: [for (final c in chats) c.toJson()],
-        recall: {
-          globalRecallScope: db.recall.exportScope(globalRecallScope),
-          for (final c in chats) c.id: db.recall.exportScope(c.id),
-        }
-      );
+      return exportCommittedChats(db);
     });
   }
 
@@ -111,10 +100,14 @@ class ChatPersistence {
           _resetHistory.remove(chat.id);
         }
         install();
-        if (db == null) markDirty(chat, fullRewrite: true);
+        if (db == null) {
+          markDirty(chat, fullRewrite: true);
+          scheduleSave();
+        }
         host.bump();
       });
 
+  final Set<String> _heads = {};
   final Set<String> _dirtyIds = {};
   final Map<String, Set<int>> _dirtyMsgs = {};
   final Set<String> _dirtyIdsFallback = {};
@@ -206,6 +199,7 @@ class ChatPersistence {
   }
 
   void markDirty(Chat c, {bool fullRewrite = false}) {
+    _heads.add(c.id);
     _dirtyIds.add(c.id);
     if (fullRewrite) _dirtyIdsFallback.add(c.id);
   }
@@ -216,6 +210,7 @@ class ChatPersistence {
 
   void markAllDirty() {
     final list = _chats();
+    _heads.addAll(list.map((e) => e.id));
     _dirtyIds.addAll(list.map((e) => e.id));
     _dirtyIdsFallback.addAll(list.map((e) => e.id));
     host.bump();
@@ -223,6 +218,7 @@ class ChatPersistence {
   }
 
   void _onChat(Chat c) {
+    _heads.add(c.id);
     _dirtyIds.add(c.id);
     if ((_hooked[c] ?? -1) != c.msgs.length) {
       _dirtyIdsFallback.add(c.id);
@@ -275,25 +271,28 @@ class ChatPersistence {
     if (_dirtyIds.isEmpty) return;
     _lastSaveAt = DateTime.now();
     final ids = [..._dirtyIds];
+    final heads = Set.of(_heads);
+    _heads.clear();
     final dirty = Map.of(_dirtyMsgs);
     final fallback = Set.of(_dirtyIdsFallback);
     _dirtyIds.clear();
     _dirtyMsgs.clear();
     _dirtyIdsFallback.clear();
-    final job = _writes.then((_) => _writeBatch(ids, dirty, fallback));
+    final job = _writes.then((_) => _writeBatch(ids, dirty, fallback, heads));
     _pendingWrites.add(job);
     // Flush observes the original futures, the serial tail always recovers.
     _writes = job.then<void>((_) {
       _pendingWrites.remove(job);
     }, onError: (Object error) {
       _pendingWrites.remove(job);
+      _heads.addAll(heads);
       _restoreBatch(ids, dirty, fallback);
       scheduleSave();
     });
   }
 
   Future<void> _writeBatch(List<String> ids, Map<String, Set<int>> dirty,
-      Set<String> fallback) async {
+      Set<String> fallback, Set<String> heads) async {
     final list = _chats();
     final db = _db;
     if (db == null) {
@@ -313,12 +312,13 @@ class ChatPersistence {
         _resetHistory.remove(id);
       } else {
         final c = list[at];
-        _chatOrd[id] ??= maxOrd + 1;
+        final ord = _chatOrd[id] ?? maxOrd + 1;
         final rows =
             fallback.contains(id) ? null : (dirty[id] ?? const <int>{});
         final reset = _resetHistory[id];
-        await db.saveChat(c, _chatOrd[id]!,
+        await db.saveChat(c, ord, headDirty: heads.contains(id) || !_chatOrd.containsKey(id),
             msgs: c.msgs, dirty: rows, resetHistory: reset != null);
+        _chatOrd[id] = ord;
         if (identical(_resetHistory[id], reset)) _resetHistory.remove(id);
       }
     }

@@ -23,7 +23,7 @@ class AutoBackup {
   /// Last successful write, ms epoch.
   int lastAt = 0;
 
-  /// The last backed-up Store revision in this process, not a persisted hash.
+  /// The last successfully archived Store revision.
   int lastHash = 0;
 
   bool get enabled => mode != 'off';

@@ -27,38 +27,68 @@ class RecallVectorIndexer {
   final void Function() onChanged;
   Future<void> _tail = Future.value();
 
+  bool _scheduled = false;
+  bool _rebuild = false;
+  bool _stopped = false;
+
   Future<void> schedule({bool rebuild = false}) {
-    final job = _tail.then((_) => _index(rebuild: rebuild));
+    if (_stopped) return _tail;
+    _rebuild |= rebuild;
+    if (_scheduled) return _tail;
+    _scheduled = true;
+    final job = _tail.then((_) async {
+      _scheduled = false;
+      final clear = _rebuild;
+      _rebuild = false;
+      await _index(rebuild: clear);
+    });
     _tail = job.then<void>((_) {}, onError: (Object _) {});
     return job;
   }
 
+  Future<void> stopAndDrain() {
+    _stopped = true;
+    return _tail;
+  }
+
   Future<void> _index({required bool rebuild}) async {
-    if (!enabled()) return;
-    await ensureModel();
-    if (!enabled()) return;
+    if (_stopped || !enabled()) return;
     final tag = modelTag();
-    final generation = modelGeneration();
     if (rebuild) await vectors.clearModel(tag);
-    final indexed = await vectors.loadValid(modelTag: tag, dimension: 512);
-    final indexedIds = indexed.map((row) => row.atomId).toSet();
-    for (final atom in recall.allAtoms) {
-      if (!enabled() || modelGeneration() != generation) return;
-      if (atom.alwaysOn ||
-          atom.text.trim().isEmpty ||
-          indexedIds.contains(atom.id)) {
-        continue;
+    final indexed = await vectors.indexedIds(tag, 512);
+    final pending = recall.allAtoms
+        .where((atom) =>
+            !atom.alwaysOn &&
+            atom.text.trim().isNotEmpty &&
+            !indexed.contains(atom.id))
+        .toList();
+    if (_stopped || !enabled() || pending.isEmpty) return;
+    await ensureModel();
+    final generation = modelGeneration();
+    bool current() =>
+        !_stopped &&
+        enabled() &&
+        modelGeneration() == generation &&
+        modelTag() == tag;
+    for (var start = 0; start < pending.length; start += 12) {
+      final batch = <VectorInput>[];
+      for (final atom in pending.skip(start).take(12)) {
+        if (!current()) return;
+        try {
+          final vector = await embed(atom.text);
+          if (vector.length == 512) batch.add((atom: atom, vector: vector));
+        } catch (_) {
+          // A single bad sample must not block following atoms.
+        }
       }
-      final vector = await embed(atom.text);
-      final saved = await vectors.save(
-        atom: atom,
-        modelTag: tag,
-        vector: vector,
-        nowMs: nowMs(),
-        generationIsCurrent: () =>
-            enabled() && modelTag() == tag && modelGeneration() == generation,
-      );
-      if (saved) onChanged();
+      if (!current()) return;
+      if (batch.isNotEmpty &&
+          await vectors.saveBatch(batch,
+                  modelTag: tag, nowMs: nowMs(), generationIsCurrent: current) >
+              0) {
+        onChanged();
+      }
+      await Future<void>.delayed(Duration.zero);
     }
   }
 }

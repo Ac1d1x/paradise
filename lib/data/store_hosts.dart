@@ -114,7 +114,9 @@ class StoreBackupHost implements BackupHost {
           {required bool overwrite}) =>
       cardsStore.importBackup(doc, report, overwrite: overwrite);
   @override
-  void chatsChanged() => _s.chatsChanged();
+  bool get streaming => _s.chats.any(_s.busy);
+  @override
+  void restoreCompleted() => _s.bump();
   @override
   void bump({bool dataChanged = true}) => _s.bump(dataChanged: dataChanged);
 }

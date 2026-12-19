@@ -26,6 +26,7 @@ class BackupCoordinator {
   late final BackupService _service = BackupService(
     _prefs,
     onboarded: () => _host.onboarded,
+    streaming: () => _host.streaming,
     loadReliable: () => _host.loadReliable,
     exportArchive: () => exportBackupArchive(includeSecrets: false),
     notify: () => _host.bump(dataChanged: false),
@@ -287,7 +288,7 @@ class BackupCoordinator {
 
     _host.ai?.importBackup(doc, report, overwrite: overwrite);
     if (report.chats > 0) {
-      _host.chatsChanged();
+      _host.restoreCompleted();
     } else if (report.hasChanges) {
       _host.bump();
     }

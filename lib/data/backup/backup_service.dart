@@ -16,6 +16,7 @@ class BackupService {
     required bool Function() loadReliable,
     required Future<Uint8List> Function() exportArchive,
     required void Function() notify,
+    this.streaming,
     BackupSink? sink,
   })  : _prefs = prefs,
         _onboarded = onboarded,
@@ -38,12 +39,19 @@ class BackupService {
 
   BackupSink? _backupSink;
   int _dataVersion = 0;
-  bool _backupDirty = true;
+  bool _revisionFailed = false;
+  final bool Function()? streaming;
+  DateTime? _deferredSince;
+  Future<void> _revisionWrite = Future.value();
+  static const _pending = 'autoBackup.pendingRevision';
+  static const _archived = 'autoBackup.archivedRevision';
   Future<void>? _backupJob;
 
   /// Loads policy and target preferences without scheduling a write.
   void load() {
+    _dataVersion = _prefs.getInt(_pending) ?? 1;
     autoBackup
+      ..lastHash = _prefs.getInt(_archived) ?? 0
       ..mode = _prefs.getString('autoBackup.mode') ?? 'change'
       ..intervalMin = _prefs.getInt('autoBackup.intervalMin') ?? 720
       ..windowStart = _prefs.getInt('autoBackup.windowStart') ?? 180
@@ -60,9 +68,22 @@ class BackupService {
     }
   }
 
-  /// The revision is only meaningful within this instance's lifetime; an edit
-  /// during a write must remain newer than the last backed-up revision.
-  void markDirty() => _dataVersion++;
+  // Persist one revision per dirty period. A new edit while the archive is
+  // in flight needs a distinct revision so success cannot swallow it.
+  int? _writingRevision;
+  void markDirty() {
+    if (_dataVersion > autoBackup.lastHash && _writingRevision != _dataVersion) return;
+    final revision = ++_dataVersion;
+    _revisionWrite = _persistRevision(revision).catchError((Object _) {
+      _revisionFailed = true;
+    });
+  }
+
+  Future<void> _persistRevision(int revision) async {
+    if (!await _prefs.setInt(_pending, revision)) {
+      throw StateError('Could not persist pending backup revision');
+    }
+  }
 
   /// Persists the policy; turning a mode on kicks an immediate write so the
   /// switch never sits on an empty promise.
@@ -93,18 +114,25 @@ class BackupService {
     if (!_loadReliable()) {
       // A partial read is not a backup. Leave the previous fixed-name archive
       // and the remote copy taken from it untouched.
-      _backupDirty = true;
+      markDirty();
       return;
     }
     final now = at ?? DateTime.now();
     final fingerprint = _dataVersion;
-    final changed = _backupDirty || fingerprint != policy.lastHash;
+    final changed = fingerprint != policy.lastHash;
     if (!force && !policy.shouldRun(now, dataChanged: changed)) return;
+    if (!force && streaming?.call() == true) {
+      _deferredSince ??= now;
+      if (now.difference(_deferredSince!) < const Duration(minutes: 2)) return;
+    }
+    _deferredSince = null;
+    _writingRevision = fingerprint;
     final job = _writeBackup(sink, now, fingerprint);
     _backupJob = job;
     try {
       await job;
     } finally {
+      _writingRevision = null;
       _backupJob = null;
     }
   }
@@ -113,6 +141,8 @@ class BackupService {
   /// copy remains best effort and does not hold up that job.
   Future<void> waitForWrites() async {
     await _backupJob;
+    await _revisionWrite;
+    if (_revisionFailed) await _persistRevision(_dataVersion);
   }
 
   Future<void> _writeBackup(
@@ -122,13 +152,15 @@ class BackupService {
   ) async {
     final Uint8List bytes;
     try {
+      await _revisionWrite;
+      if (_revisionFailed) await _persistRevision(_dataVersion);
       bytes = await _exportArchive();
       await sink.write(bytes);
+      if (!await _prefs.setInt(_archived, fingerprint)) throw StateError('Backup revision write failed');
       autoBackup.noteSuccess(now, fingerprint);
-      _backupDirty = false;
       await _prefs.setInt('autoBackup.lastAt', autoBackup.lastAt);
     } catch (_) {
-      _backupDirty = true;
+      markDirty();
       return;
     }
     _notify();

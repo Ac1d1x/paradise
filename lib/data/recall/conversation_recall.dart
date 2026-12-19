@@ -4,14 +4,20 @@ import '../models.dart';
 import '../conversation/chat_persistence.dart';
 import '../world_book/world_book.dart';
 import 'recall_engine.dart';
+import 'recall_models.dart';
+import 'recall_vector_store.dart';
 import 'recall_store.dart';
 import 'embedding/embedder.dart';
 
 List<ChatTurn> renderRecallHistory(
-    Chat chat, List<ChatTurn> turns, RecallStore? recall, {String? only}) {
+    Chat chat, List<ChatTurn> turns, RecallStore? recall,
+    {String? only}) {
   if (recall == null || !recall.settings.enabled) return turns;
   final engine = RecallEngine(recall);
-  final messages = {for (final message in chat.msgs) if (only == null || message.id == only) message.id: message};
+  final messages = {
+    for (final message in chat.msgs)
+      if (only == null || message.id == only) message.id: message
+  };
   final out = List<ChatTurn>.of(turns);
   for (var i = 0; i < out.length; i++) {
     final turn = out[i];
@@ -55,29 +61,29 @@ Future<bool> prepareRecallSnapshot(
     return false;
   }
   final engine = RecallEngine(recall);
+  final query = anchor.text;
+  final access = chat.persona.memoryAccess;
+  final vectors = persistence.recallVectors;
+  final epoch = vectors?.generation;
+  int? modelGeneration;
   List<double>? queryVector;
-  var atomVectors = <String, List<double>>{};
-  if (recall.settings.hybridEnabled && persistence.recallVectors != null &&
-      RecallEmbeddingRuntime.isLoaded && engine.canRankVectors(chat, anchor.text)) {
+  List<VerifiedVector> rows = const [];
+  if (recall.settings.hybridEnabled &&
+      vectors != null &&
+      engine.canRankVectors(chat, query)) {
     try {
-      final vectorStore = persistence.recallVectors;
-      final futures = <Future<void>>[
-        RecallEmbeddingRuntime.embed(anchor.text).then((value) {
-          queryVector = value;
-        }),
-      ];
-      if (vectorStore != null) {
-        futures.add(vectorStore
-            .loadValid(
-                modelTag: RecallEmbeddingRuntime.modelTag, dimension: 512)
-            .then((rows) {
-          atomVectors = {for (final row in rows) row.atomId: row.vector};
-        }));
-      }
-      await Future.wait(futures).timeout(const Duration(milliseconds: 1500));
+      final result = await (
+        RecallEmbeddingRuntime.embedQuery(query),
+        vectors.loadValid(
+            modelTag: RecallEmbeddingRuntime.modelTag,
+            dimension: 512,
+            scopes: {chat.id, if (access.readsGlobal) globalRecallScope}),
+      ).wait.timeout(const Duration(milliseconds: 1500));
+      modelGeneration = result.$1.generation;
+      queryVector = result.$1.vector;
+      rows = result.$2;
     } catch (_) {
-      queryVector = null;
-      atomVectors = {};
+      // Retrieval remains lexical if the model is unavailable or too slow.
     }
   }
   final written = await persistence.committed(() async {
@@ -88,6 +94,27 @@ Future<bool> prepareRecallSnapshot(
         !recall.settings.enabled ||
         !chat.persona.memoryAccess.readsRole) {
       return false;
+    }
+    final atomVectors = <String, List<double>>{};
+    if (query != anchor.text ||
+        access != chat.persona.memoryAccess ||
+        modelGeneration != RecallEmbeddingRuntime.generation ||
+        epoch != vectors?.generation ||
+        !recall.settings.hybridEnabled) {
+      queryVector = null;
+    } else {
+      for (final row in rows) {
+        final atom = recall.atom(row.atomId);
+        if (atom == null ||
+            atom.alwaysOn ||
+            atom.version != row.version ||
+            (atom.scope != chat.id &&
+                !(access.readsGlobal && atom.scope == globalRecallScope)) ||
+            RecallVectorStore.contentHash(atom) != row.hash) {
+          continue;
+        }
+        atomVectors[row.atomId] = row.vector;
+      }
     }
     final already = {
       for (final message in chat.msgs)

@@ -10,6 +10,7 @@ import 'data/ai_config.dart';
 import 'data/human/notifications.dart';
 import 'data/speech_config.dart';
 import 'data/store.dart';
+import 'data/recall/embedding/embedder.dart';
 import 'l10n/x.dart';
 import 'ui/ai_model_picker.dart' show AiScope;
 import 'ui/dialogs_page.dart';
@@ -93,6 +94,11 @@ class _TgAppState extends State<TgApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(widget.store.shutdownForReplace());
     super.dispose();
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    unawaited(RecallEmbeddingRuntime.unload());
   }
 
   @override

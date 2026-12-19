@@ -42,6 +42,22 @@ class NativeEmbedder implements Embedder {
   NativeEmbedder._(this._responses);
 
   SendPort? _commands;
+  bool get alive => _commands != null;
+  Future<void> _tail = Future.value();
+  Future<void>? _shutdown;
+  int? _address;
+
+  void _exit(Object error) {
+    _commands = null;
+    _address = null;
+    if (!_ready.isCompleted) _ready.completeError(error);
+    for (final request in _pending.values) {
+      request.completeError(error);
+    }
+    _pending.clear();
+    _responses.close();
+  }
+
   int _requestId = 0;
   final Map<int, Completer<Object?>> _pending = {};
   final ReceivePort _responses;
@@ -73,7 +89,11 @@ class NativeEmbedder implements Embedder {
         if (!worker._ready.isCompleted) worker._ready.complete(message);
         return;
       }
-      final values = message as Map<Object?, Object?>;
+      if (message is! Map) {
+        worker._exit(StateError('Embedding worker exited'));
+        return;
+      }
+      final values = message;
       final id = values['id']! as int;
       final completer = worker._pending.remove(id);
       if (completer == null) return;
@@ -83,10 +103,21 @@ class NativeEmbedder implements Embedder {
         completer.complete(values['value']);
       }
     });
-    await Isolate.spawn(workerEntry, responses.sendPort);
-    worker._commands = await worker._ready.future;
-    await worker._request('load', modelPath);
-    return worker;
+    try {
+      final ready = worker._ready.future;
+      final spawned = Isolate.spawn(workerEntry, responses.sendPort,
+          onExit: responses.sendPort, onError: responses.sendPort);
+      final ports =
+          await Future.wait<Object>([spawned, ready], eagerError: true);
+      worker._commands = ports.last as SendPort;
+      final result = await worker._request('load', modelPath);
+      worker._address = result as int?;
+      return worker;
+    } catch (_) {
+      if (worker.alive) await worker.unload();
+      responses.close();
+      rethrow;
+    }
   }
 
   Future<Object?> _request(String method, [Object? value]) {
@@ -107,51 +138,156 @@ class NativeEmbedder implements Embedder {
   }
 
   @override
-  Future<List<double>> embed(String text) async =>
-      (await _request('embed', text) as List<Object?>).cast<double>();
+  Future<List<double>> embed(String text,
+      {Duration timeout = const Duration(seconds: 15)}) {
+    if (_shutdown != null) return Future.error(StateError('Worker draining'));
+    final clock = Stopwatch()..start();
+    final job = _tail.then((_) async {
+      final remaining = timeout - clock.elapsed;
+      if (remaining <= Duration.zero) {
+        throw TimeoutException('Embedding queue timeout');
+      }
+      final timer = Timer(remaining, () {
+        // The worker cannot handle a port message while inside synchronous FFI.
+        // Only this request can be active until its native reply arrives.
+        final address = _address;
+        if (address == null) return;
+        DynamicLibrary.open('libbass_recall.so').lookupFunction<
+                Void Function(Pointer<Void>), void Function(Pointer<Void>)>(
+            'bass_recall_cancel')(Pointer.fromAddress(address));
+      });
+      try {
+        final result = await _request('embed', text);
+        return (result as List<Object?>).cast<double>();
+      } finally {
+        timer.cancel();
+      }
+    });
+    _tail = job.then<void>((_) {}, onError: (Object _) {});
+    return job;
+  }
 
   @override
-  Future<void> unload() async {
-    await _request('unload');
-    await _request('stop');
-    await _subscription.cancel();
-    _responses.close();
+  Future<void> unload() => _shutdown ??= _close();
+
+  Future<void> _close() async {
+    await _tail;
+    _address = null;
+    try {
+      if (alive) await _request('stop');
+    } finally {
+      _commands = null;
+      await _subscription.cancel();
+      _responses.close();
+    }
   }
 }
 
+enum _ModelState { unloaded, loading, ready, draining }
+
 class RecallEmbeddingRuntime {
   static NativeEmbedder? _worker;
+  static _ModelState _state = _ModelState.unloaded;
+  static Future<void>? _loading;
+  static Future<void>? _draining;
+  static int _active = 0;
+  static Completer<void>? _idle;
+  static bool _removed = false;
+  static Future<void>? _removing;
   static int _generation = 0;
-
-  static bool get isLoaded => _worker != null;
   static int get generation => _generation;
+  static bool get isLoaded =>
+      _state == _ModelState.ready && (_worker?.alive ?? false);
   static const modelTag = RecallModelInstaller.modelSha256;
 
   static Future<Duration> loadBundled() async {
-    final started = DateTime.now();
-    final path = await RecallModelInstaller.installBundled();
+    final started = Stopwatch()..start();
+    if (_removing != null) throw StateError('Model removal pending');
+    final epoch = generation;
+    await _draining;
+    if (epoch != generation || _removing != null) throw StateError('Load interrupted');
+    _removed = false;
+    await ensureLoaded();
+    return started.elapsed;
+  }
+
+  static Future<void> ensureLoaded() async {
+    if (_state == _ModelState.draining || _removed) {
+      throw StateError('Model unavailable');
+    }
+    if (isLoaded) return;
+    await (_loading ??= _load());
+    if (!isLoaded) throw StateError('Load interrupted');
+  }
+
+  static Future<void> _load() async {
+    _state = _ModelState.loading;
     _generation++;
-    await _worker?.unload();
-    _worker = await NativeEmbedder.start(path);
-    return DateTime.now().difference(started);
+    try {
+      if (!await RecallModelInstaller.isBundled) {
+        throw StateError('Model unavailable');
+      }
+      final path = await RecallModelInstaller.installBundled();
+      if (_state == _ModelState.draining) return;
+      _worker = await NativeEmbedder.start(path);
+      if (_state == _ModelState.loading) _state = _ModelState.ready;
+    } finally {
+      _loading = null;
+      if (_state == _ModelState.loading) _state = _ModelState.unloaded;
+    }
   }
 
-  static Future<List<double>> embed(String text) async {
-    final worker = _worker;
-    if (worker == null) throw StateError('Embedding model is not loaded');
-    return worker.embed(text);
+  static Future<({int generation, List<double> vector})> embedQuery(
+      String text) async {
+    const timeout = Duration(milliseconds: 1500);
+    final clock = Stopwatch()..start();
+    await ensureLoaded();
+    final epoch = generation;
+    final vector = await embed(text, timeout: timeout - clock.elapsed);
+    return (generation: epoch, vector: vector);
   }
 
-  static Future<void> unload() async {
-    final worker = _worker;
-    _worker = null;
+  static Future<List<double>> embed(String text,
+      {Duration timeout = const Duration(seconds: 15)}) async {
+    if (!isLoaded || _removed) throw StateError('Model unavailable');
+    _active++;
+    try {
+      return await _worker!.embed(text, timeout: timeout);
+    } finally {
+      if (--_active == 0) _idle?.complete();
+    }
+  }
+
+  static Future<void> unload() => _draining ??= _drain();
+
+  static Future<void> _drain() async {
+    _state = _ModelState.draining;
     _generation++;
-    await worker?.unload();
+    try {
+      await _loading?.catchError((Object _) {});
+      if (_active > 0) {
+        _idle = Completer<void>();
+        await _idle!.future;
+      }
+      await _worker?.unload();
+    } finally {
+      _worker = null;
+      _idle = null;
+      _state = _ModelState.unloaded;
+      _draining = null;
+    }
   }
 
-  static Future<void> removeBundled() async {
-    await unload();
-    await RecallModelInstaller.removeInstalled();
+  static Future<void> removeBundled() => _removing ??= _remove();
+
+  static Future<void> _remove() async {
+    _removed = true;
+    try {
+      await unload();
+      await RecallModelInstaller.removeInstalled();
+    } finally {
+      _removing = null;
+    }
   }
 }
 
@@ -223,6 +359,7 @@ void _embeddingWorker(SendPort main) {
         if (context == nullptr) {
           throw StateError('Could not initialize GGUF context');
         }
+        result = context.address;
       } else if (method == 'embed') {
         final text = (request['value']! as String).toNativeUtf8();
         final output = calloc<Float>(512);

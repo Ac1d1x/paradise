@@ -22,7 +22,17 @@ void _fakeEmbeddingWorker(SendPort main) {
   });
 }
 
+void _exitingWorker(SendPort main) {
+  final commands = ReceivePort();
+  main.send(commands.sendPort);
+  commands.listen((_) => commands.close());
+}
+
 void main() {
+  test('unexpected exit fails the pending load', () async {
+    await expectLater(NativeEmbedder.startWithWorkerForTesting('test', _exitingWorker), throwsStateError);
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('handshake and multiple responses use one ReceivePort subscription',

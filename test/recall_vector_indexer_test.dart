@@ -85,6 +85,8 @@ void main() {
     expect(rows.single.atomId, original.id);
     expect(rows.single.vector, hasLength(512));
     expect(rows.single.vector.first, 1);
+    expect(await db.recallVectors.loadValid(modelTag: 'test-model', dimension: 512, scopes: {'other'}), isEmpty);
+    expect(await db.recallVectors.loadValid(modelTag: 'test-model', dimension: 512, scopes: {}), isEmpty);
     final inspectDb = await openDatabase(path);
     addTearDown(inspectDb.close);
     final stored = await inspectDb.rawQuery(
@@ -124,5 +126,8 @@ void main() {
       atomVectors: {rows.single.atomId: rows.single.vector},
     );
     expect(recalled.map((item) => item['id']), contains(original.id));
+    await inspectDb.update('recall_atoms', {'text': 'different'}, where: 'id=?', whereArgs: [edited.id]);
+    expect(await db.recallVectors.loadValid(modelTag: 'test-model', dimension: 512, scopes: {chatId}), isEmpty);
+    await indexer.stopAndDrain();
   });
 }
