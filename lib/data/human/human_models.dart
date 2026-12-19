@@ -56,6 +56,8 @@ class HumanSettings {
   double stickerFreq = 0.35;
   bool stickerOnly = true;
 
+  bool get proactiveEnabled => promptEnabled && proactive;
+
   /// Compatibility view for older callers and backups.
   bool get enabled => promptEnabled && splitEngineEnabled;
   set enabled(bool value) {

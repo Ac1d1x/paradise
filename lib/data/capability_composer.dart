@@ -82,7 +82,7 @@ class CapabilityComposer {
         if (tool == null) {
           return Future.value('Error: that MCP tool is gone.');
         }
-        return tools.mcp.call(tool, args);
+        return tools.mcp.call(tool, args, cancel: HTool.cancellation);
       },
       permFor: tools.permFor,
       askHandler: tools.askHandler,

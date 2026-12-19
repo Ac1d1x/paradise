@@ -6,7 +6,7 @@ import 'workspace/conversation_workspace.dart';
 Future<void> shutdownStore(Store store, ChatController chat,
     BackupCoordinator backup, ConversationWorkspace workspace) async {
   chat.runner.closing = true;
-  chat.runner.cancelTimers();
+  store.proactive.paused = true;
   try {
     try {
       await Future.wait([
@@ -14,6 +14,7 @@ Future<void> shutdownStore(Store store, ChatController chat,
         if (store.recallCoordinator.store != null)
           store.recallCoordinator.stopAndDrain(),
         backup.close(),
+        store.proactive.drain(),
         Future.sync(() => store.speech.stopChat(store.openId)),
         Future.sync(() => store.closeTerminals?.call(null)),
         workspace.closeAllExecSessions(),

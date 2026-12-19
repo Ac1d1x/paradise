@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import '../ai/content.dart';
+import '../ai/errors.dart';
 import 'reply_tool.dart';
 
 typedef ReplyToolPermission = ToolPerm? Function(String tool,
@@ -26,6 +29,7 @@ String truncateToolOutput(String text, {int maxOutputChars = 16000}) {
 Future<ToolResultPart> executeReplyTool(
   ToolCallPart call,
   Map<String, HTool> table, {
+  AiCancel? cancel,
   ReplyToolPermission? permFor,
   ReplyToolApproval? askHandler,
   int maxOutputChars = 16000,
@@ -46,21 +50,36 @@ Future<ToolResultPart> executeReplyTool(
       isError: true,
     );
   }
-  if (permission == ToolPerm.ask &&
-      (askHandler == null || !await askHandler(tool.name, call.args))) {
-    return result(
-      'The user did not approve the tool "${tool.name}"${askHandler == null ? ' (nobody is looking at the app right now)' : ''}. Do not retry it.',
-      isError: true,
-    );
+  final child = AiCancel();
+  final stopped = Completer<void>();
+  void stop() {
+    child.cancel();
+    stopped.complete();
   }
 
+  Future<T> guarded<T>(Future<T> task) => Future.any([
+        task,
+        stopped.future.then<T>((_) => throw StateError('Cancelled')),
+      ]);
+  cancel?.addListener(stop);
   try {
+    if (child.cancelled) throw StateError('Cancelled');
+    if (permission == ToolPerm.ask &&
+        (askHandler == null ||
+            !await guarded(askHandler(tool.name, call.args)))) {
+      return result(
+        'The user did not approve the tool "${tool.name}"${askHandler == null ? ' (nobody is looking at the app right now)' : ''}. Do not retry it.',
+        isError: true,
+      );
+    }
+    if (child.cancelled) throw StateError('Cancelled');
     final cap = (tool.name == 'exec_command' ||
             tool.name == 'write_stdin' ||
             tool.name == 'ask')
         ? const Duration(hours: 1)
         : const Duration(minutes: 1);
-    final outcome = await tool.runResult(call.args).timeout(cap);
+    final outcome = await guarded(tool.invoke(call.args, child)).timeout(cap);
+    if (child.cancelled) throw StateError('Cancelled');
     return ToolResultPart(
       callId: call.id,
       name: tool.name,
@@ -71,6 +90,9 @@ Future<ToolResultPart> executeReplyTool(
       images: outcome.images,
     );
   } catch (error) {
+    child.cancel();
     return result('Error: $error', isError: true);
+  } finally {
+    cancel?.removeListener(stop);
   }
 }

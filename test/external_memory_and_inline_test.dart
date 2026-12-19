@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:paradise/data/conversation/reply_run.dart';
 import 'package:paradise/data/human/engine/proactive_engine.dart';
@@ -70,6 +71,79 @@ void main() {
     await store.shutdownForReplace();
   });
 
+  test(
+      'explicit reminders preserve pending tasks across all eight switch combinations',
+      () async {
+    final store = await Store.load(dbPath: p.join(dir.path, 'switches.db'));
+    addTearDown(store.shutdownForReplace);
+    final hub = store.human!;
+    final chat = store.createChat('Ada', '');
+    var delivered = 0;
+    final engine = ProactiveEngine(
+        hub: () => hub,
+        chats: () => store.chats,
+        activeRuns: {},
+        nowMs: () => store.nowMs,
+        reply: (c, t) async {
+          delivered++;
+          return ReplyOutcome.delivered;
+        });
+    for (var i = 0; i < 8; i++) {
+      hub.settings
+        ..promptEnabled = i & 1 != 0
+        ..splitEngineEnabled = i & 2 != 0
+        ..toolsEnabled = i & 4 != 0;
+      final task = hub.scheduler.schedule(
+          chatId: chat.id, delayMs: 0, prompt: 'remind', urgent: true);
+      await engine.tick();
+      if (!hub.settings.promptEnabled) {
+        expect(task.open, true);
+        expect(task.note, isNotEmpty);
+        hub.settings.promptEnabled = true;
+        await engine.tick();
+      }
+      expect(task.status, TaskStatus.done, reason: 'switch combination $i');
+      expect(delivered, i + 1);
+    }
+  });
+
+  test('a blocked reminder leaves other chats schedulable', () async {
+    final store = await Store.load(dbPath: p.join(dir.path, 'parallel.db'));
+    addTearDown(store.shutdownForReplace);
+    final hub = store.human!;
+    final a = store.createChat('A', '');
+    final b = store.createChat('B', '');
+    final started = Completer<void>();
+    final release = Completer<void>();
+    final engine = ProactiveEngine(
+        hub: () => hub,
+        chats: () => store.chats,
+        activeRuns: {},
+        nowMs: () => store.nowMs,
+        reply: (c, t) async {
+          if (c == a) {
+            started.complete();
+            await release.future;
+          }
+          return ReplyOutcome.delivered;
+        });
+    final first = hub.scheduler
+        .schedule(chatId: a.id, delayMs: 0, prompt: 'a', urgent: true);
+    final blocked = engine.tick();
+    await started.future;
+    try {
+      final second = hub.scheduler
+          .schedule(chatId: b.id, delayMs: 0, prompt: 'b', urgent: true);
+      await engine.tick().timeout(const Duration(seconds: 2));
+      expect(second.status, TaskStatus.done);
+      expect(first.status, TaskStatus.firing);
+    } finally {
+      release.complete();
+      await blocked;
+    }
+    expect(first.status, TaskStatus.done);
+  });
+
   test('manual reminders respect gates and persist a non-replayable claim',
       () async {
     final store = await Store.load(dbPath: p.join(dir.path, 'paradise.db'));
@@ -89,7 +163,7 @@ void main() {
           calls++;
           final restarted = await HumanHub.load(store.prefs);
           expect(restarted.scheduler.byId(t.id)!.open, isFalse);
-          return true;
+          return ReplyOutcome.delivered;
         });
     hub.settings.proactive = false;
     await engine.triggerTaskNow(task.id);

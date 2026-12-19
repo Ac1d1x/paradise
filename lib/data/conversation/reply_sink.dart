@@ -35,8 +35,10 @@ class StreamReplySink implements ReplySink {
     required this.cancel,
     required this.append,
     required this.notice,
+    this.proactive = false,
   });
 
+  final bool proactive;
   final Chat chat;
   final AiCancel cancel;
   final Msg Function(String text, {required bool streaming}) append;
@@ -68,6 +70,15 @@ class StreamReplySink implements ReplySink {
       chat.touch();
     }
     _buffer.add(delta);
+    if (proactive &&
+        _live == null &&
+        '<silent>'.startsWith(_buffer.value.trim())) {
+      return;
+    }
+    _publish();
+  }
+
+  void _publish() {
     if (_live == null) {
       chat.typing = false;
       _live = append(_buffer.value, streaming: true);
@@ -76,6 +87,8 @@ class StreamReplySink implements ReplySink {
       _paint();
     }
   }
+
+  void flush() => _paint(force: true);
 
   void _paint({bool force = false}) {
     final current = _live;
@@ -90,6 +103,15 @@ class StreamReplySink implements ReplySink {
 
   @override
   Future<void> onPassEnd(ToolLoopPass pass) async {
+    if (cancel.cancelled) return;
+    if (proactive && _live == null) {
+      final text = _buffer.value.trim();
+      if (text.isEmpty || text == '<silent>') {
+        _buffer.value = '';
+        return;
+      }
+      _publish();
+    }
     _paint(force: true);
   }
 
@@ -135,13 +157,13 @@ class StreamReplySink implements ReplySink {
   @override
   Future<void> finish() async {
     _paint(force: true);
-    if (!hasDeliveredOutput && !_reported && !cancel.cancelled) {
+    if (!proactive && !hasDeliveredOutput && !_reported && !cancel.cancelled) {
       notice(L10n.current.errorEmpty);
     }
   }
 
   @override
   Future<void> abort() async {
-    _paint(force: true);
+    if (_live?.streaming == true) _paint(force: true);
   }
 }

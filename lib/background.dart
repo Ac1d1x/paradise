@@ -23,7 +23,7 @@ void backgroundDispatcher() {
       if (lease == null) return true;
       await Notifier.instance.init();
       store = await Store.load(headless: true);
-      if (!store.humanOn || !(store.human?.settings.proactive ?? false)) {
+      if (store.human?.settings.proactiveEnabled != true) {
         return true;
       }
       final ai = await AiConfig.load(useDiskCatalog: true);

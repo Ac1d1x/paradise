@@ -46,31 +46,88 @@ class PersonaStore with PreferenceLoad {
   /// The bio stays a short blurb shown on the profile; it is never injected.
   String userBio = '';
 
-  List<Map<String,dynamic>> exportBackup() => [for(final p in personas) p.toJson()];
-  void importBackup(BackupDoc doc, BackupReport report, {required bool overwrite}) {
+  Map<String, dynamic> exportSelection() => {
+        'active': activePersona.id,
+        'default': defaultPersona?.id,
+        'locks': {
+          for (final lock in charLocks.entries) lock.key: [...lock.value]
+        },
+      };
+
+  List<Map<String, dynamic>> exportBackup() =>
+      [for (final p in personas) p.toJson()];
+  void importBackup(BackupDoc doc, BackupReport report,
+      {required bool overwrite}) {
+    final hadCards = personas.isNotEmpty;
+    if (!loadReliable && !overwrite) {
+      report.warnings.add('Local persona cards are incomplete');
+      return;
+    }
     final bio = doc.settings['userBio'];
-    if (bio is String && (overwrite || !prefs.containsKey('userBio') && bio != userBio)) {
+    if (bio is String &&
+        (overwrite || !prefs.containsKey('userBio') && bio != userBio)) {
       setProfile(bio: bio);
       report.settings++;
     }
+    final incoming = <String, UserPersona>{};
+    var complete = true;
     for (final j in doc.personas) {
       try {
         final p = UserPersona.fromJson(j);
-        if (p.id.isEmpty) continue;
-        final at = personas.indexWhere((e) => e.id == p.id);
-        if (at >= 0 && !overwrite) continue;
-        if (at >= 0) {
-          personas[at] = p;
-        } else {
-          personas.add(p);
+        if (p.id.isEmpty || incoming.containsKey(p.id)) {
+          throw const FormatException();
         }
-        report.personas++;
+        incoming[p.id] = p;
       } catch (_) {
         report.warnings.add('a persona card, could not be read');
+        complete = false;
       }
     }
-    if (report.personas > 0) savePersonas();
-
+    if (!loadReliable && (!complete || incoming.isEmpty)) return;
+    if (!loadReliable) {
+      personas.clear();
+      charLocks.clear();
+      loadReliable = true;
+    }
+    for (final p in incoming.values) {
+      final at = personas.indexWhere((e) => e.id == p.id);
+      if (at >= 0 && !overwrite) {
+        report.warnings.add('persona ${p.id}, already here');
+        continue;
+      }
+      if (at >= 0) {
+        personas[at] = p;
+      } else {
+        personas.add(p);
+      }
+      report.personas++;
+    }
+    final selection = doc.settings['personaSelection'];
+    if (complete && selection is Map) {
+      if (overwrite || !hadCards) {
+        final active = selection['active'];
+        final fallback = selection['default'];
+        if (active is String && incoming.containsKey(active)) {
+          _activePersonaId = active;
+        }
+        _defaultPersonaId = fallback is String && incoming.containsKey(fallback)
+            ? fallback
+            : null;
+      }
+      if (selection['locks'] case final Map locks) {
+        if (overwrite) charLocks.clear();
+        for (final item in locks.entries) {
+          final ids = item.value;
+          if (ids is! List || item.key is! String) continue;
+          final valid =
+              ids.whereType<String>().where(incoming.containsKey).toSet();
+          if (valid.isNotEmpty) {
+            charLocks.putIfAbsent(item.key as String, valid.toList);
+          }
+        }
+      }
+    }
+    if (report.personas > 0 || selection is Map) savePersonas();
   }
 
   void load() {
@@ -81,9 +138,12 @@ class PersonaStore with PreferenceLoad {
           try {
             if (j is! Map) throw const FormatException('Invalid persona');
             final p = UserPersona.fromJson(j.cast<String, dynamic>());
-            if (p.id.isNotEmpty) personas.add(p);
+            if (p.id.isEmpty || _byId(p.id) != null) {
+              throw const FormatException('Invalid persona ID');
+            }
+            personas.add(p);
           } catch (_) {
-        loadReliable = false;
+            loadReliable = false;
             // skip the broken card, keep the rest
           }
         }
@@ -96,7 +156,8 @@ class PersonaStore with PreferenceLoad {
     // Older builds only had a name, a bio and a photo; fold those into the
     // very first card rather than losing what the user already wrote.
     if (personas.isEmpty && loadReliable) {
-      final name = readPref<String>(prefs, 'userName') ?? readPref<String>(prefs, 'user');
+      final name = readPref<String>(prefs, 'userName') ??
+          readPref<String>(prefs, 'user');
       final avatar = readPref<String>(prefs, 'userAvatar') ?? '';
       if (name != null || avatar.isNotEmpty) {
         final card = UserPersona(
@@ -143,6 +204,7 @@ class PersonaStore with PreferenceLoad {
   }
 
   void _savePersonas() {
+    if (!loadReliable) return;
     _backupDirty();
     prefs.setString(
         'userPersonas', jsonEncode(personas.map((e) => e.toJson()).toList()));
@@ -159,7 +221,8 @@ class PersonaStore with PreferenceLoad {
   void savePersonas() => _savePersonas();
 
   UserPersona get activePersona =>
-      _byId(_activePersonaId) ?? (personas.isEmpty ? _placeholder : personas.first);
+      _byId(_activePersonaId) ??
+      (personas.isEmpty ? _placeholder : personas.first);
 
   UserPersona? _byId(String? id) {
     if (id == null || id.isEmpty) return null;
@@ -300,7 +363,10 @@ class PersonaStore with PreferenceLoad {
       card.name = name.trim().isEmpty ? 'You' : name.trim();
       _savePersonas();
     }
-    if (bio != null) { userBio = bio.trim(); _backupDirty(); }
+    if (bio != null) {
+      userBio = bio.trim();
+      _backupDirty();
+    }
     prefs.setString('userBio', userBio);
     _notify();
   }

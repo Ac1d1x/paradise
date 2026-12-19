@@ -73,16 +73,19 @@ class Notifier {
     } catch (_) {}
   }
 
-  Future<void> cancel(String key) async {
-    if (!_ready) return;
+  Future<bool> cancel(String key) async {
+    if (!_ready) return false;
     try {
       await _plugin.cancel(notifId(key));
-    } catch (_) {}
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
-  Future<void> schedule(String key, int atMs, String title, String body,
+  Future<bool> schedule(String key, int atMs, String title, String body,
       {String? payload}) async {
-    if (!_ready) return;
+    if (!_ready) return false;
     try {
       await _plugin.zonedSchedule(
         notifId(key),
@@ -95,6 +98,9 @@ class Notifier {
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
       );
-    } catch (_) {}
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 }

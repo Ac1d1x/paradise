@@ -122,6 +122,7 @@ void main() {
             callId: id,
             name: 'lookup',
             result: '$id:${'x' * 20000}',
+            images: const [ImagePart('data', 'image/png')],
           ),
         ]);
     final turns = [
@@ -138,6 +139,8 @@ void main() {
         .map((t) => t.content.whereType<ToolResultPart>().single);
     expect(folded.first.result, contains('[folded earlier tool output]'));
     expect(folded.first.callId, 'one');
+    expect(folded.first.result, contains('1 image(s) omitted'));
+    expect(folded.first.result, contains('tool call one'));
     expect(folded.last.callId, 'two');
     expect(
       report.turns[2].content.whereType<ToolResultPart>().single.result,

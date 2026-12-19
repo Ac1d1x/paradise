@@ -225,7 +225,9 @@ ParsedBackupArchive parseJsonBackupArchive(List<int> bytes) {
   final settings = _readObject(entries['settings.json'], 'settings.json');
   final personas =
       _readObject(entries['personas.json'], 'personas.json')['items'];
-  if (personas is! List) throw const FormatException('Invalid personas.json.');
+  if (personas is! List || personas.any((row) => row is! Map<String, dynamic>)) {
+    throw const FormatException('Invalid personas.json.');
+  }
 
   Map<String, dynamic>? section(String name) {
     final entry = entries[name];

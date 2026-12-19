@@ -170,7 +170,7 @@ class Scheduler {
       ];
 
   Gate gate(ScheduledTask t, HumanState s, HumanSettings cfg, int now) {
-    if (!cfg.enabled || !cfg.proactive) {
+    if (!cfg.proactiveEnabled) {
       return const Gate(Verdict.skip, 'proactive messages are off');
     }
     if (t.type == ProactiveType.checkin &&

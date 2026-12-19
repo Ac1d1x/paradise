@@ -115,6 +115,34 @@ void main() {
     });
   }
 
+  test(
+      'current, default, character and chat persona locks survive a round trip',
+      () async {
+    final (source, _) = await boot();
+    final one = source.createPersonaCard(name: 'One');
+    final two = source.createPersonaCard(name: 'Two');
+    source.selectPersona(two.id);
+    source.toggleDefaultPersona(one.id);
+    source.toggleCharLock('Ada', two.id);
+    source.toggleChatLock(source.createChat('Ada', ''), one.id);
+    final bytes = await source.exportBackupArchive();
+    final (target, _) = await boot();
+    await target.importBackupArchive(bytes, overwrite: true);
+    final restored = await Store.load();
+    expect(restored.activePersona.id, two.id);
+    expect(restored.defaultPersona!.id, one.id);
+    expect(restored.charLocks['Ada'], [two.id]);
+    expect(restored.chats.single.personaId, one.id);
+  });
+
+  test('a corrupt persona collection survives ordinary saves', () async {
+    const raw = '[{"id":"a","name":"One"}, {"name":"broken"}]';
+    final (store, _) = await boot({'userPersonas': raw});
+    expect(store.loadReliable, false);
+    store.savePersonas();
+    expect(store.prefs.getString('userPersonas'), raw);
+  });
+
   test('settings come across, including the wallpaper colour', () async {
     final (s, _) = await boot();
     s.setTextSize(21);

@@ -3,7 +3,36 @@ import 'dart:async';
 import '../ai/errors.dart';
 import '../models.dart';
 
+enum ReplyOutcome { delivered, silent, failed, cancelled, busy }
+
 class ConversationRun {
+  final accepted = <String>{};
+  final queued = <String>{};
+  bool redirected = false;
+  int deliveredCards = 0;
+  void Function()? finish;
+
+  String? takeSteering() {
+    if (steeringQueue.isEmpty) return null;
+    final text = steeringQueue.join('\n');
+    steeringQueue.clear();
+    accepted.addAll(queued);
+    queued.clear();
+    redirected = true;
+    return text;
+  }
+
+  void settle(Chat chat, {required bool success}) {
+    for (final msg in chat.msgs) {
+      if (!msg.out || msg.state != St.sending) continue;
+      if (accepted.contains(msg.id)) {
+        msg.state = success ? St.read : St.failed;
+      } else if (queued.contains(msg.id)) {
+        msg.state = St.failed;
+      }
+    }
+  }
+
   final AiCancel token = AiCancel();
   final _rowKey = Object();
   Msg? get toolRow => Zone.current[_rowKey] as Msg?;

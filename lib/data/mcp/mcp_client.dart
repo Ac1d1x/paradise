@@ -323,11 +323,11 @@ class McpHub {
       ..addAll(nextErrors);
   }
 
-  Future<String> call(McpTool t, Map<String, dynamic> args) {
+  Future<String> call(McpTool t, Map<String, dynamic> args, {AiCancel? cancel}) {
     final c = _clients[t.serverId];
     if (c == null) {
       throw McpException('server ${t.serverName} is not connected');
     }
-    return c.callTool(t.name, args);
+    return c.callTool(t.name, args, cancel: cancel);
   }
 }

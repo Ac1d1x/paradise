@@ -11,7 +11,7 @@ List<HTool> buildWebTools({
   AiCancel? cancel,
 }) {
   if (!config.enabled) return const [];
-  final http = client ?? WebClient(cancel: cancel);
+  WebClient http() => client ?? WebClient(cancel: HTool.cancellation ?? cancel);
 
   return [
     HTool(
@@ -34,7 +34,7 @@ List<HTool> buildWebTools({
             ? (args['max_results'] as num).round()
             : 5;
         try {
-          final hits = await http.search(
+          final hits = await http().search(
             query,
             engine: config.engine,
             maxResults: maxResults,
@@ -72,7 +72,7 @@ List<HTool> buildWebTools({
         final url = '${args['url'] ?? ''}'.trim();
         if (url.isEmpty) return 'Error: url is required.';
         try {
-          final page = await http.fetch(
+          final page = await http().fetch(
             url,
             jsFallback: config.jsFallback,
           );

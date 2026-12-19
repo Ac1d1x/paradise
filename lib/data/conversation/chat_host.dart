@@ -26,7 +26,6 @@ abstract class ReplySession {
     required bool cancelled,
     required String? failure,
     required int delivered,
-    required int toolRuns,
   });
 }
 
@@ -66,7 +65,7 @@ abstract class ChatRuntimeHost {
   void closeWorkspaceSessions(String chatId);
 
   Future<ToolResultPart> invokeTool(
-      ToolCallPart call, Map<String, HTool> tools);
+      ToolCallPart call, Map<String, HTool> tools, ConversationRun run);
   String mcpServerFor(Chat chat, ToolCallPart call);
   void logTool(String line);
 }

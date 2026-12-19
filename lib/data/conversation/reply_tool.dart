@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import '../ai/content.dart';
+import '../ai/errors.dart';
 import '../ai/wire.dart';
 
 enum ToolPerm { allow, ask, deny }
@@ -20,6 +23,12 @@ class ToolRunResult {
 }
 
 class HTool {
+  // Parallel calls have separate deadlines and share only their parent run.
+  static final _cancelKey = Object();
+  static AiCancel? get cancellation => Zone.current[_cancelKey] as AiCancel?;
+  Future<ToolRunResult> invoke(Map<String, dynamic> args, AiCancel cancel) =>
+      runZoned(() => runResult(args), zoneValues: {_cancelKey: cancel});
+
   HTool(
     this.name,
     this.description,

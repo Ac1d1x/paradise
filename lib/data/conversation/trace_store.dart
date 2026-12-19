@@ -4,6 +4,7 @@ import '../ai/content.dart' show ToolCallPart;
 import '../models.dart';
 import '../../core/perf.dart';
 import 'reply_run.dart';
+import 'reply_tool.dart';
 
 /// Trace rows and pending ask polls for one run.
 ///
@@ -16,9 +17,9 @@ class TraceStore {
   final String Function() nextId;
   final int Function() nowMs;
 
-  /// Pending ask polls by message id. Keyed by message id so a reloaded chat
-  /// cannot complete the wrong wait.
-  final Map<String, Completer<String>> askPending = {};
+  // Message identity distinguishes a restored copy with the same ID.
+  final askPending =
+      <Msg, ({Chat chat, ConversationRun run, Completer<String> answer})>{};
 
   /// The reasoning row currently being written into, if the last row of this
   /// run is still one.
@@ -58,7 +59,8 @@ class TraceStore {
     final open = _thinking[c];
     if (open == null || c.msgs.isEmpty || !identical(c.msgs.last, open)) {
       endThinking(c);
-      _thinking[c] = trace(c, {'type': 'think', 'body': delta, 't0': nowMs(), 'state': 'run'});
+      _thinking[c] = trace(
+          c, {'type': 'think', 'body': delta, 't0': nowMs(), 'state': 'run'});
       _buffers[c] = StreamTextBuffer(delta);
       c.touch();
       return;
@@ -69,7 +71,8 @@ class TraceStore {
     if (buffer.length <= 64) {
       _publish(c);
     } else {
-      _timers.putIfAbsent(c, () => Timer(const Duration(milliseconds: 80), () => _publish(c)));
+      _timers.putIfAbsent(
+          c, () => Timer(const Duration(milliseconds: 80), () => _publish(c)));
     }
   }
 
@@ -96,7 +99,8 @@ class TraceStore {
     });
   }
 
-  void endTool(Chat c, Msg row, {required String result, required bool isError}) {
+  void endTool(Chat c, Msg row,
+      {required String result, required bool isError}) {
     row.data['state'] = isError ? 'err' : 'ok';
     row.data['result'] =
         result.length > 4000 ? '${result.substring(0, 4000)}…' : result;
@@ -111,7 +115,10 @@ class TraceStore {
     }
     final opts = List<String>.from((d['opts'] as List?) ?? const []);
     final mine = List<int>.from((d['mine'] as List?) ?? const []);
-    final picked = [for (final i in mine) if (i >= 0 && i < opts.length) opts[i]];
+    final picked = [
+      for (final i in mine)
+        if (i >= 0 && i < opts.length) opts[i]
+    ];
     final custom = '${d['custom'] ?? ''}'.trim();
     if (picked.isEmpty && custom.isEmpty) return 'The user gave no answer.';
     final parts = <String>[];
@@ -120,47 +127,56 @@ class TraceStore {
     return 'The user answered "${d['q'] ?? ''}" — ${parts.join('; ')}.';
   }
 
-  void completeAsk(Msg m) {
-    final waiter = askPending.remove(m.id);
-    if (waiter == null || waiter.isCompleted) return;
-    waiter.complete(askAnswerText(m));
+  void completeAsk(Msg message, {String? reason}) {
+    final pending = askPending.remove(message);
+    if (pending == null) return;
+    message.data['closed'] = true;
+    pending.answer.complete(reason ?? askAnswerText(message));
+    pending.chat.touch();
   }
 
-  Future<String> waitForPoll(Chat chat, Msg message, ConversationRun run) async {
-    final waiter = Completer<String>();
-    askPending[message.id] = waiter;
-    void wake() {
-      final pending = askPending.remove(message.id);
-      if (pending == null || pending.isCompleted) return;
-      message.data['closed'] = true;
-      pending.complete('The user did not answer (cancelled).');
+  Msg? waitingFor(Chat chat, ConversationRun? run) {
+    for (final item in askPending.entries) {
+      if (identical(item.value.chat, chat) && identical(item.value.run, run)) {
+        return item.key;
+      }
     }
+    return null;
+  }
 
-    run.token.addListener(wake);
+  Future<String> waitForPoll(Chat chat, Msg message, ConversationRun run,
+      {Duration timeout = const Duration(hours: 1)}) async {
+    if (message.data['closed'] == true) return askAnswerText(message);
+    if (!chat.msgs.contains(message)) return 'The question was deleted.';
+    final answer = Completer<String>();
+    askPending[message] = (chat: chat, run: run, answer: answer);
+    void cancel() =>
+        completeAsk(message, reason: 'The user did not answer (cancelled).');
+    final timer = Timer(
+        timeout, () => completeAsk(message, reason: 'The question timed out.'));
+    final tool = HTool.cancellation;
+    tool?.addListener(cancel);
+    run.token.addListener(cancel);
     try {
-      return await waiter.future;
+      // Input can arrive while the card is still being paced onto the screen.
+      if (!run.cancelled && run.steeringQueue.isNotEmpty) {
+        message.data['custom'] = run.takeSteering();
+        submitAskPoll(message);
+      }
+      return await answer.future;
     } finally {
-      run.token.removeListener(wake);
-      askPending.remove(message.id);
+      timer.cancel();
+      tool?.removeListener(cancel);
+      run.token.removeListener(cancel);
     }
   }
 
-  /// Cancels every pending ask belonging to [chatId] in [chats].
-  void cancelForChat(Iterable<Chat> chats, String chatId) {
-    final ids = askPending.keys.toList();
-    if (ids.isEmpty) return;
-    final c = chats.where((e) => e.id == chatId).firstOrNull;
-    if (c == null) return;
-    final mine = {for (final m in c.msgs) m.id};
-    for (final id in ids) {
-      if (!mine.contains(id)) continue;
-      final waiter = askPending.remove(id);
-      if (waiter == null || waiter.isCompleted) continue;
-      final m = c.byId(id);
-      if (m != null) m.data['closed'] = true;
-      waiter.complete('The user did not answer (cancelled).');
+  void cancelForChat(String chatId) {
+    for (final item in askPending.entries.toList()) {
+      if (item.value.chat.id == chatId) {
+        completeAsk(item.key, reason: 'The user did not answer (cancelled).');
+      }
     }
-    c.touch();
   }
 
   /// Applies a poll/ask vote to [m]. Returns true when [m.data] mutated.

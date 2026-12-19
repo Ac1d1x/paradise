@@ -64,6 +64,7 @@ class StoreBackupHost implements BackupHost {
   Map<String, dynamic> exportSettings() => {
         ...settings.exportBackup(),
         'userBio': cardsStore.userBio,
+        'personaSelection': cardsStore.exportSelection(),
         'web': _s.webConfig.exportBackup(),
         'tools': _s.tools.exportBackup(),
       };
@@ -88,7 +89,9 @@ class StoreBackupHost implements BackupHost {
 
   @override
   Future<void> beginRestore(Set<String> ids) async {
+    _s.proactive.paused = true;
     await controller.runner.stopAndDrain(ids);
+    await _s.proactive.drain(ids);
     controller.persistence.frozen.addAll(ids);
     await _s.flush();
   }
@@ -97,6 +100,7 @@ class StoreBackupHost implements BackupHost {
   void endRestore(Set<String> ids) {
     controller.persistence.frozen.removeAll(ids);
     controller.runner.blocked.removeAll(ids);
+    _s.proactive.paused = controller.runner.closing;
   }
   @override
   Future<void> replaceChats(List<Chat> chats, Map<String,dynamic>? recall) {
@@ -201,10 +205,12 @@ class StoreChatHost implements ChatRuntimeHost {
     final sink = StreamReplySink(
       chat: chat,
       cancel: run.token,
+      proactive: task != null,
       append: (text, {required streaming}) =>
           appendPlain(text, streaming: streaming),
       notice: service,
     );
+    run.onInterrupt = sink.flush;
     return _UnifiedReplySession(
       store: _s,
       chat: chat,
@@ -232,10 +238,11 @@ class StoreChatHost implements ChatRuntimeHost {
 
   @override
   Future<ToolResultPart> invokeTool(
-      ToolCallPart call, Map<String, HTool> tools) {
+      ToolCallPart call, Map<String, HTool> tools, ConversationRun run) {
     return executeReplyTool(
       call,
       tools,
+      cancel: run.token,
       permFor: _s.tools.permFor,
       askHandler: _s.tools.askHandler,
     );
@@ -296,7 +303,12 @@ class _UnifiedReplySession implements ReplySession {
     final transferEnabled = store.humanToolsOn(chat) &&
         (store.human?.settings.transferCards ?? false);
     final sendCard = cards.sendCardTool(
-      send: sendCardMsg,
+      send: (text, {kind = MsgKind.text, data}) async {
+        if (run.cancelled) return null;
+        final sent = await sendCardMsg(text, kind: kind, data: data);
+        if (sent != null) run.deliveredCards++;
+        return sent;
+      },
       readBytes:
           canReadWorkspace ? (path) => store.wsReadBytes(chat, path) : null,
       transfer: transferEnabled
@@ -359,7 +371,6 @@ class _UnifiedReplySession implements ReplySession {
     required bool cancelled,
     required String? failure,
     required int delivered,
-    required int toolRuns,
   }) {
     if (humanEnv == null && !cancelled && delivered > 0) {
       chat.human.noteAi(store.nowMs);
@@ -371,7 +382,6 @@ class _UnifiedReplySession implements ReplySession {
       task: task,
       failure: failure,
       delivered: delivered,
-      toolRuns: toolRuns,
     );
     if (!cancelled && failure == null && delivered > 0) {
       unawaited(store.speech.autoPlay(

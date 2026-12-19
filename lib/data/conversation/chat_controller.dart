@@ -172,6 +172,7 @@ class ChatController {
   void deleteMsg(Chat c, Msg m) {
     if (!runner.accepts(c)) return;
     context.invalidateStaged(c.id);
+    traces.completeAsk(m, reason: 'The question was deleted.');
     persistence.replaceMessages(c, c.msgs.where((item) => item != m));
     c.touch();
   }
@@ -299,17 +300,14 @@ class ChatController {
   }) {
     if (items.isEmpty || !runner.accepts(c)) return;
     final active = runs[c.id];
+    final question = traces.waitingFor(c, active);
     final steering = active != null &&
-        active.steerable &&
+        (question != null || active.steerable) &&
         items.every(
             (item) => item.kind == MsgKind.text && item.text.trim().isNotEmpty);
     if (!steering && active != null) runner.interruptRun(c);
     host.humanOnUser(c);
-    if (steering) {
-      final joiner =
-          items.map((e) => e.text.trim()).where((e) => e.isNotEmpty).join(' ');
-      if (joiner.isNotEmpty) active.steer(joiner);
-    }
+    final ids = <String>[];
     var anchorId = '';
     for (var i = 0; i < items.length; i++) {
       final it = items[i];
@@ -321,24 +319,34 @@ class ChatController {
         reply: i == 0 ? reply : null,
       );
       anchorId = added.id;
+      ids.add(added.id);
     }
-    if (!steering) runner.replyAfterInbound(c, anchorId);
+    if (!steering) {
+      runner.replyAfterInbound(c, anchorId);
+    } else if (question != null) {
+      active.accepted.addAll(ids);
+      question.data['custom'] = items.map((e) => e.text.trim()).join('\n');
+      traces.submitAskPoll(question);
+    } else {
+      active.queued.addAll(ids);
+      active.steer(items.map((e) => e.text.trim()).join(' '));
+    }
   }
 
   void retry(Chat c, Msg m) {
     if (!runner.accepts(c)) return;
-    if (m.state != St.failed) return;
-    m.state = St.sending;
-    c.touch();
-    runner.replyTo(c, recallAnchorId: m.out && !m.service ? m.id : null);
+    if (m.state != St.failed || !c.msgs.contains(m)) return;
+    runner.replyTo(c, recallAnchorId: m.out && !m.service ? m.id : null,
+        onClaim: () {
+      m.state = St.sending;
+      c.touch();
+    });
   }
 
   void regenerate(Chat c) {
     if (!runner.accepts(c)) return;
-    cancelAskForChat(c.id);
     final history = [...c.msgs];
     if (host.humanOn) {
-      runner.interruptRun(c);
       while (history.isNotEmpty &&
           !history.last.out &&
           !history.last.service &&
@@ -353,11 +361,13 @@ class ChatController {
     while (history.isNotEmpty && history.last.service) {
       history.removeLast();
     }
-    persistence.replaceMessages(c, history);
-    c.touch();
     final anchorId =
-        c.msgs.where((item) => item.out && !item.service).lastOrNull?.id;
-    runner.replyTo(c, recallAnchorId: anchorId);
+        history.where((item) => item.out && !item.service).lastOrNull?.id;
+    runner.replyTo(c, recallAnchorId: anchorId, onClaim: () {
+      cancelAskForChat(c.id);
+      context.invalidateStaged(c.id);
+      persistence.replaceMessages(c, history);
+    });
   }
 
   void _touchIf(Chat c, bool mutated) {
@@ -378,5 +388,5 @@ class ChatController {
 
   void skipAskPoll(Chat c, Msg m) => _touchIf(c, traces.skipAskPoll(m));
 
-  void cancelAskForChat(String chatId) => traces.cancelForChat(chats, chatId);
+  void cancelAskForChat(String chatId) => traces.cancelForChat(chatId);
 }

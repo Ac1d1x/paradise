@@ -70,6 +70,18 @@ void main() {
     expect(reloaded.textSize, 21);
   });
 
+  test('ask timeout closes and detaches the waiter', () async {
+    final traces = TraceStore(append: (c,m) => c.msgs.add(m), nextId: () => 'm', nowMs: () => 1);
+    final chat = Chat(id: 'c', persona: Persona(name: 'x', prompt: '', color: 0));
+    final card = Msg(id:'m',out:false,text:'',time:1,data:{'ask':true});
+    chat.msgs.add(card);
+    final run = ConversationRun();
+    expect(await traces.waitForPoll(chat, card, run, timeout: Duration.zero), contains('timed out'));
+    expect(card.data['closed'], true);
+    expect(traces.askPending,isEmpty);
+    run.token.cancel();
+  });
+
   test('TraceStore completes a pending ask poll exactly once', () async {
     final traces = TraceStore(append: (c,m) => c.msgs.add(m), nextId: () => 'm1', nowMs: () => 1);
     final chat = Chat(id: 'c', persona: Persona(name: 'x', prompt: '', color: 0));

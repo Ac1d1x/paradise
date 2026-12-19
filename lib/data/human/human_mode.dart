@@ -288,14 +288,13 @@ class HumanModePlugin {
     ScheduledTask? task,
     required String? failure,
     required int delivered,
-    required int toolRuns,
   }) {
     if (restoreStatus != null && c.human.status == StatusKind.typing) {
       c.human.status = restoreStatus;
     }
-    if (task != null) {
+    if (task != null && !cancelled) {
       task.note = failure ??
-          (delivered == 0 && toolRuns == 0
+          (delivered == 0
               ? 'the assistant chose to stay silent'
               : 'sent $delivered bubble(s)');
     }

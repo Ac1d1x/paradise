@@ -106,6 +106,8 @@ MicroCompactionReport microCompactInFlight(
         );
         final text = [
           '[folded earlier tool output]',
+          if (part.images.isNotEmpty)
+            '[${part.images.length} image(s) omitted. Re-run tool call ${part.callId} to inspect them.]',
           '${part.name}: ${part.result.length} chars',
           head,
         ].join('\n');

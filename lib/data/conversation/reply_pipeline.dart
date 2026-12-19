@@ -51,6 +51,7 @@ Future<ToolLoopResult?> runReplyPipeline({
       compact: compact,
       executeTool: executeTool,
       onPass: (pass) async {
+        if (run.cancelled) return true;
         await sink.onPassEnd(pass);
         if (run.cancelled) return true;
         if (pass.failure != null) {
@@ -64,6 +65,7 @@ Future<ToolLoopResult?> runReplyPipeline({
         return !pass.hasCalls;
       },
       onEvent: (event) async {
+        if (run.cancelled) return;
         switch (event) {
           case LoopPassStart():
             run.steerable = false;

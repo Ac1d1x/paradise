@@ -97,7 +97,7 @@ class Store extends ChangeNotifier {
   late final _conversationWorkspace = ConversationWorkspace(
     workspace: workspace,
     getStack: () => workspaceStack,
-    isCancelled: (chat) => !chats.contains(chat) || (_chat.runs[chat.id]?.cancelled ?? false),
+    isCancelled: (chat) => !chats.contains(chat) || HTool.cancellation?.cancelled == true || (_chat.runs[chat.id]?.cancelled ?? false),
     confirmWrite: (chat, write) async => wsReviewHandler == null ? true : wsReviewHandler!(write, chat),
     scheduleSave: _chat.scheduleSave,
   );
@@ -138,7 +138,7 @@ class Store extends ChangeNotifier {
     nowMs: () => _nowMs, nextId: _id, markBackupDirty: markBackupDirty, bump: bump, leadModelFor: _chat.context.leadModelFor, isHeadless: () => headless);
   late final DailyConsolidator _daily = DailyConsolidator(prefs: _sp, nowMs: () => _nowMs, ai: () => _ai, compactionSettings: () => compaction, chats: () => chats, isBusy: busy, leadModelFor: _chat.context.leadModelFor, uncompactedSlice: _chat.context.uncompactedSliceFor, compactChat: (c, fb) async => await _chat.context.compact(c, fb) != null, beforeCompact: (chat) => _chat.context.invalidateStaged(chat.id));
 
-  late final ProactiveEngine _proactive = ProactiveEngine(
+  late final ProactiveEngine proactive = ProactiveEngine(
     hub: () => human,
     chats: () => chats,
     activeRuns: _chat.runs,
@@ -297,7 +297,7 @@ class Store extends ChangeNotifier {
     s.worldBooks = await WorldStore.load(s._sp);
     await s._chat.loadChats(dbPath: dbPath);
     s._backup.load();
-    s.human!.syncNudges = s._proactive.syncNudges;
+    s.human!.syncNudges = s.proactive.syncNudges;
     s.human!.onBackupDirty = s.markBackupDirty;
     s.tools.onBackupDirty = s.markBackupDirty;
     s.webConfig.addListener(s.markBackupDirty);
@@ -599,10 +599,13 @@ class Store extends ChangeNotifier {
   void humanEdit(Chat chat, Msg message, String text) => _chat.editMsg(chat, message, text);
   void humanPin(Chat chat, Msg message, [bool? on]) => _chat.pinMsg(chat, message, on);
   void humanAcceptTransfer(Chat chat, Msg message, {bool accept = true}) => _chat.acceptTransfer(chat, message, accept: accept);
-  Future<bool> humanReply(Chat chat, {ScheduledTask? task}) => _chat.runner.replyTo(chat, trigger: task);
-  Future<void> humanTick() => _chat.runner.closing || _backup.restoring ? Future.value() : _proactive.tick();
-  Future<void> triggerTaskNow(String id) => _proactive.triggerTaskNow(id);
-  Future<void> runDueHeadless() => _proactive.runDueHeadless();
+  Future<bool> humanReply(Chat chat, {ScheduledTask? task}) async {
+    final outcome = await _chat.runner.replyTo(chat, trigger: task);
+    return outcome == ReplyOutcome.delivered || (task == null && outcome == ReplyOutcome.silent);
+  }
+  Future<void> humanTick() => _chat.runner.closing || _backup.restoring ? Future.value() : proactive.tick();
+  Future<void> triggerTaskNow(String id) => proactive.triggerTaskNow(id);
+  Future<void> runDueHeadless() => proactive.runDueHeadless();
 
   String stickerMeaning(String id) {
     final sticker = human?.stickers.byId(id);

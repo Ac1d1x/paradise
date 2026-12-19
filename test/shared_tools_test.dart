@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:paradise/data/ai/errors.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paradise/data/ai/content.dart';
 import 'package:paradise/data/conversation/ask_tool.dart' show askQuestionTool;
@@ -354,6 +356,26 @@ void main() {
       expect(result.name, tool.name);
       expect(result.result, 'ok');
       expect(result.isError, isFalse);
+    });
+
+    test('cancellation releases approval and prevents a late tool start',
+        () async {
+      final token = AiCancel();
+      final approval = Completer<bool>();
+      var ran = false;
+      final tool = HTool('approved', '', {}, (_) async {
+        ran = true;
+        return 'late';
+      });
+      final pending = executeReplyTool(_call(tool.name), {tool.name: tool},
+          cancel: token,
+          permFor: (_, {required external}) => ToolPerm.ask,
+          askHandler: (_, __) => approval.future);
+      token.cancel();
+      expect((await pending).isError, true);
+      approval.complete(true);
+      await Future<void>.delayed(Duration.zero);
+      expect(ran, false);
     });
 
     test('reports tool exceptions as error results', () async {

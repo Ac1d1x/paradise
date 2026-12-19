@@ -99,6 +99,8 @@ class HumanReplySink implements ReplySink {
   int get deliveredOutputCount => _delivered;
 
   void _interrupt() {
+    if (_finished) return;
+    _finished = true;
     final tail = splitter.abort().trim();
     final dropped = [..._queued, if (tail.isNotEmpty) tail];
     if (dropped.isNotEmpty) noteInterrupted(dropped.join(' | '));
@@ -352,9 +354,10 @@ class HumanReplySink implements ReplySink {
   @override
   Future<void> finish() async {
     if (_finished) return;
+    await _pipeline.catchError((Object _) {});
+    if (_finished || run.cancelled) return;
     _finished = true;
     run.onInterrupt = null;
-    await _pipeline.catchError((Object _) {});
     // One refill per delivered reply, independent of tool passes and bubbles.
     if (_delivered > 0) {
       state.stickerCredit =
@@ -364,8 +367,6 @@ class HumanReplySink implements ReplySink {
 
   @override
   Future<void> abort() async {
-    if (_finished) return;
-    _finished = true;
     run.onInterrupt = null;
     _interrupt();
   }

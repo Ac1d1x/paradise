@@ -30,9 +30,6 @@ class HumanHub extends ChangeNotifier {
   final StickerLib stickers = StickerLib();
   final Scheduler scheduler = Scheduler();
 
-  /// Guards the proactive heartbeat against overlapping ticks.
-  bool ticking = false;
-
   /// Cut-off draft text per chat when the user interrupts a streaming turn.
   final Map<String, String> interruptNotes = {};
 

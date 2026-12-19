@@ -384,6 +384,95 @@ void main() {
     }
   });
 
+  test('stop during inbound debounce leaves a retryable message', () async {
+    final (store, _) = await boot();
+    addTearDown(store.shutdownForReplace);
+    store.human!.settings.inboundDebounceMs = 5000;
+    final chat = store.createChat('Ada', '');
+    store.send(chat, 'Hello');
+    store.stop(chat);
+    expect(chat.msgs.single.state, St.failed);
+  });
+
+  for (final action in ['answer', 'delete', 'stop', 'restore']) {
+    test('ask resumes the actual tool loop on $action', () async {
+      final (store, _) = await boot();
+      addTearDown(store.shutdownForReplace);
+      final chat = store.createChat('Ada', 'be kind');
+      store.human!.settings.splitEngineEnabled = action != 'answer';
+      final bytes = await store.exportBackupArchive();
+      store.addOut(chat, text: 'ask me');
+      String? answer;
+      final client = _ScriptedClient([
+        (_) => [
+              const StreamChunk.tool(
+                  ToolCallPart(id: 'question', name: 'ask', args: {
+                'question': 'Drink?',
+                'options': ['tea', 'coffee'],
+              }))
+            ],
+        (req) {
+          answer = req.messages.last.content
+              .whereType<ToolResultPart>()
+              .single
+              .result;
+          return [const StreamChunk.text('Understood')];
+        },
+      ]);
+      protocolOverride = (_) => client;
+      final result = store.humanReply(chat);
+      Future<Msg> waitForCard() async {
+        while (!chat.msgs.any((m) => m.data['ask'] == true)) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        return chat.msgs.firstWhere((m) => m.data['ask'] == true);
+      }
+
+      final card = await waitForCard().timeout(const Duration(seconds: 3));
+      switch (action) {
+        case 'answer':
+          store.send(chat, 'juice');
+          expect(card.data['custom'], 'juice');
+        case 'delete':
+          store.deleteMsg(chat, card);
+        case 'stop':
+          store.stop(chat);
+        case 'restore':
+          await store
+              .importBackupArchive(bytes, overwrite: true)
+              .timeout(const Duration(seconds: 3));
+          expect(store.chats.single, isNot(same(chat)));
+      }
+      final resumed = await result.timeout(const Duration(seconds: 3));
+      expect(resumed, action == 'answer' || action == 'delete');
+      expect(card.data['closed'], true);
+      expect(store.busy(chat), false);
+      if (action == 'answer') {
+        expect(answer, contains('juice'));
+        expect(chat.msgs.lastWhere((m) => m.out).state, St.read);
+      }
+      if (action == 'delete') expect(answer, contains('deleted'));
+    });
+  }
+
+  test('plain proactive silence does not deliver a literal marker', () async {
+    final (store, _) = await boot();
+    addTearDown(store.shutdownForReplace);
+    final chat = store.createChat('Ada', '');
+    store.human!.settings.splitEngineEnabled = false;
+    final task = store.human!.scheduler
+        .schedule(chatId: chat.id, delayMs: 0, prompt: 'x', urgent: true);
+    final client = _ScriptedClient([
+      (_) => [const StreamChunk.text('<sil'), const StreamChunk.text('ent>')]
+    ]);
+    protocolOverride = (_) => client;
+    await store.humanTick();
+    expect(task.open, true);
+    expect(task.note, contains('silent'));
+    expect(chat.human.consecutiveProactive, 0);
+    expect(chat.msgs, isEmpty);
+  });
+
   test('proactive task silence completes cleanly without error rows', () async {
     final (store, _) = await boot();
     final chat = store.createChat('Ada', 'be kind');
@@ -402,7 +491,9 @@ void main() {
     protocolOverride = (_) => client;
 
     await store.triggerTaskNow(task.id);
-    expect(task.status, TaskStatus.done);
+    expect(task.status, TaskStatus.pending);
+    expect(task.failures, 0);
+    expect(chat.human.consecutiveProactive, 0);
     expect(task.note, 'the assistant chose to stay silent');
     expect(chat.msgs.where((m) => m.service), isEmpty);
   });

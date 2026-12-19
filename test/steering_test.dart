@@ -33,6 +33,38 @@ void main() {
     store.debugSetActiveRun(chat, null);
   });
 
+  test('plain regenerate and retry cannot mutate a busy transcript', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await Store.load();
+    addTearDown(store.shutdownForReplace);
+    store.human!.settings.enabled = false;
+    final chat = store.createChat('A', '');
+    final failed = store.addOut(chat, text: 'failed')..state = St.failed;
+    final response = Msg(id: 'old', out: false, text: 'keep', time: 1);
+    chat.msgs.add(response);
+    final owner = ConversationRun();
+    store.debugSetActiveRun(chat, owner);
+    store.regenerate(chat);
+    store.retry(chat, failed);
+    expect(store.debugActiveRun(chat), same(owner));
+    expect(chat.msgs, [failed, response]);
+    expect(failed.state, St.failed);
+  });
+
+  test('only IDs consumed by the last steering poll are read', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await Store.load();
+    addTearDown(store.shutdownForReplace);
+    final chat = store.createChat('A', '');
+    final run = ConversationRun()..steerable = true;
+    store.debugSetActiveRun(chat, run);
+    store.send(chat, 'accepted');
+    expect(run.takeSteering(), 'accepted');
+    store.send(chat, 'late');
+    run.settle(chat, success: true);
+    expect(chat.msgs.map((m) => m.state), [St.read, St.failed]);
+  });
+
   test('parallel tool metadata follows each invocation across awaits', () async {
     final run = ConversationRun();
     await Future.wait([for (final id in ['a','b'])
