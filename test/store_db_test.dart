@@ -19,19 +19,30 @@ void main() {
   databaseFactory = databaseFactoryFfi;
 
   final tempDirs = <Directory>[];
+  final opened = <Store>[];
 
-  Future<void> flush() =>
-      Future<void>.delayed(const Duration(milliseconds: 500));
+  Future<void> closeOpened() async {
+    for (final s in opened.reversed) {
+      try {
+        await s.shutdownForReplace();
+      } catch (_) {}
+    }
+    opened.clear();
+  }
 
   Directory device = Directory.systemTemp;
   Future<Store> boot(Map<String, Object> prefs, {String? path}) async {
-    await flush();
+    await closeOpened();
     SharedPreferences.resetStatic();
     SharedPreferences.setMockInitialValues(prefs);
-    return Store.load(dbPath: path ?? p.join(device.path, 'paradise.db'));
+    final store =
+        await Store.load(dbPath: path ?? p.join(device.path, 'paradise.db'));
+    opened.add(store);
+    return store;
   }
 
   Future<Store> restart() async {
+    await closeOpened();
     final sp = await SharedPreferences.getInstance();
     final carried = {for (final k in sp.getKeys()) k: sp.get(k)!};
     return boot(carried);
@@ -41,6 +52,8 @@ void main() {
     device = await Directory.systemTemp.createTemp('store_db_test');
     tempDirs.add(device);
   });
+
+  tearDown(closeOpened);
 
   tearDownAll(() async {
     for (final dir in tempDirs) {
@@ -234,7 +247,7 @@ void main() {
     final fallback = await boot(blob, path: blocker.path);
     expect(fallback.chats.map((c) => c.id), ['c1', 'c2']);
     fallback.deleteChat(fallback.chats.first);
-    await flush();
+    await fallback.flush();
     expect(fallback.chats.map((c) => c.id), ['c2']);
   });
 }

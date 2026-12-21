@@ -33,6 +33,7 @@ void main() {
   databaseFactory = databaseFactoryFfi;
 
   late Directory dir;
+  final opened = <Store>[];
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('unified_pipeline_test');
@@ -42,6 +43,12 @@ void main() {
 
   tearDown(() async {
     protocolOverride = null;
+    for (final s in opened.reversed) {
+      try {
+        await s.shutdownForReplace();
+      } catch (_) {}
+    }
+    opened.clear();
     try {
       await dir.delete(recursive: true);
     } catch (_) {}
@@ -49,6 +56,7 @@ void main() {
 
   Future<(Store, AiConfig)> boot({bool withModel = true}) async {
     final store = await Store.load(dbPath: p.join(dir.path, 'paradise.db'));
+    opened.add(store);
     final ai = await AiConfig.load();
     if (withModel) {
       seedTestAi(ai, modelId: 'test-model', contextWindow: 128000, vision: true);

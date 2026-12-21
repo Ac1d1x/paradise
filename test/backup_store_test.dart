@@ -14,12 +14,26 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  final opened = <Store>[];
+
+  Future<void> closeOpened() async {
+    for (final s in opened.reversed) {
+      try {
+        await s.shutdownForReplace();
+      } catch (_) {}
+    }
+    opened.clear();
+  }
+
+  tearDown(closeOpened);
+
   Future<(Store, AiConfig)> boot(
       [Map<String, Object> prefs = const {'chats': '[]'}]) async {
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    await closeOpened();
     SharedPreferences.resetStatic();
     SharedPreferences.setMockInitialValues(Map<String, Object>.from(prefs));
     final store = await Store.load();
+    opened.add(store);
     final ai = await AiConfig.load();
     store.attachAi(ai);
     return (store, ai);
@@ -270,7 +284,7 @@ void main() {
     restored.msgs
         .add(Msg(id: 'm9', out: false, text: 'after restore', time: 9));
 
-    await Future<void>.delayed(const Duration(milliseconds: 600));
+    await fresh.flush();
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('chats') ?? '';
     expect(raw, contains('after restore'));

@@ -24,6 +24,7 @@ void main() {
   databaseFactory = databaseFactoryFfi;
 
   late Directory device;
+  final opened = <Store>[];
 
   late _RecorderAdapter rec;
 
@@ -37,6 +38,12 @@ void main() {
 
   tearDown(() async {
     protocolOverride = null;
+    for (final s in opened.reversed) {
+      try {
+        await s.shutdownForReplace();
+      } catch (_) {}
+    }
+    opened.clear();
     try {
       await device.delete(recursive: true);
     } catch (_) {}
@@ -49,6 +56,7 @@ void main() {
 
   Future<Store> boot({bool blind = false}) async {
     final s = await Store.load(dbPath: p.join(device.path, 'paradise.db'));
+    opened.add(s);
     final ai = await AiConfig.load();
     // the pool model must advertise what it can take or the history rebuild
     // (correctly) strips the bytes for a blind model
@@ -58,6 +66,11 @@ void main() {
         vision: !blind,
         video: !blind);
     s.attachAi(ai);
+    s.human!.settings
+      ..replyDelayMs = 0
+      ..pauseBaseMs = 0
+      ..jitter = 0
+      ..inboundDebounceMs = 0;
     return s;
   }
 
@@ -66,6 +79,28 @@ void main() {
     s.chats.add(chat);
     s.listenChat(chat);
     return (store: s, chat: chat);
+  }
+
+  Future<void> awaitAnswer(Store s, Chat chat, {int minCount = 1}) async {
+    int answered() =>
+        chat.msgs.where((m) => !m.out && !m.service && m.text.isNotEmpty).length;
+    if (answered() >= minCount && !s.busy(chat)) return;
+    final done = Completer<void>();
+    void check() {
+      if (!done.isCompleted && answered() >= minCount && !s.busy(chat)) {
+        done.complete();
+      }
+    }
+
+    s.addListener(check);
+    chat.addListener(check);
+    check();
+    try {
+      await done.future.timeout(const Duration(seconds: 5));
+    } finally {
+      s.removeListener(check);
+      chat.removeListener(check);
+    }
   }
 
   test('photo with caption reaches the model and the run finishes', () async {
@@ -81,15 +116,7 @@ void main() {
     expect(rec.error, isNull, reason: 'run failed: ${rec.error} ${rec.log.join(' | ')}');
     expect(rec.seenText.join(), contains('look at this'), reason: rec.log.join('\n'));
     expect(rec.imageParts, 1, reason: 'the model must receive the image');
-    var waited = 0;
-    while (!r.chat.msgs.any((m) => !m.out && !m.service && m.text.isNotEmpty) && waited < 3000) {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-      waited += 100;
-    }
-    for (final m in r.chat.msgs) {
-      // ignore: avoid_print
-      print('FINAL kind=${m.kind} out=${m.out} state=${m.state} svc=${m.service} text=${m.text}');
-    }
+    await awaitAnswer(s, r.chat);
     expect(r.chat.msgs.any((m) => !m.out && !m.service && m.text.isNotEmpty), isTrue, reason: 'an answer landed');
   });
 
@@ -103,11 +130,7 @@ void main() {
     ]);
 
     await rec.done.future;
-    var waited = 0;
-    while (!r.chat.msgs.any((m) => !m.out && !m.service && m.text.isNotEmpty) && waited < 5000) {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-      waited += 100;
-    }
+    await awaitAnswer(s, r.chat);
     expect(rec.error, isNull, reason: 'run failed: ${rec.error} ${rec.log.join(' | ')}');
     expect(rec.seenText.join(), contains('watch this'));
     expect(rec.seenText.join(), contains('clip.mp4'));
@@ -152,20 +175,35 @@ void main() {
   File photo(String name) => File(p.join(device.path, name))..writeAsBytesSync(png);
 
   /// Waits for the nth request to reach the wire and for the bubble it
-  /// produced to land, then lets the run release the chat so the next send is
-  /// not swallowed by the one still in flight. The reply is paced, so waiting
-  /// on the request alone would build the next window mid answer.
-  Future<void> awaitTurn(int n, Chat chat) async {
-    final answered = () => chat.msgs.where((m) => !m.out && !m.service && m.text.isNotEmpty).length;
-    final before = answered();
-    var waited = 0;
-    while (waited < 8000 && (rec.requests.length < n || answered() <= before)) {
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      waited += 50;
+  /// produced to land, then waits until the run releases the chat so the next
+  /// send is not swallowed by the one still in flight.
+  Future<void> awaitTurn(int n, Store s, Chat chat) async {
+    int answered() =>
+        chat.msgs.where((m) => !m.out && !m.service && m.text.isNotEmpty).length;
+    final target = answered() + 1;
+    final done = Completer<void>();
+    void check() {
+      if (!done.isCompleted &&
+          rec.requests.length >= n &&
+          answered() >= target &&
+          !s.busy(chat)) {
+        done.complete();
+      }
     }
-    expect(rec.requests.length, greaterThanOrEqualTo(n), reason: 'request $n never ran: ${rec.log.join(' | ')}');
-    expect(answered(), greaterThan(before), reason: 'the reply to request $n never landed');
-    await Future<void>.delayed(const Duration(milliseconds: 150));
+
+    s.addListener(check);
+    chat.addListener(check);
+    check();
+    try {
+      await done.future.timeout(const Duration(seconds: 8));
+    } finally {
+      s.removeListener(check);
+      chat.removeListener(check);
+    }
+    expect(rec.requests.length, greaterThanOrEqualTo(n),
+        reason: 'request $n never ran: ${rec.log.join(' | ')}');
+    expect(answered(), greaterThanOrEqualTo(target),
+        reason: 'the reply to request $n never landed');
   }
 
   test('a photo batch keeps its bytes after an answer', () async {
@@ -175,11 +213,11 @@ void main() {
     s.sendBatch(r.chat, [
       for (var i = 1; i <= 4; i++) (kind: MsgKind.photo, data: {'path': photo('p$i.png').path, 'name': 'p$i.png'}, text: i == 1 ? 'four shots' : ''),
     ]);
-    await awaitTurn(1, r.chat);
+    await awaitTurn(1, s, r.chat);
     expect(rec.requests[0].images.length, 4, reason: 'the pictures the user just sent are the question, not history');
 
     s.send(r.chat, 'now just words');
-    await awaitTurn(2, r.chat);
+    await awaitTurn(2, s, r.chat);
     expect(rec.requests[1].images, rec.requests[0].images);
   });
 
@@ -194,7 +232,7 @@ void main() {
       (kind: MsgKind.sticker, data: {'path': path, 'emoji': '🌊'}, text: ''),
       (kind: MsgKind.photo, data: {'path': big.path}, text: ''),
     ]);
-    await awaitTurn(1, r.chat);
+    await awaitTurn(1, s, r.chat);
     expect(rec.requests.single.images.single.data, base64Encode(png));
   });
 
@@ -206,7 +244,7 @@ void main() {
     s.sendBatch(r.chat, [
       (kind: MsgKind.photo, data: {'path': img.path, 'name': 'once.png'}, text: 'what is this'),
     ]);
-    await awaitTurn(1, r.chat);
+    await awaitTurn(1, s, r.chat);
     expect(rec.requests[0].images.length, 1);
     if (Platform.isWindows) {
       markTestSkipped('file modes do not gate reads on this platform');
@@ -222,7 +260,7 @@ void main() {
     } catch (_) {}
 
     s.send(r.chat, 'and again');
-    await awaitTurn(2, r.chat);
+    await awaitTurn(2, s, r.chat);
     expect(rec.requests[1].images.map((e) => e.data), rec.requests[0].images.map((e) => e.data), reason: 'the encoding came back out of the cache');
     expect(rec.requests[1].images.length, 1);
   });
@@ -234,7 +272,7 @@ void main() {
     s.sendBatch(r.chat, [
       (kind: MsgKind.photo, data: {'path': photo('size.png').path, 'name': 'size.png'}, text: 'what is this'),
     ]);
-    await awaitTurn(1, r.chat);
+    await awaitTurn(1, s, r.chat);
     expect(rec.requests[0].images.first.width, 1, reason: 'the probe reads the png header');
     expect(rec.requests[0].images.first.height, 1);
   });
