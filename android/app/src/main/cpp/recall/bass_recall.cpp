@@ -48,6 +48,7 @@ int tokenize_limited(const llama_vocab *vocab, const char *text, size_t length,
         tokens[max_tokens - 1] = tokens[count - 1];
         count = max_tokens;
     }
+    tokens.resize(count);
     return count;
 }
 
@@ -211,15 +212,15 @@ extern "C" __attribute__((visibility("default"))) int bass_recall_embed_batch(vo
         const int sequences = end - done;
         auto batch = llama_batch_init(pending, 0, 1);
         batch.n_tokens = pending;
-        int i = 0;
-        for (int s = done; s < end; ++s, ++i) {
+        int idx = 0;
+        for (int s = done; s < end; ++s) {
             const auto &tokens = tokenized[s];
-            for (const llama_token token : tokens) {
-                batch.token[i] = token;
-                batch.pos[i] = static_cast<llama_pos>(i);
-                batch.n_seq_id[i] = 1;
-                batch.seq_id[i][0] = static_cast<llama_seq_id>(s - done);
-                batch.logits[i] = 1;
+            for (int p = 0; p < static_cast<int>(tokens.size()); ++p, ++idx) {
+                batch.token[idx] = tokens[p];
+                batch.pos[idx] = static_cast<llama_pos>(p);
+                batch.n_seq_id[idx] = 1;
+                batch.seq_id[idx][0] = static_cast<llama_seq_id>(s - done);
+                batch.logits[idx] = 1;
             }
         }
         const int rc = run_batch(state->context, state->model, batch, sequences,

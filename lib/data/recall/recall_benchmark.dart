@@ -451,19 +451,30 @@ abstract final class RecallBenchmark {
         '音乐收藏：爵士钢琴与粤语老歌。',
         'Music library: jazz piano and Cantopop classics.',
       ];
-      final serialSamples = <double>[];
+      final serialVecs = <List<double>>[];
+      final serialWatch = Stopwatch()..start();
       for (var i = 0; i < texts.length; i++) {
-        final watch = Stopwatch()..start();
-        await RecallEmbeddingRuntime.embed(texts[i], maxTokens: 256);
-        watch.stop();
-        serialSamples.add(watch.elapsedMicroseconds / 1000);
+        serialVecs
+            .add(await RecallEmbeddingRuntime.embed(texts[i], maxTokens: 256));
       }
+      serialWatch.stop();
+      final serialSamples = [serialWatch.elapsedMicroseconds / 1000];
       final watch = Stopwatch()..start();
       final batched = await RecallEmbeddingRuntime.embedBatch(texts,
           maxTokens: 256);
       watch.stop();
       final parallelSamples = [watch.elapsedMicroseconds / 1000];
-     debugPrint('[RECALL_BENCH] batch_output_count=${batched.length}');
+      var minCosine = 1.0;
+      for (var i = 0; i < serialVecs.length && i < batched.length; i++) {
+        var dot = 0.0;
+        for (var d = 0; d < serialVecs[i].length; d++) {
+          dot += serialVecs[i][d] * batched[i][d];
+        }
+        if (dot < minCosine) minCosine = dot;
+      }
+      debugPrint(
+          '[RECALL_BENCH] batch_output_count=${batched.length} '
+          'batch_min_cosine=${minCosine.toStringAsFixed(6)}');
       return _NativeBench(
         query: _stats(querySamples),
         serial: _stats(serialSamples),
