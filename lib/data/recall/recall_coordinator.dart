@@ -12,6 +12,7 @@ import 'recall_models.dart';
 import 'recall_distill_result.dart';
 import 'recall_settings.dart';
 import 'recall_store.dart';
+import 'recall_topic_router.dart';
 import 'recall_vector_indexer.dart';
 import 'embedding/embedder.dart';
 
@@ -53,6 +54,36 @@ class RecallCoordinator {
       nextId: nextId,
       leadModelFor: leadModelFor,
       commit: persistence.committed);
+
+  /// Local topic routing over derived card vectors (pure, never backed up).
+  late final RecallTopicRouter topicRouter = RecallTopicRouter(
+    store: store!,
+    vectors: persistence.recallVectors,
+    modelTag: RecallEmbeddingRuntime.modelTag,
+    dimension: 512,
+    minCosine: settings.recall.minCosine,
+  );
+
+  /// Whole-warehouse curation and dynamic topic fission.
+  late final TopicCurator topicCurator = TopicCurator(
+    store: store!,
+    router: topicRouter,
+    targetFor: (config, fallback) {
+      final chat = _curateChat();
+      return config.summaryTarget(
+          settings.compaction, fallback ?? (chat == null ? null : leadModelFor(chat)));
+    },
+    ai: ai,
+    nextId: nextId,
+    nowMs: nowMs,
+    commit: persistence.committed,
+  );
+  Chat? _curateChat() {
+    for (final chat in chats()) {
+      if (persistence.owns(chat)) return chat;
+    }
+    return null;
+  }
 
   void settingsChanged(RecallSettings previous) {
     if (store == null) return;
@@ -134,6 +165,7 @@ class RecallCoordinator {
             markBackupDirty();
             bump();
             unawaited(indexVectors());
+            unawaited(routeNewAtoms(chat.id));
           },
         );
     if (manual) return run();
@@ -261,4 +293,63 @@ class RecallCoordinator {
   }
 
   Future<void> rebuildVectorIndex() => indexVectors(rebuild: true);
+
+  // ------------------------------------------------- topic warehouse routing
+
+  /// Route freshly distilled ungrouped cards into matching topic warehouses
+  /// with local vectors, then queue full-warehouse curation for any warehouse
+  /// that crossed the capacity threshold. Failures never break the caller.
+  Future<void> routeNewAtoms(String scope) async {
+    final recall = store;
+    if (recall == null || _stopped) return;
+    try {
+      final loose =
+          recall.atomsByTopic(scope, null).where((a) => !a.locked).toList();
+      for (final atom in loose) {
+        final topicId = await topicRouter.routeAtomToTopic(atom);
+        if (topicId == null || _stopped) continue;
+        await saveAtom(atom.copyWith(topicId: topicId));
+      }
+      await _queueOversizedCurations(scope);
+    } catch (_) {
+      // Routing is a best-effort enrichment over committed memories.
+    }
+  }
+
+  Future<void> _queueOversizedCurations(String scope) async {
+    final recall = store;
+    if (recall == null || _stopped) return;
+    final cap = recall.settings.topicAtomCap;
+    final oversized = [
+      for (final topic in recall.topics(scope))
+        if (recall.atomsByTopic(scope, topic.id).length >= cap) topic.id,
+    ];
+    if (oversized.isNotEmpty) {
+      unawaited(topicCurator.scheduleCurations(oversized,
+          scope: scope, cancel: null));
+    }
+    if (recall.atomsByTopic(scope, null).length >=
+        TopicCurator.ungroupedCurateThreshold) {
+      unawaited(topicCurator.curateUngrouped(scope).then<void>((_) {},
+          onError: (Object _) {}));
+    }
+  }
+
+  /// Manual whole-warehouse curation entry (Wave 3 UI / tests).
+  /// Returns the ids of warehouses that were queued for curation.
+  Future<List<String>> curateTopics(Chat chat) async {
+    final recall = store;
+    if (recall == null) return const [];
+    final cap = recall.settings.topicAtomCap;
+    final targets = [
+      for (final topic in recall.topics(chat.id))
+        if (recall.atomsByTopic(chat.id, topic.id).length >= cap) topic.id,
+    ];
+    await topicCurator.scheduleCurations(targets, scope: chat.id);
+    return targets;
+  }
+
+  /// Manual ungrouped-buffer sorting entry (Wave 3 UI / tests).
+  Future<bool> curateUngroupedAtoms(Chat chat) =>
+      topicCurator.curateUngrouped(chat.id);
 }

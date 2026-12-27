@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../ai/compaction_types.dart';
 import '../ai/conversation_model.dart';
 import '../ai/content.dart';
@@ -119,10 +121,10 @@ class MemoryGardener {
           earlyResult = const RecallDistillResult(RecallDistillStatus.noModel);
           break;
         }
-        List<(String, bool, String)> slice() =>
+        List<(String, int, bool, String)> slice() =>
             pending(chat, throughCheckpoint: !manual)
                 .take(store.settings.distillBatchLimit)
-                .map((m) => (m.id, m.out, m.text))
+                .map((m) => (m.id, m.time, m.out, m.text))
                 .toList();
         final batch = slice();
         if (batch.isEmpty) {
@@ -136,8 +138,11 @@ class MemoryGardener {
         final role = store.profile(chat.id);
         final global =
             access.writesGlobal ? store.profile(globalRecallScope) : null;
+        // Local dates let the gardener fold repeated fact changes into one
+        // dated evolution card instead of one card per event.
         final transcript = batch
-            .map((m) => '${m.$2 ? "User" : chat.persona.name}: ${m.$3}')
+            .map((m) =>
+                '[${_localDate(m.$2)}] ${m.$3 ? "User" : chat.persona.name}: ${m.$4}')
             .join('\n');
         final cards = const RecallScorer().rank(
             transcript,
@@ -151,12 +156,22 @@ class MemoryGardener {
           chat.persona.bio,
           chat.persona.prompt
         ].join(' ').runes.take(600);
+        final topics = store.topics(chat.id);
+        final topicList = topics.isEmpty
+            ? ''
+            : 'Known topic warehouses: ${jsonEncode([
+                for (final topic in topics) {'id': topic.id, 'name': topic.name}
+              ])}. Optionally set topicId on a new or changed card to file it into one of these warehouses; omit topicId to leave it ungrouped for later routing.';
         final prompt = '''
 Role scope: ${chat.id}. Current core: ${role.core}
 ${global == null ? '' : 'Global scope: global. Current globalCore: ${global.core}. Global capacity left: ${store.remaining(globalRecallScope)}.'}
 Writable cards: ${jsonEncode(cards.map((a) => a.toJson()).toList())}
+$topicList
 Only return changed fields. Optional core${global == null ? '' : ' and globalCore'} up to 250 characters each.
-Required atoms array (empty for no changes). Each change has id (existing or "new"), scope, kind (fact/preference/event/relation), text (1-200 characters), triggers (up to 12 strings, each <=60 characters), alwaysOn (pin only essential facts), or delete:true for an existing id. Prefer merging. Role capacity left: ${store.remaining(chat.id)}.
+Required atoms array (empty for no changes). Each change has id (existing or "new"), scope, kind (fact/preference/event/relation), text (up to 600 characters), triggers (up to 16 strings, each <=60 characters), alwaysOn (pin only essential facts), optional topicId, or delete:true for an existing id.
+Timeline rule: when the same fact or topic changes over time (moving cities, trip progress, status updates), keep ONE card and append dated evolution lines inside its text, like "2026-12-25: lived in Beijing\n2026-12-26: went to Tianjin". Keep every historically important place or keyword in triggers (up to 16) so any date can still hit the card. When a card would exceed 6-8 evolution lines or approach the 600-character limit, fold the earliest consecutive entries into one phase summary line and keep recent details explicit.
+Prefer evolving existing cards over deleting. Use delete:true only for pure junk or a fully wrong card; never delete a user's real history. If a pinned (alwaysOn) card's fact has fully ended, set alwaysOn:false so it returns to the on-demand pool.
+Prefer merging. Role capacity left: ${store.remaining(chat.id)}.
 ${monologueEnabled ? 'Include monologue, 1-2 first-person sentences under 200 characters in this persona’s voice: ${String.fromCharCodes(persona)}' : ''}
 Transcript:
 $transcript''';
@@ -331,6 +346,13 @@ $transcript''';
         byId.remove(id);
         continue;
       }
+      // Optional topicId files the card into a known warehouse; a missing or
+      // blank value keeps the previous membership (or null) instead of failing.
+      final rawTopic = change['topicId'] is String
+          ? (change['topicId'] as String).trim()
+          : null;
+      final topicId = old?.topicId ??
+          (rawTopic == null || rawTopic.isEmpty ? null : rawTopic);
       final atom = RecallAtom.fromJson({
         'id': old?.id ?? nextId(),
         'scope': target,
@@ -339,6 +361,7 @@ $transcript''';
         'triggers': change['triggers'] ?? old?.triggers ?? [],
         'locked': false,
         'alwaysOn': change['alwaysOn'] ?? old?.alwaysOn ?? false,
+        if (topicId != null) 'topicId': topicId,
         'createdAt': old?.createdAt ?? nowMs(),
         'updatedAt': nowMs(),
         'version': (old?.version ?? 0) + 1,
@@ -346,5 +369,28 @@ $transcript''';
       byId[atom.id] = atom;
     }
     return byId.values.toList();
+  }
+
+  /// Local calendar date (yyyy-MM-dd) for a message timestamp, so the
+  /// gardener can anchor evolution lines to the day they happened.
+  @visibleForTesting
+  static String localDateForTest(int ms) => _localDate(ms);
+
+  static String _localDate(int ms) {
+    final days = (ms < 100000000000 ? ms * 1000 : ms) ~/ 86400000;
+    // Civil-from-days arithmetic; no Intl dependency needed for a date only.
+    final z = days + 719468;
+    final era = (z >= 0 ? z : z - 146096) ~/ 146097;
+    final doe = z - era * 146097;
+    final yoe = (doe - doe ~/ 1460 + doe ~/ 36524 - doe ~/ 146096) ~/ 365;
+    final y = yoe + era * 400;
+    final doy = doe - (365 * yoe + yoe ~/ 4 - yoe ~/ 100);
+    final mp = (5 * doy + 2) ~/ 153;
+    final d = doy - (153 * mp + 2) ~/ 5 + 1;
+    final m = mp < 10 ? mp + 3 : mp - 9;
+    final year = m <= 2 ? y + 1 : y;
+    final mm = m.toString().padLeft(2, '0');
+    final dd = d.toString().padLeft(2, '0');
+    return '$year-$mm-$dd';
   }
 }
