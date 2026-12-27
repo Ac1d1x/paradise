@@ -37,8 +37,15 @@ class _Worker implements Embedder {
 
   @override
   Future<List<double>> embed(String text,
-          {Duration timeout = const Duration(seconds: 15)}) async =>
+          {int maxTokens = 512,
+          Duration timeout = const Duration(seconds: 15)}) async =>
       List.filled(512, 0);
+
+  @override
+  Future<List<List<double>>> embedBatch(List<String> texts,
+          {int maxTokens = 512,
+          Duration timeout = const Duration(seconds: 30)}) async =>
+      [for (final _ in texts) List.filled(512, 0)];
 
   @override
   Future<void> unload() async {

@@ -12,6 +12,7 @@ class RecallVectorIndexer {
     required this.modelGeneration,
     required this.ensureModel,
     required this.embed,
+    required this.embedBatch,
     required this.nowMs,
     required this.onChanged,
   });
@@ -23,6 +24,7 @@ class RecallVectorIndexer {
   final int Function() modelGeneration;
   final Future<void> Function() ensureModel;
   final Future<List<double>> Function(String) embed;
+  final Future<List<List<double>>?> Function(List<String> texts) embedBatch;
   final int Function() nowMs;
   final void Function() onChanged;
   Future<void> _tail = Future.value();
@@ -70,16 +72,35 @@ class RecallVectorIndexer {
         enabled() &&
         modelGeneration() == generation &&
         modelTag() == tag;
-    for (var start = 0; start < pending.length; start += 12) {
+    for (var start = 0; start < pending.length; start += 8) {
       final batch = <VectorInput>[];
-      for (final atom in pending.skip(start).take(12)) {
-        if (!current()) return;
+      final chunk = pending.skip(start).take(8).toList();
+      // Batch the whole chunk in one FFI round trip; fall back to per-atom
+      // embeds when the batch call is unavailable or fails.
+      List<List<double>?>? vectorsForChunk;
+      if (current()) {
         try {
-          final vector = await embed(atom.text);
-          if (vector.length == 512) batch.add((atom: atom, vector: vector));
+          final batchVectors =
+              await embedBatch(chunk.map((atom) => atom.text).toList());
+          vectorsForChunk =
+              batchVectors?.map<List<double>?>((vector) => vector).toList();
         } catch (_) {
-          // A single bad sample must not block following atoms.
+          vectorsForChunk = null;
         }
+      }
+      for (var i = 0; i < chunk.length; i++) {
+        if (!current()) return;
+        List<double>? vector = vectorsForChunk?[i];
+        if (vector != null && vector.length != 512) vector = null;
+        if (vector == null) {
+          try {
+            vector = await embed(chunk[i].text);
+          } catch (_) {
+            // A single bad sample must not block following atoms.
+            continue;
+          }
+        }
+        if (vector.length == 512) batch.add((atom: chunk[i], vector: vector));
       }
       if (!current()) return;
       if (batch.isNotEmpty &&

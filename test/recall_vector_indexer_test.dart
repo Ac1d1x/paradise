@@ -70,6 +70,15 @@ void main() {
         }
         return List<double>.filled(512, 0)..[0] = 1;
       },
+      embedBatch: (texts) async {
+        if (updateDuringEmbedding) {
+          updateDuringEmbedding = false;
+          await db.recall.saveAtom(edited);
+        }
+        return [
+          for (final _ in texts) List<double>.filled(512, 0)..[0] = 1,
+        ];
+      },
       nowMs: () => 3,
       onChanged: () {},
     );

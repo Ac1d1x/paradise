@@ -245,6 +245,7 @@ class RecallCoordinator {
         await RecallEmbeddingRuntime.ensureLoaded();
       },
       embed: RecallEmbeddingRuntime.embed,
+      embedBatch: (texts) => RecallEmbeddingRuntime.embedBatch(texts),
       nowMs: nowMs,
       onChanged: () => vectorProgress.value++,
     );
