@@ -32,7 +32,7 @@ if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a")
         endif()
     endforeach()
 
-    add_library(bass_recall SHARED recall/bass_recall.cpp)
+    add_library(bass_recall SHARED recall/bass_recall.cpp recall/bass_recall_index.cpp)
     target_compile_features(bass_recall PRIVATE cxx_std_17)
     target_compile_options(bass_recall PRIVATE -O3 -fvisibility=hidden -ffunction-sections -fdata-sections)
     target_link_options(bass_recall PRIVATE -Wl,--gc-sections)

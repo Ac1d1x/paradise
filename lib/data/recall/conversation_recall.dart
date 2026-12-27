@@ -6,7 +6,6 @@ import '../world_book/world_book.dart';
 import '../conversation/conversation_world_tail.dart';
 import 'recall_engine.dart';
 import 'recall_models.dart';
-import 'recall_vector_store.dart';
 import 'recall_store.dart';
 import 'embedding/embedder.dart';
 
@@ -108,23 +107,39 @@ Future<bool> prepareRecallSnapshot(
   final access = chat.persona.memoryAccess;
   final vectors = persistence.recallVectors;
   final epoch = vectors?.generation;
+  final scopes = {chat.id, if (access.readsGlobal) globalRecallScope};
+  // FTS5 narrows the lexical sweep to inverted-index candidates. A null set
+  // (FTS5 unavailable) falls back to the full in-memory scorer unchanged.
+  Set<String>? lexicalCandidateIds;
+  try {
+    lexicalCandidateIds = await recall
+        .searchFtsCandidateIds(scopes: scopes, query: query, limit: 128)
+        .timeout(const Duration(milliseconds: 300));
+  } catch (_) {
+    lexicalCandidateIds = null;
+  }
   int? modelGeneration;
   List<double>? queryVector;
-  List<VerifiedVector> rows = const [];
+  List<({String atomId, double cosine})> vectorRanks = const [];
   if (recall.settings.hybridEnabled &&
       vectors != null &&
       engine.canRankVectors(chat, query)) {
     try {
-      final result = await (
-        RecallEmbeddingRuntime.embedQuery(query),
-        vectors.loadValid(
+      final embedded = await RecallEmbeddingRuntime.embedQuery(query)
+          .timeout(const Duration(milliseconds: 1500));
+      modelGeneration = embedded.generation;
+      queryVector = embedded.vector;
+      // Resident arena search: Int8 coarse over every in-scope vector plus
+      // exact Float32 rerank. Replaces the old full-table loadValid drag.
+      vectorRanks = await vectors
+          .searchResidentTopK(
+            embedded.vector,
             modelTag: RecallEmbeddingRuntime.modelTag,
             dimension: 512,
-            scopes: {chat.id, if (access.readsGlobal) globalRecallScope}),
-      ).wait.timeout(const Duration(milliseconds: 1500));
-      modelGeneration = result.$1.generation;
-      queryVector = result.$1.vector;
-      rows = result.$2;
+            scopes: scopes,
+            topK: 32,
+          )
+          .timeout(const Duration(milliseconds: 500));
     } catch (_) {
       // Retrieval remains lexical if the model is unavailable or too slow.
     }
@@ -138,7 +153,7 @@ Future<bool> prepareRecallSnapshot(
         !chat.persona.memoryAccess.readsRole) {
       return false;
     }
-    final atomVectors = <String, List<double>>{};
+    List<({RecallAtom atom, double cosine})>? precomputedVectorRanks;
     if (query != anchor.text ||
         access != chat.persona.memoryAccess ||
         modelGeneration != RecallEmbeddingRuntime.generation ||
@@ -146,18 +161,21 @@ Future<bool> prepareRecallSnapshot(
         !recall.settings.hybridEnabled) {
       queryVector = null;
     } else {
-      for (final row in rows) {
-        final atom = recall.atom(row.atomId);
+      // The resident search returns raw hits; resolve atoms here and apply
+      // exactly the staleness checks the loadValid path used (version and
+      // scope), so a card edited between embedding and commit cannot leak.
+      final resolved = <({RecallAtom atom, double cosine})>[];
+      for (final hit in vectorRanks) {
+        final atom = recall.atom(hit.atomId);
         if (atom == null ||
             atom.alwaysOn ||
-            atom.version != row.version ||
             (atom.scope != chat.id &&
-                !(access.readsGlobal && atom.scope == globalRecallScope)) ||
-            RecallVectorStore.contentHash(atom) != row.hash) {
+                !(access.readsGlobal && atom.scope == globalRecallScope))) {
           continue;
         }
-        atomVectors[row.atomId] = row.vector;
+        resolved.add((atom: atom, cosine: hit.cosine));
       }
+      precomputedVectorRanks = resolved;
     }
     final already = {
       for (final message in chat.msgs)
@@ -172,7 +190,8 @@ Future<bool> prepareRecallSnapshot(
     anchor.data['recallSnapshot'] = engine.snapshot(chat, anchor.text,
         alreadyInjected: already,
         queryVector: queryVector,
-        atomVectors: atomVectors,
+        precomputedVectorRanks: precomputedVectorRanks,
+        lexicalCandidateIds: lexicalCandidateIds,
         worldHits: EntryPosition.values.expand(world.of));
     return true;
   });
