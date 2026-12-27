@@ -56,7 +56,9 @@ class RecallEngine {
       {Set<String> alreadyInjected = const {},
       Iterable<WorldHit> worldHits = const [],
       List<double>? queryVector,
-      Map<String, List<double>> atomVectors = const {}}) {
+      Map<String, List<double>> atomVectors = const {},
+      Set<String>? lexicalCandidateIds,
+      List<({RecallAtom atom, double cosine})>? precomputedVectorRanks}) {
     final access = chat.persona.memoryAccess;
     final settings = store.settings;
     final text = query.trim();
@@ -72,10 +74,22 @@ class RecallEngine {
     }
 
     if (text.runes.length >= settings.minQueryChars) {
-      final candidates = [
+      var candidates = [
         ...store.atoms(chat.id),
         if (access.readsGlobal) ...store.atoms(globalRecallScope),
       ];
+      // An FTS5 candidate set narrows the BM25 sweep without changing the
+      // scorer. A null set (index unavailable) keeps the full-table scan; a
+      // trigger-bearing card is always kept so trigger evidence survives the
+      // narrowed candidate list (FTS5 terms cover triggers too, but the
+      // scorer also boosts them lexically).
+      final lexicalIds = lexicalCandidateIds;
+      if (lexicalIds != null) {
+        candidates = [
+          for (final atom in candidates)
+            if (lexicalIds.contains(atom.id) || atom.triggers.isNotEmpty) atom
+        ];
+      }
       // Apply Top-K only after skipping visible cards and oversized results.
       final ranked = _scorer.rank(
         text,
@@ -86,7 +100,15 @@ class RecallEngine {
       );
       final candidatesById = {for (final atom in candidates) atom.id: atom};
       final vectorRanks = <({RecallAtom atom, double cosine})>[];
-      if (settings.hybridEnabled && queryVector != null) {
+      if (settings.hybridEnabled && precomputedVectorRanks != null) {
+        // Resident-index ranks arrive pre-scored; apply the same permission
+        // checks as the in-request path before fusion.
+        for (final row in precomputedVectorRanks) {
+          final atom = candidatesById[row.atom.id];
+          if (atom == null || atom.alwaysOn) continue;
+          vectorRanks.add((atom: atom, cosine: row.cosine));
+        }
+      } else if (settings.hybridEnabled && queryVector != null) {
         for (final entry in atomVectors.entries) {
           final atom = candidatesById[entry.key];
           if (atom == null ||
@@ -101,7 +123,8 @@ class RecallEngine {
           vectorRanks.add((atom: atom, cosine: cosine));
         }
       }
-      final fused = settings.hybridEnabled && queryVector != null
+      final fused = settings.hybridEnabled &&
+              (queryVector != null || precomputedVectorRanks != null)
           ? RecallFusion(
                   minCosine: settings.minCosine,
                   vectorWeight: settings.vectorWeight)

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:sqflite/sqflite.dart';
 
+import 'embedding/native_vector_index.dart';
 import 'recall_models.dart';
 
 typedef VerifiedVector = ({
@@ -23,10 +24,28 @@ class RecallVectorStore {
   final _cache = <(String, int, String, int, String, int), Float32List>{};
   int generation = 0;
 
+  // Lazily-built resident index over every valid vector of one model/dimension
+  // pair. The hot search path scores this arena instead of dragging blobs out
+  // of SQLite and re-hashing them on every turn.
+  RecallVectorIndex? _resident;
+  String? _residentTag;
+  int _residentDimension = 0;
+  int _residentEpoch = 0;
+  bool _residentLoading = false;
+  int lastSearchMicros = 0;
+  int lastResidentLoadMicros = 0;
+
+  /// Diagnostic size of the resident index (0 until the first hot search).
+  int get residentIndexSize => _resident?.size ?? 0;
+
   void invalidate() {
     generation++;
     _verified.clear();
     _cache.clear();
+    // The arena may hold vectors written before this invalidation; the next
+    // hot search rebuilds it from committed rows.
+    _residentEpoch = -1;
+    _residentLoading = false;
   }
 
   static Future<void> create(DatabaseExecutor db) => db.execute('''
@@ -80,8 +99,133 @@ class RecallVectorStore {
       }
       return count;
     });
-    if (saved > 0) _cache.clear();
+    if (saved > 0) {
+      _cache.clear();
+      _upsertResident(inputs, modelTag);
+    }
     return saved;
+  }
+
+  /// Mirrors a committed batch straight into the resident arena, so the next
+  /// hot search sees fresh vectors without a rebuild. A store whose resident
+  /// index belongs to another tag/dimension is left alone; it will rebuild.
+  void _upsertResident(List<VectorInput> inputs, String modelTag) {
+    final resident = _resident;
+    if (resident == null || _residentTag != modelTag) return;
+    for (final item in inputs) {
+      if (item.vector.length != _residentDimension) continue;
+      if (resident.upsert(item.atom.id, item.atom.scope, item.vector) != 0) {
+        // Quantization failure means the vector is not finite; drop the
+        // arena and let the next search rebuild from committed rows.
+        _resetResident();
+        return;
+      }
+    }
+  }
+
+  void _resetResident() {
+    _resident?.dispose();
+    _resident = null;
+    _residentTag = null;
+    _residentDimension = 0;
+    _residentEpoch = -1;
+  }
+
+  /// Loads, verifies and quantizes every valid vector for [modelTag] and
+  /// [dimension] into the resident arena once, together with each atom's
+  /// scope so searches can filter without another query. No 4096-row cache
+  /// truncation applies: the arena owns the full set until an invalidation
+  /// or a cross-connection revision replaces it.
+  Future<RecallVectorIndex?> _ensureResident(
+      {required String modelTag, required int dimension}) async {
+    if (_resident != null &&
+        _residentTag == modelTag &&
+        _residentDimension == dimension &&
+        _residentEpoch == generation) {
+      return _resident;
+    }
+    if (_residentLoading) return null;
+    _residentLoading = true;
+    final watch = Stopwatch()..start();
+    try {
+      final epoch = generation;
+      final rows = await loadValid(modelTag: modelTag, dimension: dimension);
+      if (epoch != generation) {
+        _resetResident();
+        return null;
+      }
+      if (rows.isEmpty) return null;
+      // loadValid omits scopes, so pair each verified id with its scope here.
+      // One indexed query, no blobs: the vectors themselves come from above.
+      final scopes = <String, String>{};
+      final scopeRows = await _db.rawQuery(
+          'SELECT v.atom_id, a.scope FROM recall_vectors v '
+          'JOIN recall_atoms a ON a.id = v.atom_id '
+          'WHERE v.model_tag = ? AND v.dim = ? AND a.always_on = 0',
+          [modelTag, dimension]);
+      for (final row in scopeRows) {
+        scopes[row['atom_id']! as String] = row['scope']! as String;
+      }
+      final index = openRecallVectorIndex(dimension: dimension);
+      var loaded = 0;
+      for (final row in rows) {
+        final scope = scopes[row.atomId];
+        if (scope == null ||
+            index.upsert(row.atomId, scope, row.vector) != 0) {
+          continue; // Stale or non-finite row: the arena skips it.
+        }
+        loaded++;
+      }
+      if (loaded == 0) {
+        index.dispose();
+        return null;
+      }
+      _resetResident();
+      _resident = index;
+      _residentTag = modelTag;
+      _residentDimension = dimension;
+      _residentEpoch = epoch;
+      return index;
+    } finally {
+      lastResidentLoadMicros = watch.elapsedMicroseconds;
+      _residentLoading = false;
+    }
+  }
+
+  /// Hot-path vector search. Loads the resident arena on first use, then
+  /// scores it: per-vector symmetric Int8 coarse ranking over EVERY in-scope
+  /// vector plus an exact Float32 cosine rerank of the coarse survivors.
+  /// Returns (atomId, cosine) hits; callers resolve atoms and re-verify
+  /// version/scope so the staleness contract matches [loadValid] consumers.
+  Future<List<({String atomId, double cosine})>> searchResidentTopK(
+    List<double> queryVector, {
+    required String modelTag,
+    required int dimension,
+    required Set<String> scopes,
+    int coarseK = 64,
+    int topK = 8,
+    double minCosine = -2.0,
+  }) async {
+    if (scopes.isEmpty || queryVector.length != dimension) return const [];
+    final watch = Stopwatch()..start();
+    try {
+      final index =
+          await _ensureResident(modelTag: modelTag, dimension: dimension);
+      if (index == null) return const [];
+      final epoch = generation;
+      final hits = index.searchTopK(queryVector,
+          scopes: scopes,
+          coarseK: coarseK,
+          topK: topK,
+          minCosine: minCosine);
+      // A write that landed while the native call ran already bumped the
+      // epoch; those rows upserted themselves into the arena, but the safest
+      // contract is still to answer from the epoch the query started in.
+      if (epoch != generation) return const [];
+      return hits;
+    } finally {
+      lastSearchMicros = watch.elapsedMicroseconds;
+    }
   }
 
   Future<bool> _save(Transaction txn, RecallAtom atom, List<double> vector,
@@ -263,6 +407,7 @@ class RecallVectorStore {
 
   Future<void> removeModel(String modelTag) async {
     invalidate();
+    _resetResident();
     await _db.delete('recall_vectors',
         where: 'model_tag = ?', whereArgs: [modelTag]);
   }
