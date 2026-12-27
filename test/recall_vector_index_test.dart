@@ -5,10 +5,8 @@ import 'package:paradise/data/models.dart';
 import 'package:paradise/data/recall/conversation_recall.dart';
 import 'package:paradise/data/recall/embedding/embedder.dart';
 import 'package:paradise/data/recall/embedding/native_vector_index.dart';
-import 'package:paradise/data/recall/recall_engine.dart';
 import 'package:paradise/data/recall/recall_models.dart';
 import 'package:paradise/data/recall/recall_settings.dart';
-import 'package:paradise/data/recall/recall_vector_store.dart';
 import 'package:paradise/data/store.dart';
 import 'package:paradise/data/world_book/world_book.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -100,7 +98,7 @@ void main() {
           final row = vectors[int.parse(hit.atomId.substring(1))];
           var dot = 0.0;
           for (var i = 0; i < dim; i++) {
-            dot += row![i] * query[i];
+            dot += row[i] * query[i];
           }
           maxScoreDelta = math.max(maxScoreDelta, (dot - hit.cosine).abs());
         }
@@ -208,6 +206,7 @@ void main() {
 class _FixedEmbedder implements Embedder {
   _FixedEmbedder(this.vector);
   final List<double> vector;
+  @override
   bool alive = true;
 
   @override
