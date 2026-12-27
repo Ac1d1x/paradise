@@ -12,10 +12,13 @@ void _fakeEmbeddingWorker(SendPort main) {
     final method = request['method']! as String;
     final id = request['id']! as int;
     final value = request['value'];
+    final text = method == 'embed' && value is Map
+        ? value['text']! as String
+        : value?.toString() ?? '';
     reply.send({
       'id': id,
       'value': method == 'embed'
-          ? <double>[value.toString().length.toDouble(), 1]
+          ? <double>[text.length.toDouble(), 1]
           : null,
     });
     if (method == 'stop') commands.close();

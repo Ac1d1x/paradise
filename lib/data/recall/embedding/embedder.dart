@@ -11,7 +11,9 @@ import 'package:flutter/services.dart';
 abstract interface class Embedder {
   bool get alive;
   Future<List<double>> embed(String text,
-      {Duration timeout = const Duration(seconds: 15)});
+      {int maxTokens = 512, Duration timeout = const Duration(seconds: 15)});
+  Future<List<List<double>>> embedBatch(List<String> texts,
+      {int maxTokens = 512, Duration timeout = const Duration(seconds: 30)});
   Future<void> unload();
 }
 
@@ -142,13 +144,38 @@ class NativeEmbedder implements Embedder {
 
   @override
   Future<List<double>> embed(String text,
-      {Duration timeout = const Duration(seconds: 15)}) {
+      {int maxTokens = 512, Duration timeout = const Duration(seconds: 15)}) {
+    return _embedJob(() => _request('embed', {'text': text, 'maxTokens': maxTokens}),
+        (result) => (result as List<Object?>).cast<double>(), timeout,
+        queueLabel: 'Embedding queue timeout');
+  }
+
+  @override
+  Future<List<List<double>>> embedBatch(List<String> texts,
+      {int maxTokens = 512, Duration timeout = const Duration(seconds: 30)}) {
+    if (texts.isEmpty) return Future.value(const []);
+    return _embedJob(
+        () => _request('embedBatch',
+            {'texts': texts, 'maxTokens': maxTokens.clamp(2, 512)}),
+        (result) => (result as List<Object?>)
+            .map((vector) => (vector as List<Object?>).cast<double>())
+            .toList(growable: false),
+        timeout,
+        queueLabel: 'Embedding queue timeout');
+  }
+
+  Future<T> _embedJob<T>(
+      Future<Object?> Function() request,
+      T Function(Object? result) decode,
+      Duration timeout, {
+        required String queueLabel,
+      }) {
     if (_shutdown != null) return Future.error(StateError('Worker draining'));
     final clock = Stopwatch()..start();
     final job = _tail.then((_) async {
       final remaining = timeout - clock.elapsed;
       if (remaining <= Duration.zero) {
-        throw TimeoutException('Embedding queue timeout');
+        throw TimeoutException(queueLabel);
       }
       final timer = Timer(remaining, () {
         // The worker cannot handle a port message while inside synchronous FFI.
@@ -160,8 +187,8 @@ class NativeEmbedder implements Embedder {
             'bass_recall_cancel')(Pointer.fromAddress(address));
       });
       try {
-        final result = await _request('embed', text);
-        return (result as List<Object?>).cast<double>();
+        final result = await request();
+        return decode(result);
       } finally {
         timer.cancel();
       }
@@ -199,7 +226,7 @@ class RecallEmbeddingRuntime {
   static Completer<void>? _idle;
   static bool _removed = false;
   static Timer? _idleTimer;
-  static int _idleMinutes = 3;
+  static int _idleMinutes = 12;
   static Future<void>? _removing;
   static int _generation = 0;
   static int get generation => _generation;
@@ -208,7 +235,7 @@ class RecallEmbeddingRuntime {
   static const modelTag = RecallModelInstaller.modelSha256;
 
   static void configureIdleUnloadMinutes(int minutes) {
-    _idleMinutes = minutes.clamp(1, 30);
+    _idleMinutes = minutes.clamp(1, 60);
     _scheduleIdleUnload();
   }
 
@@ -283,23 +310,65 @@ class RecallEmbeddingRuntime {
     final clock = Stopwatch()..start();
     await ensureLoaded();
     final epoch = generation;
-    final vector = await embed(text, timeout: timeout - clock.elapsed);
+    final vector =
+        await embed(text, maxTokens: 256, timeout: timeout - clock.elapsed);
     return (generation: epoch, vector: vector);
   }
 
   static Future<List<double>> embed(String text,
-      {Duration timeout = const Duration(seconds: 15)}) async {
+      {int maxTokens = 512, Duration timeout = const Duration(seconds: 15)}) =>
+      _runJob((worker) => worker.embed(text, maxTokens: maxTokens, timeout: timeout));
+
+  static Future<List<List<double>>> embedBatch(List<String> texts,
+          {int maxTokens = 512, Duration timeout = const Duration(seconds: 30)}) =>
+      _runJob((worker) =>
+          worker.embedBatch(texts, maxTokens: maxTokens, timeout: timeout));
+
+  static Future<T> _runJob<T>(Future<T> Function(Embedder worker) job) async {
     if (!isLoaded || _removed) throw StateError('Model unavailable');
     _idleTimer?.cancel();
     _idleTimer = null;
     _active++;
     try {
-      return await _worker!.embed(text, timeout: timeout);
+      return await job(_worker!);
     } finally {
       if (--_active == 0) {
         _idle?.complete();
         _scheduleIdleUnload();
       }
+    }
+  }
+
+  /// Unloads the model when the app goes to the background and no embedding
+  /// job is active. A pending drain still respects in-flight work.
+  static void onAppBackgrounded() {
+    _idleTimer?.cancel();
+    _idleTimer = null;
+    if (_active == 0 && isLoaded) {
+      unawaited(unload());
+    }
+  }
+
+  /// Unloads the model on memory pressure. When an embedding job is active it
+  /// drains gracefully: the idle timer is cancelled and the model is released
+  /// as soon as the job completes (no new work may start afterwards).
+  static void onMemoryPressure() {
+    _idleTimer?.cancel();
+    _idleTimer = null;
+    if (_active == 0 && isLoaded) {
+      unawaited(unload());
+      return;
+    }
+    if (_active > 0 && isLoaded) {
+      // block new loads until the drain completes
+      _state = _ModelState.draining;
+      unawaited((_idle?.future ?? Future.value()).then((_) async {
+        try {
+          await unload();
+        } finally {
+          if (_state == _ModelState.draining) _state = _ModelState.unloaded;
+        }
+      }));
     }
   }
 
@@ -360,7 +429,7 @@ class FakeEmbedder implements Embedder {
 
   @override
   Future<List<double>> embed(String text,
-      {Duration timeout = const Duration(seconds: 15)}) async {
+      {int maxTokens = 512, Duration timeout = const Duration(seconds: 15)}) async {
     final values = List<double>.filled(512, 0);
     for (final rune in text.runes) {
       values[rune % values.length] += 1;
@@ -369,6 +438,12 @@ class FakeEmbedder implements Embedder {
     if (norm == 0) return values;
     final scale = 1 / math.sqrt(norm);
     return values.map((value) => value * scale).toList(growable: false);
+  }
+
+  @override
+  Future<List<List<double>>> embedBatch(List<String> texts,
+      {int maxTokens = 512, Duration timeout = const Duration(seconds: 30)}) async {
+    return [for (final text in texts) await embed(text, maxTokens: maxTokens)];
   }
 
   @override
@@ -383,13 +458,31 @@ void _embeddingWorker(SendPort main) {
   DynamicLibrary? library;
   Pointer<Void> model = nullptr;
   Pointer<Void> context = nullptr;
-  late int Function(Pointer<Void>) dimension;
+  const dimension = 512;
+  late int Function(Pointer<Void>) dimensionFn;
   late Pointer<Void> Function(Pointer<Utf8>, int) loadModel;
   late Pointer<Void> Function(Pointer<Void>, int) createContext;
-  late int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Float>, int)
-      embedText;
+  bool hasLimitedEmbed = false;
+  late int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Float>, int) embedText;
+  late int Function(Pointer<Void>, Pointer<Utf8>, int, Pointer<Float>, int)
+      embedTextLimited;
+  late int Function(Pointer<Void>, Pointer<Pointer<Utf8>>, int, int,
+      Pointer<Float>, int) embedBatchFn;
+  bool hasBatchEmbed = false;
   late void Function(Pointer<Void>) destroyContext;
   late void Function(Pointer<Void>) destroyModel;
+
+  // Looks a symbol up and returns null when the native library is too old to
+  // export it, so callers can fall back to the legacy entry point.
+  // Looks a symbol up and returns null when the native library is too old to
+  // export it, so callers can fall back to the legacy entry point.
+  Pointer<NativeFunction>? tryLookupNative(String name) {
+    try {
+      return library!.lookup<NativeFunction>(name);
+    } on ArgumentError {
+      return null;
+    }
+  }
 
   incoming.listen((message) {
     final request = message as Map<Object?, Object?>;
@@ -404,7 +497,7 @@ void _embeddingWorker(SendPort main) {
             Pointer<Void> Function(Pointer<Utf8>, Int32),
             Pointer<Void> Function(
                 Pointer<Utf8>, int)>('bass_recall_model_load');
-        dimension = library!.lookupFunction<Int32 Function(Pointer<Void>),
+        dimensionFn = library!.lookupFunction<Int32 Function(Pointer<Void>),
             int Function(Pointer<Void>)>('bass_recall_dimension');
         createContext = library!.lookupFunction<
             Pointer<Void> Function(Pointer<Void>, Int32),
@@ -414,6 +507,35 @@ void _embeddingWorker(SendPort main) {
             Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Float>, Int32),
             int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Float>,
                 int)>('bass_recall_embed_text');
+        final limited = tryLookupNative('bass_recall_embed_text_limited');
+        if (limited != null) {
+          embedTextLimited = limited
+              .cast<
+                  NativeFunction<
+                      Int32 Function(Pointer<Void>, Pointer<Utf8>, Int32,
+                          Pointer<Float>, Int32)>>()
+              .asFunction<
+                  int Function(Pointer<Void>, Pointer<Utf8>, int,
+                      Pointer<Float>, int)>();
+          hasLimitedEmbed = true;
+        }
+        final batch = tryLookupNative('bass_recall_embed_batch');
+        if (batch != null) {
+          embedBatchFn = batch
+              .cast<
+                  NativeFunction<
+                      Int32 Function(
+                          Pointer<Void>,
+                          Pointer<Pointer<Utf8>>,
+                          Int32,
+                          Int32,
+                          Pointer<Float>,
+                          Int32)>>()
+              .asFunction<
+                  int Function(Pointer<Void>, Pointer<Pointer<Utf8>>, int, int,
+                      Pointer<Float>, int)>();
+          hasBatchEmbed = true;
+        }
         destroyContext = library!.lookupFunction<Void Function(Pointer<Void>),
             void Function(Pointer<Void>)>('bass_recall_context_destroy');
         destroyModel = library!.lookupFunction<Void Function(Pointer<Void>),
@@ -421,7 +543,7 @@ void _embeddingWorker(SendPort main) {
         final path = (request['value']! as String).toNativeUtf8();
         model = loadModel(path, 2);
         malloc.free(path);
-        if (model == nullptr || dimension(model) != 512) {
+        if (model == nullptr || dimensionFn(model) != 512) {
           throw StateError('Invalid GGUF model');
         }
         context = createContext(model, 2);
@@ -430,15 +552,52 @@ void _embeddingWorker(SendPort main) {
         }
         result = context.address;
       } else if (method == 'embed') {
-        final text = (request['value']! as String).toNativeUtf8();
-        final output = calloc<Float>(512);
-        final count = embedText(context, text, output, 512);
+        final args = request['value']! as Map<Object?, Object?>;
+        final text = (args['text']! as String).toNativeUtf8();
+        final maxTokens = (args['maxTokens'] as int?)?.clamp(2, 512) ?? 512;
+        final output = calloc<Float>(dimension);
+        final count = hasLimitedEmbed
+            ? embedTextLimited(context, text, maxTokens, output, dimension)
+            : embedText(context, text, output, dimension);
         malloc.free(text);
-        if (count != 512) {
+        if (count != dimension) {
           calloc.free(output);
           throw StateError('Native inference failed ($count)');
         }
-        result = List<double>.generate(512, (i) => output[i]);
+        result = List<double>.generate(dimension, (i) => output[i]);
+        calloc.free(output);
+      } else if (method == 'embedBatch') {
+        final args = request['value']! as Map<Object?, Object?>;
+        final texts = (args['texts']! as List<Object?>).cast<String>();
+        if (!hasBatchEmbed) {
+          throw StateError('Native batch embedding is unavailable');
+        }
+        if (texts.length > 8) {
+          throw StateError('Native batch supports at most 8 texts');
+        }
+        final pointers = calloc<Pointer<Utf8>>(texts.length);
+        final natives = <Pointer<Utf8>>[];
+        for (var i = 0; i < texts.length; i++) {
+          final native = texts[i].toNativeUtf8();
+          natives.add(native);
+          pointers[i] = native;
+        }
+        final maxTokens = (args['maxTokens'] as int?)?.clamp(2, 512) ?? 512;
+        final output = calloc<Float>(dimension * texts.length);
+        final count = embedBatchFn(context, pointers, texts.length, maxTokens,
+            output, dimension * texts.length);
+        for (final native in natives) {
+          malloc.free(native);
+        }
+        malloc.free(pointers);
+        if (count != texts.length) {
+          calloc.free(output);
+          throw StateError('Native batch inference failed ($count)');
+        }
+        result = [
+          for (var s = 0; s < texts.length; s++)
+            List<double>.generate(dimension, (i) => output[s * dimension + i])
+        ];
         calloc.free(output);
       } else if (method == 'unload') {
         if (context != nullptr) destroyContext(context);
