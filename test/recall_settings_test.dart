@@ -43,10 +43,27 @@ void main() {
     expect(settings.defaultAccess, MemoryAccess.full);
     expect(settings.autoDistill, isTrue);
     expect(settings.absorbsLore, isTrue);
+    final fresh = const RecallSettings();
+    expect(fresh.budgetChars, 1600);
+    expect(fresh.roleAtomCap, 5000);
+    expect(fresh.globalAtomCap, 5000);
+    expect(fresh.topicAtomCap, 100);
+    expect(fresh.idleUnloadMinutes, 12);
+    final legacy = RecallSettings.fromJson({});
+    expect(legacy.topicAtomCap, 100);
+    final clamped = settings.copyWith(
+        roleAtomCap: 200000,
+        globalAtomCap: 0,
+        topicAtomCap: 9999,
+        idleUnloadMinutes: 120);
+    expect(clamped.roleAtomCap, 100000);
+    expect(clamped.globalAtomCap, 1);
+    expect(clamped.topicAtomCap, 500);
+    expect(clamped.idleUnloadMinutes, 60);
     final opposite =
         settings.copyWith(topK: 0, budgetChars: 9999, distillBatchLimit: 10);
     expect(opposite.topK, 1);
-    expect(opposite.budgetChars, 4000);
+    expect(opposite.budgetChars, 6000);
     expect(opposite.distillBatchLimit, 20);
   });
 
