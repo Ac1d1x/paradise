@@ -4,45 +4,76 @@ import 'package:sqflite/sqflite.dart';
 
 import 'recall_models.dart';
 
-/// Inverted index over recall cards, powered by SQLite FTS5.
+/// Inverted index over recall cards, powered by SQLite FTS5 with automatic
+/// FTS4 fallback for stock Android SQLite builds that omit FTS5.
 ///
 /// The `terms` column stores a pre-tokenized, space separated document that
 /// mirrors [RecallScorer]'s evidence model: lowercased latin words (stop words
 /// filtered), overlapping CJK bigrams plus lone CJK characters, and trigger
-/// tokens. Because the index holds plain tokens, FTS5 needs no custom
-/// tokenizer for Chinese — a query runs through [tokenizeForFts] too, so both
-/// sides of the match speak the same language.
+/// tokens. Because the index holds plain tokens, FTS needs no custom tokenizer
+/// for Chinese — a query runs through [tokenizeForFts] too, so both sides of
+/// the match speak the same language.
 class RecallFts {
   RecallFts(this._db);
 
   final Database _db;
-  bool? _ftsSupported;
+  String? _engine; // 'fts5', 'fts4', or 'none'
 
-  /// True once a probe against the live SQLite build has confirmed FTS5.
-  /// Standard Android and sqflite_ffi builds both ship it; a platform without
-  /// it degrades to no-op writes and a null search result, and the lexical
-  /// scorer keeps working unchanged.
+  /// Active SQLite FTS engine name once probed (`'fts5'`, `'fts4'`, or `'none'`).
+  String get engine => _engine ?? 'unknown';
+
+  /// True once a probe against the live SQLite build has confirmed FTS5 or
+  /// FTS4. A platform without either degrades to no-op writes and a null search
+  /// result, and the in-memory lexical scorer keeps working unchanged.
   Future<bool> supported() async {
-    if (_ftsSupported != null) return _ftsSupported!;
-    try {
-      await _db.execute(
-          'CREATE VIRTUAL TABLE IF NOT EXISTS recall_atoms_fts USING fts5'
-          '(atom_id UNINDEXED, scope UNINDEXED, terms)');
-      _ftsSupported = true;
-    } catch (_) {
-      _ftsSupported = false;
-    }
-    return _ftsSupported!;
+    if (_engine != null) return _engine != 'none';
+    _engine = await _detectOrCreate(_db);
+    return _engine != 'none';
   }
 
-  static Future<void> create(DatabaseExecutor db) => db.execute('''
-    CREATE VIRTUAL TABLE IF NOT EXISTS recall_atoms_fts USING fts5(
-      atom_id UNINDEXED, scope UNINDEXED, terms)
-  ''');
+  static Future<String> _detectOrCreate(DatabaseExecutor db) async {
+    try {
+      final existing = await db.rawQuery(
+        "SELECT sql FROM sqlite_master WHERE name = 'recall_atoms_fts'",
+      );
+      if (existing.isNotEmpty) {
+        final sql = ((existing.first['sql'] as String?) ?? '').toLowerCase();
+        if (sql.contains('fts5')) return 'fts5';
+        if (sql.contains('fts4')) return 'fts4';
+      }
+    } catch (_) {}
+    for (final spec in const [
+      (
+        'fts5',
+        'CREATE VIRTUAL TABLE IF NOT EXISTS recall_atoms_fts USING fts5('
+            'atom_id UNINDEXED, scope UNINDEXED, terms)'
+      ),
+      (
+        'fts4',
+        'CREATE VIRTUAL TABLE IF NOT EXISTS recall_atoms_fts USING fts4('
+            'atom_id, scope, terms, notindexed=atom_id, notindexed=scope)'
+      ),
+      (
+        'fts4',
+        'CREATE VIRTUAL TABLE IF NOT EXISTS recall_atoms_fts USING fts4('
+            'atom_id, scope, terms)'
+      ),
+    ]) {
+      try {
+        await db.execute(spec.$2);
+        return spec.$1;
+      } catch (_) {}
+    }
+    return 'none';
+  }
 
-  /// Drops and repopulates the whole index from the authoritative rows, so a
+  static Future<bool> create(DatabaseExecutor db) async =>
+      (await _detectOrCreate(db)) != 'none';
+
+  /// Drops and repulates the whole index from the authoritative rows, so a
   /// v3 database joins the index with every card it already owned.
   static Future<void> rebuild(DatabaseExecutor db) async {
+    if (!await create(db)) return;
     await db.execute('DELETE FROM recall_atoms_fts');
     final rows = await db.query('recall_atoms');
     for (final row in rows) {
@@ -56,26 +87,39 @@ class RecallFts {
     }
   }
 
-  static Future<void> upsert(DatabaseExecutor db, RecallAtom atom) => db.insert(
-      'recall_atoms_fts', _row(atom),
-      conflictAlgorithm: ConflictAlgorithm.replace);
+  static Future<void> upsert(DatabaseExecutor db, RecallAtom atom) async {
+    try {
+      await db.insert('recall_atoms_fts', _row(atom),
+          conflictAlgorithm: ConflictAlgorithm.replace);
+    } catch (_) {}
+  }
 
   static Future<void> upsertAll(
       DatabaseExecutor db, Iterable<RecallAtom> atoms) async {
-    for (final atom in atoms) {
-      await db.insert('recall_atoms_fts', _row(atom),
-          conflictAlgorithm: ConflictAlgorithm.replace);
-    }
+    try {
+      for (final atom in atoms) {
+        await db.insert('recall_atoms_fts', _row(atom),
+            conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+    } catch (_) {}
   }
 
-  static Future<void> deleteAtom(DatabaseExecutor db, String atomId) =>
-      db.delete('recall_atoms_fts', where: 'atom_id = ?', whereArgs: [atomId]);
+  static Future<void> deleteAtom(DatabaseExecutor db, String atomId) async {
+    try {
+      await db.delete('recall_atoms_fts',
+          where: 'atom_id = ?', whereArgs: [atomId]);
+    } catch (_) {}
+  }
 
-  static Future<void> deleteScope(DatabaseExecutor db, String scope) =>
-      db.delete('recall_atoms_fts', where: 'scope = ?', whereArgs: [scope]);
+  static Future<void> deleteScope(DatabaseExecutor db, String scope) async {
+    try {
+      await db.delete('recall_atoms_fts',
+          where: 'scope = ?', whereArgs: [scope]);
+    } catch (_) {}
+  }
 
-  /// Atom ids that match [query] inside [scopes], best matches first (bm25
-  /// ordered). Returns null when FTS5 is unavailable, so the caller can tell
+  /// Atom ids that match [query] inside [scopes], best matches first. Returns
+  /// null when neither FTS5 nor FTS4 is available, so the caller can tell
   /// "no index" apart from "no hits" and fall back to the in-memory scorer
   /// instead of silently shrinking the candidate set.
   Future<Set<String>?> searchCandidateIds(
@@ -89,12 +133,14 @@ class RecallFts {
     if (match == null) return const {};
     if (!await supported()) return null;
     final scopeFilter = List.filled(scopes.length, '?').join(', ');
-    final rows = await db.rawQuery(
-      'SELECT atom_id FROM recall_atoms_fts WHERE recall_atoms_fts MATCH ? '
-      'AND scope IN ($scopeFilter) '
-      "ORDER BY bm25(recall_atoms_fts) LIMIT ?",
-      [match, ...scopes, limit],
-    );
+    final sql = _engine == 'fts5'
+        ? 'SELECT atom_id FROM recall_atoms_fts WHERE recall_atoms_fts MATCH ? '
+            'AND scope IN ($scopeFilter) '
+            'ORDER BY bm25(recall_atoms_fts) LIMIT ?'
+        : 'SELECT atom_id FROM recall_atoms_fts WHERE terms MATCH ? '
+            'AND scope IN ($scopeFilter) '
+            'ORDER BY length(offsets(recall_atoms_fts)) DESC LIMIT ?';
+    final rows = await db.rawQuery(sql, [match, ...scopes, limit]);
     return {for (final row in rows) row['atom_id']! as String};
   }
 
