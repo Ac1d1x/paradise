@@ -6,19 +6,20 @@ class RecallSettings {
     this.enabled = true,
     this.defaultAccess = MemoryAccess.full,
     this.topK = 4,
-    this.budgetChars = 1000,
+    this.budgetChars = 1600,
     this.minScore = 0,
     this.triggerBoost = 3,
     this.minQueryChars = 3,
     this.absorbWorldLore = true,
     this.autoDistillOnCompact = true,
     this.distillBatchLimit = 40,
-    this.roleAtomCap = 150,
-    this.globalAtomCap = 200,
+    this.roleAtomCap = 5000,
+    this.globalAtomCap = 5000,
+    this.topicAtomCap = 100,
     this.retrievalMode = RecallRetrievalMode.lexical,
     this.minCosine = 0.55,
     this.vectorWeight = 0.4,
-    this.idleUnloadMinutes = 3,
+    this.idleUnloadMinutes = 12,
     this.innerMonologueEnabled = true,
   });
 
@@ -34,6 +35,7 @@ class RecallSettings {
   final int distillBatchLimit;
   final int roleAtomCap;
   final int globalAtomCap;
+  final int topicAtomCap;
   final RecallRetrievalMode retrievalMode;
   final double minCosine;
   final double vectorWeight;
@@ -60,6 +62,7 @@ class RecallSettings {
     int? distillBatchLimit,
     int? roleAtomCap,
     int? globalAtomCap,
+    int? topicAtomCap,
     RecallRetrievalMode? retrievalMode,
     double? minCosine,
     double? vectorWeight,
@@ -70,7 +73,7 @@ class RecallSettings {
         enabled: enabled ?? this.enabled,
         defaultAccess: defaultAccess ?? this.defaultAccess,
         topK: (topK ?? this.topK).clamp(1, 8),
-        budgetChars: (budgetChars ?? this.budgetChars).clamp(400, 4000),
+        budgetChars: (budgetChars ?? this.budgetChars).clamp(400, 6000),
         minScore: (minScore ?? this.minScore).clamp(0.0, 100.0),
         triggerBoost: (triggerBoost ?? this.triggerBoost).clamp(1.0, 10.0),
         minQueryChars: (minQueryChars ?? this.minQueryChars).clamp(0, 100),
@@ -78,13 +81,14 @@ class RecallSettings {
         autoDistillOnCompact: autoDistillOnCompact ?? this.autoDistillOnCompact,
         distillBatchLimit:
             (distillBatchLimit ?? this.distillBatchLimit).clamp(20, 80),
-        roleAtomCap: (roleAtomCap ?? this.roleAtomCap).clamp(1, 1000),
-        globalAtomCap: (globalAtomCap ?? this.globalAtomCap).clamp(1, 1000),
+        roleAtomCap: (roleAtomCap ?? this.roleAtomCap).clamp(1, 100000),
+        globalAtomCap: (globalAtomCap ?? this.globalAtomCap).clamp(1, 100000),
+        topicAtomCap: (topicAtomCap ?? this.topicAtomCap).clamp(20, 500),
         retrievalMode: retrievalMode ?? this.retrievalMode,
         minCosine: (minCosine ?? this.minCosine).clamp(0.55, 0.85),
         vectorWeight: (vectorWeight ?? this.vectorWeight).clamp(0.1, 0.8),
         idleUnloadMinutes:
-            (idleUnloadMinutes ?? this.idleUnloadMinutes).clamp(1, 30),
+            (idleUnloadMinutes ?? this.idleUnloadMinutes).clamp(1, 60),
         innerMonologueEnabled:
             innerMonologueEnabled ?? this.innerMonologueEnabled,
       );
@@ -102,6 +106,7 @@ class RecallSettings {
         'distillBatchLimit': distillBatchLimit,
         'roleAtomCap': roleAtomCap,
         'globalAtomCap': globalAtomCap,
+        'topicAtomCap': topicAtomCap,
         'retrievalMode': retrievalMode.name,
         'minCosine': minCosine,
         'vectorWeight': vectorWeight,
@@ -124,6 +129,7 @@ class RecallSettings {
       distillBatchLimit: json['distillBatchLimit'] as int?,
       roleAtomCap: json['roleAtomCap'] as int?,
       globalAtomCap: json['globalAtomCap'] as int?,
+      topicAtomCap: json['topicAtomCap'] as int?,
       retrievalMode: RecallRetrievalMode.values.firstWhere(
         (mode) => mode.name == json['retrievalMode'],
         orElse: () => RecallRetrievalMode.lexical,

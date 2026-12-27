@@ -56,7 +56,7 @@ void main() {
 
     await tap('Settings');
     expect(
-        find.text('BM25 · CJK bi-grams only · Top-4 · 1000'), findsOneWidget);
+        find.text('BM25 · CJK bi-grams only · Top-4 · 1600'), findsOneWidget);
     await tap('Memory & Recall');
     expect(find.byType(RecallSettingsPage), findsOneWidget);
     expect(find.text('BM25 · CJK bi-grams'), findsOneWidget);
@@ -88,7 +88,7 @@ void main() {
     nav.pop();
     await settle(t);
     expect(
-        find.text('BM25 · CJK bi-grams only · Top-6 · 1000'), findsOneWidget);
+        find.text('BM25 · CJK bi-grams only · Top-6 · 1600'), findsOneWidget);
     await t.runAsync(() => store.shutdownForReplace());
   });
 

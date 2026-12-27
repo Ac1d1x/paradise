@@ -12,6 +12,7 @@ class RecallAtom {
     this.locked = false,
     this.alwaysOn = false,
     this.version = 1,
+    this.topicId,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -22,6 +23,34 @@ class RecallAtom {
   final bool locked, alwaysOn;
   final int version, createdAt, updatedAt;
 
+  /// Optional membership in a [RecallTopic]. Null for ungrouped cards.
+  final String? topicId;
+
+  RecallAtom copyWith({
+    String? text,
+    List<String>? triggers,
+    bool? locked,
+    bool? alwaysOn,
+    int? version,
+    Object? topicId = _sentinel,
+    int? updatedAt,
+  }) =>
+      RecallAtom(
+        id: id,
+        scope: scope,
+        kind: kind,
+        text: text ?? this.text,
+        triggers: triggers ?? this.triggers,
+        locked: locked ?? this.locked,
+        alwaysOn: alwaysOn ?? this.alwaysOn,
+        version: version ?? this.version,
+        topicId: topicId == _sentinel ? this.topicId : topicId as String?,
+        createdAt: createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+
+  static const _sentinel = Object();
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'scope': scope,
@@ -31,11 +60,14 @@ class RecallAtom {
         'locked': locked,
         'alwaysOn': alwaysOn,
         'version': version,
+        if (topicId != null) 'topicId': topicId,
         'createdAt': createdAt,
         'updatedAt': updatedAt,
       };
 
   static RecallAtom fromJson(Map<String, dynamic> json) {
+    final rawTopic = json['topicId'];
+    final topic = rawTopic is String ? rawTopic.trim() : null;
     final atom = RecallAtom(
       id: json['id'] as String,
       scope: json['scope'] as String,
@@ -45,19 +77,63 @@ class RecallAtom {
       locked: json['locked'] as bool,
       alwaysOn: json['alwaysOn'] as bool,
       version: json['version'] as int,
+      topicId: topic == null || topic.isEmpty ? null : topic,
       createdAt: json['createdAt'] as int,
       updatedAt: json['updatedAt'] as int,
     );
     if (atom.id.isEmpty ||
         atom.scope.isEmpty ||
         atom.text.trim().isEmpty ||
-        atom.text.runes.length > 200 ||
+        atom.text.runes.length > 600 ||
         atom.version < 1 ||
-        atom.triggers.length > 12 ||
+        atom.triggers.length > 16 ||
         atom.triggers.any((t) => t.runes.length > 60)) {
       throw const FormatException('Invalid recall atom');
     }
     return atom;
+  }
+}
+
+class RecallTopic {
+  const RecallTopic({
+    required this.id,
+    required this.scope,
+    required this.name,
+    this.summary = '',
+    required this.updatedAt,
+    this.version = 1,
+  });
+
+  final String id, scope, name, summary;
+  final int updatedAt, version;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'scope': scope,
+        'name': name,
+        'summary': summary,
+        'updatedAt': updatedAt,
+        'version': version,
+      };
+
+  static RecallTopic fromJson(Map<String, dynamic> json) {
+    final topic = RecallTopic(
+      id: json['id'] as String,
+      scope: json['scope'] as String,
+      name: json['name'] as String,
+      summary: json['summary'] as String? ?? '',
+      updatedAt: json['updatedAt'] as int,
+      version: json['version'] as int? ?? 1,
+    );
+    if (topic.id.isEmpty ||
+        topic.scope.isEmpty ||
+        topic.name.trim().isEmpty ||
+        topic.name.runes.length > 80 ||
+        topic.summary.runes.length > 240 ||
+        topic.version < 1) {
+      throw const FormatException('Invalid recall topic');
+    }
+    return topic;
   }
 }
 

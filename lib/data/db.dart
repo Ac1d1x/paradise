@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 
 import 'models.dart';
+import 'recall/recall_fts.dart';
 import 'recall/recall_store.dart';
 import 'recall/recall_models.dart' show globalRecallScope;
 import 'recall/recall_vector_store.dart';
@@ -26,7 +27,7 @@ class ChatDb {
   late final recallVectors = RecallVectorStore(_db);
 
   static const _file = 'paradise.db';
-  static const _version = 3;
+  static const _version = 4;
 
   /// Pages SQLite keeps in the write-ahead log before it checkpoints back into
   /// the database file. Kelivo pins the same 1000-page cadence explicitly
@@ -101,6 +102,9 @@ class ChatDb {
       onUpgrade: (db, from, _) async {
         if (from < 2) await RecallStore.create(db);
         if (from < 3) await RecallVectorStore.create(db);
+        // v4: topic_id column, topic table, and the FTS5 index backfilled
+        // with every card the v3 library already owned.
+        if (from < 4) await _upgradeToV4(db);
       },
       onCreate: (db, _) async {
         await db.execute('''
@@ -123,6 +127,31 @@ class ChatDb {
       },
     );
     return ChatDb._(db);
+  }
+
+  /// v4 migration. Every step is idempotent so an interrupted upgrade can
+  /// resume on the next open, and the FTS index is rebuilt from the
+  /// committed rows instead of trusting any partial prior state.
+  static Future<void> _upgradeToV4(DatabaseExecutor db) async {
+    final columns = await db.rawQuery('PRAGMA table_info(recall_atoms)');
+    if (columns.isNotEmpty && !columns.any((c) => c['name'] == 'topic_id')) {
+      await db.execute('ALTER TABLE recall_atoms ADD COLUMN topic_id TEXT');
+    }
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_recall_atoms_scope_topic '
+        'ON recall_atoms(scope, topic_id)');
+    await db.execute('''CREATE TABLE IF NOT EXISTS recall_topics (
+      id TEXT PRIMARY KEY,
+      scope TEXT NOT NULL,
+      name TEXT NOT NULL,
+      summary TEXT NOT NULL DEFAULT '',
+      updated_at INTEGER NOT NULL,
+      version INTEGER NOT NULL DEFAULT 1
+    )''');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_recall_topics_scope ON recall_topics(scope)');
+    await RecallFts.create(db);
+    await RecallFts.rebuild(db);
   }
 
   Future<void> close() => _db.close();
