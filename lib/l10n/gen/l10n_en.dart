@@ -3863,6 +3863,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get memoryFilter => 'Showing';
 
   @override
+  String get memoryTopicFilter => 'Topic filter';
+
+  @override
+  String get memoryTopicAll => 'All topics';
+
+  @override
+  String get memoryTopicUngrouped => 'Ungrouped';
+
+  @override
+  String memoryTopicTag(String topic) {
+    return 'Topic: $topic';
+  }
+
+  @override
+  String get memoryCurateTopics => 'Curate topic warehouses';
+
+  @override
+  String get memoryCurateHint => 'Reorganize oversized topic warehouses now';
+
+  @override
+  String get memoryCurateNone => 'No topic warehouse needs curation';
+
+  @override
+  String memoryCurateQueued(int count) {
+    return '$count warehouses queued for curation';
+  }
+
+  @override
   String get memoryGlobalProfile => 'Global profile';
 
   @override
@@ -4546,6 +4574,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recallGlobalCap => 'Shared Atom Cap';
+
+  @override
+  String get recallTopicCap => 'Topic Warehouse Cap';
+
+  @override
+  String get recallTopicCapHint =>
+      '20–500 cards; oversized warehouses trigger curation';
+
+  @override
+  String get recallIdleUnload => 'Foreground idle unload';
+
+  @override
+  String get recallIdleUnloadHint =>
+      '1–60 minutes; unload the embedding model after this idle time';
+
+  @override
+  String get recallResidentIndex => 'Resident vector index';
+
+  @override
+  String get recallLastSearch => 'Last vector search';
+
+  @override
+  String get recallBench5000 => 'Run 5000-memory benchmark';
+
+  @override
+  String get recallBenchRunning => 'Benchmark running…';
 
   @override
   String get recallCapacityReached => 'Capacity reached';
