@@ -3657,6 +3657,34 @@ class AppLocalizationsZh extends AppLocalizations {
   String get memoryFilter => '筛选范围';
 
   @override
+  String get memoryTopicFilter => '主题筛选';
+
+  @override
+  String get memoryTopicAll => '全部主题';
+
+  @override
+  String get memoryTopicUngrouped => '未归类';
+
+  @override
+  String memoryTopicTag(String topic) {
+    return '主题：$topic';
+  }
+
+  @override
+  String get memoryCurateTopics => '整理主题仓库';
+
+  @override
+  String get memoryCurateHint => '立即重组超出容量的主题仓库';
+
+  @override
+  String get memoryCurateNone => '没有需要整理的主题仓库';
+
+  @override
+  String memoryCurateQueued(int count) {
+    return '已排队整理 $count 个仓库';
+  }
+
+  @override
   String get memoryGlobalProfile => '全局画像';
 
   @override
@@ -4312,6 +4340,30 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get recallGlobalCap => '全局卡片上限';
+
+  @override
+  String get recallTopicCap => '单主题仓库上限';
+
+  @override
+  String get recallTopicCapHint => '20–500 条，超容仓库会触发自动整理';
+
+  @override
+  String get recallIdleUnload => '前台空闲卸载';
+
+  @override
+  String get recallIdleUnloadHint => '1–60 分钟，空闲超过该时长即卸载嵌入模型';
+
+  @override
+  String get recallResidentIndex => '常驻向量索引';
+
+  @override
+  String get recallLastSearch => '最近向量检索耗时';
+
+  @override
+  String get recallBench5000 => '运行 5000 条记忆基准测试';
+
+  @override
+  String get recallBenchRunning => '基准测试运行中…';
 
   @override
   String get recallCapacityReached => '已达容量上限';
@@ -7999,6 +8051,34 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get memoryFilter => '篩選範圍';
 
   @override
+  String get memoryTopicFilter => '主題篩選';
+
+  @override
+  String get memoryTopicAll => '全部主題';
+
+  @override
+  String get memoryTopicUngrouped => '未歸類';
+
+  @override
+  String memoryTopicTag(String topic) {
+    return '主題：$topic';
+  }
+
+  @override
+  String get memoryCurateTopics => '整理主題倉庫';
+
+  @override
+  String get memoryCurateHint => '立即重組超出容量的主題倉庫';
+
+  @override
+  String get memoryCurateNone => '沒有需要整理的主題倉庫';
+
+  @override
+  String memoryCurateQueued(int count) {
+    return '已排隊整理 $count 個倉庫';
+  }
+
+  @override
   String get memoryGlobalProfile => '全域畫像';
 
   @override
@@ -8654,6 +8734,30 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get recallGlobalCap => '全域卡片上限';
+
+  @override
+  String get recallTopicCap => '單主題倉庫上限';
+
+  @override
+  String get recallTopicCapHint => '20–500 條，超容倉庫會觸發自動整理';
+
+  @override
+  String get recallIdleUnload => '前台閒置卸載';
+
+  @override
+  String get recallIdleUnloadHint => '1–60 分鐘，閒置超過該時長即卸載嵌入模型';
+
+  @override
+  String get recallResidentIndex => '常駐向量索引';
+
+  @override
+  String get recallLastSearch => '最近向量檢索耗時';
+
+  @override
+  String get recallBench5000 => '執行 5000 條記憶基準測試';
+
+  @override
+  String get recallBenchRunning => '基準測試執行中…';
 
   @override
   String get recallCapacityReached => '已達容量上限';

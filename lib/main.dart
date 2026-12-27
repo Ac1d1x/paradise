@@ -154,7 +154,7 @@ class _TgAppState extends State<TgApp> with WidgetsBindingObserver {
 
   @override
   void didHaveMemoryPressure() {
-    unawaited(RecallEmbeddingRuntime.unload());
+    RecallEmbeddingRuntime.onMemoryPressure();
   }
 
   @override
@@ -171,6 +171,12 @@ class _TgAppState extends State<TgApp> with WidgetsBindingObserver {
       unawaited(_shutdown());
     } else {
       widget.store.setForeground(false);
+      // paused/inactive: release the embedding model while no embedding job
+      // can run; a pending drain still respects in-flight work.
+      if (state == AppLifecycleState.paused ||
+          state == AppLifecycleState.detached) {
+        RecallEmbeddingRuntime.onAppBackgrounded();
+      }
     }
   }
 

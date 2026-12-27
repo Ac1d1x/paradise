@@ -1,11 +1,15 @@
 import 'package:flutter/widgets.dart';
 
+import '../core/anim.dart' show Tap;
 import '../core/overlays.dart';
+import '../core/theme.dart';
 import '../core/ui_kit.dart';
+import '../data/models.dart' show Chat;
 import '../data/recall/recall_models.dart';
 import '../data/store.dart';
 import '../data/recall/recall_distill_result.dart';
 import '../l10n/x.dart';
+import 'ai_widgets.dart';
 import 'human_widgets.dart';
 import 'tg_cells.dart';
 
@@ -18,10 +22,26 @@ class MemoryPage extends StatefulWidget {
   State<MemoryPage> createState() => _MemoryState();
 }
 
+/// The editor takes up to 600 runes; triggers stay capped at 16 entries.
+const _maxCardRunes = 600;
+const _maxTriggers = 16;
+
+/// Keeps the editor inside the card contract the store validates on commit
+/// (RecallAtom.fromJson enforces the same 600-rune / 16-trigger caps).
+String _clampRunes(String value, int maxRunes) {
+  final runes = value.runes.toList();
+  return runes.length <= maxRunes
+      ? value
+      : String.fromCharCodes(runes.take(maxRunes));
+}
+
 class _MemoryState extends State<MemoryPage> {
   late String? _chatId = widget.initialChatId;
   String _query = '';
   bool _distilling = false;
+
+  /// null shows every card, '' only the ungrouped buffer, otherwise one topic.
+  String? _topicFilter;
 
   Future<String?> _input(
           BuildContext context, String title, String initial, String hint,
@@ -47,6 +67,7 @@ class _MemoryState extends State<MemoryPage> {
         locked: locked ?? atom.locked,
         alwaysOn: alwaysOn ?? atom.alwaysOn,
         version: atom.version + 1,
+        topicId: atom.topicId,
         createdAt: atom.createdAt,
         updatedAt: DateTime.now().millisecondsSinceEpoch,
       );
@@ -68,19 +89,20 @@ class _MemoryState extends State<MemoryPage> {
         .split(RegExp(r'[\n,]'))
         .map((value) => value.trim())
         .where((value) => value.isNotEmpty)
-        .take(12)
+        .take(_maxTriggers)
         .toList();
+    final body = _clampRunes(text.trim(), _maxCardRunes);
     final now = DateTime.now().millisecondsSinceEpoch;
     await store.saveRecallAtom(atom == null
         ? RecallAtom(
             id: now.toString(),
             scope: scope,
             kind: RecallKind.fact,
-            text: text.trim(),
+            text: body,
             triggers: cleaned,
             createdAt: now,
             updatedAt: now)
-        : _copy(atom, text: text.trim(), triggers: cleaned));
+        : _copy(atom, text: body, triggers: cleaned));
   }
 
   void _showAtomMenu(
@@ -98,6 +120,19 @@ class _MemoryState extends State<MemoryPage> {
         ]);
   }
 
+  /// Whole-warehouse curation for the current chat scope; global scope has no
+  /// chat to curate, so the entry only renders when a chat is selected.
+  Future<void> _curateTopics(BuildContext c, Store store, Chat chat) async {
+    final l = c.l;
+    final targets = await store.curateRecallTopics(chat);
+    if (!c.mounted) return;
+    showBulletin(
+        c,
+        targets.isEmpty
+            ? l.memoryCurateNone
+            : l.memoryCurateQueued(targets.length));
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.l;
@@ -111,7 +146,22 @@ class _MemoryState extends State<MemoryPage> {
         final scope = selected?.id ?? globalRecallScope;
         final profile = recall?.profile(scope) ?? RecallProfile(scope);
         final canAdd = recall != null && recall.remaining(scope) > 0;
+        final topics = recall?.topics(scope) ?? const <RecallTopic>[];
+        final topicName = <String, String>{
+          for (final topic in topics) topic.id: topic.name,
+        };
+        String filterLabel() => switch (_topicFilter) {
+              null => l.memoryTopicAll,
+              '' => l.memoryTopicUngrouped,
+              final id => topicName[id] ?? l.memoryTopicAll,
+            };
+        bool matchesFilter(RecallAtom atom) => switch (_topicFilter) {
+              null => true,
+              '' => atom.topicId == null,
+              final id => atom.topicId == id,
+            };
         final atoms = (recall?.atoms(scope) ?? const <RecallAtom>[])
+            .where(matchesFilter)
             .where((atom) =>
                 _query.isEmpty ||
                 atom.text.toLowerCase().contains(_query.toLowerCase()) ||
@@ -134,6 +184,37 @@ class _MemoryState extends State<MemoryPage> {
                         : at + 1 >= chats.length
                             ? null
                             : chats[at + 1].id);
+              },
+            ),
+            TgTextCell(
+              title: l.memoryTopicFilter,
+              value: filterLabel(),
+              icon: Ic.folder,
+              onTap: () async {
+                // The all/ungrouped entries use sentinel keys that cannot
+                // collide with a topic id (ids are never 'all'/'ungrouped').
+                const allKey = r'\u0000all';
+                const looseKey = r'\u0000loose';
+                String keyOf(String? filter) => switch (filter) {
+                      null => allKey,
+                      '' => looseKey,
+                      final id => id,
+                    };
+                final picked = await showAiSelect<String>(
+                  c,
+                  title: l.memoryTopicFilter,
+                  value: keyOf(_topicFilter),
+                  options: [
+                    (value: allKey, label: l.memoryTopicAll, sub: null),
+                    (value: looseKey, label: l.memoryTopicUngrouped, sub: null),
+                    for (final topic in topics)
+                      (value: topic.id, label: topic.name, sub: null),
+                  ],
+                );
+                if (picked != null && c.mounted) {
+                  setState(() => _topicFilter =
+                      picked == allKey ? null : (picked == looseKey ? '' : picked));
+                }
               },
             ),
             TgTextCell(
@@ -200,34 +281,31 @@ class _MemoryState extends State<MemoryPage> {
             footer: l.memoryFooter,
             children: [
               for (final atom in atoms)
-                TgTextCell(
-                  title: atom.text,
-                  subtitle: atom.triggers.join(l.listSep),
-                  icon: atom.locked
-                      ? Ic.lock
-                      : atom.alwaysOn
-                          ? Ic.pin
-                          : Ic.list,
-                  color: atom.locked ? p.subtitle : null,
-                  trailing: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _showAtomMenu(c, store, atom, l),
-                    child: Padding(
-                      padding: const EdgeInsets.all(6),
-                      child: TgIcon(Ic.more, color: p.subtitle, size: 18),
-                    ),
-                  ),
-                  onTap: () => _editAtom(c, store, atom, scope),
-                  onLongPress: () => _showAtomMenu(c, store, atom, l),
+                _MemoryCard(
+                  atom: atom,
+                  topicName: atom.topicId == null
+                      ? null
+                      : topicName[atom.topicId!],
+                  query: _query,
+                  onMenu: () => _showAtomMenu(c, store, atom, l),
+                  onEdit: () => _editAtom(c, store, atom, scope),
                 ),
               TgTextCell(
                 title: l.actionAdd,
                 icon: Ic.plus,
                 color: p.accent,
-                divider: false,
                 value: canAdd ? null : l.recallCapacityReached,
                 onTap: canAdd ? () => _editAtom(c, store, null, scope) : null,
               ),
+              if (selected != null)
+                TgTextCell(
+                  title: l.memoryCurateTopics,
+                  subtitle: l.memoryCurateHint,
+                  icon: Ic.regen,
+                  color: p.accent,
+                  divider: false,
+                  onTap: () => _curateTopics(c, store, selected),
+                ),
             ],
           ),
           if (selected != null && store.recallSettings.enabled)
@@ -276,6 +354,111 @@ class _MemoryState extends State<MemoryPage> {
             ]),
         ];
       },
+    );
+  }
+}
+
+/// One memory card: the full multi-line evolution timeline renders without
+/// truncation, the trigger row and the topic tag sit under the body.
+class _MemoryCard extends StatelessWidget {
+  const _MemoryCard({
+    required this.atom,
+    required this.query,
+    required this.onMenu,
+    required this.onEdit,
+    this.topicName,
+  });
+
+  final RecallAtom atom;
+  final String query;
+  final String? topicName;
+  final VoidCallback onMenu;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.p;
+    final l = context.l;
+    final highlighted = query.isNotEmpty &&
+        (atom.text.toLowerCase().contains(query.toLowerCase()) ||
+            atom.triggers
+                .any((word) => word.toLowerCase().contains(query.toLowerCase())));
+    return Tap(
+      highlight: true,
+      onTap: onEdit,
+      onLongPress: onMenu,
+      child: Stack(children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(children: [
+            const SizedBox(width: 21),
+            TgIcon(
+                atom.locked
+                    ? Ic.lock
+                    : atom.alwaysOn
+                        ? Ic.pin
+                        : Ic.list,
+                color: p.icon,
+                size: 24,
+                stroke: 1.8),
+            const SizedBox(width: 27),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // The evolution timeline keeps every newline visible.
+                  Text(atom.text,
+                      style: TextStyle(
+                          color: highlighted ? p.accent : p.title,
+                          fontSize: 14.5,
+                          height: 1.3,
+                          fontWeight: FontWeight.w400,
+                          decoration: TextDecoration.none)),
+                  if (topicName != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(l.memoryTopicTag(topicName!),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: p.subtitle,
+                              fontSize: 12,
+                              height: 1.2,
+                              decoration: TextDecoration.none)),
+                    ),
+                  if (atom.triggers.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(atom.triggers.join(l.listSep),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: p.subtitle,
+                              fontSize: 12.5,
+                              height: 1.2,
+                              decoration: TextDecoration.none)),
+                    ),
+                ],
+              ),
+            ),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onMenu,
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: TgIcon(Ic.more, color: p.subtitle, size: 18),
+              ),
+            ),
+            const SizedBox(width: 7),
+          ]),
+        ),
+        Positioned(
+          left: 72,
+          right: 0,
+          bottom: 0,
+          child: Container(height: .5, color: p.divider),
+        ),
+      ]),
     );
   }
 }

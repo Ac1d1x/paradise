@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../core/overlays.dart';
 import '../data/models.dart';
 import '../data/recall/embedding/embedder.dart';
+import '../data/recall/recall_benchmark.dart';
 import '../data/recall/recall_settings.dart' show RecallRetrievalMode;
 import '../data/store.dart';
 import '../data/ai/schema.dart' show findProvider;
@@ -69,6 +70,9 @@ class RecallSettingsPage extends StatelessWidget {
     final settings = store.recallSettings;
     final l = context.l;
     const capacities = [25, 50, 100, 150, 200, 300, 500, 750, 1000];
+    const bigCapacities = [...capacities, 2000, 5000, 10000];
+    const topicCapacities = [20, 50, 100, 150, 200, 300, 500];
+    const idleMinutes = [1, 2, 5, 8, 12, 20, 30, 45, 60];
     final compaction = store.compaction;
     final ai = AiScope.read(context);
     final summaryProvider = compaction.providerId.isEmpty
@@ -180,7 +184,7 @@ class RecallSettingsPage extends StatelessWidget {
               number(
                   l.recallBudget,
                   settings.budgetChars,
-                  [for (var n = 400; n <= 4000; n += 200) n],
+                  [for (var n = 400; n <= 6000; n += 200) n],
                   (v) => store.setRecallSettings(
                       store.recallSettings.copyWith(budgetChars: v)),
                   hint: l.recallBudgetHint),
@@ -259,15 +263,29 @@ class RecallSettingsPage extends StatelessWidget {
               number(
                   l.recallRoleCap,
                   settings.roleAtomCap,
-                  capacities,
+                  bigCapacities,
                   (v) => store.setRecallSettings(
                       store.recallSettings.copyWith(roleAtomCap: v))),
               number(
                   l.recallGlobalCap,
                   settings.globalAtomCap,
-                  capacities,
+                  bigCapacities,
                   (v) => store.setRecallSettings(
-                      store.recallSettings.copyWith(globalAtomCap: v)),
+                      store.recallSettings.copyWith(globalAtomCap: v))),
+              number(
+                  l.recallTopicCap,
+                  settings.topicAtomCap,
+                  topicCapacities,
+                  (v) => store.setRecallSettings(
+                      store.recallSettings.copyWith(topicAtomCap: v)),
+                  hint: l.recallTopicCapHint),
+              number(
+                  l.recallIdleUnload,
+                  settings.idleUnloadMinutes,
+                  idleMinutes,
+                  (v) => store.setRecallSettings(
+                      store.recallSettings.copyWith(idleUnloadMinutes: v)),
+                  hint: l.recallIdleUnloadHint,
                   last: true),
             ]),
           ]),
@@ -288,6 +306,8 @@ class _RecallModelDiagnosticsState extends State<RecallModelDiagnostics> {
   String? _status;
   bool _busy = false;
   bool _available = false;
+  bool _benchBusy = false;
+  String? _benchStatus;
 
   ValueNotifier<int>? _progress;
   Object? _coverageKey;
@@ -398,11 +418,37 @@ class _RecallModelDiagnosticsState extends State<RecallModelDiagnostics> {
     }
   }
 
+  /// Full isolated 5000-card benchmark. Runs entirely on a throwaway SQLite
+  /// file; every metric also goes out as [RECALL_BENCH] debugPrint lines so
+  /// `adb logcat -s flutter` on a Release build captures the whole dataset.
+  Future<void> _runBench5000() async {
+    setState(() {
+      _benchBusy = true;
+      _benchStatus = null;
+    });
+    try {
+      final report = await RecallBenchmark.run5000();
+      if (mounted) setState(() => _benchStatus = report.formatSummary());
+    } catch (error) {
+      if (mounted) setState(() => _benchStatus = error.toString());
+    } finally {
+      if (mounted) setState(() => _benchBusy = false);
+    }
+  }
+
+  String _lastSearchLabel(Store store) {
+    final micros = store
+            .recallCoordinator.persistence.recallVectors?.lastSearchMicros ??
+        0;
+    return micros <= 0 ? '—' : '${(micros / 1000).toStringAsFixed(2)} ms';
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_available) return const SizedBox.shrink();
     final l = context.l;
-    final hybridEnabled = Store.of(context).recallSettings.hybridEnabled;
+    final store = Store.of(context);
+    final hybridEnabled = store.recallSettings.hybridEnabled;
     return Column(children: [
       TgTextCell(
         title: l.recallVectorModel,
@@ -426,11 +472,28 @@ class _RecallModelDiagnosticsState extends State<RecallModelDiagnostics> {
           divider: true,
           onTap: _busy ? null : _rebuild,
         ),
+        TgTextCell(
+          title: l.recallResidentIndex,
+          value: '${store.recallCoordinator.persistence.recallVectors?.residentIndexSize ?? 0}',
+          divider: true,
+        ),
+        TgTextCell(
+          title: l.recallLastSearch,
+          value: _lastSearchLabel(store),
+          divider: true,
+        ),
       ],
       TgTextCell(
         title: l.recallVectorRun,
+        subtitle: _status ?? l.recallVectorIdle,
         divider: true,
         onTap: _busy ? null : _runBenchmark,
+      ),
+      TgTextCell(
+        title: _benchBusy ? l.recallBenchRunning : l.recallBench5000,
+        subtitle: _benchStatus,
+        divider: true,
+        onTap: _benchBusy ? null : _runBench5000,
       ),
       TgTextCell(
         title: l.recallVectorUnload,

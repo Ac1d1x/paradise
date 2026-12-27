@@ -7014,6 +7014,54 @@ abstract class AppLocalizations {
   /// **'Showing'**
   String get memoryFilter;
 
+  /// Filter memory cards by topic warehouse
+  ///
+  /// In en, this message translates to:
+  /// **'Topic filter'**
+  String get memoryTopicFilter;
+
+  /// Show cards from every topic
+  ///
+  /// In en, this message translates to:
+  /// **'All topics'**
+  String get memoryTopicAll;
+
+  /// Show cards not yet routed into a topic
+  ///
+  /// In en, this message translates to:
+  /// **'Ungrouped'**
+  String get memoryTopicUngrouped;
+
+  /// Lightweight topic label on a memory card
+  ///
+  /// In en, this message translates to:
+  /// **'Topic: {topic}'**
+  String memoryTopicTag(String topic);
+
+  /// Manual whole-warehouse curation entry
+  ///
+  /// In en, this message translates to:
+  /// **'Curate topic warehouses'**
+  String get memoryCurateTopics;
+
+  /// Explanation of the manual curation entry
+  ///
+  /// In en, this message translates to:
+  /// **'Reorganize oversized topic warehouses now'**
+  String get memoryCurateHint;
+
+  /// Curation found no oversized warehouse
+  ///
+  /// In en, this message translates to:
+  /// **'No topic warehouse needs curation'**
+  String get memoryCurateNone;
+
+  /// Curation jobs queued
+  ///
+  /// In en, this message translates to:
+  /// **'{count} warehouses queued for curation'**
+  String memoryCurateQueued(int count);
+
   /// No description provided for @memoryGlobalProfile.
   ///
   /// In en, this message translates to:
@@ -8267,6 +8315,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shared Atom Cap'**
   String get recallGlobalCap;
+
+  /// Max cards per topic warehouse
+  ///
+  /// In en, this message translates to:
+  /// **'Topic Warehouse Cap'**
+  String get recallTopicCap;
+
+  /// Explanation of the topic cap
+  ///
+  /// In en, this message translates to:
+  /// **'20–500 cards; oversized warehouses trigger curation'**
+  String get recallTopicCapHint;
+
+  /// Minutes of foreground idleness before the model unloads
+  ///
+  /// In en, this message translates to:
+  /// **'Foreground idle unload'**
+  String get recallIdleUnload;
+
+  /// Explanation of idle unload
+  ///
+  /// In en, this message translates to:
+  /// **'1–60 minutes; unload the embedding model after this idle time'**
+  String get recallIdleUnloadHint;
+
+  /// Number of vectors held in the resident search arena
+  ///
+  /// In en, this message translates to:
+  /// **'Resident vector index'**
+  String get recallResidentIndex;
+
+  /// Wall time of the most recent resident vector search
+  ///
+  /// In en, this message translates to:
+  /// **'Last vector search'**
+  String get recallLastSearch;
+
+  /// Run the isolated 5000-card storage and search benchmark
+  ///
+  /// In en, this message translates to:
+  /// **'Run 5000-memory benchmark'**
+  String get recallBench5000;
+
+  /// Benchmark in progress
+  ///
+  /// In en, this message translates to:
+  /// **'Benchmark running…'**
+  String get recallBenchRunning;
 
   /// No description provided for @recallCapacityReached.
   ///
