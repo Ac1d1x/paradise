@@ -33,4 +33,12 @@ extension StoreRecall on Store {
       recallCoordinator.deleteAtom(atom);
   Future<void> saveRecallProfile(RecallProfile profile) =>
       recallCoordinator.saveProfile(profile);
+
+  /// Manual whole-warehouse curation for a chat's oversized topic warehouses.
+  Future<List<String>> curateRecallTopics(Chat chat) =>
+      recallCoordinator.curateTopics(chat);
+
+  /// Manual sorting of the ungrouped buffer into new or existing topics.
+  Future<bool> curateUngroupedRecallAtoms(Chat chat) =>
+      recallCoordinator.curateUngroupedAtoms(chat);
 }
